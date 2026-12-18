@@ -31,7 +31,7 @@ func TestSendAndReadSameMuseThread(t *testing.T) {
 		sent <- text
 		return museReply{URL: fakeThread, Pending: true}, nil
 	})
-	h.s.muse.read = func(ctx context.Context, address string) (museReply, error) {
+	h.s.muse.read = func(ctx context.Context, address string, _ seenCounts) (museReply, error) {
 		if address != fakeThread {
 			panic("wrong thread")
 		}
@@ -162,6 +162,10 @@ func TestPendingThreadSurvivesRestartWithoutResending(t *testing.T) {
 	if err != nil || strings.Contains(string(raw), "private message") || !strings.Contains(string(raw), fakeThread) {
 		t.Fatal("missing or unsafe thread index")
 	}
+	raw, err = os.ReadFile(filepath.Join(h.dir, "tasks.json"))
+	if err != nil || strings.Contains(string(raw), "private message") || !strings.Contains(string(raw), fakeThread) {
+		t.Fatal("missing or unsafe task index")
+	}
 	info, err := os.Stat(path)
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatal("public index")
@@ -169,7 +173,7 @@ func TestPendingThreadSurvivesRestartWithoutResending(t *testing.T) {
 	h.s.useMuse(func(context.Context, string) (museReply, error) { panic("must never resend on read") })
 	started := make(chan string, 2)
 	finish := make(chan struct{})
-	reader := func(ctx context.Context, address string) (museReply, error) {
+	reader := func(ctx context.Context, address string, _ seenCounts) (museReply, error) {
 		started <- address
 		select {
 		case <-finish:
@@ -226,8 +230,7 @@ func TestResumeDoesNotReturnTheLastBusyBubble(t *testing.T) {
 	read := func(reply museReply) {
 		t.Helper()
 		m.mu.Lock()
-		m.read = func(context.Context, string) (museReply, error) { return reply, nil }
-		m.startRead("msg_status", j, m.read)
+		m.startRead("msg_status", j, func(context.Context, string) (museReply, error) { return reply, nil })
 		m.mu.Unlock()
 		for range 100 {
 			m.mu.Lock()
@@ -278,5 +281,210 @@ func TestNoArgumentReadUsesLatestOwnedDelivery(t *testing.T) {
 	}
 	if h.s.muse.jobs[id].URL != fakeThread {
 		t.Fatal("acknowledged before thread was bound")
+	}
+}
+
+const otherThread = "https://muse.ai/thread/60cc29ee-1234-4321-8888-abcdefabcdef"
+
+// fakeMuse stands in for Aside: it counts new chats and records what was
+// typed into which saved thread.
+type fakeMuse struct {
+	created   []string
+	continued [][2]string
+	contErr   error
+}
+
+func (f *fakeMuse) install(h *harness) {
+	h.s.useMuse(func(_ context.Context, text string) (museReply, error) {
+		f.created = append(f.created, text)
+		if len(f.created) > 1 {
+			return museReply{URL: otherThread, Pending: true}, nil
+		}
+		return museReply{URL: fakeThread, Pending: true}, nil
+	})
+	h.s.muse.cont = func(_ context.Context, thread, text string) (museReply, error) {
+		if f.contErr != nil {
+			return museReply{}, f.contErr
+		}
+		f.continued = append(f.continued, [2]string{thread, text})
+		return museReply{URL: thread, Pending: true, Text: "릴스를 올렸어요 token=abcdefgh12345678", Answers: 3, Media: 1}, nil
+	}
+}
+
+func sendMuse(t *testing.T, h *harness, token string, args map[string]any) (sendResult, string, string) {
+	t.Helper()
+	args["to"] = "muse"
+	req, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "send", "arguments": args}})
+	rec := h.rpc(token, string(req))
+	res := decode(t, rec)["result"].(map[string]any)
+	content := res["content"].([]any)
+	first := content[0].(map[string]any)["text"].(string)
+	if res["isError"].(bool) {
+		return sendResult{}, "", first
+	}
+	var out sendResult
+	if len(content) != 3 || json.Unmarshal([]byte(content[2].(map[string]any)["text"].(string)), &out) != nil || out.Delivery != first {
+		t.Fatalf("unexpected send result: %s", rec.Body.String())
+	}
+	return out, content[1].(map[string]any)["text"].(string), ""
+}
+
+func TestSendContinuesTheLatestTaskUnlessNewIsRequested(t *testing.T) {
+	h := newHarness(t)
+	f := &fakeMuse{}
+	f.install(h)
+	token, _ := h.login(nil)
+	other, _ := h.login(nil)
+	if err := h.s.muse.resume(filepath.Join(h.dir, "threads.json"), nil, h.now); err != nil {
+		t.Fatal(err)
+	}
+	// The first send of a client has nothing to continue.
+	a, status, fail := sendMuse(t, h, token, map[string]any{"text": "릴스 예약해 줘"})
+	if fail != "" || a.Thread != "new" || !strings.HasPrefix(a.Task, "task_") || status != "전달됨" || a.Excerpt != "" || len(f.created) != 1 {
+		t.Fatal(a, status, fail)
+	}
+	h.now = h.now.Add(time.Minute)
+	b, status, fail := sendMuse(t, h, token, map[string]any{"text": "응 진행해"})
+	if fail != "" || b.Thread != "continued" || b.Task != a.Task || b.Delivery == a.Delivery || status != "전달됨" || len(f.created) != 1 {
+		t.Fatal(b, status, fail)
+	}
+	if len(f.continued) != 1 || f.continued[0][0] != fakeThread || !strings.HasSuffix(f.continued[0][1], " 이 전한 말] 응 진행해") {
+		t.Fatal("did not type into the saved thread", f.continued)
+	}
+	if !strings.HasPrefix(b.Excerpt, "릴스를 올렸어요") || strings.Contains(b.Excerpt, "abcdefgh") {
+		t.Fatal("missing or unmasked excerpt", b.Excerpt)
+	}
+	if got := h.s.muse.jobs[b.Delivery].Seen; got != (seenCounts{3, 1}) {
+		t.Fatal("read would return the earlier answer", got)
+	}
+	// Same text inside ten minutes is not typed again.
+	h.now = h.now.Add(9 * time.Minute)
+	d, status, fail := sendMuse(t, h, token, map[string]any{"text": "응 진행해", "task_id": a.Task})
+	if fail != "" || !d.Duplicate || d.Delivery != b.Delivery || d.Task != a.Task || !strings.HasPrefix(status, "중복") || len(f.continued) != 1 || d.Excerpt == "" {
+		t.Fatal(d, status, fail)
+	}
+	h.now = h.now.Add(2 * time.Minute)
+	if d, _, fail := sendMuse(t, h, token, map[string]any{"text": "응 진행해"}); fail != "" || d.Duplicate || len(f.continued) != 2 {
+		t.Fatal("a repeat after ten minutes must be sent", d, fail)
+	}
+	// Another client can neither continue nor probe the task.
+	if _, _, fail := sendMuse(t, h, other, map[string]any{"text": "hi", "task_id": a.Task}); !strings.Contains(fail, "not_owner") {
+		t.Fatal(fail)
+	}
+	if _, _, fail := sendMuse(t, h, token, map[string]any{"text": "hi", "task_id": "task_missing"}); !strings.Contains(fail, "unknown_task") {
+		t.Fatal(fail)
+	}
+	for _, bad := range []map[string]any{{"text": "hi", "thread": "fresh"}, {"text": "hi", "thread": "new", "task_id": a.Task}} {
+		if _, _, fail := sendMuse(t, h, token, bad); fail == "" {
+			t.Fatal("bad thread arguments accepted")
+		}
+	}
+	if len(f.created) != 1 || len(f.continued) != 2 {
+		t.Fatal("a refused send reached Muse")
+	}
+	// Only an explicit new starts another conversation, and it becomes the latest task.
+	h.now = h.now.Add(time.Minute)
+	n, _, fail := sendMuse(t, h, token, map[string]any{"text": "다른 일", "thread": "new"})
+	if fail != "" || n.Thread != "new" || n.Task == a.Task || len(f.created) != 2 {
+		t.Fatal(n, fail)
+	}
+	h.now = h.now.Add(time.Minute)
+	if c, _, fail := sendMuse(t, h, token, map[string]any{"text": "이어서", "thread": "continue"}); fail != "" || c.Task != n.Task || f.continued[2][0] != otherThread {
+		t.Fatal(c, fail)
+	}
+	h.now = h.now.Add(time.Minute)
+	if c, _, fail := sendMuse(t, h, token, map[string]any{"text": "처음 일 이어서", "task_id": a.Task}); fail != "" || c.Task != a.Task || f.continued[3][0] != fakeThread {
+		t.Fatal(c, fail)
+	}
+	raw, err := os.ReadFile(filepath.Join(h.dir, "tasks.json"))
+	if err != nil || strings.Contains(string(raw), "이어서") || strings.Contains(string(raw), "릴스") || !strings.Contains(string(raw), `"last_delivery"`) {
+		t.Fatal("missing or unsafe task index", string(raw))
+	}
+}
+
+func TestContinueStopsInsteadOfOpeningAnotherConversation(t *testing.T) {
+	h := newHarness(t)
+	f := &fakeMuse{}
+	f.install(h)
+	token, _ := h.login(nil)
+	a, _, fail := sendMuse(t, h, token, map[string]any{"text": "first"})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	h.now = h.now.Add(2 * time.Minute)
+	for _, code := range []string{"thread_unavailable", "thread_mismatch", "busy"} {
+		f.contErr = refusal(code)
+		if _, _, fail := sendMuse(t, h, token, map[string]any{"text": "second " + code}); !strings.Contains(fail, code) || !strings.Contains(fail, "not sent") || strings.Contains(fail, "delivery_failed") {
+			t.Fatal(fail)
+		}
+		h.now = h.now.Add(2 * time.Minute)
+	}
+	// An uncertain failure is not a refusal and must not look retryable.
+	f.contErr = errors.New("aside crashed")
+	if _, _, fail := sendMuse(t, h, token, map[string]any{"text": "third"}); !strings.Contains(fail, "delivery_failed") {
+		t.Fatal(fail)
+	}
+	f.contErr = nil
+	if len(f.created) != 1 || len(h.s.muse.tasks) != 1 || h.s.muse.tasks[a.Task].LastDelivery != a.Delivery {
+		t.Fatal("a refused continue changed the task or opened a chat")
+	}
+	// Muse was seen generating the previous answer: refuse before the browser.
+	h.s.muse.jobs[a.Delivery].sawBusy = h.now
+	if _, _, fail := sendMuse(t, h, token, map[string]any{"text": "fourth"}); !strings.HasPrefix(fail, "Error: busy") || len(f.continued) != 0 {
+		t.Fatal(fail)
+	}
+	h.now = h.now.Add(time.Minute)
+	if _, _, fail := sendMuse(t, h, token, map[string]any{"text": "fourth"}); fail != "" || len(f.continued) != 1 {
+		t.Fatal("a stale sighting must leave the decision to the browser", fail)
+	}
+}
+
+func TestTasksSurviveRestartAndExpireAfterSevenDays(t *testing.T) {
+	h := newHarness(t)
+	f := &fakeMuse{}
+	f.install(h)
+	token, refresh := h.login(nil)
+	path := filepath.Join(h.dir, "threads.json")
+	if err := h.s.muse.resume(path, nil, h.now); err != nil {
+		t.Fatal(err)
+	}
+	a, _, fail := sendMuse(t, h, token, map[string]any{"text": "first"})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	if info, err := os.Stat(filepath.Join(h.dir, "tasks.json")); err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("public task index")
+	}
+	restart := func() {
+		t.Helper()
+		f.install(h)
+		if err := h.s.muse.resume(path, nil, h.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.now = h.now.Add(taskLifetime - time.Hour)
+	restart()
+	renew := func() string {
+		t.Helper()
+		m := decode(t, h.form("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}}))
+		refresh = m["refresh_token"].(string)
+		return m["access_token"].(string)
+	}
+	if b, _, fail := sendMuse(t, h, renew(), map[string]any{"text": "second"}); fail != "" || b.Task != a.Task || b.Thread != "continued" {
+		t.Fatal(b, fail)
+	}
+	h.now = h.now.Add(2 * time.Hour)
+	restart()
+	if _, _, fail := sendMuse(t, h, renew(), map[string]any{"text": "late", "task_id": a.Task}); !strings.Contains(fail, "unknown_task") {
+		t.Fatal(fail)
+	}
+	if c, _, fail := sendMuse(t, h, renew(), map[string]any{"text": "late"}); fail != "" || c.Thread != "new" || c.Task == a.Task {
+		t.Fatal(c, fail)
+	}
+	if err := os.WriteFile(filepath.Join(h.dir, "tasks.json"), []byte(`{"task_x":{"thread":"https://muse.ai/","owner":"c"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if h.s.muse.resume(path, nil, h.now) == nil {
+		t.Fatal("accepted a task that is not a Muse thread")
 	}
 }

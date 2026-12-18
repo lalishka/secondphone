@@ -168,6 +168,7 @@ func run(c config) error {
 	s.media = &mediaStore{dir: filepath.Join(home, "Downloads", "secondphone"), base: s.base, key: signingKey[:]}
 	s.notify = notifyOwner
 	s.useMuse(asideChat(c.aside, c.account))
+	s.muse.cont = asideContinue(c.aside, c.account)
 	if c.orca != "" {
 		s.enableOruna(orca.send, orca.read)
 	}

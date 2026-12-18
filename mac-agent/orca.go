@@ -19,7 +19,7 @@ import (
 
 func (s *Server) enableOruna(send, read museChat) {
 	s.muse.orunaSend, s.muse.orunaRead = send, read
-	s.tools[0].Description = "Send once to muse (fresh chat) or 오루나 (Orca bot, can perform coding tasks on the owner's Mac). Returns 전달됨 and a delivery ID. Check with read_reply. " + offlineHint
+	s.tools[0].Description = "Send once to muse or 오루나 (Orca bot, can perform coding tasks on the owner's Mac). For muse: " + threadHint + " 오루나 ignores thread and task_id. Check with read_reply. " + offlineHint
 	s.tools[0].Args[0].Description = "muse or 오루나"
 	s.tools[1].Description = "Check a delivery by ID or latest delivery to a bot. Use read_reply(to=\"오루나\") for Orca. Default is Muse. If pending, poll again in a few seconds. Include media links verbatim. Never repeat send. " + offlineHint
 	s.tools[1].Args[1].Description = "muse (default) or 오루나"

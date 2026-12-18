@@ -51,11 +51,40 @@ printf '%s\n' '{"run":{"content":[{"text":"MUSE:` + base64.StdEncoding.EncodeToS
 		t.Fatal(err)
 	}
 	read := asideRead(bin, "u0:personal")
-	if _, err := read(context.Background(), fakeThread+"?redirect=evil"); err == nil {
+	if _, err := read(context.Background(), fakeThread+"?redirect=evil", seenCounts{}); err == nil {
 		t.Fatal("accepted bad URL")
 	}
-	r, err := read(context.Background(), fakeThread)
+	r, err := read(context.Background(), fakeThread, seenCounts{})
 	if err != nil || !r.Pending || r.URL != fakeThread {
 		t.Fatal("lost pending thread", err)
+	}
+}
+
+func TestAsideContinueKeepsTextOffCommandLineAndReportsRefusals(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "aside")
+	ok, _ := json.Marshal(museReply{URL: fakeThread, Pending: true, Text: "이전 답", Answers: 2, Media: 1})
+	script := `#!/bin/sh
+[ "$1" = repl ] || exit 1
+case "$*" in *"--secret message=-"*"const continueURL = \"` + fakeThread + `\";"*) ;; *) exit 2;; esac
+case "$*" in *"private"*) exit 3;; esac
+if [ "$(cat)" = private ]; then out=` + base64.StdEncoding.EncodeToString(ok) + `; else out=` + base64.StdEncoding.EncodeToString([]byte(`{"Error":"thread_unavailable"}`)) + `; fi
+printf '%s\n' '{"run":{"content":[{"text":"MUSE:'"$out"'"}]}}'
+`
+	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	send := asideContinue(bin, "u0:personal")
+	if _, err := send(context.Background(), "https://muse.ai/", "private"); err == nil {
+		t.Fatal("accepted an address that is not a thread")
+	}
+	r, err := send(context.Background(), fakeThread, "private")
+	if err != nil || r.URL != fakeThread || r.Answers != 2 || r.Media != 1 || r.Text != "이전 답" {
+		t.Fatalf("reply=%v err=%v", r, err)
+	}
+	if _, err := send(context.Background(), fakeThread, "gone"); err != refusal("thread_unavailable") {
+		t.Fatal("lost the refusal", err)
+	}
+	if _, err := parseAside([]byte(`{"run":{"content":[{"text":"MUSE:` + base64.StdEncoding.EncodeToString([]byte(`{"Error":"other","URL":"`+fakeThread+`","Pending":true}`)) + `"}]}}`)); err == nil {
+		t.Fatal("accepted an unknown error")
 	}
 }

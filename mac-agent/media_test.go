@@ -83,7 +83,7 @@ func TestReadReplyDeliversFileWithoutLeakingItInAudit(t *testing.T) {
 	token, _ := h.login(nil)
 	m := h.s.muse
 	m.jobs["msg_photo"] = &delivery{threadRef: threadRef{Owner: h.client, URL: fakeThread, Expires: h.now.Add(time.Hour)}}
-	m.read = func(context.Context, string) (museReply, error) {
+	m.read = func(context.Context, string, seenCounts) (museReply, error) {
 		return museReply{URL: fakeThread, Text: "완성", Files: [][]byte{[]byte("\x89PNG\r\n\x1a\nimage")}}, nil
 	}
 	for range 40 {

@@ -673,7 +673,15 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		}
 		if s.muse != nil && p.Name == "send" && err == nil {
 			// Keep the ID first for existing clients.
-			content = append(content, map[string]any{"type": "text", "text": "전달됨"})
+			id, detail, _ := strings.Cut(text, "\n")
+			status := "전달됨"
+			if strings.Contains(detail, `"duplicate":true`) {
+				status = "중복: 같은 내용이 10분 안에 이미 전달되어 다시 보내지 않음"
+			}
+			content = []any{map[string]any{"type": "text", "text": id}, map[string]any{"type": "text", "text": status}}
+			if detail != "" {
+				content = append(content, map[string]any{"type": "text", "text": detail})
+			}
 		}
 		reply["result"] = map[string]any{"content": content, "isError": err != nil}
 	default:

@@ -7,8 +7,9 @@ const source = readFileSync(new URL('./muse.js', import.meta.url), 'utf8')
 const thread = 'https://muse.ai/thread/aaaaaaaa-1111-4000-8000-bbbbbbbbbbbb'
 
 // Exercise the actual REPL script without a browser, real credentials or wall-clock sleeps.
-function fakeAside({ mediaCount = 0, before = '', switchAt = Infinity, running = false, resumeURL = '' } = {}) {
-  let now = 0
+function fakeAside({ mediaCount = 0, before = '', switchAt = Infinity, switchTo = thread.replace('aaaa', 'cccc'), running = false, stopUntil = 3000,
+  resumeURL = '', continueURL, seen, answers, box = 1 } = {}) {
+  let now = 0, sent = ''
   let url = 'https://muse.ai/'
   const events = []
   const tab = {
@@ -23,34 +24,36 @@ function fakeAside({ mediaCount = 0, before = '', switchAt = Infinity, running =
       }
       if (role === 'menuitem' && name === '저장') return { click: () => events.push(name) }
       if (role === 'log' && name === '채팅 메시지') return {
-        innerText: () => before,
+        count: () => 1,
+        innerText: () => before + sent,
         locator: selector => {
           if (selector.includes('data-hatch-thread-media')) return {
             count: () => mediaCount, nth: index => ({ click: () => events.push(index) })
           }
           assert.match(selector, /\.prose/)
-          return { allInnerTexts: () => [now < 3500 ? '받았' : '받았음'] }
+          return { allInnerTexts: () => answers || [now < 3500 ? '받았' : '받았음'] }
         },
       }
       if (role === 'button' && name === '새로운 사이드 채팅') return {
         click: () => { url = 'https://muse.ai/thread/new' },
       }
-      if (role === 'button' && name.test('중지')) return { count: () => running || now < 3000 ? 1 : 0 }
+      if (role === 'button' && name.test('중지')) return { count: () => running || now < stopUntil ? 1 : 0 }
       if (role === 'textbox' && name === '메시지 보내기' && exact) return {
         waitFor() {},
+        count: () => box,
         fill: value => events.push(value),
-        press: key => { events.push(key); url = thread },
+        press: key => { events.push(key); url = thread; sent = '\n사용자 메시지' },
       }
       assert.fail('unexpected locator')
     },
   }
   const run = () => runInNewContext('(async () => {\n' + source + '\n})()', {
-    Buffer, resumeURL,
+    Buffer, resumeURL, continueURL, seen,
     fs: { readFile: path => { assert.equal(path, '/test/saved'); return Buffer.from('photo') } },
     Date: { now: () => now },
     sleep(ms) {
       now += ms
-      if (now >= switchAt) url = thread.replace('aaaa', 'cccc')
+      if (now >= switchAt) url = switchTo
     },
     secret: key => 'opaque-' + key,
     openTab: input => { url = input; return tab },
@@ -116,4 +119,43 @@ test('Muse saves at most four media files on a finished thread', async () => {
   assert.deepEqual(result.Files, Array(4).fill(Buffer.from('photo').toString('base64')))
   assert.equal(result.MediaError, true)
   assert.equal(events.at(-1), 'closed')
+})
+
+const saved = { continueURL: thread, before: '사용자 메시지: 첫 글\n이전 답', answers: ['진행 중', '이전 답'], stopUntil: 0 }
+
+test('continue types into the saved thread once it has loaded and is idle', async () => {
+  const { run, events } = fakeAside({ ...saved, mediaCount: 1 })
+  await run()
+  assert.deepEqual(events.slice(0, 2), ['opaque-message', 'Enter'])
+  assert.deepEqual(events[2][1], { URL: thread, Pending: true, Text: '이전 답', Answers: 2, Media: 1 })
+  assert.ok(events[2][0] >= 3000)
+  assert.equal(events[3], 'closed')
+})
+
+test('continue never types when the saved thread is gone, replaced or busy', async () => {
+  for (const [options, code] of [
+    [{ before: '', switchAt: 2000, switchTo: 'https://muse.ai/' }, 'thread_unavailable'],
+    [{ switchAt: 2000, switchTo: 'https://muse.ai/' }, 'thread_unavailable'],
+    [{ before: '' }, 'thread_unavailable'],
+    [{ switchAt: 2000 }, 'thread_mismatch'],
+    [{ running: true }, 'busy'],
+    [{ box: 0 }, 'busy'],
+  ]) {
+    const { run, events } = fakeAside({ ...saved, ...options })
+    await run()
+    assert.deepEqual(events.map(x => Array.isArray(x) ? x[1] : x), [{ Error: code }, 'closed'], code)
+  }
+})
+
+test('a continued thread reports only answers and media newer than the delivery', async () => {
+  const old = fakeAside({ resumeURL: thread, seen: { Answers: 2, Media: 2 }, answers: ['a', 'b'], mediaCount: 2, stopUntil: 0 })
+  await old.run()
+  assert.equal(old.events[0][1].Pending, true)
+  assert.equal(old.events[0][1].Text, undefined)
+  const fresh = fakeAside({ resumeURL: thread, seen: { Answers: 2, Media: 2 }, answers: ['a', 'b', 'c'], mediaCount: 3, stopUntil: 0 })
+  await fresh.run()
+  const result = fresh.events.at(-2)[1]
+  assert.equal(result.Text, 'c')
+  assert.equal(result.Files.length, 1)
+  assert.ok(fresh.events.includes(2) && !fresh.events.includes(0))
 })

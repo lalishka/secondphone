@@ -24,13 +24,26 @@ func asideChat(bin, account string) museChat {
 	}
 }
 
-func asideRead(bin, account string) museChat {
-	return func(ctx context.Context, address string) (museReply, error) {
+func asideRead(bin, account string) museRead {
+	return func(ctx context.Context, address string, seen seenCounts) (museReply, error) {
 		if !threadURL.MatchString(address) {
 			return museReply{}, errors.New("invalid thread")
 		}
 		encoded, _ := json.Marshal(address)
-		return runAside(ctx, bin, account, "const resumeURL = "+string(encoded)+";\n"+museScript, "--file", "-")
+		counts, _ := json.Marshal(seen)
+		return runAside(ctx, bin, account, "const resumeURL = "+string(encoded)+", seen = "+string(counts)+";\n"+museScript, "--file", "-")
+	}
+}
+
+// The saved address is not secret and travels with the script. The message
+// still reaches fill() only through the secret handle on stdin.
+func asideContinue(bin, account string) museContinue {
+	return func(ctx context.Context, address, message string) (museReply, error) {
+		if !threadURL.MatchString(address) {
+			return museReply{}, errors.New("invalid thread")
+		}
+		encoded, _ := json.Marshal(address)
+		return runAside(ctx, bin, account, message, "--secret", "message=-", "const continueURL = "+string(encoded)+";\n"+museScript)
 	}
 }
 
@@ -64,7 +77,13 @@ func parseAside(raw []byte) (museReply, error) {
 				if enc, ok := strings.CutPrefix(strings.TrimSpace(line), "MUSE:"); ok {
 					body, err := base64.StdEncoding.DecodeString(enc)
 					var r museReply
-					if err == nil && json.Unmarshal(body, &r) == nil && threadURL.MatchString(r.URL) && (r.Pending || strings.TrimSpace(r.Text) != "") {
+					if err == nil && json.Unmarshal(body, &r) == nil {
+						switch refusal(r.Error) {
+						case "busy", "thread_unavailable", "thread_mismatch":
+							return museReply{}, refusal(r.Error)
+						}
+					}
+					if err == nil && json.Unmarshal(body, &r) == nil && r.Error == "" && threadURL.MatchString(r.URL) && (r.Pending || strings.TrimSpace(r.Text) != "") {
 						return r, nil
 					}
 				}
