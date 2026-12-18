@@ -99,7 +99,7 @@ func TestMuseActiveForeignAndContinuedBusy(t *testing.T) {
 	if out, failed := callMCP(t, h, token, "send", map[string]any{"to": "muse", "text": "second"}); !failed || !strings.Contains(out, "busy") || !strings.Contains(out, "다른 창구가 이 대화를 쓰는 중") {
 		t.Fatal(out)
 	}
-	if entries := activeEntries(t, m.activePath); len(entries) != 1 || entries[0] != foreign {
+	if entries := activeEntries(t, m.activePath); len(entries) != 1 || !sameActive(entries[0], foreign) {
 		t.Fatal("foreign entry changed", entries)
 	}
 	if err := writePrivate(m.activePath, []byte("[]")); err != nil {
@@ -153,10 +153,10 @@ func TestMuseActiveExpiryRequiresVerification(t *testing.T) {
 			m.checkExpiredMuse(now)
 			entries := activeEntries(t, m.activePath)
 			if tc.removed {
-				if len(entries) != 1 || entries[0] != foreign {
+				if len(entries) != 1 || !sameActive(entries[0], foreign) {
 					t.Fatal("answered expiry not removed", entries)
 				}
-			} else if len(entries) != 2 || !entries[0].Until.Equal(now.Add(15*time.Minute)) || !entries[0].Since.Equal(entry.Since) || entries[1] != foreign {
+			} else if len(entries) != 2 || !entries[0].Until.Equal(now.Add(15*time.Minute)) || !entries[0].Since.Equal(entry.Since) || !sameActive(entries[1], foreign) {
 				t.Fatal("uncertain expiry not postponed", entries)
 			}
 		})
@@ -240,4 +240,11 @@ func TestMuseActiveRegistryReadWaitsForSharedLock(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("send did not acquire released lock")
 	}
+}
+
+// sameActive compares entries by value. time.Time values must be compared with
+// Equal: after a JSON round trip the zone pointer differs by TZ, so == fails
+// under TZ=UTC even when the instant is the same.
+func sameActive(a, b museActiveEntry) bool {
+	return a.URL == b.URL && a.Owner == b.Owner && a.TaskID == b.TaskID && a.DeliveryID == b.DeliveryID && a.Since.Equal(b.Since) && a.Until.Equal(b.Until)
 }
