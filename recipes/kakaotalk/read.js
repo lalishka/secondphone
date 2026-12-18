@@ -22,8 +22,7 @@ var UI = {
   roomTitle: {res_id: 'toolbar_default_title_text'},
   input: {res_id: 'message_edit_text'},
   send: {res_id: 'send_button_layout'},
-  bubble: 'bubble',
-  maxCandidates: 3
+  bubble: 'bubble'
 };
 var FAST = {return_tree: false, settle: 'fast'};
 var NOW = {return_tree: false, settle: 'none'};
@@ -141,33 +140,19 @@ function openRoom(room, selfOnly) {
   if (!rows) { toMain(); return stop('search_unavailable'); }
   if (rows === 'incomplete') { toMain(); return stop('search_results_incomplete'); }
   if (rows.length === 0) { toMain(); return stop('room_not_found'); }
-  if (rows.length > UI.maxCandidates) { toMain(); return stop('too_many_candidates', {count: rows.length}); }
-  var total = rows.length, exact = [];
-  for (var k = 0; k < total; k++) {
-    if (k > 0) rows = searchRows(room, selfOnly);
-    if (!rows || rows === 'incomplete' || rows.length !== total) { toMain(); return stop('search_changed'); }
-    click(rows[k].node_id, NOW);
-    try { wait(UI.input, {timeout_ms: 5000}); } catch (e) { toMain(); return stop('room_did_not_open'); }
-    if (title() === room) exact.push({room: room, position: k + 1, self: rows[k].self});
-    if (total === 1 && exact.length === 1) return {self: exact[0].self};
-    toMain();
-  }
-  if (exact.length === 0) return stop('room_not_found');
-  if (exact.length > 1) {
+  if (rows.length > 1) {
+    // Rows read "name last-message time" with no separator, so several rows cannot be told apart without opening
+    // them, and opening a room marks it as read. Stop here and let the caller choose a more exact name.
     var candidates = [];
-    for (var c = 0; c < exact.length; c++) candidates.push({room: room, position: exact[c].position});
+    for (var c = 0; c < rows.length; c++) candidates.push({position: c + 1, self_chat: rows[c].self});
+    toMain();
     return stop('ambiguous_room', {candidates: candidates});
   }
-  // Exactly one of several look-alikes has the exact name: open it again and read the title once more.
-  rows = searchRows(room, selfOnly);
-  var target = rows && rows !== 'incomplete' && rows.length === total ? rows[exact[0].position - 1] : null;
-  if (target) {
-    click(target.node_id, NOW);
-    try { wait(UI.input, {timeout_ms: 5000}); } catch (e) { toMain(); return stop('room_did_not_open'); }
-    if (title() === room) return {self: target.self};
-  }
+  click(rows[0].node_id, NOW);
+  try { wait(UI.input, {timeout_ms: 5000}); } catch (e) { toMain(); return stop('room_did_not_open'); }
+  if (title() === room) return {self: rows[0].self};
   toMain();
-  return stop('wrong_room');
+  return stop('room_not_found'); // the one row only starts with the name
 }
 // --- end shared ---
 

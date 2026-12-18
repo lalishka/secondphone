@@ -134,22 +134,23 @@ test('kakao_send leaves an open chat room first and never uses the in-room searc
   never(r.calls);
 });
 
-test('a longer room name that starts the same way is opened, checked and left; the exact one gets the message', () => {
-  const r=run('kakao_send',{room:'Team',text:'hi'},{rooms:ROOMS});
-  assert.equal(r.result.status,'sent');
-  assert.deepEqual(r.rooms.map(x=>x.messages.length),[0,1,0,0,0]);
-  assert.equal(r.calls.filter(c=>c.startsWith('type')).length,1);
-});
-
-test('duplicate room names return candidates and send nothing', () => {
-  const r=run('kakao_send',{room:'Team',text:'hi'},{rooms:[...ROOMS,{title:'Team',preview:'other secret'}]});
-  assert.equal(r.result.status,'ambiguous_room');
-  assert.equal(r.result.sent,false);
-  assert.deepEqual(r.result.candidates,[{room:'Team',position:1},{room:'Team',position:3}]);
-  assert.deepEqual(sends(r.calls),[]);
-  assert.equal(JSON.stringify(r.result).includes('secret'),false);
-  assert.equal(r.state.screen,'main');
-  never(r.calls);
+test('more than one possible row stops before any room is opened, and lists the rows without their text', () => {
+  // The result rows read "name last-message time" with no separator, so "Team" and "Team A" cannot be told apart
+  // without opening them, and opening a room marks it as read.
+  const cases=[ROOMS,[...ROOMS,{title:'Team',preview:'other secret'}],[{title:'Team'},{title:'Team A'},{title:'Team B'},{title:'Team C'}]];
+  for(const rooms of cases){
+    for(const [name,args] of /** @type {[string,any][]} */([['kakao_send',{room:'Team',text:'hi'}],['kakao_read',{room:'Team',n:3}]])){
+      const r=run(name,args,{rooms});
+      assert.equal(r.result.status,'ambiguous_room');
+      assert.equal(r.result.candidates.length,rooms.filter(x=>x.title.startsWith('Team')).length);
+      assert.deepEqual(r.result.candidates[0],{position:1,self_chat:false});
+      assert.equal(r.calls.some(c=>c.startsWith('openRoom')||c.startsWith('openFromList')),false,r.calls.join(','));
+      assert.deepEqual(sends(r.calls),[]);
+      assert.equal(JSON.stringify(r.result).includes('secret'),false);
+      assert.equal(r.state.screen,'main');
+      never(r.calls);
+    }
+  }
 });
 
 test('substrings, member names and longer names alone are not a match', () => {
@@ -216,23 +217,13 @@ test('text that lands in the hidden focus field is cleared and typed again into 
   assert.equal(always.state.screen,'main');
 });
 
-test('too many look-alike rooms are refused instead of being opened one by one', () => {
-  const r=run('kakao_send',{room:'Team',text:'hi'},{rooms:[{title:'Team'},{title:'Team A'},{title:'Team B'},{title:'Team C'}]});
-  assert.equal(r.result.status,'too_many_candidates');
+test('if the one room that opens is not the requested one, the script backs out without typing', () => {
+  const r=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,redirectOpen:{at:1,to:1}});
+  assert.equal(r.result.status,'room_not_found');
+  assert.equal(r.result.sent,false);
   assert.deepEqual(sends(r.calls),[]);
-  assert.equal(r.calls.some(c=>c.startsWith('openRoom')),false);
-});
-
-test('if the room that finally opens is not the requested one, the script backs out without typing', () => {
-  const single=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,redirectOpen:{at:1,to:1}});
-  assert.equal(single.result.status,'room_not_found');
-  assert.deepEqual(sends(single.calls),[]);
-  const reopened=run('kakao_send',{room:'Team',text:'hi'},{rooms:ROOMS,redirectOpen:{at:3,to:0}});
-  assert.equal(reopened.result.status,'wrong_room');
-  assert.equal(reopened.result.sent,false);
-  assert.deepEqual(sends(reopened.calls),[]);
-  assert.deepEqual(reopened.rooms.flatMap(x=>x.messages),[]);
-  assert.equal(reopened.state.screen,'main');
+  assert.deepEqual(r.rooms.flatMap(x=>x.messages),[]);
+  assert.equal(r.state.screen,'main');
 });
 
 test('self: true accepts only the chat with yourself', () => {
