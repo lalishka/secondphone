@@ -70,3 +70,9 @@ Example bundle structure:
 - Use a synthetic calculator or notification-summary recipe for current integration smoke tests. Compare tool calls and catalog version before/after. No real KakaoTalk tests.
 - Validate the same-signed APK update and old saved-script data, and verify phone routing without USB/Wi-Fi debugging after setup. Current phone data and existing connectors must be preserved.
 - Add streaming change notifications after implementing version-aware transport with appropriate relay resource budgets and testing at least one subscribing real client and one non-subscribing client. Measure whether the cache actually refreshes.
+
+### 2026-12-18 deployment observation
+
+The updated Android APK at commit `832a21d` was installed in place. An independently authorized HTTPS MCP client saw both stable discovery tools in `tools/list`. Both KakaoTalk catalog entries reported version 2, mock-only, disabled by default, an installed hash mismatch and unavailable. The notification summary entry remained available. The catalog was also present in `phone_status` and legacy `phone_scripts` results.
+
+The existing Muse connector, without removing or re-pairing it, returned the revised catalog through its cached `phone_scripts` list operation. Server logs showed initialization at 18:04:37, initialized notification at 18:04:38 and a tool call at 18:04:39 KST. No `tools/list` request was observed during that interaction. Muse reported the two KakaoTalk recipes unavailable and mock-only. This demonstrates additive discovery through an existing cached client on the tested connection. No messaging app or recipe was executed during this check. No automatic discovery notification or independent signed bundle update was tested.
