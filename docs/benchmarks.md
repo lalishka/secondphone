@@ -11,6 +11,7 @@ All times are milliseconds of wall-clock time measured on the Mac. They include 
 - Against DroidPod's public Funnel address, SecondPhone was faster in every measurement. Median `/health` on a new connection was 86 ms against 744 ms, and median `phone_status` on a new connection was 193 ms against 860 ms.
 - Against DroidPod reached directly over the tailnet, SecondPhone was close on new connections and slower when the client kept its connection open: `phone_status` 165 ms against 113 ms, `/health` 104 ms against 53 ms.
 - The reason for the second result is that SecondPhone v0.1.0 closed the connection after every response, so each request paid for a new TCP connection and TLS handshake. DroidPod kept connections open on both of its paths. See [Connection reuse](#connection-reuse).
+- That was a bug in the relay client and it is fixed. A second run with the fix is under [Keep-alive after the relay fix](#2026-12-18-keep-alive-after-the-relay-fix).
 
 ### Setup
 
@@ -126,3 +127,44 @@ The cause was not investigated here. The public HTTP server code is shared with 
 | `http_status` | HTTP status code |
 | `dns_ms`, `tcp_ms`, `tls_ms`, `tls_done_ms`, `ttfb_ms` | `curl` timings, only on `fresh` `health` and `tls_establish` rows. `ttfb_ms` is `time_starttransfer` and is only on `health` rows |
 | `response_bytes` | Size of the HTTP response body. Empty on `tls_establish` rows |
+
+## 2026-12-18: Keep-alive after the relay fix
+
+The first run above found that SecondPhone closed every connection after its response. The cause was in the relay client on the phone: a read deadline on the tunnel stream returned yamux's own timeout error, which Go's TLS layer does not recognise as a deadline, so it treated the connection as broken. Go's HTTP server uses such a deadline to interrupt its own background read between requests, and that ended the connection. Commit `79c9b37` maps the error to `os.ErrDeadlineExceeded`. The relay server did not change.
+
+The `keepalive` half of the benchmark was repeated with a patched build, in one run of about two minutes (06:15–06:17 UTC), 13 minutes after the first run ended. Raw samples: [`benchmarks/2026-12-18-wifi-keepalive-fixed.csv`](benchmarks/2026-12-18-wifi-keepalive-fixed.csv), 210 rows, 0 errors. The columns are the same as above.
+
+### Build
+
+| | |
+| --- | --- |
+| App source | `app/` at tag `v0.1.0` (`950d5dc`) |
+| Relay source | `relay/` at `79c9b37`. Against `950d5dc` it differs only in `relay/client/client.go`, `relay/client/stream.go` and `relay/relay_test.go` |
+| How it was built | Both trees exported with `git archive` into an empty directory outside the repository, then the documented commands: `CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags="-s -w"` (Go 1.27.4) and `android-app/build.sh` with the release key |
+| Result | `dev.sweetheart.secondphone` 0.1.0, version code 1, same signing certificate as the published v0.1.0. Compared with the published APK, only `lib/arm64-v8a/libtsfunnel.so` differs. APK SHA-256 `d97b94e4937ccfa62dbf18f9ffc8f88a3a434cc60362b664221c0970eb0d0e1a` |
+| Install | `adb install -r` over the published build, app data kept. The phone kept its address and certificate, and its existing client stayed paired |
+
+Everything else was as in the first run: the same phone, Mac and Wi-Fi, DroidPod 0.8.1 unchanged, Samsung Calculator in the foreground, one new temporary `phone:read` client per app, both revoked afterwards (their tokens then returned 401). The method is the `keepalive` method above. The client was rewritten for this run, since the first script was not kept; run over the first CSV, the statistics code reproduces the first run's table.
+
+### Results
+
+Median / p95 in ms, with the number of samples that reused the connection. Every cell had 0 errors.
+
+| Operation | SecondPhone relay, before | SecondPhone relay, after | DroidPod Funnel | DroidPod tailnet |
+| --- | --- | --- | --- | --- |
+| `/health`, 30 samples | 104 / 176 (0 of 30) | 69 / 125 (30 of 30) | 161 / 629 (30 of 30) | 52 / 110 (30 of 30) |
+| `phone_status`, 20 samples | 165 / 245 (0 of 20) | 157 / 222 (20 of 20) | 275 / 818 (20 of 20) | 148 / 218 (20 of 20) |
+| `phone_screenshot`, 20 samples | 590 / 755 (0 of 20) | 549 / 608 (20 of 20) | 937 / 1648 (20 of 20) | 555 / 617 (20 of 20) |
+
+The "before" column is from the first run. The two DroidPod columns are from this run.
+
+- **Reuse works.** All 70 SecondPhone samples reused the one connection opened before timing. In the first run none did.
+- **`/health` got faster**: median 104 ms to 69 ms. The 35 ms saved is less than the 77 ms estimated above from the TLS table.
+- **The tool calls moved less than the run-to-run noise.** `phone_status` went from 165 to 157 ms on SecondPhone, while DroidPod's tailnet path, which did not change, went from 113 to 148 ms between the two runs. `phone_screenshot` went from 590 to 549 ms on SecondPhone and from 544 to 555 ms on DroidPod's tailnet path.
+- **Against DroidPod in this run**, SecondPhone was 17 ms slower than the direct tailnet path on `/health` (69 against 52 ms), about level with it on both tools, and faster than Funnel on everything.
+
+### Limits of this run
+
+- One run with 20 or 30 samples per cell, on Wi-Fi only. The `fresh` policy and TLS establishment were not repeated.
+- SecondPhone's `phone_status` response was 1404 or 1405 bytes here and 2072 or 2073 bytes in the first run. Response contents are not recorded, so the reason is not known. DroidPod's was 2122 or 2123 bytes in both runs.
+- Screenshot responses were about 64 kB on all three paths, against about 70 kB in the first run.
