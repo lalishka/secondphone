@@ -72,8 +72,9 @@ Use the approved originals in [docs/brand](../docs/brand/). Preserve the aspect 
 
 ## Active control
 
-The screen edge, pointer and small control label use the same coral as the launcher. On the label, dark ink `#30100E` against `#FF6B57` gives 6.21 to 1 contrast. Keep the mark on the left and the pause symbol on the right. Truncate a long client name before truncating the localized action.
+Center the pause button 4dp below the status bar or camera cutout, whichever extends farther. At normal font scale it is 28dp high with a 16dp mark, 12sp white text and a gently pulsing 6dp coral dot. The 60% black background gives white text 5.74 to 1 contrast over white and 21 to 1 over black. Truncate a long client name before truncating the localized action.
 
-- The glow and cursor occupy a non-touchable window. A separate 48dp-high button accepts a tap only in the label area. Both windows use the existing title filter and disappear for a phone screenshot. The label moves clear of input and never takes focus.
+- After three seconds without a new action, shrink the button and its touch area to the mark and dot. Keep the client name and pause action in the accessibility description. Expand on the next action, even from the same client.
+- The coral edge fades to transparent within 2dp. It shares a non-touchable window with the cursor. Only the separate button accepts taps. It never takes focus and hides when a remote gesture crosses it. Both windows use the existing title filter and disappear for a phone screenshot.
 - The foreground notification keeps its connection status. Its title shows the authenticated screen owner during control, including when the optional visual indicator is off. Prefer the OAuth display name. Only use a cached name that matches the same authenticated ID. Fall back to a localized generic name when unidentified.
 - The label and notification both pause through the existing phone switch. The notification uses an immutable intent to the private service. Pausing twice stays paused. Resume from the app. Clear the active name on release, expiry, interruption, protection or pause.

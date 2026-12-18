@@ -7,7 +7,11 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
@@ -23,9 +27,11 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.util.ReflectionHelpers;
 
 @RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ControlIndicatorTest {
     private PhoneAccessibilityService service;
     private BridgeService bridge;
@@ -117,6 +123,141 @@ public class ControlIndicatorTest {
         assertTrue(notification().actions == null || notification().actions.length == 0);
     }
 
+    private TextView showLabel() throws Exception {
+        Prefs.setShowOverlay(service, true);
+        dispatch("get_tree", "owner-id", "Muse", 10000);
+        drawAfter(400);
+        return ReflectionHelpers.getField(overlay, "pauseLabel");
+    }
+
+    private void drawAfter(int ms) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+        View glow = ReflectionHelpers.getField(overlay, "view");
+        glow.draw(new Canvas());
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    @Test @Config(qualifiers = "ko-rKR")
+    public void localizedPillSitsJustBelowTopInsetAndLeavesTheKeypadClear() throws Exception {
+        TextView label = showLabel();
+        View glow = ReflectionHelpers.getField(overlay, "view");
+        WindowManager.LayoutParams hit = (WindowManager.LayoutParams) label.getLayoutParams();
+        float density = label.getResources().getDisplayMetrics().density;
+        float top = ReflectionHelpers.getField(glow, "insetTop");
+        assertEquals(glow.getWidth(), hit.x * 2 + hit.width, 1);
+        assertTrue(hit.y >= top && hit.y <= top + 6 * density);
+        assertEquals(12 * density, label.getTextSize(), 0.5f);
+        assertEquals("Muse 제어 중", label.getText().toString());
+        assertTrue(label.getContentDescription().toString().contains("멈추기"));
+        int y = hit.y;
+        overlay.moveTo(glow.getWidth() / 2, glow.getHeight() - hit.height);
+        drawAfter(400);
+        assertEquals(y, hit.y);
+        assertEquals(View.VISIBLE, label.getVisibility());
+    }
+
+    @Test public void glassKeepsWhiteTextReadableOnLightAndDarkApps() throws Exception {
+        TextView label = showLabel();
+        GradientDrawable glass = (GradientDrawable) ((RippleDrawable) label.getBackground()).getDrawable(0);
+        int fill = glass.getColor().getDefaultColor();
+        assertEquals(Color.BLACK, fill | 0xff000000);
+        assertTrue(Color.alpha(fill) >= 0.55 * 255 && Color.alpha(fill) <= 0.65 * 255);
+        assertEquals(Color.WHITE, label.getCurrentTextColor());
+        assertEquals(1f, label.getAlpha(), 0f);
+        for (int base : new int[] {Color.WHITE, Color.BLACK, 0xff1c2330}) {
+            float transmission = 1f - Color.alpha(fill) / 255f;
+            int bg = Color.rgb(Math.round(Color.red(base) * transmission),
+                    Math.round(Color.green(base) * transmission), Math.round(Color.blue(base) * transmission));
+            double contrast = (Color.luminance(label.getCurrentTextColor()) + .05) / (Color.luminance(bg) + .05);
+            assertTrue("Text contrast " + contrast, contrast >= 4.5);
+        }
+    }
+
+    @Test public void compactWindowKeepsPauseAndExpandsOnEveryNewAction() throws Exception {
+        TextView label = showLabel();
+        WindowManager.LayoutParams hit = (WindowManager.LayoutParams) label.getLayoutParams();
+        int expanded = hit.width;
+        int top = hit.y;
+        drawAfter(2500);
+        assertEquals(expanded, hit.width);
+        long restart = SystemClock.uptimeMillis();
+        dispatch("get_tree", "owner-id", "Muse", 10000);
+        // Dispatch and drawing also advance Robolectric's clock.
+        drawAfter((int) (restart + 2900 - SystemClock.uptimeMillis()));
+        assertEquals(expanded, hit.width);
+        drawAfter((int) (restart + 3000 - SystemClock.uptimeMillis()));
+        assertEquals("", label.getText().toString());
+        assertTrue(hit.width > 0 && hit.width < expanded);
+        assertEquals(top, hit.y);
+        assertEquals(View.VISIBLE, label.getVisibility());
+        assertNotNull(label.getCompoundDrawables()[0]);
+        assertNotNull(label.getCompoundDrawables()[2]);
+        assertTrue(label.getContentDescription().toString().contains("Muse is controlling"));
+        assertTrue(label.getContentDescription().toString().contains("Pause"));
+        assertEquals("Muse is controlling", title());
+        dispatch("get_tree", "owner-id", "Muse", 10000);
+        drawAfter(16);
+        assertEquals("Muse is controlling", label.getText().toString());
+        assertEquals(expanded, hit.width);
+        drawAfter(3000);
+        assertTrue(hit.width < expanded);
+        assertTrue(label.performClick());
+        assertTrue(Prefs.isPaused(service));
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(label.isAttachedToWindow());
+        BridgeService.setPaused(service, false);
+        assertFalse(Prefs.isPaused(service));
+        dispatch("get_tree", "another-id", "Pickle", 10000);
+        drawAfter(400);
+        assertEquals("Pickle is controlling", label.getText().toString());
+    }
+
+    @Test public void coralDotPulsesWithoutDimmingTheText() throws Exception {
+        TextView label = showLabel();
+        android.graphics.drawable.Drawable dot = label.getCompoundDrawables()[2];
+        assertTrue(dot instanceof GradientDrawable);
+        assertEquals(0xffff6b57, ((GradientDrawable) dot).getColor().getDefaultColor());
+        int alpha = dot.getAlpha();
+        drawAfter(600);
+        assertNotEquals(alpha, dot.getAlpha());
+        assertTrue(dot.getAlpha() > 128 && label.getAlpha() == 1f);
+    }
+
+    @Test public void expandedButtonCannotInterceptAGestureStartingInItsNewBounds() throws Exception {
+        TextView label = showLabel();
+        WindowManager.LayoutParams hit = (WindowManager.LayoutParams) label.getLayoutParams();
+        int x = hit.x + 2;
+        int y = hit.y + hit.height / 2;
+        drawAfter(3000);
+        assertTrue(hit.x > x);
+        overlay.onActionStart("Muse", "tap");
+        shadowOf(Looper.getMainLooper()).idle();
+        overlay.moveTo(x, y);
+        drawAfter(30);
+        assertEquals(View.INVISIBLE, label.getVisibility());
+        overlay.onActionEnd(10000);
+        drawAfter(350);
+        assertEquals(View.VISIBLE, label.getVisibility());
+        assertFalse(Prefs.isPaused(service));
+    }
+
+    @Test
+    public void coralFadesWithinTwoDpAndLeavesTheInteriorTransparent() throws Exception {
+        showLabel();
+        View glow = ReflectionHelpers.getField(overlay, "view");
+        Bitmap pixels = Bitmap.createBitmap(glow.getWidth(), glow.getHeight(), Bitmap.Config.ARGB_8888);
+        for (int i = 0; i < 3; i++) drawAfter(100);
+        glow.draw(new Canvas(pixels));
+        int mid = glow.getHeight() / 2;
+        int outer = pixels.getPixel(0, mid);
+        int dp = Math.round(glow.getResources().getDisplayMetrics().density);
+        assertTrue(Color.red(outer) > Color.green(outer));
+        assertTrue(Color.alpha(outer) > Color.alpha(pixels.getPixel(dp, mid)));
+        assertTrue(Color.alpha(pixels.getPixel(dp, mid)) > 0);
+        assertEquals(0, Color.alpha(pixels.getPixel(dp * 2, mid)));
+        assertEquals(0, Color.alpha(pixels.getPixel(glow.getWidth() / 2, mid)));
+    }
+
     @Test public void onlyTheLabelTakesTouchesAndItUsesTheExistingPausePath() throws Exception {
         Prefs.setShowOverlay(service, true);
         dispatch("get_tree", "owner-id", "Muse", 10000);
@@ -133,7 +274,7 @@ public class ControlIndicatorTest {
         assertTrue((hit.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
         assertEquals(0, hit.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         assertTrue(hit.width > 0 && hit.width < glow.getWidth());
-        assertEquals(Math.round(48 * label.getResources().getDisplayMetrics().density), hit.height);
+        assertEquals(Math.round(28 * label.getResources().getDisplayMetrics().density), hit.height);
         assertEquals(View.VISIBLE, label.getVisibility());
         assertEquals(0, label.getScrollX());
         assertEquals(AgentOverlay.WINDOW_TITLE, hit.getTitle());

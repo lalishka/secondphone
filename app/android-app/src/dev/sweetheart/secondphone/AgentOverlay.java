@@ -1,6 +1,7 @@
 package dev.sweetheart.secondphone;
 
 import android.accessibilityservice.AccessibilityService;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
 import android.content.res.ColorStateList;
@@ -46,11 +47,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  *      with a halo falling off inward. A brighter segment travels clockwise
  *      around the whole outline at an even speed, measured along the true arc
  *      length, so it never slows in a corner and has no seam.
- *   2. Status label. One small pill reading "<agent> is controlling", above the
- *      navigation inset. When an input lands near it, it slides up to sit just
- *      above the input, so it never covers the app's top bar; only when that
- *      would take it far up the screen (a long swipe) does it go under the top
- *      inset instead.
+ *   2. A small pause button below the status bar and cutout. After three
+ *      seconds without a new action only the mark and activity dot remain.
+ *      Its window shrinks with it and hides for gestures that cross it.
  *   3. Agent cursor. One arrow pointer whose tip is the touch point. Before an
  *      input it glides from where it was to the target, and the caller waits
  *      for it to arrive (see glideTo). It then compresses for the press, follows
@@ -62,9 +61,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * strokes with the highlight cut from the outline by PathMeasure. Nothing is
  * allocated while drawing.
  *
- * Frame cadence: display rate while the cursor, the label or a fade is moving,
+ * Frame cadence: display rate while the cursor or a fade is moving,
  * because a sharp pointer crossing the screen shows every dropped frame. While
- * the lease is only held the sole motion is the highlight, a soft blob several
+ * the lease is only held the dot pulses alongside the highlight, a soft blob several
  * hundred pixels long moving about 800 dp/s; that is drawn at roughly 60 fps
  * (every second vsync on a 120 Hz panel), which keeps it smooth at half the
  * composition work. Frames stop once the overlay has faded out and its view
@@ -94,48 +93,33 @@ public final class AgentOverlay {
     private static final long SHIMMER_PERIOD_MS = 3200L;
     /** Length of the highlight as a share of the perimeter. */
     private static final float SHIMMER_SPAN = 0.15f;
-    private static final float CORE_DP = 2.75f;
-    private static final float HALO_DP = 18f;
-    private static final float HALO_HI_DP = 22f;
+    private static final float EDGE_DP = 2f;
     /** Head and tail of the highlight as shares of its length; the rest is the plateau. */
     private static final float HEAD_SOFT = 0.20f;
     private static final float TAIL_FROM = 0.42f;
 
-    // The halo is a deep coral, which is what shows on a light app; the line on
-    // the edge is a lighter coral, which is what shows on a dark one. Both
-    // brighten inside the travelling highlight. The shader repeats these values.
-    private static final int GLOW_BASE = 0xFFDF402E;
-    private static final int GLOW_HI = 0xFFFF6B57;
+    // Fade the coral line inward to transparent within EDGE_DP on every renderer.
     private static final int GLOW_CORE = 0xFFFF6B57;
     private static final int GLOW_CORE_HI = 0xFFFFB2A3;
     private static final float CORE_ALPHA_HOLD = 0.46f;
     private static final float CORE_ALPHA_ACT = 0.55f;
     private static final float CORE_ALPHA_HI_HOLD = 0.82f;
     private static final float CORE_ALPHA_HI_ACT = 0.90f;
-    private static final float HALO_ALPHA_HOLD = 0.32f;
-    private static final float HALO_ALPHA_ACT = 0.38f;
-    private static final float HALO_ALPHA_HI = 0.68f;
-
-    private static final float[] FALLBACK_HALO_DP = {18f, 10f, 5f};
-    private static final float[] FALLBACK_HALO_ALPHA = {0.09f, 0.11f, 0.12f};
+    // Overlapping strokes approximate the smooth distance falloff on older releases.
+    private static final float[] FALLBACK_WIDTHS = {1f, 0.75f, 0.5f, 0.25f};
+    private static final float[] FALLBACK_ALPHAS = {0.12f, 0.31f, 0.49f, 0.54f};
     private static final int FALLBACK_SLICES = 10;
 
     // ----------------------------------------------------------------- label
-    private static final int LABEL_FILL = 0xFFFF6B57;
-    private static final int LABEL_TEXT = 0xFF30100E;
-    private static final int LABEL_MARK_DP = 28;
-    private static final int LABEL_PAUSE_DP = 19;
-    private static final int LABEL_PAD_DP = 12;
-    private static final int LABEL_GAP_DP = 8;
-    private static final long LABEL_ENTER_MS = 260L;
-    private static final long LABEL_FLIP_OUT_MS = 90L;
-    private static final long LABEL_FLIP_IN_MS = 140L;
-    /** A short lift above an input slides; anything farther fades out and back in. */
-    private static final long LABEL_LIFT_MS = 220L;
-    /** Clearance between the label and the input it moved out of the way of. */
-    private static final float LABEL_CLEAR_DP = 28f;
-    /** Past this the label stops lifting and goes under the top inset. */
-    private static final float LABEL_LIFT_MAX_DP = 140f;
+    private static final int LABEL_FILL = 0x99000000; // 60% black, even over white content
+    private static final int LABEL_TEXT = 0xFFFFFFFF;
+    private static final int LABEL_MARK_DP = 16;
+    private static final int LABEL_DOT_DP = 6;
+    private static final int LABEL_PAD_DP = 9;
+    private static final int LABEL_GAP_DP = 5;
+    private static final long LABEL_COLLAPSE_MS = 3000L;
+    private static final long DOT_PERIOD_MS = 2000L;
+    private static final float LABEL_CLEAR_DP = 8f;
 
     // ---------------------------------------------------------------- cursor
     /** Distance below which the cursor snaps onto the target without waiting. */
@@ -194,7 +178,7 @@ public final class AgentOverlay {
 
     /**
      * Edge glow. The signed distance to the display's rounded rectangle drives
-     * the line and the halo. s is the fragment's position along the outline in
+     * the opacity. s is the fragment's position along the outline in
      * pixels, clockwise from the end of the top-left corner: straight runs add
      * their length and corners add radius times angle, so a step in s is the
      * same distance on screen everywhere. The highlight is a window on how far
@@ -268,18 +252,11 @@ public final class AgentOverlay {
             + "    float c = mod(uHead - s, uPerimeter) / uSpan;\n"
             + "    float hl = smoothstep(0.0, " + HEAD_SOFT + ", c) * (1.0 - smoothstep(" + TAIL_FROM + ", 1.0, c));\n"
             + "\n"
-            + "    float coreW = " + CORE_DP + " * u;\n"
-            + "    float core = 1.0 - smoothstep(coreW - 0.6 * u, coreW + 0.6 * u, d);\n"
-            + "    float q = clamp(1.0 - d / (mix(" + HALO_DP + ", " + HALO_HI_DP + ", hl) * u), 0.0, 1.0);\n"
-            + "    float halo = q * q;\n"
+            + "    float coverage = 1.0 - smoothstep(0.0, " + EDGE_DP + " * u, d);\n"
             + "    float coreA = mix(mix(" + CORE_ALPHA_HOLD + ", " + CORE_ALPHA_ACT + ", e),\n"
             + "                      mix(" + CORE_ALPHA_HI_HOLD + ", " + CORE_ALPHA_HI_ACT + ", e), hl);\n"
-            + "    float haloA = mix(mix(" + HALO_ALPHA_HOLD + ", " + HALO_ALPHA_ACT + ", e), " + HALO_ALPHA_HI + ", hl);\n"
-            + "\n"
-            + "    float3 col = mix(float3(0.875, 0.251, 0.180), float3(1.0, 0.420, 0.341), hl);\n"
-            + "    col = mix(col, mix(float3(1.0, 0.420, 0.341), float3(1.0, 0.698, 0.639), hl), core);\n"
-            + "    float a = mix(haloA * halo, coreA, core);\n"
-            + "    a = clamp(a, 0.0, 1.0) * inside * uAlpha;\n"
+            + "    float3 col = mix(float3(1.0, 0.420, 0.341), float3(1.0, 0.698, 0.639), hl);\n"
+            + "    float a = coverage * coreA * inside * uAlpha;\n"
             + "    return half4(half3(col * a), half(a));\n"
             + "}\n";
 
@@ -299,6 +276,8 @@ public final class AgentOverlay {
     // Everything below is touched on the main thread only.
     private OverlayView view;
     private Button pauseLabel;
+    private final GradientDrawable activityDot = new GradientDrawable();
+    private long lastActionAt;
     private WindowManager.LayoutParams labelWindow;
     private boolean labelAttached;
     private boolean attached;
@@ -337,6 +316,7 @@ public final class AgentOverlay {
             inFlight = true;
             BridgeService.showControlOwner(owner);
             if (!Prefs.showOverlayEnabled(service)) return;
+            lastActionAt = now;
             activeUntil = now + ACTION_MIN_MS;
             fadeOutAt = 0L;
             boolean fresh = !visible;
@@ -347,7 +327,8 @@ public final class AgentOverlay {
             shownHint = true;
             ensureAttached();
             if (view != null) {
-                if (fresh) view.resetForShow(now);
+                if (fresh) view.resetForShow();
+                view.hasTarget = false;
                 view.setOwner(owner);
                 view.setVisibility(suppressed ? View.INVISIBLE : View.VISIBLE);
                 view.postInvalidateOnAnimation();
@@ -653,6 +634,9 @@ public final class AgentOverlay {
         label.setAllCaps(false);
         label.setMaxLines(1);
         label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setMinHeight(0);
+        label.setMinimumHeight(0);
+        label.setIncludeFontPadding(false);
         label.setMinWidth(0);
         label.setMinimumWidth(0);
         label.setStateListAnimator(null);
@@ -660,23 +644,22 @@ public final class AgentOverlay {
         label.setTextColor(LABEL_TEXT);
         label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         label.setLetterSpacing(0f);
-        float scale = Math.min(1.3f, Math.max(0.85f, service.getResources().getConfiguration().fontScale));
-        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(14) * scale);
+        label.setTextSize(12);
         GradientDrawable fill = new GradientDrawable();
         fill.setColor(LABEL_FILL);
-        fill.setCornerRadius(dp(24));
+        fill.setCornerRadius(dp(32));
+        fill.setStroke(Math.max(1, Math.round(dp(0.5f))), 0x30FFFFFF);
         label.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000), fill, null));
         int pad = Math.round(dp(LABEL_PAD_DP));
         label.setPadding(pad, 0, pad, 0);
         Drawable mark = service.getDrawable(R.drawable.secondphone_mark);
         int markSize = Math.round(dp(LABEL_MARK_DP));
         mark.setBounds(0, 0, markSize, markSize);
-        Drawable pause = service.getDrawable(R.drawable.ic_paused).mutate();
-        pause.setTint(LABEL_TEXT);
-        int pauseSize = Math.round(dp(LABEL_PAUSE_DP));
-        pause.setBounds(0, 0, pauseSize, pauseSize);
-        label.setCompoundDrawables(mark, null, pause, null);
-        label.setCompoundDrawablePadding(Math.round(dp(LABEL_GAP_DP)));
+        activityDot.setShape(GradientDrawable.OVAL);
+        activityDot.setColor(GLOW_CORE);
+        int dotSize = Math.round(dp(LABEL_DOT_DP));
+        activityDot.setBounds(0, 0, dotSize, dotSize);
+        label.setCompoundDrawables(mark, null, activityDot, null);
         label.setOnClickListener(v -> {
             if (visible && !suppressed && v.isShown() && !Prefs.isPaused(service)) {
                 BridgeService.setPaused(service, true);
@@ -685,8 +668,8 @@ public final class AgentOverlay {
         return label;
     }
 
-    private void positionButton(int x, int y, int w, int h, float alpha) {
-        if (!labelAttached || suppressed || alpha <= 0.01f || fadeOutAt > 0L) {
+    private void positionButton(int x, int y, int w, int h, boolean hide) {
+        if (!labelAttached || suppressed || hide || fadeOutAt > 0L) {
             pauseLabel.setVisibility(View.INVISIBLE);
             return;
         }
@@ -697,7 +680,6 @@ public final class AgentOverlay {
             labelWindow.height = h;
             wm.updateViewLayout(pauseLabel, labelWindow);
         }
-        pauseLabel.setAlpha(alpha);
         pauseLabel.setVisibility(View.VISIBLE);
     }
 
@@ -777,14 +759,9 @@ public final class AgentOverlay {
             lp.setFitInsetsTypes(0);
         }
 
-        /** out: top bar inset, bottom bar inset, keyboard inset. */
-        static void readInsets(WindowInsets insets, int[] out) {
-            android.graphics.Insets bars = insets.getInsetsIgnoringVisibility(
-                    WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars()
-                            | WindowInsets.Type.displayCutout());
-            out[0] = bars.top;
-            out[1] = bars.bottom;
-            out[2] = insets.getInsets(WindowInsets.Type.ime()).bottom;
+        static int topInset(WindowInsets insets) {
+            return insets.getInsetsIgnoringVisibility(
+                    WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
         }
     }
 
@@ -850,14 +827,11 @@ public final class AgentOverlay {
         private float perimeter = 1f;
         /** The highlight starts each session at the top centre. */
         private float headOrigin;
-        private final int[] insetScratch = new int[3];
         private float insetTop;
-        private float insetBottom;
         private long idleFrameDelayMs;
 
         // --- animation state
         private long lastFrameAt;
-        private long enterAt;
         private float presence;
         private float energy;
 
@@ -875,23 +849,11 @@ public final class AgentOverlay {
 
         // --- status label
         private final TextPaint labelPaint = pauseLabel.getPaint();
-        private final RectF labelBottomRect = new RectF();
-        private final RectF labelTopRect = new RectF();
+        private final RectF labelRect = new RectF();
         private String shownOwner = "";
-        private String labelText = "";
         private boolean labelDirty = true;
-        // Where the label rests: at the bottom, lifted above an input by labelLift
-        // pixels, or under the top inset. A move animates from the previous rest.
-        private static final int LABEL_BOTTOM = 0, LABEL_LIFTED = 1, LABEL_TOP = 2;
-        private int labelMode = LABEL_BOTTOM;
-        private float labelLift;
-        private int labelFromMode = LABEL_BOTTOM;
-        private float labelFromLift;
-        private long labelMoveAt;
-        /** The top edge the label was last drawn at, so a move starts from there. */
-        private float labelShownTop = Float.NaN;
-        /** The points of the latest input, kept until the label has been laid out against them. */
-        private boolean targetPending;
+        private boolean compact;
+        private boolean hasTarget;
         private float tgtX1, tgtY1, tgtX2, tgtY2;
 
         // --- cursor
@@ -965,27 +927,20 @@ public final class AgentOverlay {
             burstPaint.setStyle(Paint.Style.FILL);
             burstPaint.setShader(new RadialGradient(0f, 0f, burstMax,
                     new int[] {0xFFFFFFFF, withAlpha(0xFFFFFFFF, 0.55f),
-                            withAlpha(GLOW_HI, 0.55f), withAlpha(GLOW_HI, 0f)},
+                            withAlpha(GLOW_CORE, 0.55f), withAlpha(GLOW_CORE, 0f)},
                     new float[] {0f, 0.38f, 0.72f, 1f}, Shader.TileMode.CLAMP));
             // Drawn in a frame scaled so that x runs from -1 (the tail) to 0 (the pointer).
             trailPaint.setStyle(Paint.Style.FILL);
             trailPaint.setShader(new LinearGradient(-1f, 0f, 0f, 0f,
-                    withAlpha(GLOW_HI, 0f), withAlpha(GLOW_HI, 0.42f), Shader.TileMode.CLAMP));
+                    withAlpha(GLOW_CORE, 0f), withAlpha(GLOW_CORE, 0.42f), Shader.TileMode.CLAMP));
         }
 
         // ------------------------------------------------- session control
 
-        /** A new session: entrance from zero, label at the bottom, no cursor yet. */
-        void resetForShow(long now) {
+        void resetForShow() {
             lastFrameAt = 0L;
-            enterAt = now;
             presence = 0f;
             energy = 0f;
-            labelMode = LABEL_BOTTOM;
-            labelLift = 0f;
-            labelMoveAt = 0L;
-            labelShownTop = Float.NaN;
-            targetPending = false;
             clearCursor();
         }
 
@@ -1151,10 +1106,9 @@ public final class AgentOverlay {
             tgtY1 = y1;
             tgtX2 = x2;
             tgtY2 = y2;
-            targetPending = true;
-            // Hide before a gesture near the button, including no-settle input.
-            if (labelAttached && pathNear(labelBottomRect,
-                    labelBottomRect.top - labelWindow.y + locOnScreen[1])) {
+            hasTarget = true;
+            // Hide immediately, even if the gesture starts before the next frame.
+            if (labelAttached && pathNearLabel()) {
                 pauseLabel.setVisibility(View.INVISIBLE);
             }
         }
@@ -1203,14 +1157,14 @@ public final class AgentOverlay {
                 for (int i = 0; i < 4; i++) radii[i] = fallback;
             }
             float maxR = Math.min(w, h) / 2f;
-            float halo = dp(HALO_HI_DP);
+            float band = dp(EDGE_DP);
             for (int i = 0; i < 4; i++) {
                 radii[i] = Math.min(radii[i], maxR);
                 radii8[i * 2] = radii[i];
                 radii8[i * 2 + 1] = radii[i];
                 // A square corner would put a crease in the halo where the two
                 // edges' measurements meet; fan the measurement around it instead.
-                pRadii[i] = Math.min(Math.max(radii[i], halo), maxR);
+                pRadii[i] = Math.min(Math.max(radii[i], band), maxR);
             }
 
             // Arc length along the outline, clockwise from the end of the top-left corner.
@@ -1234,26 +1188,16 @@ public final class AgentOverlay {
             perimeter = Math.max(1f, s);
             headOrigin = w / 2f - pRadii[0];
 
-            // The resource values stand in when this window is told about no
-            // bars; a label a little higher than needed is the worst they can do.
+            // Some service windows report no status bar. Keep the camera clear too.
             float top = dimenPx("status_bar_height");
-            float bottom = dimenPx("navigation_bar_height");
-            float ime = 0f;
             if (Build.VERSION.SDK_INT >= 30 && insets != null) {
-                try {
-                    Api30.readInsets(insets, insetScratch);
-                    top = Math.max(insetScratch[0], top);
-                    bottom = Math.max(insetScratch[1], bottom);
-                    ime = insetScratch[2];
-                } catch (Throwable ignored) {
-                }
+                top = Math.max(top, Api30.topInset(insets));
             }
             if (insets != null) {
                 DisplayCutout cutout = insets.getDisplayCutout();
                 if (cutout != null) top = Math.max(top, cutout.getSafeInsetTop());
             }
             insetTop = top;
-            insetBottom = Math.max(bottom, ime);
 
             float rate = 60f;
             Display display = getDisplay();
@@ -1280,13 +1224,13 @@ public final class AgentOverlay {
             return r > 0f ? r : dp(16f);
         }
 
-        /**
-         * Builds the label text and both of its resting places. Runs only when
-         * the name or the geometry changed; measuring and ellipsizing allocate.
-         */
-        private void layoutLabel(int w, int h) {
-            if (!labelDirty) return;
+        /** Resize the actual input window whenever the visible content changes. */
+        private void layoutLabel(int w, long now) {
+            boolean idle = now - lastActionAt >= LABEL_COLLAPSE_MS;
+            if (!labelDirty && idle == compact) return;
+            compact = idle;
             labelDirty = false;
+            pauseLabel.setCompoundDrawablePadding(Math.round(dp(compact ? 3 : LABEL_GAP_DP)));
             int fixed = pauseLabel.getCompoundPaddingLeft() + pauseLabel.getCompoundPaddingRight();
             float templateW = labelPaint.measureText(service.getString(R.string.overlay_controlling, ""));
             float maxPill = Math.min(w - dp(48f), dp(300f));
@@ -1296,73 +1240,29 @@ public final class AgentOverlay {
             // clamp the final formatted label so the pill never overflows the screen.
             String name = TextUtils.ellipsize(shownOwner, labelPaint, maxName, TextUtils.TruncateAt.END).toString();
             String formatted = service.getString(R.string.overlay_controlling, name);
-            labelText = TextUtils.ellipsize(formatted, labelPaint, maxText, TextUtils.TruncateAt.END).toString();
-            pauseLabel.setText(labelText);
-            pauseLabel.setContentDescription(formatted + " · " + service.getString(R.string.notification_pause));
-            float labelW = fixed + (float) Math.ceil(labelPaint.measureText(labelText)) + dp(2);
-            float labelH = dp(48);
-            float left = Math.max(dp(8f), (w - labelW) / 2f);
-            float bottom = h - Math.max(insetBottom, dp(8f)) - dp(14f);
-            labelBottomRect.set(left, bottom - labelH, left + labelW, bottom);
-            float top = insetTop + dp(10f);
-            labelTopRect.set(left, top, left + labelW, top + labelH);
+            String text = compact ? "" : TextUtils.ellipsize(
+                    formatted, labelPaint, maxText, TextUtils.TruncateAt.END).toString();
+            pauseLabel.setText(text);
+            pauseLabel.setContentDescription(service.getString(R.string.overlay_controlling, shownOwner)
+                    + " · " + service.getString(R.string.notification_pause));
+            float width = fixed + (float) Math.ceil(labelPaint.measureText(text)) + dp(2);
+            float height = Math.max(dp(28), pauseLabel.getLineHeight() + dp(6));
+            float left = (w - width) / 2f;
+            float top = insetTop + dp(4);
+            labelRect.set(left, top, left + width, top + height);
         }
 
-        /** Moves the label out of the way of the input that was just announced. */
-        private void resolveLabelPosition(long now) {
-            if (!targetPending) return;
-            targetPending = false;
-            int mode = LABEL_BOTTOM;
-            float lift = 0f;
-            if (pathNear(labelBottomRect, 0f)) {
-                // Sit just above the highest point of the input, clear of it.
-                float minY = Float.MAX_VALUE;
-                for (int i = 0; i <= 4; i++) {
-                    minY = Math.min(minY, lerp(tgtY1, tgtY2, i / 4f) - locOnScreen[1]);
-                }
-                lift = labelBottomRect.bottom - (minY - dp(LABEL_CLEAR_DP) - 1f);
-                if (lift <= dp(LABEL_LIFT_MAX_DP) && !pathNear(labelBottomRect, lift)) {
-                    mode = LABEL_LIFTED;
-                } else if (!pathNear(labelTopRect, 0f)) {
-                    mode = LABEL_TOP;
-                    lift = 0f;
-                } else {
-                    return; // Nowhere is clear; stay put.
-                }
-            }
-            if (mode == labelMode && Math.abs(lift - labelLift) < dp(2f)) return;
-            if (labelMoveAt > 0L && !Float.isNaN(labelShownTop)) {
-                // Interrupting a move: start from where the label is now.
-                labelFromMode = LABEL_LIFTED;
-                labelFromLift = labelBottomRect.top - labelShownTop;
-            } else {
-                labelFromMode = labelMode;
-                labelFromLift = labelLift;
-            }
-            labelMode = mode;
-            labelLift = lift;
-            labelMoveAt = now;
-        }
-
-        /** The label's top edge when resting in the given place. */
-        private float labelRestTop(int mode, float lift) {
-            return mode == LABEL_TOP ? labelTopRect.top : labelBottomRect.top - lift;
-        }
-
-        /** Whether the input path passes near r moved up by lift pixels. */
-        private boolean pathNear(RectF r, float lift) {
+        /** Check the segment where it crosses the pill's height, including fast swipes. */
+        private boolean pathNearLabel() {
             float pad = dp(LABEL_CLEAR_DP);
-            float top = r.top - lift;
-            float bottom = r.bottom - lift;
-            for (int i = 0; i <= 4; i++) {
-                float k = i / 4f;
-                float x = lerp(tgtX1, tgtX2, k) - locOnScreen[0];
-                float y = lerp(tgtY1, tgtY2, k) - locOnScreen[1];
-                if (x >= r.left - pad && x <= r.right + pad && y >= top - pad && y <= bottom + pad) {
-                    return true;
-                }
-            }
-            return false;
+            float top = labelRect.top + locOnScreen[1] - pad;
+            float bottom = labelRect.bottom + locOnScreen[1] + pad;
+            if (Math.max(tgtY1, tgtY2) < top || Math.min(tgtY1, tgtY2) > bottom) return false;
+            float dy = tgtY2 - tgtY1;
+            float x1 = dy == 0 ? tgtX1 : lerp(tgtX1, tgtX2, clamp01((top - tgtY1) / dy));
+            float x2 = dy == 0 ? tgtX2 : lerp(tgtX1, tgtX2, clamp01((bottom - tgtY1) / dy));
+            return Math.min(x1, x2) <= labelRect.right + locOnScreen[0] + pad
+                    && Math.max(x1, x2) >= labelRect.left + locOnScreen[0] - pad;
         }
 
         // ---------------------------------------------------------- frame
@@ -1374,14 +1274,13 @@ public final class AgentOverlay {
             int h = getHeight();
             if (w <= 0 || h <= 0) return;
             updateGeometry(w, h);
-            layoutLabel(w, h);
             getLocationOnScreen(locOnScreen);
 
             long now = SystemClock.uptimeMillis();
             float dt = lastFrameAt == 0L ? 0.016f
                     : Math.min(0.1f, Math.max(0f, (now - lastFrameAt) / 1000f));
             lastFrameAt = now;
-            resolveLabelPosition(now);
+            layoutLabel(w, now);
 
             boolean fadingOut = fadeOutAt > 0L;
             if (fadingOut) {
@@ -1407,10 +1306,10 @@ public final class AgentOverlay {
             float head = (headOrigin + lap * perimeter) % perimeter;
 
             drawEdge(canvas, w, h, alpha, head);
-            boolean labelMoving = positionLabel(now, alpha);
+            positionLabel(now);
             boolean cursorMoving = drawCursor(canvas, now, dt, alpha);
 
-            if (fadingOut || presence < 1f || labelMoving || cursorMoving || idleFrameDelayMs <= 0L) {
+            if (fadingOut || presence < 1f || cursorMoving || idleFrameDelayMs <= 0L) {
                 postInvalidateOnAnimation();
             } else {
                 postInvalidateDelayed(idleFrameDelayMs);
@@ -1436,7 +1335,7 @@ public final class AgentOverlay {
                     edgePaint.setShader(edgeRuntime);
                     // Shade the four edge bands only; the glow ends inside them.
                     float maxR = Math.max(Math.max(radii[0], radii[1]), Math.max(radii[2], radii[3]));
-                    float band = Math.min(Math.min(w, h) / 2f, maxR * 0.2929f + dp(HALO_HI_DP + 2f));
+                    float band = Math.min(Math.min(w, h) / 2f, maxR * 0.2929f + dp(EDGE_DP + 2f));
                     canvas.drawRect(0f, 0f, w, band, edgePaint);
                     canvas.drawRect(0f, h - band, w, h, edgePaint);
                     canvas.drawRect(0f, band, band, h - band, edgePaint);
@@ -1467,16 +1366,12 @@ public final class AgentOverlay {
                 edgePathLength = edgeMeasure.getLength();
             }
             float e = energy;
-            float haloGain = lerp(HALO_ALPHA_HOLD, HALO_ALPHA_ACT, e) / HALO_ALPHA_HOLD;
-            for (int i = 0; i < FALLBACK_HALO_DP.length; i++) {
-                edgeStroke.setStrokeWidth(dp(FALLBACK_HALO_DP[i]) * 2f);
-                edgeStroke.setColor(withAlpha(GLOW_BASE, FALLBACK_HALO_ALPHA[i] * haloGain * alpha));
+            float coreBase = lerp(CORE_ALPHA_HOLD, CORE_ALPHA_ACT, e);
+            for (int i = 0; i < FALLBACK_WIDTHS.length; i++) {
+                edgeStroke.setStrokeWidth(dp(EDGE_DP) * 2f * FALLBACK_WIDTHS[i]);
+                edgeStroke.setColor(withAlpha(GLOW_CORE, FALLBACK_ALPHAS[i] * coreBase * alpha));
                 canvas.drawPath(edgePath, edgeStroke);
             }
-            float coreBase = lerp(CORE_ALPHA_HOLD, CORE_ALPHA_ACT, e);
-            edgeStroke.setStrokeWidth(dp(CORE_DP) * 2f);
-            edgeStroke.setColor(withAlpha(GLOW_CORE, coreBase * alpha));
-            canvas.drawPath(edgePath, edgeStroke);
 
             if (edgePathLength <= 1f) return;
             float span = edgePathLength * SHIMMER_SPAN;
@@ -1496,10 +1391,7 @@ public final class AgentOverlay {
                     edgeMeasure.getSegment(from, edgePathLength, segPath, true);
                     edgeMeasure.getSegment(0f, to - edgePathLength, segPath, true);
                 }
-                edgeStroke.setStrokeWidth(dp(HALO_HI_DP) * 1.2f);
-                edgeStroke.setColor(withAlpha(GLOW_HI, 0.30f * hl * alpha));
-                canvas.drawPath(segPath, edgeStroke);
-                edgeStroke.setStrokeWidth(dp(CORE_DP) * 2f);
+                edgeStroke.setStrokeWidth(dp(EDGE_DP));
                 edgeStroke.setColor(withAlpha(GLOW_CORE_HI, coreLift * hl * alpha));
                 canvas.drawPath(segPath, edgeStroke);
             }
@@ -1507,49 +1399,14 @@ public final class AgentOverlay {
 
         // --------------------------------------------------- status label
 
-        /** Returns whether the label is still animating. */
-        private boolean positionLabel(long now, float masterAlpha) {
-            if (labelText.isEmpty()) return false;
-            float in = easeOutCubic((now - enterAt) / (float) LABEL_ENTER_MS);
-            float a = masterAlpha * in;
-            float slide = (1f - in) * dp(8f);
-            boolean moving = in < 1f;
-            float top = labelRestTop(labelMode, labelLift);
-            if (labelMoveAt > 0L) {
-                long el = now - labelMoveAt;
-                float from = labelRestTop(labelFromMode, labelFromLift);
-                if (Math.abs(top - from) <= dp(LABEL_LIFT_MAX_DP) + dp(4f)) {
-                    // A short way: slide there.
-                    if (el < LABEL_LIFT_MS) {
-                        top = lerp(from, top, easeOutCubic(el / (float) LABEL_LIFT_MS));
-                        moving = true;
-                    } else {
-                        labelMoveAt = 0L;
-                    }
-                } else if (el < LABEL_FLIP_OUT_MS) {
-                    // Across the screen: fade out where it was...
-                    top = from;
-                    a *= 1f - el / (float) LABEL_FLIP_OUT_MS;
-                    moving = true;
-                } else if (el < LABEL_FLIP_OUT_MS + LABEL_FLIP_IN_MS) {
-                    // ...and back in at the new place.
-                    float k = easeOutCubic((el - LABEL_FLIP_OUT_MS) / (float) LABEL_FLIP_IN_MS);
-                    a *= k;
-                    slide = (1f - k) * dp(6f);
-                    moving = true;
-                } else {
-                    labelMoveAt = 0L;
-                }
-            }
-            labelShownTop = top;
-            RectF r = labelBottomRect;
-            float dy = top < r.top - dp(LABEL_LIFT_MAX_DP) - dp(4f) ? -slide : slide;
-            // While dodging a remote input, keep the button hidden until it
-            // reaches a clear position. The glow never receives input.
-            if (inFlight && pathNear(r, r.top - top - dy)) a = 0f;
-            positionButton(Math.round(r.left) + locOnScreen[0], Math.round(top + dy) + locOnScreen[1],
-                    Math.round(r.width()), Math.round(r.height()), a);
-            return moving;
+        private void positionLabel(long now) {
+            // Only the dot pulses. Fading the entire button would lose text contrast.
+            double phase = (now - shownAt) % DOT_PERIOD_MS * (2 * Math.PI / DOT_PERIOD_MS);
+            activityDot.setAlpha(ValueAnimator.areAnimatorsEnabled()
+                    ? 215 + (int) Math.round(40 * Math.cos(phase)) : 255);
+            positionButton(Math.round(labelRect.left) + locOnScreen[0], Math.round(labelRect.top) + locOnScreen[1],
+                    Math.round(labelRect.width()), Math.round(labelRect.height()),
+                    inFlight && hasTarget && pathNearLabel());
         }
 
         // --------------------------------------------------------- cursor
