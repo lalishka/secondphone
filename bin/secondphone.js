@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {parseArgs,agentPrompt,recipePrompt,VERSION} from '../lib/core.js';
+import {parseArgs,agentPrompt,recipePrompt,VERSION, afterSetup} from '../lib/core.js';
 import {connectDevice,doctor,setup,plan,useAdb,adbRun} from '../lib/device.js';
 import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
 import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
@@ -61,13 +61,14 @@ try{
         if(adb.source==='downloaded')result.actions.unshift('Android Platform-Tools '+adb.version+' downloaded into ~/.secondphone (official SHA-1 checked)');
       }
       result.adb=adb.detail;
-      if(result.mcpUrl&&!result.dryRun)result.agentPrompt=agentPrompt(result.mcpUrl);
+      if(result.mcpUrl&&!result.dryRun){result.agentPrompt=agentPrompt(result.mcpUrl);result.next=afterSetup(Boolean(options.wifi));}
       result.recipePrompt=recipePrompt(loadRecipes());
       if(json)console.log(JSON.stringify(result,null,2));
       else{
         if(result.dryRun)console.log('DRY RUN (no device changes)');
         for(const action of result.actions)console.log('- '+action);
         if(result.mcpUrl)console.log('MCP URL: '+result.mcpUrl);
+        if(result.next)console.log('\n'+result.next);
         if(result.agentPrompt)console.log('\nPaste into Muse or Pickle\n'+result.agentPrompt);
         console.log('\nSaved scripts\n'+result.recipePrompt);
       }

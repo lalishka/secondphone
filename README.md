@@ -63,7 +63,7 @@ That one command:
 - registers the phone with Claude Code in user scope as `secondphone`
 - prints a setup prompt you can paste into a chat agent
 
-When it finishes, unplug the phone. Run `npx github:sweetheart-dev/secondphone#v0.2.0 doctor` at any time to see what is working. It only reads; it changes nothing.
+When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay powered and connected to the internet. Run `npx github:sweetheart-dev/secondphone#v0.2.0 doctor` at any time to see what is working. It only reads; it changes nothing.
 
 > **Turn on USB debugging:** open Settings → About phone → Software information and tap **Build number** 7 times. Then go to Settings → Developer options and turn on **USB debugging**. When the phone asks, tap **Allow**.
 
@@ -99,6 +99,7 @@ Setup then continues exactly as in Option A, over Wi-Fi. Every other option work
 - The QR code holds a one-time random name and password. They are made fresh on each run and are never printed as text.
 - Setup pairs only with the phone that scanned this QR code, and connects only to that phone. Other phones on the network and devices already connected to `adb` are left alone. Pairing adds this computer to the phone's paired devices; to undo it, choose **Forget** under Wireless debugging.
 - Setup does not turn on Developer options, Wireless debugging or Wi-Fi for you. Those stay your choice.
+- When setup has finished you can turn **Wireless debugging** off again. It was needed only for setup; the phone is reached through the relay and has to stay powered and connected to the internet.
 - If no phone is found within two minutes, check that both devices are on the same network. Guest and office networks often block device discovery (mDNS); use USB there.
 
 ### About adb

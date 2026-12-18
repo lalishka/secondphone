@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parseArgs, selectDevice, mergeComponent, parseSecondPhoneLogs, parseNotificationStatus,
   findAutomationOwners, verifyChecksum, versionCompare, planPermissions,
-  isAccessibilityBound, validateMcpUrl, parseClaudeConfig, recipePrompt
-} from '../lib/core.js';
+  isAccessibilityBound, validateMcpUrl, parseClaudeConfig, recipePrompt, afterSetup} from '../lib/core.js';
 
 test('explicit device selection refuses missing and unauthorized devices', () => {
   const devices = 'List of devices attached\nabc\tdevice product:one\ndef\tdevice product:two\nusb\tunauthorized\n';
@@ -99,4 +98,11 @@ test('one phone visible over USB and wireless debugging is one device; wireless 
   assert.throws(()=>selectDevice(both+'adb-OTHER-zz._adb-tls-connect._tcp\tdevice\n'),/--serial/);
   assert.equal(selectDevice('List of devices attached\nadb-R5TEST123-AbCdEf._adb-tls-connect._tcp\tdevice\n'),'adb-R5TEST123-AbCdEf._adb-tls-connect._tcp');
   assert.equal(parseArgs(['doctor','--serial','[fe80::1%en0]:5555']).options.serial,'[fe80::1%en0]:5555');
+});
+
+test('the note after setup tells the user what to disconnect and what the phone still needs', () => {
+  assert.match(afterSetup(false),/unplug the USB cable/);
+  assert.doesNotMatch(afterSetup(false),/Wireless debugging/);
+  assert.match(afterSetup(true),/turn Wireless debugging off/);
+  for(const wifi of [true,false])assert.match(afterSetup(wifi),/powered and connected to the internet/);
 });

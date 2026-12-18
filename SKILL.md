@@ -20,6 +20,7 @@ npx github:sweetheart-dev/secondphone#v0.2.0 setup              # install, grant
 ```
 
 - Several phones plugged in: add `--serial <serial>`.
+- After setup succeeds, adb is no longer needed: the user can unplug USB, or turn Wireless debugging off after `setup --wifi`. The phone is reached through the relay and must stay powered and connected to the internet.
 - Claude Code not installed: add `--no-claude`, or setup stops with an error at its last step. With Claude Code installed, setup registers the phone in user scope as `secondphone`.
 - `setup` installs the latest release after checking it against `SHA256SUMS.txt` and checking that it is signed with the SecondPhone release certificate. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present, and the same signer check applies.
 - If `adb devices` shows `unauthorized`, ask the user to tap **Allow** on the phone. If it still fails, restart adb with `adb kill-server; adb start-server`.
