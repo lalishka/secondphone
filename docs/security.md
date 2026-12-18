@@ -68,7 +68,7 @@ The phone's address comes from a key in the app's private storage. Uninstalling 
 
 ## What SecondPhone does not protect against
 
-- **A client you approved.** An approved client with control can do what you could do by hand in any app that is not protected. Use a dedicated phone and sign in only to accounts you would hand to that assistant.
+- **A client you approved.** An approved client with control can do what you could do by hand in any app that is not protected. We recommend a spare or dedicated phone, signed in only to accounts you would hand to that assistant; which phone you use is your choice. See [Know the risks](../README.md#know-the-risks) in the README.
 - **Prompt injection.** Text on the phone's screen or in a notification can try to instruct the assistant that reads it.
 - **Terms of service.** Automating apps such as Instagram or KakaoTalk may break their terms.
 

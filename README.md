@@ -142,7 +142,7 @@ Setup does not turn on Developer options or debugging, change your `PATH`, unins
 
 ### Option C: No computer
 
-1. On the phone, download `secondphone-v0.1.0.apk` from [Releases](https://github.com/sweetheart-dev/secondphone/releases/latest) and install it. Android asks you to allow your browser to install apps.
+1. On the phone, open the [latest release](https://github.com/sweetheart-dev/secondphone/releases/latest), download the `.apk` file listed under **Assets** and install it. Android asks you to allow your browser to install apps.
 2. Open SecondPhone. The **Finish setup** screen lists five items: **Notifications**, **Accessibility service**, **Notification access**, **Battery optimization** and **Relay connection**. Tap the button on each of the first four and switch the setting on. The relay connects by itself.
 3. On Android 13 or newer, Android blocks accessibility and notification access for apps installed from a file. Tap **Open App Info**, then the **⋮** menu at the top right, then **Allow restricted settings**, and go back to step 2.
 4. Wait for the Home tab to show **Live · Relay**. The first certificate can take a minute. The **MCP URL** and the **Connect a new AI** button appear below it.
