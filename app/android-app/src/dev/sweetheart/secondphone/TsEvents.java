@@ -51,7 +51,33 @@ final class TsEvents {
     }
 
     static Outcome apply(BridgeState.Editor bs, String event, boolean tailnetOnly, long elapsedNow, UiStrings s) {
+        return apply(bs, event, tailnetOnly, false, elapsedNow, s);
+    }
+
+    static Outcome apply(BridgeState.Editor bs, String event, boolean tailnetOnly,
+                         boolean relayMode, long elapsedNow, UiStrings s) {
         UiStrings text = s != null ? s : UiStrings.english();
+        if (relayMode) {
+            if (event.equals("RELAY_CONNECTING") || event.equals("RELAY_OFFLINE")) {
+                bs.funnelReady = false;
+                bs.tsOnline = false;
+                bs.authUrl = "";
+                bs.setupError = "";
+                return statusAndAlert(text.get(event.equals("RELAY_OFFLINE")
+                        ? UiStrings.Key.RELAY_OFFLINE : UiStrings.Key.RELAY_CONNECTING));
+            }
+            if (event.equals("RELAY_ONLINE")) {
+                bs.tsOnline = true;
+                bs.funnelReady = false;
+                bs.authUrl = "";
+                bs.setupError = "";
+                return statusAndAlert(text.get(UiStrings.Key.RELAY_CONNECTED));
+            }
+            if (event.equals("RELAY_READY")) {
+                listening(bs);
+                return statusAndAlert(text.get(UiStrings.Key.RELAY_SERVING));
+            }
+        }
         String v;
         if ((v = marker(event, "FUNNEL_HELP_URL=")) != null) {
             bs.funnelHelpUrl = SafeUrls.tailscaleOrEmpty(v);
@@ -79,7 +105,7 @@ final class TsEvents {
             bs.mcpUrl = v;
             bs.authUrl = "";
             bs.tsStartError = "";
-            return status(text.get(tailnetOnly
+            return status(text.get(relayMode ? UiStrings.Key.RELAY_CONNECTED : tailnetOnly
                     ? UiStrings.Key.STATUS_JOINED_TAILNET_ONLY
                     : UiStrings.Key.STATUS_JOINED_FUNNEL));
         }

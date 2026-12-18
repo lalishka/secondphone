@@ -765,6 +765,30 @@ public class MainActivity extends Activity {
         LinearLayout netCard = card();
         netCard.addView(text(getString(R.string.settings_network_title), 16, TEXT, true));
 
+        if (Prefs.MODE_RELAY.equals(Prefs.networkMode(this))) {
+            netCard.addView(text(getString(R.string.relay_settings_description), 12, TEXT_DIM, false), topMargin(8));
+            netCard.addView(text(getString(R.string.relay_address_label), 13, TEXT_DIM, true), topMargin(14));
+            EditText relayInput = field(Prefs.relayAddress(this), "", InputType.TYPE_CLASS_TEXT
+                    | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            Button saveRelay = button(getString(R.string.action_save_and_restart), false);
+            saveRelay.setOnClickListener(v -> {
+                String address = RelayAddress.normalize(relayInput.getText().toString());
+                if (address.isEmpty() || !BridgeService.setRelayAddress(this, address)) {
+                    Toast.makeText(this, R.string.relay_invalid_address, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                relayInput.setText(address);
+                relayInput.clearFocus();
+                updateUi();
+            });
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(relayInput, new LinearLayout.LayoutParams(0, dp(48), 1f));
+            LinearLayout.LayoutParams lp = wrap();
+            lp.leftMargin = dp(8);
+            row.addView(saveRelay, lp);
+            netCard.addView(row, topMargin(8));
+        } else {
         LinearLayout modeRow = new LinearLayout(this);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
         modeRow.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -813,6 +837,7 @@ public class MainActivity extends Activity {
         resetTailscale.setOnClickListener(v -> confirmResetTailscale());
         netCard.addView(settingRow(getString(R.string.settings_reset_tailscale_title), resetDesc, resetTailscale),
                 topMargin(14));
+        }
         container.addView(netCard);
 
         LinearLayout displayCard = card();
@@ -917,7 +942,8 @@ public class MainActivity extends Activity {
         container.addView(checksCard, topMargin(14));
 
         // 4) Version & security footer
-        TextView footer = text(getString(R.string.settings_footer, appVersionName()),
+        TextView footer = text(getString(Prefs.MODE_RELAY.equals(Prefs.networkMode(this))
+                ? R.string.relay_settings_footer : R.string.settings_footer, appVersionName()),
                 12, HINT, false);
         footer.setGravity(Gravity.CENTER_HORIZONTAL);
         container.addView(footer, topMargin(20));
@@ -1006,6 +1032,7 @@ public class MainActivity extends Activity {
         // One snapshot for the whole pass, so the screen never mixes two states.
         in.st = BridgeState.get();
         in.tailnetOnly = Prefs.MODE_TAILNET.equals(Prefs.networkMode(this));
+        in.relayMode = Prefs.MODE_RELAY.equals(Prefs.networkMode(this));
         in.paused = Prefs.isPaused(this);
 
         in.notifOk = notificationsAllowed();
@@ -1073,7 +1100,7 @@ public class MainActivity extends Activity {
                 getString(R.string.setup_step_battery_action), true, this::requestBatteryExemption, null, null);
         bindStep(setupSteps[4], ui.tsState, ui.activeSetupIdx == 4,
                 ui.tsTitle, ui.tsDesc, ui.tsAction, ui.tsPrimary, tsRun, ui.tsSubDone, ui.tsSubProgress);
-        tailnetSwitchHint.setVisibility(!ui.live && !ui.tailnetOnly ? View.VISIBLE : View.GONE);
+        tailnetSwitchHint.setVisibility(!ui.relayMode && !ui.live && !ui.tailnetOnly ? View.VISIBLE : View.GONE);
         setupSkipLink.setVisibility(ui.canSkipSetup ? View.VISIBLE : View.GONE);
 
         // ---- Home Hero Banner
@@ -1159,8 +1186,8 @@ public class MainActivity extends Activity {
         }
 
         // ---- Settings views
-        styleModeSegment(modeFunnelSeg, !ui.tailnetOnly);
-        styleModeSegment(modeTailnetSeg, ui.tailnetOnly);
+        if (modeFunnelSeg != null) styleModeSegment(modeFunnelSeg, !ui.tailnetOnly);
+        if (modeTailnetSeg != null) styleModeSegment(modeTailnetSeg, ui.tailnetOnly);
 
         setText(webhookBadge, ui.webhookBadge);
         webhookBadge.setTextColor(textOf(ui.webhookBadgeTone));
@@ -2420,6 +2447,7 @@ public class MainActivity extends Activity {
         // Offer them once: not again when the activity is rebuilt.
         intent.removeExtra(Prefs.KEY_HOSTNAME);
         intent.removeExtra(Prefs.KEY_AUTHKEY);
+        if (Prefs.MODE_RELAY.equals(Prefs.networkMode(this))) return;
 
         String host = SetupExtras.cleanHostname(rawHost);
         String key = rawKey == null ? "" : rawKey.trim();

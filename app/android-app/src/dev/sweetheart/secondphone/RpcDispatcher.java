@@ -378,12 +378,18 @@ final class RpcDispatcher {
             BridgeState st = BridgeState.get();
             JSONObject out = new JSONObject();
             out.put("standalone_on_phone", true);
-            out.put("funnel_ready", st.funnelReady);
-            out.put("tailscale_online", st.tsOnline);
-            out.put("tailscale_key_expired", st.tsKeyExpired);
-            if (st.tsKeyExpiryAt > 0L) out.put("tailscale_key_expiry_at", st.tsKeyExpiryAt);
-            if (st.tsKeyExpiringSoon) out.put("tailscale_key_expiring_soon", true);
-            out.put("network_mode", Prefs.networkMode(ctx));
+            String mode = Prefs.networkMode(ctx);
+            if (Prefs.MODE_RELAY.equals(mode)) {
+                out.put("relay_ready", st.funnelReady);
+                out.put("relay_online", st.tsOnline);
+            } else {
+                out.put("funnel_ready", st.funnelReady);
+                out.put("tailscale_online", st.tsOnline);
+                out.put("tailscale_key_expired", st.tsKeyExpired);
+                if (st.tsKeyExpiryAt > 0L) out.put("tailscale_key_expiry_at", st.tsKeyExpiryAt);
+                if (st.tsKeyExpiringSoon) out.put("tailscale_key_expiring_soon", true);
+            }
+            out.put("network_mode", mode);
             out.put("mcp_url", st.mcpUrl);
             out.put("accessibility_enabled", accessibilityEnabled);
             out.put("notification_listener_enabled", notifListenerEnabled);

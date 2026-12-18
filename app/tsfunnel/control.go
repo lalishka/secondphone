@@ -19,7 +19,7 @@ import (
 // reachable through the Funnel or the tailnet can call it, and neither can
 // another app on the phone.
 
-const defaultControlAddr = "127.0.0.1:18788"
+const defaultControlAddr = "127.0.0.1:19788"
 
 const pausedMessage = "SecondPhone is paused on the device."
 

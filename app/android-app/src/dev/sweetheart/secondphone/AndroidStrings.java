@@ -95,6 +95,13 @@ final class AndroidStrings implements UiStrings {
             case BANNER_CERT_DETAIL: return R.string.banner_cert_detail;
             case BANNER_STARTING_LISTENER_TITLE: return R.string.banner_starting_listener_title;
             case BANNER_CONNECTING_TITLE: return R.string.banner_connecting_title;
+            case RELAY_MODE: return R.string.relay_mode;
+            case RELAY_STEP_TITLE: return R.string.relay_step_title;
+            case RELAY_CONNECTING: return R.string.relay_connecting;
+            case RELAY_CONNECTED: return R.string.relay_connected;
+            case RELAY_OFFLINE: return R.string.relay_offline;
+            case RELAY_SERVING: return R.string.relay_serving;
+            case RELAY_SETUP_PROMPT: return R.string.relay_setup_prompt;
             case STATUS_STARTING: return R.string.status_starting;
             case WARNING_SETUP_INCOMPLETE: return R.string.warning_setup_incomplete;
             case WARNING_KEY_EXPIRES_24H: return R.string.warning_key_expires_24h;

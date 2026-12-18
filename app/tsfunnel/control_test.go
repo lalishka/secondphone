@@ -104,12 +104,12 @@ func TestControlIsNotReachableThroughTheFunnel(t *testing.T) {
 
 func TestControlAddrMustBeLoopback(t *testing.T) {
 	for addr, ok := range map[string]bool{
-		"127.0.0.1:18788": true,
-		"[::1]:18788":     true,
-		"0.0.0.0:18788":   false,
+		"127.0.0.1:19788": true,
+		"[::1]:19788":     true,
+		"0.0.0.0:19788":   false,
 		"192.168.1.5:80":  false,
-		":18788":          false,
-		"localhost:18788": false,
+		":19788":          false,
+		"localhost:19788": false,
 		"127.0.0.1":       false,
 	} {
 		if err := loopbackAddr(addr); (err == nil) != ok {

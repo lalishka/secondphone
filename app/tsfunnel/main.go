@@ -50,23 +50,26 @@ const (
 	maxRegisterBody = 16 << 10
 )
 
-// The two ways the MCP endpoint can be served (TS_MODE).
+// Relay is the default; the legacy Tailscale transport is available only explicitly.
 const (
+	modeRelay   = "relay"
 	modeFunnel  = "funnel"  // public internet, through Tailscale Funnel
 	modeTailnet = "tailnet" // devices of the user's tailnet only
 )
 
-// parseMode reads TS_MODE. An empty value means Funnel, the default; anything
+// parseMode reads TS_MODE. An empty value selects the relay; anything
 // unknown is an error rather than a guess, since guessing wrong could publish
 // a server its owner meant to keep private.
 func parseMode(raw string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", modeFunnel:
+	case "", modeRelay:
+		return modeRelay, nil
+	case modeFunnel:
 		return modeFunnel, nil
 	case modeTailnet:
 		return modeTailnet, nil
 	}
-	return "", fmt.Errorf("TS_MODE must be %q or %q, got %q", modeFunnel, modeTailnet, raw)
+	return "", fmt.Errorf("TS_MODE must be %q, %q or %q, got %q", modeRelay, modeFunnel, modeTailnet, raw)
 }
 
 type App struct {
@@ -406,7 +409,7 @@ func main() {
 
 	localRPC := os.Getenv("LOCAL_RPC_URL")
 	if localRPC == "" {
-		localRPC = "http://127.0.0.1:18787/rpc"
+		localRPC = "http://127.0.0.1:19787/rpc"
 	}
 	localSecret := os.Getenv("LOCAL_SECRET")
 
@@ -431,6 +434,14 @@ func main() {
 		controlAddr = defaultControlAddr
 	}
 	go app.serveControl(controlAddr)
+
+	if mode == modeRelay {
+		if err := serveRelay(app, stateDir, os.Getenv("RELAY_ADDR")); err != nil {
+			emit("RELAY_OFFLINE")
+			log.Fatalf("relay server failed: %v", err)
+		}
+		return
+	}
 
 	srv := &tsnet.Server{
 		Hostname: hostname,

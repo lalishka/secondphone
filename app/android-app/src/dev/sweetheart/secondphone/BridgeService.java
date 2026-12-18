@@ -43,9 +43,9 @@ public class BridgeService extends Service {
     public static final String CHANNEL_ID = "droidpod_channel";
     public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
     private static final int ALERT_NOTIFICATION_ID = 2;
-    static final int LOCAL_RPC_PORT = 18787;
+    static final int LOCAL_RPC_PORT = 19787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
-    static final int LOCAL_CONTROL_PORT = 18788;
+    static final int LOCAL_CONTROL_PORT = 19788;
 
     // What the activity and the accessibility service read about this service
     // lives in BridgeState, as one value that is replaced as a whole.
@@ -121,6 +121,30 @@ public class BridgeService extends Service {
         } else {
             ensureStarted(app);
         }
+    }
+
+    /** Change relay endpoint without changing the device identity or pairing state. */
+    static boolean setRelayAddress(Context ctx, String address) {
+        Context app = ctx.getApplicationContext();
+        String want = RelayAddress.normalize(address);
+        if (want.isEmpty()) return false;
+        if (want.equals(Prefs.relayAddress(app))) return true;
+        if (!app.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit().putString(Prefs.KEY_RELAY_ADDR, want).commit()) return false;
+        BridgeState.update(bs -> {
+            bs.funnelReady = false;
+            bs.tsOnline = false;
+            bs.mcpUrl = "";
+            bs.authUrl = "";
+            bs.setupError = "";
+            bs.tsStartError = "";
+            bs.certProvisioning = false;
+        });
+        BridgeService svc = instance;
+        if (svc != null) {
+            svc.updateStatus(svc.getString(R.string.relay_connecting));
+            svc.supervisor.restartTsProcess();
+        } else ensureStarted(app);
+        return true;
     }
 
     /**
@@ -466,7 +490,7 @@ public class BridgeService extends Service {
         long elapsedNow = SystemClock.elapsedRealtime();
         TsEvents.Outcome[] out = new TsEvents.Outcome[1];
         UiStrings strings = AndroidStrings.of(this);
-        BridgeState.update(bs -> out[0] = TsEvents.apply(bs, event, tailnetOnly, elapsedNow, strings));
+        BridgeState.update(bs -> out[0] = TsEvents.apply(bs, event, tailnetOnly, Prefs.MODE_RELAY.equals(Prefs.networkMode(this)), elapsedNow, strings));
         if (out[0].status != null) updateStatus(out[0].status);
         if (out[0].refreshAlert) refreshAlertNotification(this);
     }

@@ -7,7 +7,7 @@
 # ignores: the line is only logged.
 MODE= | ignores | MODE=funnel
 PUBLIC_BASE= | ignores | PUBLIC_BASE=https://pixel.tail1234.ts.net
-CONTROL_LISTENING= | ignores | CONTROL_LISTENING=127.0.0.1:18788
+CONTROL_LISTENING= | ignores | CONTROL_LISTENING=127.0.0.1:19788
 MCP_URL= | handles | MCP_URL=https://pixel.tail1234.ts.net/mcp
 READY Funnel listening on | handles | READY Funnel listening on https://pixel.tail1234.ts.net/mcp
 READY Tailnet-only listening on | handles | READY Tailnet-only listening on https://pixel.tail1234.ts.net/mcp
@@ -26,3 +26,7 @@ TS_OFFLINE= | handles | TS_OFFLINE=status_error
 TS_ONLINE | handles | TS_ONLINE
 TS_START_ERROR= | handles | TS_START_ERROR=ipv6_unavailable
 TS_WATCHDOG_RESTART= | ignores | TS_WATCHDOG_RESTART=offline_too_long
+RELAY_CONNECTING | handles | RELAY_CONNECTING
+RELAY_ONLINE | handles | RELAY_ONLINE
+RELAY_OFFLINE | handles | RELAY_OFFLINE
+RELAY_READY | handles | RELAY_READY

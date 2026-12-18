@@ -91,6 +91,7 @@ final class MainUi {
         /** One snapshot for the whole pass, so the screen never mixes two states. */
         BridgeState st;
         boolean tailnetOnly;
+        boolean relayMode;
         boolean paused;
         boolean notifOk;
         boolean accessOk;
@@ -135,6 +136,7 @@ final class MainUi {
     /** True when Tailscale is already live during first-run setup, offering an opt-in escape hatch to Home. */
     boolean canSkipSetup;
     boolean tailnetOnly;
+    boolean relayMode;
     boolean live;
     boolean paused;
     boolean notifOk;
@@ -241,8 +243,9 @@ final class MainUi {
         String tsStartError = st.tsStartError;
         boolean tailnetOnly = in.tailnetOnly;
         boolean live = st.funnelReady;
-        boolean needsLogin = !live && !authUrl.isEmpty();
-        boolean needsFunnel = !live && !needsLogin && !setupError.isEmpty();
+        boolean relayMode = in.relayMode;
+        boolean needsLogin = !relayMode && !live && !authUrl.isEmpty();
+        boolean needsFunnel = !relayMode && !live && !needsLogin && !setupError.isEmpty();
         boolean hasStartError = !live && !needsLogin && !needsFunnel && !tsStartError.isEmpty();
         boolean paused = in.paused;
 
@@ -273,6 +276,7 @@ final class MainUi {
         ui.showFirstRunSetup = in.activeTab == TAB_HOME && !setupCompletedOnce && done < 5;
         ui.canSkipSetup = ui.showFirstRunSetup && live;
         ui.tailnetOnly = tailnetOnly;
+        ui.relayMode = relayMode;
         ui.live = live;
         ui.paused = paused;
         ui.notifOk = notifOk;
@@ -283,9 +287,18 @@ final class MainUi {
         ui.done = done;
 
         // ---- The Tailscale step (used by both First-Run Setup and Settings System Checks)
-        ui.tsTitle = s.get(tailnetOnly ? UiStrings.Key.TS_STEP_TITLE_TAILNET : UiStrings.Key.TS_STEP_TITLE_FUNNEL);
+        ui.tsTitle = s.get(relayMode ? UiStrings.Key.RELAY_STEP_TITLE : tailnetOnly ? UiStrings.Key.TS_STEP_TITLE_TAILNET : UiStrings.Key.TS_STEP_TITLE_FUNNEL);
         if (live) {
             ui.tsState = DONE;
+        } else if (relayMode) {
+            ui.tsState = WAITING;
+            ui.tsSubProgress = s.get(st.tsOnline ? UiStrings.Key.RELAY_CONNECTED : UiStrings.Key.RELAY_CONNECTING);
+            if (st.certProvisioning) {
+                ui.tsSubDone = s.get(UiStrings.Key.RELAY_CONNECTED);
+                ui.tsSubProgress = st.certError.isEmpty()
+                        ? certWait(s.get(UiStrings.Key.TS_STEP_SUB_CERT_PREFIX), st.certProvisioningSince, in.elapsedNow, s)
+                        : certErrorDetail(st.certError, s);
+            }
         } else if (needsLogin) {
             ui.tsState = TODO;
             ui.tsDesc = s.get(UiStrings.Key.TS_STEP_LOGIN_DESC);
@@ -342,7 +355,7 @@ final class MainUi {
         // ---- Home Hero Banner
         int clients = st.clientCount;
         String names = st.clientNames;
-        String modeLabel = s.get(tailnetOnly ? UiStrings.Key.MODE_TAILNET_ONLY : UiStrings.Key.MODE_PUBLIC_FUNNEL);
+        String modeLabel = s.get(relayMode ? UiStrings.Key.RELAY_MODE : tailnetOnly ? UiStrings.Key.MODE_TAILNET_ONLY : UiStrings.Key.MODE_PUBLIC_FUNNEL);
         String lastStatus = "Starting…".equals(st.lastStatus) ? s.get(UiStrings.Key.STATUS_STARTING) : st.lastStatus;
         if (paused && !needsLogin && !needsFunnel && !hasStartError) {
             ui.banner(Tone.AMBER, false, Tone.AMBER, Tone.AMBER);
@@ -352,7 +365,7 @@ final class MainUi {
         } else if (live && !st.tsOnline) {
             ui.banner(Tone.AMBER, true, Tone.AMBER, Tone.AMBER);
             ui.statusTitle = s.get(UiStrings.Key.BANNER_RECONNECTING_TITLE);
-            ui.statusDetail = s.get(UiStrings.Key.BANNER_RECONNECTING_DETAIL);
+            ui.statusDetail = s.get(relayMode ? UiStrings.Key.RELAY_OFFLINE : UiStrings.Key.BANNER_RECONNECTING_DETAIL);
             ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
         } else if (live) {
             ui.banner(Tone.GREEN, false, Tone.GREEN, Tone.GREEN);
@@ -402,7 +415,7 @@ final class MainUi {
             ui.banner(Tone.PLAIN, true, Tone.DIM, Tone.PLAIN);
             ui.statusTitle = s.get(!st.mcpUrl.isEmpty()
                     ? UiStrings.Key.BANNER_STARTING_LISTENER_TITLE
-                    : UiStrings.Key.BANNER_CONNECTING_TITLE);
+                    : relayMode ? UiStrings.Key.RELAY_CONNECTING : UiStrings.Key.BANNER_CONNECTING_TITLE);
             ui.statusDetail = lastStatus;
             ui.statusButton(s.get(paused ? UiStrings.Key.ACTION_RESUME : UiStrings.Key.ACTION_PAUSE),
                     paused, new Action(Act.TOGGLE_PAUSE));
@@ -443,7 +456,7 @@ final class MainUi {
             ui.warningAction = s.get(UiStrings.Key.ACTION_CHECKS);
             ui.warningRun = new Action(Act.SHOW_CHECKS);
             ui.missingChecks = Collections.unmodifiableList(missing);
-        } else if (!st.tsKeyExpired && st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
+        } else if (!relayMode && !st.tsKeyExpired && st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
             int days = Alerts.daysUntilKeyExpiry(st.tsKeyExpiryAt, in.nowSeconds);
             ui.warningVisible = true;
             ui.warningText = days <= 1
@@ -478,11 +491,11 @@ final class MainUi {
 
         if (live && st.tsOnline && !paused && ui.hasUrl) {
             Matcher address = MCP_ADDRESS.matcher(url);
-            if (address.matches()) {
+            if (!relayMode && address.matches()) {
                 ui.connectionNames = s.get(UiStrings.Key.CONNECTION_NAMES_FORMAT, address.group(1), address.group(2));
             }
             if (lockMs == 0) {
-                ui.setupPrompt = s.get(tailnetOnly
+                ui.setupPrompt = s.get(relayMode ? UiStrings.Key.RELAY_SETUP_PROMPT : tailnetOnly
                         ? UiStrings.Key.PROMPT_SETUP_TAILNET
                         : UiStrings.Key.PROMPT_SETUP_FUNNEL, url);
             }

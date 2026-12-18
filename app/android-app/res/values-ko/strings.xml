@@ -475,4 +475,15 @@
     <string name="legacy_capture_text">연결된 에이전트의 스크린샷이 허용됩니다</string>
     <string name="toast_legacy_screenshot_on">스크린샷을 허용했습니다.</string>
     <string name="toast_legacy_screenshot_off">스크린샷을 허용하지 않았습니다.</string>
+    <string name="relay_mode">중계</string>
+    <string name="relay_step_title">중계 연결</string>
+    <string name="relay_connecting">중계 서버에 연결 중…</string>
+    <string name="relay_connected">중계 연결됨. HTTPS 준비 중…</string>
+    <string name="relay_offline">중계 연결이 끊겼습니다. 자동으로 다시 연결합니다.</string>
+    <string name="relay_serving">중계를 통해 MCP를 서비스하고 있습니다.</string>
+    <string name="relay_setup_prompt">SecondPhone %1$s 에 Streamable HTTP와 OAuth로 연결해 줘. 원격 MCP 커넥터 또는 OAuth Device Flow를 사용하고 제어는 내가 승인한 범위에서만 요청해. 토큰을 비공개로 저장하고 동의 링크와 요청 코드를 표시해 줘. 폰의 페어링 코드는 내가 그 페이지에 입력할게. 승인 후 phone_status를 호출해.</string>
+    <string name="relay_settings_description">SecondPhone은 중계 서버에 발신 연결하고 폰에서 TLS를 설정합니다. 중계 주소를 바꾸면 공개 주소가 바뀔 수 있어 에이전트 재연결이 필요할 수 있습니다.</string>
+    <string name="relay_address_label">중계 주소 (호스트:포트)</string>
+    <string name="relay_invalid_address">올바른 DNS 호스트명과 포트를 입력하세요.</string>
+    <string name="relay_settings_footer">SecondPhone v%1$s · OAuth 2.0 (PKCE S256) · 중계</string>
 </resources>

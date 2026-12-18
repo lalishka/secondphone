@@ -90,6 +90,7 @@ final class TsSupervisor {
                     env.put("LOCAL_SECRET", BridgeService.localSecret);
                     env.put("LOCAL_CONTROL_ADDR", "127.0.0.1:" + BridgeService.LOCAL_CONTROL_PORT);
                     env.put("TS_MODE", mode);
+                    env.put("RELAY_ADDR", Prefs.relayAddress(svc));
                     // The kill switch has to hold across every restart of the child.
                     if (Prefs.isPaused(svc)) env.put("DROIDPOD_PAUSED", "1");
                     else env.remove("DROIDPOD_PAUSED");
@@ -105,7 +106,7 @@ final class TsSupervisor {
                     synchronized (networkPushLock) {
                         lastPushedNetworkKey = netSnap.key();
                     }
-                    if (authKey != null && !authKey.isEmpty()) {
+                    if (!Prefs.MODE_RELAY.equals(mode) && authKey != null && !authKey.isEmpty()) {
                         env.put("TS_AUTHKEY", authKey);
                     }
 
@@ -117,7 +118,8 @@ final class TsSupervisor {
                         bs.certProvisioningSince = 0L;
                         bs.certError = "";
                     });
-                    svc.updateStatus(svc.getString(R.string.status_starting_hostname, hostname));
+                    svc.updateStatus(Prefs.MODE_RELAY.equals(mode) ? svc.getString(R.string.relay_connecting)
+                            : svc.getString(R.string.status_starting_hostname, hostname));
                     Log.i(TAG, "Launching " + bin.getAbsolutePath() + " hostname=" + hostname + " mode=" + mode);
                     Process proc = pb.start();
                     boolean abortForReset;
@@ -196,7 +198,7 @@ final class TsSupervisor {
     }
 
     /** What tsfunnel itself keeps next to the Tailscale node's files: a node reset is not meant for these. */
-    private static final String[] OWN_STATE_FILES = {"mcp-state.json", "scripts.json", "mcp-activity.jsonl"};
+    private static final String[] OWN_STATE_FILES = {"mcp-state.json", "scripts.json", "mcp-activity.jsonl", "relay-device.key", "relay-certs-staging", "relay-certs-production"};
 
     /** Whether name is one of them, or a copy tsfunnel put aside or was writing. */
     static boolean isOwnStateFile(String name) {

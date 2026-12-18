@@ -1,6 +1,6 @@
 == first start, Public Funnel
 > tsfunnel says: MODE=funnel
-> tsfunnel says: CONTROL_LISTENING=127.0.0.1:18788
+> tsfunnel says: CONTROL_LISTENING=127.0.0.1:19788
 > tsfunnel says: TS_LOGIN_URL=https://evil.example.com/a/1a2b3c4d5e
 > tsfunnel says: TS_LOGIN_URL=https://login.tailscale.com/a/1a2b3c4d5e
   state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d5e"

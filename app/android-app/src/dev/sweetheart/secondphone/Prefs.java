@@ -32,7 +32,10 @@ final class Prefs {
     private static final String KEY_KEEP_SCREEN_ON = "keep_screen_on";
     /** How the MCP endpoint is served: {@link #MODE_FUNNEL} (default) or {@link #MODE_TAILNET}. */
     public static final String KEY_NETWORK_MODE = "network_mode";
+    public static final String MODE_RELAY = "relay";
     public static final String MODE_FUNNEL = "funnel";
+    static final String KEY_LEGACY_NETWORK = "legacy_network_enabled";
+    static final String KEY_RELAY_ADDR = "relay_addr";
     public static final String MODE_TAILNET = "tailnet";
     /** Where new notifications are pushed. Empty means the webhook is off. */
     public static final String KEY_WEBHOOK_URL = "webhook_url";
@@ -129,8 +132,16 @@ final class Prefs {
     }
 
     public static String networkMode(Context ctx) {
-        String mode = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_NETWORK_MODE, MODE_FUNNEL);
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!sp.getBoolean(KEY_LEGACY_NETWORK, false)) return MODE_RELAY;
+        String mode = sp.getString(KEY_NETWORK_MODE, MODE_FUNNEL);
         return MODE_TAILNET.equals(mode) ? MODE_TAILNET : MODE_FUNNEL;
+    }
+
+    static String relayAddress(Context ctx) {
+        String saved = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RELAY_ADDR, RelayAddress.DEFAULT);
+        String checked = RelayAddress.normalize(saved);
+        return checked.isEmpty() ? RelayAddress.DEFAULT : checked;
     }
 
     public static boolean isPaused(Context ctx) {

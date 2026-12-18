@@ -487,4 +487,15 @@
 
     <string name="settings_webhook_url_hint" translatable="false">https://example.com/hook</string>
     <string name="settings_webhook_packages_hint" translatable="false">com.whatsapp, com.kakao.talk</string>
+    <string name="relay_mode">Relay</string>
+    <string name="relay_step_title">Relay connection</string>
+    <string name="relay_connecting">Connecting to relay…</string>
+    <string name="relay_connected">Relay connected. Preparing HTTPS…</string>
+    <string name="relay_offline">Relay connection interrupted. Reconnecting automatically.</string>
+    <string name="relay_serving">Serving MCP through the relay.</string>
+    <string name="relay_setup_prompt">Connect to my SecondPhone at %1$s using Streamable HTTP and OAuth. Use a remote MCP connector or OAuth Device Flow if available. Request phone:read phone:control only for operations I authorize. Keep tokens private, show the consent link and request code, and let me enter the phone pairing code on that page. After approval, call phone_status.</string>
+    <string name="relay_settings_description">SecondPhone connects outbound to a relay. TLS is established on this phone. Changing the relay may change your public address; reconnect agents if needed.</string>
+    <string name="relay_address_label">Relay address (host:port)</string>
+    <string name="relay_invalid_address">Enter a DNS hostname and valid port.</string>
+    <string name="relay_settings_footer">SecondPhone v%1$s · OAuth 2.0 (PKCE S256) · Relay</string>
 </resources>

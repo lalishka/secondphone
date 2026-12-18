@@ -269,8 +269,8 @@ func TestWebhookRejectsBadRequests(t *testing.T) {
 	}
 }
 
-// The app's RPC server (127.0.0.1:18787) and this process's control API
-// (127.0.0.1:18788) must be out of reach however the address is spelled.
+// The app's RPC server (127.0.0.1:19787) and this process's control API
+// (127.0.0.1:19788) must be out of reach however the address is spelled.
 func TestWebhookBlocksLoopbackAndNonHTTPSchemes(t *testing.T) {
 	rig := newHookRig(t)
 	rig.useTailnet()
@@ -284,23 +284,23 @@ func TestWebhookBlocksLoopbackAndNonHTTPSchemes(t *testing.T) {
 		"ws://hooks.example/",
 		"http://",
 		"http:///rpc",
-		"http://localhost:18787/rpc",
-		"http://LOCALHOST:18787/rpc",
-		"http://localhost.:18787/rpc",
+		"http://localhost:19787/rpc",
+		"http://LOCALHOST:19787/rpc",
+		"http://localhost.:19787/rpc",
 		"http://app.localhost/",
-		"http://127.0.0.1:18787/rpc",
-		"http://127.0.0.1:18788/control/status",
+		"http://127.0.0.1:19787/rpc",
+		"http://127.0.0.1:19788/control/status",
 		"https://127.0.0.1/",
 		"http://127.9.8.7/",
-		"http://[::1]:18788/control/revoke_all",
+		"http://[::1]:19788/control/revoke_all",
 		"http://[0:0:0:0:0:0:0:1]/",
-		"http://[::ffff:127.0.0.1]:18787/rpc",
-		"http://0.0.0.0:18787/rpc",
+		"http://[::ffff:127.0.0.1]:19787/rpc",
+		"http://0.0.0.0:19787/rpc",
 		"http://0.1.2.3/",
-		"http://[::]:18787/rpc",
+		"http://[::]:19787/rpc",
 		"http://[fe80::1%25lo0]/",
 		"http://224.0.0.1/",
-		"http://user:pass@127.0.0.1:18788/",
+		"http://user:pass@127.0.0.1:19788/",
 	} {
 		for _, wait := range []bool{true, false} {
 			status, out := rig.post(t, map[string]any{"url": target, "event": "test", "wait": wait})
@@ -313,7 +313,7 @@ func TestWebhookBlocksLoopbackAndNonHTTPSchemes(t *testing.T) {
 	// A name is only as good as what it resolves to, and one bad address
 	// condemns the whole name.
 	for _, host := range []string{"rebind.example", "mixed.example", "mapped.example"} {
-		status, out := rig.post(t, map[string]any{"url": "http://" + host + ":18787/rpc", "event": "test", "wait": true})
+		status, out := rig.post(t, map[string]any{"url": "http://" + host + ":19787/rpc", "event": "test", "wait": true})
 		errText, _ := out["error"].(string)
 		if status != http.StatusOK || out["ok"] != false || !strings.Contains(errText, "loopback") {
 			t.Errorf("%s: status %d body %v, want a refused delivery", host, status, out)
@@ -471,7 +471,7 @@ func TestWebhookFailuresAreReportedWithoutLeaking(t *testing.T) {
 	redirects := 0
 	rig.respond = func(w http.ResponseWriter, r *http.Request) {
 		redirects++
-		http.Redirect(w, r, "http://127.0.0.1:18788/control/revoke_all", http.StatusFound)
+		http.Redirect(w, r, "http://127.0.0.1:19788/control/revoke_all", http.StatusFound)
 	}
 	_, out = rig.post(t, map[string]any{"url": secretURL, "event": "test", "wait": true})
 	if out["ok"] != false || out["status"] != float64(302) || out["error"] != "HTTP 302 Found" || redirects != 1 {
@@ -611,7 +611,8 @@ func TestWebhookQueueIsBounded(t *testing.T) {
 
 func TestParseMode(t *testing.T) {
 	for raw, want := range map[string]string{
-		"":          modeFunnel,
+		"":          modeRelay,
+		"relay":     modeRelay,
 		"funnel":    modeFunnel,
 		"Funnel":    modeFunnel,
 		" funnel\n": modeFunnel,

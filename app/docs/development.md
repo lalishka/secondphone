@@ -1,6 +1,6 @@
 [DroidPod](../README.md) / [Documentation](../README.md#documentation)
 
-# Developing DroidPod
+# Developing SecondPhone
 
 ## Architecture
 
@@ -8,13 +8,13 @@
 MCP client (Claude / ChatGPT / Meta Muse / ...)
   │  HTTPS · Streamable HTTP MCP · OAuth 2.0 (PKCE S256 or Device Flow, dynamic client registration)
   ▼
-Tailscale Funnel edge (:443)          relays the encrypted TCP stream; TLS ends on the phone
-  │  WireGuard / DERP                 (Tailnet Only mode skips the edge: tailnet devices connect directly)
+SecondPhone relay (:443)             forwards raw TLS; TLS ends on the phone
+  │  Outbound authenticated tunnel    (phone identity and ACME certificate remain on the device)
   ▼
 Android phone ── one APK (dev.sweetheart.secondphone)
-  ├─ libtsfunnel.so          Go: tsnet + Funnel + ACME, OAuth server, MCP server, webhook sender
-  │     ├─ 127.0.0.1:18787   → RPC to the app
-  │     └─ 127.0.0.1:18788   ← control from the app: clients, revoke, pause, webhook deliveries
+  ├─ libtsfunnel.so          Go: relay client + ACME, OAuth server, MCP server, webhook sender
+  │     ├─ 127.0.0.1:19787   → RPC to the app
+  │     └─ 127.0.0.1:19788   ← control from the app: clients, revoke, pause, webhook deliveries
   │        (both sealed with a per-launch secret that never travels: other apps on the phone
   │         can neither call them nor pose as either end)
   └─ BridgeService           foreground service, supervises libtsfunnel.so
@@ -40,12 +40,12 @@ cd tsfunnel
 go vet ./... && go test -race ./...
 CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags="-s -w" -o libtsfunnel.so .
 
-# 2. Build and sign the APK → android-app/build/droidpod.apk
+# 2. Build and sign the APK → android-app/build/secondphone.apk
 cd ../android-app
 ./build.sh
 
-# 3. Install (keeps the Tailscale login and all settings on updates)
-adb install -r build/droidpod.apk
+# 3. Install (keeps the relay identity, certificate cache and settings on updates)
+adb install -r build/secondphone.apk
 ```
 
 `build.sh` finds the SDK through `ANDROID_HOME` / `ANDROID_SDK_ROOT` (falling back to
@@ -73,6 +73,13 @@ that file. To sign with your own key:
 ```bash
 KEYSTORE_PATH=/path/to/release.keystore KEYSTORE_PASS=... KEY_ALIAS=... KEY_PASS=... ./build.sh
 ```
+
+## Relay development
+
+The default relay is `relay.sp.log8.kr:443`. Change the relay address in the app settings for self-hosting.
+For development, set `-X main.relayACMEDirectory=https://acme-staging-v02.api.letsencrypt.org/directory`
+in the Go linker flags. The production APK omits that flag. The two certificate caches are separate,
+but the device key is shared; leave the app data intact when switching builds.
 
 ## Sensitive App Guard
 

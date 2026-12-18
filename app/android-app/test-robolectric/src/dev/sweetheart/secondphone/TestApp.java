@@ -47,7 +47,8 @@ final class TestApp {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         Locale.setDefault(Locale.US);
         settle();
-        prefs().edit().clear().putString(Prefs.KEY_PAIRING_CODE, PAIRING_CODE).commit();
+        prefs().edit().clear().putString(Prefs.KEY_PAIRING_CODE, PAIRING_CODE)
+                .putBoolean(Prefs.KEY_LEGACY_NETWORK, true).commit();
         BridgeState.update(e -> {
             e.funnelReady = false;
             e.mcpUrl = "";

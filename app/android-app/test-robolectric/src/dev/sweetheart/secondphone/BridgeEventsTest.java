@@ -28,7 +28,7 @@ public class BridgeEventsTest {
         Bridge b = new Bridge(log);
         log.title("first start, Public Funnel");
         b.says("MODE=funnel");
-        b.says("CONTROL_LISTENING=127.0.0.1:18788");
+        b.says("CONTROL_LISTENING=127.0.0.1:19788");
         b.says("TS_LOGIN_URL=https://evil.example.com/a/1a2b3c4d5e");
         b.says("TS_LOGIN_URL=" + LOGIN);
         b.says("TS_LOGIN_URL=" + LOGIN);
