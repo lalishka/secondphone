@@ -1,0 +1,44 @@
+{
+  "recipes": [
+    {
+      "name": "kakao_send",
+      "file": "send.js",
+      "description": "Send one KakaoTalk message to the chat room with exactly this name. Refuses if the name is not unique.",
+      "args": {
+        "room": {
+          "type": "string",
+          "required": true,
+          "description": "Exact chat room name. Substrings and look-alikes do not match"
+        },
+        "text": {
+          "type": "string",
+          "required": true,
+          "description": "Message text, 1 to 2000 characters"
+        }
+      },
+      "verified": false,
+      "tested_with": null,
+      "timing_ms": null
+    },
+    {
+      "name": "kakao_read",
+      "file": "read.js",
+      "description": "Read the last messages on screen in the KakaoTalk chat room with exactly this name. Opening the room marks it as read.",
+      "args": {
+        "room": {
+          "type": "string",
+          "required": true,
+          "description": "Exact chat room name. Substrings and look-alikes do not match"
+        },
+        "n": {
+          "type": "integer",
+          "required": true,
+          "description": "How many messages, 1 to 50"
+        }
+      },
+      "verified": false,
+      "tested_with": null,
+      "timing_ms": null
+    }
+  ]
+}

@@ -2,54 +2,45 @@
 
 A recipe is a saved script: one `phone_run_script` call does a whole task on the phone, instead of an AI tapping step by step.
 
-| Recipe | Arguments | What it does |
-|---|---|---|
-| [`kakao_send`](kakao_send.js) | `room`, `text` | Sends one KakaoTalk message to the chat room named exactly `room` |
-| [`kakao_read`](kakao_read.js) | `room`, `n` (1 to 50) | Returns the last `n` messages on screen in the chat room named exactly `room` |
-| [`notification_summary`](notification_summary.js) | `package` (optional), `limit` (1 to 50, optional) | Counts held notifications by app and conversation title. Read-only |
+| Folder | Recipes |
+|---|---|
+| [`kakaotalk/`](kakaotalk/README.md) | `kakao_send`, `kakao_read` |
+| [`system/`](system/README.md) | `notification_summary` |
+| [`_template/`](_template/README.md) | Starting point for a new recipe |
 
-> **Status: the two KakaoTalk recipes are not ready to use.** They ship with `verified: false` and return `recipe_unverified` without touching the phone. The KakaoTalk selectors in the `UI` block (tab, room title, message field, send button) have not been checked on a real phone yet. The room-matching logic is covered by mock tests in `test/recipes.test.js`. There is no measured timing yet. `notification_summary` uses no screen selectors and is not gated, but it has only been run against a mock so far.
+Each folder has a `manifest.json` that lists its recipes: the saved name, the arguments, and whether the recipe was verified on a real phone. `secondphone recipes install` builds its list from those files.
 
 ## Install
 
 Nothing is installed for you. To add a recipe to your phone:
 
 1. Read the script. It is short, and it is what will run on your phone.
-2. Ask your AI to save it: `phone_scripts` with `action: "save"`, `name: "kakao_send"` and the file's contents as `code`. Depending on the policy under Settings → **Scripts**, the phone shows you an approval link first.
-3. Run it: `phone_run_script` with `name: "kakao_send"` and `args: {"room": "Family", "text": "On my way"}`.
+2. Ask your AI to save it: `phone_scripts` with `action: "save"`, the `name` from the manifest (for example `kakao_send`) and the file's contents as `code`. Depending on the policy under Settings → **Scripts**, the phone shows you an approval link first.
+3. Run it: `phone_run_script` with that `name` and `args`, for example `{"room": "Family", "text": "On my way"}`.
 
-`secondphone recipes install` prints these steps as a prompt you can paste into an AI. It does not save or run anything.
+`secondphone recipes install` prints these steps as a prompt you can paste into an AI. It does not save or run anything. A recipe marked "not verified on a real phone" returns `recipe_unverified` or has only been run against a mock; treat it as a draft.
 
-## How a room is chosen
+## Result codes
 
-Both recipes refuse to guess.
+Every recipe returns an object with a `status`. These codes mean the same everywhere:
 
-- The name must match a chat room's name **exactly**. `Team` does not match `Team A`.
-- The whole chat list is read first. If two rooms share the name, the result is `ambiguous_room` with each candidate's position in the list, and nothing is opened or sent. Rename one room, then run again.
-- If the list is too long to read to its end, the result is `chat_list_not_fully_read`: the name cannot be proven unique.
-- After the room opens, its title is read back. If it is not the requested name, the script goes back and returns `wrong_room`.
+| `status` | Meaning |
+|---|---|
+| `invalid_args` | An argument is missing or malformed. Nothing touched the phone |
+| `recipe_unverified` | The script's selectors were never checked on a real phone, so it did nothing |
+| `ok`, `sent`, `read`, `done` | The task ran. Read the recipe's own README for what each one promises |
+| anything else | The recipe stopped on purpose and says why. Recipes that can send carry `sent: false` whenever nothing went out |
 
-## Results
+If the script run itself ends with `outcome: "unknown"`, an input may or may not have reached the phone. **Do not run the recipe again** until you have looked at the screen. No recipe here retries a send.
 
-| `status` | Meaning | Sent? |
-|---|---|---|
-| `sent` | The send button was tapped once. `confirmed: true` means the message then appeared in the room; `false` means it was not seen within 2 seconds | Yes, or possibly |
-| `read` | `messages` holds the rows read (`kakao_read`) | No |
-| `ambiguous_room` | Several rooms have this name. See `candidates` | No |
-| `ambiguous_on_screen` | The name also appears elsewhere on screen (for example as another room's last message), so the row cannot be told apart | No |
-| `room_not_found` | No room has exactly this name | No |
-| `chat_list_not_found`, `chat_list_not_fully_read`, `room_did_not_open`, `wrong_room` | The script stopped before typing | No |
-| `draft_mismatch` | The message field did not hold the exact text. The draft is left in the field | No |
-| `send_button_not_found` | The draft is left in the field | No |
-| `invalid_args` | Missing or malformed arguments | No |
-| `recipe_unverified` | The script has not been enabled (see Status) | No |
+## Adding a recipe
 
-If the script run itself ends with `outcome: "unknown"`, the message may or may not have gone out. **Do not run it again** until you have looked at the chat. The recipe never taps send twice and never retries.
+Copy [`_template/`](_template/README.md). A recipe is accepted when all of this holds:
 
-## Privacy
-
-- `kakao_read` returns only the requested room's messages. `pending_notifications` is a count of that room's notifications, taken from what the phone already holds before the room is opened.
-- Candidates for an ambiguous name carry the name and list position only, never message text.
-- Opening a room in KakaoTalk marks its messages as read. `kakao_read` cannot avoid that.
-- `notification_summary` returns app, conversation title, counts and times. It never returns message text or reply keys, and it opens nothing, so nothing is marked as read.
-- Room names and message text are arguments. None are stored in the scripts.
+1. **One exact target.** It acts only when exactly one thing matches the argument exactly. Several matches return candidates and do nothing; no match returns a `..._not_found` code.
+2. **Read back before acting.** After navigating, it checks that the screen is the one asked for, and backs out if not.
+3. **One send, no retry.** A tap that sends, pays, posts or deletes happens at most once. An uncertain outcome is reported, never repeated.
+4. **Mock tests.** `npm test` covers the unique, ambiguous, wrong-target and invalid-argument paths, and shows that the unverified script does nothing.
+5. **No private data.** No names, numbers, room titles or message text in the script, tests or docs. They are arguments.
+6. **Honest manifest.** `verified` is `true` only after a run on a real phone, and then `tested_with` (`app_version`, `android`, `device`, `date`) and `timing_ms` (`median`, `n`) are required. The script's own `verified` flag must say the same. Timing is the whole request as an MCP client sees it, measured over at least 5 runs.
+7. **Runtime limits.** Synchronous ES5, under 32 KiB, no more than 30 inputs. See `app/tsfunnel/guides/script-api.md`.

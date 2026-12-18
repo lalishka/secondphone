@@ -3,12 +3,13 @@ import {parseArgs,agentPrompt,recipePrompt,VERSION} from '../lib/core.js';
 import {connectDevice,doctor,setup,plan,useAdb,adbRun} from '../lib/device.js';
 import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
 import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
+import {loadRecipes} from '../lib/recipes.js';
 
 function help(){
   console.log(`secondphone ${VERSION}
   secondphone doctor [--serial SERIAL] [--url https://device.sp.log8.kr/mcp]
   secondphone setup [--wifi] [--serial SERIAL] [--url URL] [--apk FILE] [--fix] [--fast] [--no-claude] [--dry-run]
-  secondphone recipes install
+  secondphone recipes install   (lists the shipped recipes and how to save one; installs nothing)
   Common options: --json, --dry-run, --serial
   --wifi: pair over Wi-Fi by scanning a QR code with Android 11+ wireless debugging (no USB cable)
   --fix: stop known UiAutomation processes preventing accessibility binding
@@ -26,7 +27,8 @@ try{
   if(command==='help')help();
   else if(command==='version')console.log(VERSION);
   else if(command==='recipes'){
-    const result={dryRun:Boolean(options.dryRun),prompt:recipePrompt()};
+    const recipes=loadRecipes();
+    const result={dryRun:Boolean(options.dryRun),recipes,prompt:recipePrompt(recipes)};
     console.log(json?JSON.stringify(result,null,2):result.prompt);
   }else{
     const progress=s=>console.error(s);
@@ -60,7 +62,7 @@ try{
       }
       result.adb=adb.detail;
       if(result.mcpUrl&&!result.dryRun)result.agentPrompt=agentPrompt(result.mcpUrl);
-      result.recipePrompt=recipePrompt();
+      result.recipePrompt=recipePrompt(loadRecipes());
       if(json)console.log(JSON.stringify(result,null,2));
       else{
         if(result.dryRun)console.log('DRY RUN (no device changes)');

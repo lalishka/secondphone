@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {readdirSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {recipePrompt} from '../lib/core.js';
+import {loadRecipes,validateManifest} from '../lib/recipes.js';
 
-const load=name=>readFileSync(new URL('../recipes/'+name+'.js',import.meta.url),'utf8');
+const FILES={kakao_send:'kakaotalk/send.js',kakao_read:'kakaotalk/read.js',notification_summary:'system/notification_summary.js'};
+const load=name=>readFileSync(new URL('../recipes/'+FILES[name],import.meta.url),'utf8');
 const GLOBALS=['args','status','openApp','click','find','readList','readField','type','wait','globalAction','scroll','notifications','sleep','log','output'];
 
 /** A small stand-in for the script runtime and a chat app. @param {any} o */
@@ -188,10 +192,55 @@ test('recipes fit the script runtime: shared room check, ES5 syntax, size limit,
   }
 });
 
-test('the recipe prompt names the shipped files and leaves saving to the user', () => {
-  const prompt=recipePrompt();
-  for(const n of ['kakao_send','kakao_read','recipes/kakao_send.js','phone_scripts','phone_run_script','approv'])assert.ok(prompt.includes(n),n);
-  assert.match(prompt,/not installed automatically|never saved automatically/);
+test('manifests describe every shipped recipe, and the CLI list is built from them', () => {
+  const recipes=loadRecipes();
+  assert.deepEqual(recipes.map(r=>r.name).sort(),['kakao_read','kakao_send','notification_summary']);
+  for(const r of recipes){
+    assert.equal(r.path,'recipes/'+FILES[r.name]);
+    assert.match(r.name,/^[a-z0-9][a-z0-9_-]{0,63}$/);
+    const code=load(r.name);
+    const gate=code.match(/^\s*verified: (true|false),$/m);
+    if(gate)assert.equal(String(r.verified),gate[1],r.name+': manifest and script gate must agree');
+    for(const key of Object.keys(r.args))assert.ok(code.includes('args.'+key),r.name+' never reads args.'+key);
+  }
+  const prompt=recipePrompt(recipes);
+  for(const r of recipes){assert.ok(prompt.includes(r.name)); assert.ok(prompt.includes(r.path));}
+  for(const n of ['phone_scripts','phone_run_script','approv','room, text','not verified on a real phone'])assert.ok(prompt.includes(n),n);
+  assert.match(prompt,/not installed automatically/);
+  const cli=spawnSync(process.execPath,['bin/secondphone.js','recipes','install','--json'],{encoding:'utf8'});
+  assert.equal(cli.status,0,cli.stderr);
+  const out=JSON.parse(cli.stdout);
+  assert.deepEqual(out.recipes.map(r=>r.name).sort(),['kakao_read','kakao_send','notification_summary']);
+  assert.equal(out.prompt,prompt);
+});
+
+test('a manifest cannot claim verified without a tested device and timing', () => {
+  const base={name:'demo_recipe',file:'recipe.js',description:'Does one thing.',args:{room:{type:'string',required:true,description:'Exact name'}},verified:false,tested_with:null,timing_ms:null};
+  const ok=r=>validateManifest({recipes:[r]},'demo');
+  assert.equal(ok(base)[0].name,'demo_recipe');
+  const tested={app_version:'1.2.3',android:'17',device:'SM-TEST',date:'2026-12-18'};
+  assert.equal(ok({...base,verified:true,tested_with:tested,timing_ms:{median:4200,n:5}})[0].verified,true);
+  assert.throws(()=>ok({...base,verified:true}),/tested_with/);
+  assert.throws(()=>ok({...base,verified:true,tested_with:tested}),/timing_ms/);
+  assert.throws(()=>ok({...base,verified:true,tested_with:{...tested,date:'yesterday'},timing_ms:{median:1,n:5}}),/tested_with/);
+  assert.throws(()=>ok({...base,verified:true,tested_with:tested,timing_ms:{median:0,n:0}}),/timing_ms/);
+  assert.throws(()=>ok({...base,name:'Bad Name'}),/name/);
+  assert.throws(()=>ok({...base,file:'../escape.js'}),/file/);
+  assert.throws(()=>ok({...base,args:{room:{type:'object'}}}),/args/);
+  assert.throws(()=>ok({...base,verified:'yes'}),/verified/);
+  assert.throws(()=>validateManifest({},'demo'),/recipes/);
+});
+
+test('the template is a valid starting point and every recipe folder has its three documents', () => {
+  const root=new URL('../recipes/',import.meta.url);
+  for(const dir of ['_template','kakaotalk','system']){
+    const names=readdirSync(new URL(dir+'/',root));
+    for(const need of ['README.md','manifest.json'])assert.ok(names.includes(need),dir+'/'+need);
+    validateManifest(JSON.parse(readFileSync(new URL(dir+'/manifest.json',root),'utf8')),dir);
+  }
+  assert.ok(readdirSync(new URL('_template/',root)).includes('recipe.js'));
+  assert.ok(readdirSync(new URL('_template/',root)).includes('recipe.test.js'));
+  assert.equal(loadRecipes().some(r=>r.path.includes('_template')),false);
 });
 
 /** @param {any} args @param {any[]} list */

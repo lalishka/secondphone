@@ -1,0 +1,19 @@
+{
+  "recipes": [
+    {
+      "name": "my_recipe",
+      "file": "recipe.js",
+      "description": "One sentence: what it does and when it refuses.",
+      "args": {
+        "target": {
+          "type": "string",
+          "required": true,
+          "description": "Exact label of the one thing to act on"
+        }
+      },
+      "verified": false,
+      "tested_with": null,
+      "timing_ms": null
+    }
+  ]
+}

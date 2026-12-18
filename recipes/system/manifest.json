@@ -1,0 +1,24 @@
+{
+  "recipes": [
+    {
+      "name": "notification_summary",
+      "file": "notification_summary.js",
+      "description": "Count held notifications by app and conversation title. Read-only; returns no message text.",
+      "args": {
+        "package": {
+          "type": "string",
+          "required": false,
+          "description": "Only this app's package, for example com.kakao.talk"
+        },
+        "limit": {
+          "type": "integer",
+          "required": false,
+          "description": "How many notifications to look at, 1 to 50 (default 50)"
+        }
+      },
+      "verified": false,
+      "tested_with": null,
+      "timing_ms": null
+    }
+  ]
+}

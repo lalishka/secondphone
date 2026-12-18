@@ -82,7 +82,7 @@ test('already granted permissions have no writes; SDK 28 omits modern permission
 test('existing Claude MCP URL is parsed without credential contents and recipe help names all recipes', () => {
   assert.deepEqual(parseClaudeConfig('secondphone:\n Scope: User config (available in all your projects)\n URL: https://device.sp.log8.kr/mcp\n'),{url:'https://device.sp.log8.kr/mcp',user:true});
   assert.throws(()=>parseClaudeConfig('secondphone:\n URL: https://evil.example/mcp?token=secret\n'),/URL/);
-  for (const n of ['kakao_send','kakao_read','open_url_in_app','phone_scripts','phone_run_script']) assert.match(recipePrompt(),new RegExp(n));
+  for (const n of ['phone_scripts','phone_run_script']) assert.match(recipePrompt([]),new RegExp(n));
 });
 
 test('--wifi is a setup-only flag ; with it --serial names the expected phone', () => {

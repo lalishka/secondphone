@@ -212,7 +212,7 @@ GOOS=linux GOARCH=amd64 go build -o secondphone-relay ./cmd/secondphone-relay
 
 ## 앞으로 할 일
 
-- 자주 쓰는 앱용 내장 레시피(`kakao_send`, `kakao_read`, 앱에서 링크 열기). **v0.1.0에는 없습니다.** `secondphone recipes install`은 그 사실만 알려 줍니다. 저장 스크립트(`phone_scripts`, `phone_run_script`)는 지금도 됩니다
+- 자주 쓰는 앱용 레시피. 초안이 [`recipes/`](recipes/README.md)에 있습니다. `recipes/kakaotalk/`에 `kakao_send`와 `kakao_read`, `recipes/system/`에 `notification_summary`가 있습니다. **아직 실제 폰에서 검증하지 않았고**, 카카오톡 레시피는 검증 전까지 아무 동작도 하지 않습니다. `secondphone recipes install`은 레시피 목록과 저장하는 법을 알려 줄 뿐 아무것도 설치하지 않습니다. 앱에서 링크 열기는 아직 계획 단계입니다. 저장 스크립트(`phone_scripts`, `phone_run_script`)는 지금도 됩니다
 - 볼륨 키 비상 정지
 - 코드 입력 없이 폰의 버튼으로 새 연결 승인
 - 더 빠른 화면 읽기와 선택형 Shizuku 모드

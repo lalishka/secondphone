@@ -45,7 +45,7 @@ The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/m
 - Call `phone_status` first. If it reports paused or locked, tell the user.
 - Batch known sequences in one `phone_script` call instead of many single taps. It is several times faster.
 - Scripts follow the policy the user set under Settings → **Scripts**. Saving a script may need the user's approval through a link.
-- There are no built-in recipes yet (`kakao_send` and the like are planned). Use `phone_script`, or saved scripts through `phone_scripts` and `phone_run_script`.
+- Recipes are script files in `recipes/` (`recipes/kakaotalk/send.js` saved as `kakao_send`, `recipes/kakaotalk/read.js` as `kakao_read`, `recipes/system/notification_summary.js` as `notification_summary`). Each folder's `manifest.json` says whether a recipe was verified on a real phone; an unverified one is a draft, and the KakaoTalk drafts return `recipe_unverified`. Nothing is saved automatically: run `secondphone recipes install` for the list, show the user the script, and save it with `phone_scripts` only after they approve. Otherwise use `phone_script`.
 - Before sending a message, confirm the exact chat room. If two rooms share a name, ask the user which one.
 - Apps the user marked under **Protected apps** are off-limits: they can't be opened, read or touched, and their notifications are hidden. Don't try to work around them. Nothing is protected by default, so suggest protecting banking, wallet and password apps.
 - Call `phone_release` when you are done with the screen.
