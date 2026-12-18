@@ -1,0 +1,243 @@
+package relay_test
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sweetheart-dev/secondphone/relay/client"
+	"github.com/sweetheart-dev/secondphone/relay/server"
+)
+
+const domain = "sp.test"
+const control = "relay.sp.test"
+
+// testCA issues leaf certs so the test can check who terminates TLS.
+type testCA struct {
+	cert *x509.Certificate
+	key  *ecdsa.PrivateKey
+	pool *x509.CertPool
+}
+
+func newCA(t *testing.T) *testCA {
+	t.Helper()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "test ca"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign,
+		BasicConstraintsValid: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := x509.ParseCertificate(der)
+	pool := x509.NewCertPool()
+	pool.AddCert(c)
+	return &testCA{cert: c, key: key, pool: pool}
+}
+
+func (ca *testCA) leaf(t *testing.T, host string) tls.Certificate {
+	t.Helper()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tpl := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject:      pkix.Name{CommonName: host},
+		DNSNames:     []string{host},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, ca.cert, &key.PublicKey, ca.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+type harness struct {
+	relayAddr string
+	srv       *server.Server
+	ca        *testCA
+}
+
+func startRelay(t *testing.T) *harness {
+	t.Helper()
+	ca := newCA(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	srv := server.New(server.Config{
+		Domain:      domain,
+		ControlHost: control,
+		TLS:         &tls.Config{Certificates: []tls.Certificate{ca.leaf(t, control)}},
+		Logf:        t.Logf,
+	})
+	go srv.Serve(ln)
+	return &harness{relayAddr: ln.Addr().String(), srv: srv, ca: ca}
+}
+
+// startPhone runs an HTTPS server behind the relay, like the phone's Go server.
+func (h *harness) startPhone(t *testing.T, key ed25519.PrivateKey, body string) (host string, l *client.Listener) {
+	t.Helper()
+	l, err := client.Listen(client.Options{
+		RelayAddr:   h.relayAddr,
+		ControlHost: control,
+		Key:         key,
+		TLS:         &tls.Config{RootCAs: h.ca.pool},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	host, err = l.WaitOnline(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := client.Host(key.Public().(ed25519.PublicKey), domain); host != want {
+		t.Fatalf("host = %q, want %q", host, want)
+	}
+	phoneTLS := &tls.Config{Certificates: []tls.Certificate{h.ca.leaf(t, host)}}
+	go http.Serve(tls.NewListener(l, phoneTLS), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, body)
+	}))
+	return host, l
+}
+
+func (h *harness) get(host string) (string, *tls.ConnectionState, error) {
+	tr := &http.Transport{
+		TLSClientConfig: &tls.Config{RootCAs: h.ca.pool},
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", h.relayAddr)
+		},
+	}
+	defer tr.CloseIdleConnections()
+	c := &http.Client{Transport: tr, Timeout: 5 * time.Second}
+	resp, err := c.Get("https://" + host + "/health")
+	if err != nil {
+		return "", nil, err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return string(b), resp.TLS, nil
+}
+
+func newKey(t *testing.T) ed25519.PrivateKey {
+	_, k, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+func TestEndToEndTLSTerminatesOnPhone(t *testing.T) {
+	h := startRelay(t)
+	host, _ := h.startPhone(t, newKey(t), `{"ok":true}`)
+	body, st, err := h.get(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != `{"ok":true}` {
+		t.Fatalf("body = %q", body)
+	}
+	// The certificate the client saw is the phone's, for the phone's name.
+	if got := st.PeerCertificates[0].DNSNames[0]; got != host {
+		t.Fatalf("client saw cert for %q, want phone cert %q", got, host)
+	}
+}
+
+func TestTwoPhonesAreIsolated(t *testing.T) {
+	h := startRelay(t)
+	a, _ := h.startPhone(t, newKey(t), "A")
+	b, _ := h.startPhone(t, newKey(t), "B")
+	if ga, _, _ := h.get(a); ga != "A" {
+		t.Fatalf("phone A answered %q", ga)
+	}
+	if gb, _, _ := h.get(b); gb != "B" {
+		t.Fatalf("phone B answered %q", gb)
+	}
+}
+
+func TestUnknownHostIsRefused(t *testing.T) {
+	h := startRelay(t)
+	if _, _, err := h.get("zzzzzzzzzzzzzzzzzzzzzzzzzz." + domain); err == nil {
+		t.Fatal("expected refusal for an unregistered phone")
+	}
+	if _, _, err := h.get("example.com"); err == nil {
+		t.Fatal("expected refusal for a foreign host")
+	}
+}
+
+func TestNewestTunnelForSameKeyWins(t *testing.T) {
+	h := startRelay(t)
+	k := newKey(t)
+	host, first := h.startPhone(t, k, "old")
+	first.Close()
+	_, _ = h.startPhone(t, k, "new")
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if got, _, err := h.get(host); err == nil && got == "new" {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("second tunnel for the same key did not take over")
+}
+
+func TestForgedProofIsRejected(t *testing.T) {
+	h := startRelay(t)
+	// A client that claims someone else's public key but signs with its own key.
+	victim := newKey(t)
+	attacker := newKey(t)
+	forged := make(ed25519.PrivateKey, len(attacker))
+	copy(forged, attacker)
+	copy(forged[32:], victim.Public().(ed25519.PublicKey)) // public half swapped
+	l, err := client.Listen(client.Options{
+		RelayAddr: h.relayAddr, ControlHost: control, Key: forged,
+		TLS: &tls.Config{RootCAs: h.ca.pool},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	if _, err := l.WaitOnline(ctx); err == nil {
+		t.Fatal("forged key went online")
+	}
+	if h.srv.Online(client.Host(victim.Public().(ed25519.PublicKey), domain)[:26]) {
+		t.Fatal("victim id registered by attacker")
+	}
+}
+
+func TestControlHostInfoPage(t *testing.T) {
+	h := startRelay(t)
+	body, _, err := h.get(control)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "SecondPhone relay") {
+		t.Fatalf("info page = %q", body)
+	}
+}
