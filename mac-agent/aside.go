@@ -40,7 +40,7 @@ func runAside(ctx context.Context, bin, account, input string, options ...string
 	cmd.Env = cleanEnv()
 	cmd.Stdin = strings.NewReader(input)
 	cmd.WaitDelay = 2 * time.Second
-	var stdout cappedBuffer
+	stdout := cappedBuffer{limit: 2 * maxMediaBytes}
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil {
 		return museReply{}, err

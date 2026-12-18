@@ -266,14 +266,19 @@ func (t Tool) buildArgv(args map[string]any) ([]string, error) {
 }
 
 type cappedBuffer struct {
-	mu  sync.Mutex
-	buf []byte
+	limit int
+	mu    sync.Mutex
+	buf   []byte
 }
 
 func (c *cappedBuffer) Write(p []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if room := rawOutputLimit - len(c.buf); room > 0 {
+	limit := c.limit
+	if limit == 0 {
+		limit = rawOutputLimit
+	}
+	if room := limit - len(c.buf); room > 0 {
 		c.buf = append(c.buf, p[:min(room, len(p))]...)
 	}
 	return len(p), nil

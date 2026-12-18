@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"errors"
 	"flag"
@@ -136,6 +137,12 @@ func run(c config) error {
 	if err != nil {
 		return err
 	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	signingKey := sha256.Sum256(append([]byte("secondphone/media/v1/"), key...))
+	s.media = &mediaStore{dir: filepath.Join(home, "Downloads", "secondphone"), base: s.base, key: signingKey[:]}
 	s.notify = notifyOwner
 	s.useMuse(asideChat(c.aside, c.account))
 	if err := s.muse.resume(filepath.Join(c.dir, "threads.json"), asideRead(c.aside, c.account), time.Now()); err != nil {

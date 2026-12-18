@@ -15,9 +15,11 @@ import (
 const offlineHint = "If the Mac connection is unavailable, report 기기 오프라인. No offline queue. Do not automatically resend."
 
 type museReply struct {
-	URL     string
-	Text    string
-	Pending bool
+	URL        string
+	Text       string
+	Pending    bool
+	Files      [][]byte
+	MediaError bool
 }
 type museChat func(context.Context, string) (museReply, error)
 
@@ -34,6 +36,7 @@ type museBridge struct {
 	chat    museChat
 	read    museChat
 	path    string
+	media   *mediaStore
 	mu      sync.Mutex
 	jobs    map[string]*delivery
 	active  int
@@ -43,11 +46,11 @@ type museBridge struct {
 // The installed agent exposes only these two built-ins. The owner cannot
 // accidentally expose a command by leaving a tools file on this Mac.
 func (s *Server) useMuse(chat museChat) {
-	s.muse = &museBridge{chat: chat, jobs: make(map[string]*delivery)}
+	s.muse = &museBridge{chat: chat, media: s.media, jobs: make(map[string]*delivery)}
 	s.tools = []Tool{
 		{Name: "send", Mode: "write", Description: "Send one message to Muse in a fresh chat using the owner's signed-in account. Muse can act on it. Returns 전달됨 and a delivery ID once a thread is created. Use read_reply for the answer. " + offlineHint,
 			Args: []ArgSpec{{Name: "to", Required: true, MaxLength: 64, Description: "Only muse is supported."}, {Name: "text", Required: true, MaxLength: maxArgLength, Description: "Message to forward verbatim."}}, perMinute: 3, perHour: 30},
-		{Name: "read_reply", Mode: "read", Description: "Call read_reply() with no arguments to check your latest Muse delivery. Optionally specify a delivery ID. pending means 아직 만드는 중. Wait a few seconds and poll again. Never repeat send. " + offlineHint,
+		{Name: "read_reply", Mode: "read", Description: "Call read_reply() with no arguments to check your latest Muse delivery. Optionally specify a delivery ID. pending means 아직 만드는 중. Wait a few seconds and poll again. Include any returned media links verbatim so the user can open them. Never repeat send. " + offlineHint,
 			Args: []ArgSpec{{Name: "id", MaxLength: 64, Description: "Delivery ID returned by send."}, {Name: "to", MaxLength: 64, Description: "muse for your latest thread if no ID."}}, perMinute: 90, perHour: 1800},
 	}
 }
@@ -235,6 +238,22 @@ func (m *museBridge) startRead(id string, j *delivery) {
 			return
 		}
 		reply.Text = cleanOutput(reply.Text, maxMaxOutput)
+		for _, file := range reply.Files {
+			if m.media == nil {
+				reply.MediaError = true
+				break
+			}
+			link, err := m.media.save(file, time.Now())
+			if err != nil {
+				reply.MediaError = true
+				continue
+			}
+			reply.Text += "\n\n첨부 파일 보기 (24시간 유효)\n" + link
+		}
+		reply.Files = nil
+		if reply.MediaError {
+			reply.Text += "\n일부 첨부 파일을 받지 못했습니다. Muse에서 확인해 주세요."
+		}
 		j.reply = reply
 		j.done = true
 		j.audit(id, "answered")

@@ -84,6 +84,7 @@ type Server struct {
 	statePath string
 	tools     []Tool
 	muse      *museBridge
+	media     *mediaStore
 	limiter   rateLimiter
 	runs      chan struct{}
 
@@ -181,6 +182,10 @@ func (s *Server) revokeAll() {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
+	if s.media != nil && strings.HasPrefix(r.URL.Path, "/media/") {
+		s.media.serve(w, r, s.now())
+		return
+	}
 	switch r.URL.Path {
 	case "/health":
 		writeJSON(w, 200, map[string]any{"ok": true, "service": "secondphone-mac", "version": serverVersion})
@@ -663,6 +668,9 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 			text = strings.TrimSpace("Error: " + err.Error() + "\n" + text)
 		}
 		content := []any{map[string]any{"type": "text", "text": text}}
+		if s.media != nil && p.Name == "read_reply" && err == nil {
+			content = append(content, s.media.images(text, s.now())...)
+		}
 		if s.muse != nil && p.Name == "send" && err == nil {
 			// Keep the ID first for existing clients.
 			content = append(content, map[string]any{"type": "text", "text": "전달됨"})
