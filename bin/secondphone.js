@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {parseArgs,agentPrompt,recipePrompt,VERSION, afterSetup} from '../lib/core.js';
+import {parseArgs,agentPrompt,recipePrompt,VERSION, afterSetup, RISKS_URL} from '../lib/core.js';
 import {connectDevice,doctor,setup,plan,useAdb,adbRun} from '../lib/device.js';
 import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
 import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
@@ -14,10 +14,13 @@ function help(){
   --wifi: pair over Wi-Fi by scanning a QR code with Android 11+ wireless debugging (no USB cable)
   --fix: stop known UiAutomation processes preventing accessibility binding
   --fast: set all three Android animation scales to 0
-  --no-claude: skip Claude Code MCP registration
+  --no-claude: skip Claude Code MCP registration; nothing is written to Claude Code
   --apk: install an explicitly selected local APK\n  --url: supply a known MCP address when the logcat entry has expired
   adb: used from PATH when present. Otherwise setup downloads the official Android Platform-Tools from
-  dl.google.com into ~/.secondphone, after checking the size and SHA-1 digest that Google publishes.`);
+  dl.google.com into ~/.secondphone, after checking the size and SHA-1 digest that Google publishes.
+  Use any Android phone you own or are authorized to use; a dedicated phone is recommended.
+  setup never pairs an AI: each assistant needs the code you get by tapping Connect a new AI on the phone.
+  Know the risks, and how to pause, revoke or uninstall: ${RISKS_URL}`);
 }
 
 let json=process.argv.includes('--json');

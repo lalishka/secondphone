@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setup, plan} from '../lib/device.js';
+import {PKG, ACCESS, LISTENER, VERSION} from '../lib/core.js';
+
+const URL_MCP='https://device.sp.log8.kr/mcp';
+
+/** A phone that already has SecondPhone installed, every permission on and the relay live. @param {string[]} calls */
+function readyPhone(calls) {
+  /** @param {string[]} args */
+  const shell=args=>{
+    const a=args.join(' ');
+    calls.push(a);
+    if(a.includes('ro.build.version.sdk'))return '37';
+    if(a.includes('ro.build.version.release'))return '17';
+    if(a.includes('ro.product.cpu.abi'))return 'arm64-v8a';
+    if(a.startsWith('dumpsys package'))return 'versionName='+VERSION+'\nUser 0: installed=true\n android.permission.POST_NOTIFICATIONS: granted=true';
+    if(a.includes('get secure enabled_accessibility_services'))return ACCESS;
+    if(a.includes('get secure enabled_notification_listeners'))return LISTENER;
+    if(a.includes('get secure accessibility_enabled'))return '1';
+    if(a==='dumpsys accessibility')return 'Bound services:{Service[id='+ACCESS+']}\nEnabled services:{}';
+    if(a.startsWith('dumpsys notification'))return 'Live notification listeners (1):\n '+LISTENER+'\n 1. x\nNotificationRecord(pkg='+PKG+' id=1)\n android.text=String (Serving MCP through the relay.)';
+    if(a.startsWith('appops get'))return 'ACCESS_RESTRICTED_SETTINGS: allow';
+    if(a==='dumpsys deviceidle whitelist')return 'user,'+PKG+',10123';
+    return '';
+  };
+  return {serial:'abc',id:'abc',user:'0',shell,adb:args=>{calls.push('adb '+args.join(' '));return '';}};
+}
+
+/** GitHub answers with the installed version and the phone's /health is healthy. @param {string[]} seen */
+function fakeFetch(seen) {
+  return async input=>{
+    const url=String(input);
+    seen.push(url);
+    if(url.startsWith('https://api.github.com/')){
+      const tag='v'+VERSION, base='https://github.com/sweetheart-dev/secondphone/releases/download/'+tag+'/';
+      return Response.json({tag_name:tag,assets:['secondphone-'+tag+'.apk','SHA256SUMS.txt'].map(name=>({name,browser_download_url:base+name}))});
+    }
+    if(url==='https://device.sp.log8.kr/health')return Response.json({ok:true,service:'secondphone'});
+    throw new Error('unexpected request: '+url);
+  };
+}
+
+/** A `claude` command that records every call and behaves like `claude mcp get/add`. @param {string} dir */
+function fakeClaude(dir) {
+  const log=join(dir,'claude-calls'), state=join(dir,'claude-registered');
+  writeFileSync(join(dir,'claude'),`#!/usr/bin/env node
+const fs=require('node:fs');
+const a=process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(log)},a.join(' ')+'\\n');
+if(a[0]==='mcp'&&a[1]==='add'){fs.writeFileSync(${JSON.stringify(state)},a[5]);process.exit(0);}
+if(a[0]==='mcp'&&a[1]==='get'){
+  if(!fs.existsSync(${JSON.stringify(state)}))process.exit(1);
+  console.log('secondphone:\\n  Scope: User config (available in all your projects)\\n  URL: '+fs.readFileSync(${JSON.stringify(state)},'utf8'));
+  process.exit(0);
+}
+process.exit(1);
+`,{mode:0o755});
+  return log;
+}
+
+/** @param {{noClaude?:boolean}} options */
+async function runSetup(options) {
+  const dir=mkdtempSync(join(tmpdir(),'secondphone-setup-'));
+  const saved={PATH:process.env.PATH,XDG_CONFIG_HOME:process.env.XDG_CONFIG_HOME,fetch:globalThis.fetch};
+  const calls=[], requests=[];
+  try {
+    const log=fakeClaude(dir);
+    process.env.PATH=dir+':'+saved.PATH;
+    process.env.XDG_CONFIG_HOME=dir;
+    globalThis.fetch=fakeFetch(requests);
+    const result=await setup(readyPhone(calls),{...options,url:URL_MCP},()=>{});
+    return {result,calls,requests,claude:existsSync(log)?readFileSync(log,'utf8').trim().split('\n'):[]};
+  } finally {
+    process.env.PATH=saved.PATH;
+    if(saved.XDG_CONFIG_HOME===undefined)delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME=saved.XDG_CONFIG_HOME;
+    globalThis.fetch=saved.fetch;
+    rmSync(dir,{recursive:true,force:true});
+  }
+}
+
+test('setup --no-claude never runs the claude command and says that registration was skipped', async () => {
+  const {result,claude}=await runSetup({noClaude:true});
+  assert.equal(result.mcpUrl,URL_MCP);
+  assert.deepEqual(claude,[]);
+  assert.ok(result.actions.includes('Skipped Claude Code registration (--no-claude): nothing was written to Claude Code'),result.actions.join('\n'));
+  assert.doesNotMatch(result.actions.join('\n'),/Registered in user scope|Already registered/);
+});
+
+test('setup without --no-claude registers the phone in Claude Code user scope and verifies it', async () => {
+  const {result,claude}=await runSetup({});
+  assert.deepEqual(claude,['mcp get secondphone','mcp add --transport http secondphone '+URL_MCP+' -s user','mcp get secondphone']);
+  assert.ok(result.actions.includes('Claude Code: Registered in user scope'),result.actions.join('\n'));
+});
+
+test('on a phone that is already set up, setup changes nothing on the phone', async () => {
+  const {result,calls}=await runSetup({noClaude:true});
+  const writes=calls.filter(c=>/^adb |\b(put|grant|set|allow_listener|whitelist \+|kill|am start|install)\b/.test(c)&&!/^adb logcat/.test(c));
+  assert.deepEqual(writes,[]);
+  assert.ok(result.actions.includes('Existing SecondPhone '+VERSION+' retained'));
+});
+
+test('the dry-run plan lists Claude Code registration, or says it is skipped with --no-claude', () => {
+  assert.ok(plan({}).some(a=>/Claude Code user-scope secondphone MCP registration/.test(a)));
+  const skipped=plan({noClaude:true});
+  assert.ok(skipped.includes('Skip Claude Code registration (--no-claude)'));
+  assert.equal(skipped.filter(a=>/Claude Code/.test(a)).length,1);
+});

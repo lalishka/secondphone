@@ -5,11 +5,11 @@
 # SecondPhone
 
 **Give your AI a second phone.**
-Turn a spare Android phone into a phone your AI assistant can see and use: open apps, read the screen, tap, type, and reply to notifications.
+Let your AI assistant see and use an Android phone you choose: open apps, read the screen, tap, type, and reply to notifications.
 
 No root. No PC left running. No Tailscale account.
 
-[한국어 안내](README.ko.md) · [How it works](#how-it-works) · [Install](#install) · [Connect your AI](#connect-your-ai) · [Stay in control](#stay-in-control) · [Security](#security)
+[한국어 안내](README.ko.md) · [How it works](#how-it-works) · [Which phone?](#which-phone) · [Install](#install) · [Connect your AI](#connect-your-ai) · [Know the risks](#know-the-risks) · [Stay in control](#stay-in-control)
 
 </div>
 
@@ -17,7 +17,7 @@ No root. No PC left running. No Tailscale account.
 
 ## What it does
 
-Install one app on a spare Android phone. SecondPhone gives that phone its own HTTPS address that speaks [MCP](https://modelcontextprotocol.io), so an assistant that supports remote MCP servers with OAuth can use it:
+Install one app on an Android phone. SecondPhone gives that phone its own HTTPS address that speaks [MCP](https://modelcontextprotocol.io), so an assistant that supports remote MCP servers with OAuth can use it:
 
 - **Claude Code** (the setup command registers the phone for you)
 - chat agents such as **Meta Muse** or **Pickle**, through a connector or a pasted setup prompt
@@ -41,9 +41,15 @@ The phone runs on Wi-Fi or mobile data by itself. Your laptop can be off.
 
 The relay routes by the name on the envelope (TLS SNI) and never decrypts phone traffic. You can run your own relay with one binary. See [Self-host the relay](#self-host-the-relay).
 
-## Install
+## Which phone?
 
-You need an **arm64 Android phone running Android 9 or newer** that you don't use for anything else. A factory-reset spare is ideal.
+Any **arm64 Android phone running Android 9 or newer** that you own or are authorized to use. Which one is your choice.
+
+- **We recommend a spare or dedicated phone.** The fewer accounts and the less personal data on the phone, the less a connected assistant can see or do. A factory-reset spare is the simplest case.
+- **Your everyday phone works too.** Read [Know the risks](#know-the-risks) first, and put the apps you want kept out of reach under **Protected apps** (see [Stay in control](#stay-in-control)).
+- **Nothing is bypassed or hidden.** SecondPhone uses the permissions Android shows you, and the setup command can switch them on only after you turn on USB or wireless debugging and tap **Allow** on the phone. It does not unlock the phone or get around another app's protections. While it is serving, Android shows its notification, and **Recent activity** lists what each assistant did.
+
+## Install
 
 ### Option A: USB, one command (recommended)
 
@@ -63,7 +69,9 @@ That one command:
 - registers the phone with Claude Code in user scope as `secondphone`
 - prints a setup prompt you can paste into a chat agent
 
-When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay powered and connected to the internet. Run `npx github:sweetheart-dev/secondphone#v0.2.0 doctor` at any time to see what is working. It only reads; it changes nothing.
+When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay charged and connected to the internet. After the phone restarts, unlock it once: Android starts apps such as SecondPhone again only after the first unlock following a reboot. How long it then takes to come back has not been measured yet.
+
+[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx github:sweetheart-dev/secondphone#v0.2.0 doctor` at any time to see what is working. It only reads; it changes nothing.
 
 > **Turn on USB debugging:** open Settings → About phone → Software information and tap **Build number** 7 times. Then go to Settings → Developer options and turn on **USB debugging**. When the phone asks, tap **Allow**.
 
@@ -73,9 +81,9 @@ Options:
 |---|---|---|
 | `--wifi` | `setup` | Pairs over Wi-Fi with a QR code instead of a USB cable. See Option B |
 | `--dry-run` | `setup` | Lists what setup would do. Changes nothing on the phone or the computer: no download, no QR code, no pairing |
-| `--no-claude` | `setup` | Skips Claude Code registration. **Use it if Claude Code is not installed**, otherwise setup stops with an error at that last step |
+| `--no-claude` | `setup` | Skips Claude Code registration: the `claude` command is not run and nothing is written to Claude Code. **Use it if Claude Code is not installed**, otherwise setup stops with an error at that last step |
 | `--apk FILE` | `setup` | Installs a local APK instead of downloading. A `SHA256SUMS.txt` next to it is checked if present. The file must be signed with the SecondPhone release certificate; an APK you built and signed yourself is refused, so install that one with `adb install` |
-| `--fix` | `setup` | Stops a known automation helper (mobile-mcp, `uiautomator`) that keeps accessibility from binding |
+| `--fix` | `setup` | If accessibility does not bind, stops a known automation helper (mobile-mcp, `uiautomator`) that is holding it back. See [Know the risks](#know-the-risks) |
 | `--fast` | `setup` | Sets the three Android animation scales to 0 |
 | `--serial SERIAL` | both | Picks a phone when several are connected. With `--wifi`, give the phone's hardware serial: setup then accepts the QR scan from that phone only |
 | `--url URL` | both | Supplies the MCP address when it can no longer be read from the phone's log |
@@ -99,7 +107,7 @@ Setup then continues exactly as in Option A, over Wi-Fi. Every other option work
 - The QR code holds a one-time random name and password. They are made fresh on each run and are never printed as text.
 - Setup pairs only with the phone that scanned this QR code, and connects only to that phone. Other phones on the network and devices already connected to `adb` are left alone. Pairing adds this computer to the phone's paired devices; to undo it, choose **Forget** under Wireless debugging.
 - Setup does not turn on Developer options, Wireless debugging or Wi-Fi for you. Those stay your choice.
-- When setup has finished you can turn **Wireless debugging** off again. It was needed only for setup; the phone is reached through the relay and has to stay powered and connected to the internet.
+- When setup has finished you can turn **Wireless debugging** off again. It was needed only for setup; the phone is reached through the relay and has to stay charged and connected to the internet.
 - If no phone is found within two minutes, check that both devices are on the same network. Guest and office networks often block device discovery (mDNS); use USB there.
 
 ### About adb
@@ -109,6 +117,28 @@ Setup then continues exactly as in Option A, over Wi-Fi. Every other option work
 If it is not, `setup` downloads the official [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools) for macOS or Linux (x86_64) from `dl.google.com` and unpacks it into `~/.secondphone/platform-tools/`. Before unpacking, it checks the file against the size and SHA-1 digest in Google's own SDK repository list. SHA-1 is the only digest Google publishes for this file, so that is what is checked; the download itself uses HTTPS. Your `PATH` is not changed, nothing else is installed, and Homebrew is not needed. Later runs reuse the checked copy. To remove it, delete `~/.secondphone`.
 
 `doctor` shows which `adb` is in use. It never downloads; if there is no `adb` at all, it tells you to run `setup`.
+
+### What setup does
+
+`setup --dry-run` prints the plan for your phone and changes nothing. This is the full list.
+
+| Step | What happens | Skip or undo |
+|---|---|---|
+| Running `npx github:sweetheart-dev/secondphone#v0.2.0` | npm fetches this repository at the tag `v0.2.0` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of `v0.2.0` pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
+| `adb` | An `adb` on your `PATH` is used as it is. If there is none, the official Android Platform-Tools are downloaded from `dl.google.com` into `~/.secondphone/` after a size and SHA-1 check. See [About adb](#about-adb) | Install `adb` yourself. Delete `~/.secondphone` |
+| The app | Setup asks GitHub for the latest release, downloads the APK and `SHA256SUMS.txt`, and installs only if the SHA-256 matches **and** the APK is signed with the SecondPhone release certificate (SHA-256 `e87b2d11…2290c923`, in full in [docs/security.md](docs/security.md)). An installed copy that is already current is kept | `--apk FILE` for a file you downloaded. Uninstall the app |
+| Reading the phone | Android version, CPU type, the app's package state, the accessibility and notification settings, the process list, the notification list (only SecondPhone's own entry is used) and SecondPhone's own log lines. Apart from the MCP address (below), none of it is stored or sent | — |
+| Permissions, over `adb` | Only the missing ones are switched on: the notification permission and **Allow restricted settings** (Android 13+), SecondPhone as an accessibility service (services already enabled are kept), notification access, and the battery-optimization exemption. Each is read back to confirm | Switch them off in Android settings, or uninstall the app |
+| Starting the app | If the phone is not live yet, setup opens SecondPhone, waits for the relay, and requests `/health` at the phone's own address | — |
+| A file on the computer | The phone's MCP address is saved in `~/.config/secondphone/devices/`. It holds no token or code | Delete the file |
+| Claude Code | Setup runs `claude mcp add --transport http secondphone <MCP URL> -s user`, which adds one entry to your Claude Code user settings. An identical entry is left as it is; a different one stops setup | `--no-claude`. To undo: `claude mcp remove secondphone -s user` |
+| `--wifi` (optional) | This computer is paired with the phone's Wireless debugging | **Forget** under Wireless debugging |
+| `--fast` (optional) | The three Android animation scales are set to 0 | Set them back to 1x in Developer options |
+| `--fix` (optional) | If accessibility does not bind, the known automation helper holding it back is stopped on the phone | Leave the option out |
+
+Setup does not turn on Developer options or debugging, change your `PATH`, uninstall anything or clear app data.
+
+**Pairing stays manual.** Registering the address with Claude Code gives it no access. Every assistant, Claude Code included, has to be approved by you with a code from the phone. See [Connect your AI](#connect-your-ai).
 
 ### Option C: No computer
 
@@ -136,6 +166,17 @@ Every new connection opens a consent page in a browser, and that page asks for a
 - Assistants that are already connected stay connected through all of this.
 - When a script approval or an owner sign-in page asks for a code, use the same button.
 
+## Know the risks
+
+Read this once before you connect an assistant.
+
+- **What the permissions allow.** The accessibility service can read what is on the screen and tap, type and swipe in any app. Notification access can read notifications and answer them. That is how SecondPhone works, and it is everything an approved assistant works with.
+- **What a connected assistant can do.** An assistant you approve with control can see and change app state and send messages from the accounts signed in on the phone, in every app you have not protected. A read-only approval lets it look but not act. Text on the screen or in a notification can try to give the assistant instructions.
+- **App terms and responsibility.** Some apps' terms restrict automated use. What an assistant does on the phone is done from your accounts, and following each app's terms is up to you.
+- **Other automation tools.** Android cannot run SecondPhone's accessibility service while another tool holds UiAutomation, as a mobile-mcp helper or `uiautomator` does while it runs. Tools that do not hold it are unaffected. `doctor` shows whether one is holding it; you decide which tool to stop.
+- **The relay.** The relay cannot read requests, screens, messages, tokens or pairing codes. Its operator can see IP addresses, the phone's hostname and the timing and size of traffic, can drop connections, and controls the domain the phone's name lives under. [docs/security.md](docs/security.md) states exactly where that trust ends; to avoid it, [self-host the relay](#self-host-the-relay).
+- **How to stop.** **Pause** stops all remote access at once. **Revoke** disconnects one assistant or all of them. Uninstalling SecondPhone removes its permissions and its key, which ends all access. All of these are on the phone; see [Stay in control](#stay-in-control).
+
 ## Stay in control
 
 Everything here is on the phone, in the SecondPhone app.
@@ -156,7 +197,7 @@ Protected apps are only the ones you select; nothing is protected until you pick
 
 While paused, `setup` stops and asks you to resume first, and `doctor` reports **Paused**.
 
-Don't uninstall SecondPhone or clear its data unless you mean to start over. The phone's address comes from a key kept in the app's storage, so that gives the phone a new address and every assistant has to be connected again.
+Uninstalling SecondPhone or clearing its data ends all access and starts over. The phone's address comes from a key kept in the app's storage, so a later install gets a new address and every assistant has to be connected again. To stop for a while, use **Pause**.
 
 ## Speed
 
@@ -180,13 +221,12 @@ One run on one Galaxy S24+, through the public relay, with Meta Muse. Times incl
 
 ## Security
 
-SecondPhone gives an AI full control of a phone. Treat it like that.
+What an approved assistant can do, and what to weigh before you connect one, is in [Know the risks](#know-the-risks). What stands between the internet and the phone:
 
-- **Use a dedicated phone.** Sign in only to accounts you are willing to let an AI use.
 - **End-to-end TLS.** TLS ends on the phone. The relay forwards encrypted bytes and does not hold the certificate key.
 - **Pairing on the phone.** New clients need a code that the phone shows for 10 minutes after you tap **Connect a new AI**, and can be approved as read-only or with control.
 - **Pause, revoke, protect.** See [Stay in control](#stay-in-control).
-- **Platform rules.** Automating apps like Instagram or KakaoTalk may break their terms. Go slow and act like a person.
+- **A checked install.** The setup command installs only an APK that matches the release checksum and is signed with the release certificate. See [What setup does](#what-setup-does).
 
 [docs/security.md](docs/security.md) describes the model and its limits, including what the relay operator can and cannot do. To report a vulnerability, open a [private security advisory](https://github.com/sweetheart-dev/secondphone/security/advisories/new) instead of a public issue.
 

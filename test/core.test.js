@@ -104,5 +104,11 @@ test('the note after setup tells the user what to disconnect and what the phone 
   assert.match(afterSetup(false),/unplug the USB cable/);
   assert.doesNotMatch(afterSetup(false),/Wireless debugging/);
   assert.match(afterSetup(true),/turn Wireless debugging off/);
-  for(const wifi of [true,false])assert.match(afterSetup(wifi),/powered and connected to the internet/);
+  for(const wifi of [true,false]){
+    assert.match(afterSetup(wifi),/charged and connected to the internet/);
+    // Android starts the app again after a reboot only once the phone has been unlocked; no timing is promised.
+    assert.match(afterSetup(wifi),/After the phone restarts, unlock it once/);
+    assert.doesNotMatch(afterSetup(wifi),/\d+ ?(seconds|minutes|s\b)/);
+    assert.match(afterSetup(wifi),/Know the risks.*https:\/\/github\.com\/sweetheart-dev\/secondphone#know-the-risks/);
+  }
 });

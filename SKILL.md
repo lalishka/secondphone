@@ -1,11 +1,17 @@
 ---
 name: secondphone
-description: Use when the user wants to set up, check, or connect SecondPhone, a spare Android phone that an AI controls over MCP, or asks to use their second phone (send a KakaoTalk message, read notifications, open an app on the spare phone). Triggers include "set up my second phone", "세컨폰 세팅해줘", "공폰 연결", "폰으로 카톡 보내줘".
+description: Use when the user wants to set up, check, or connect SecondPhone, an Android phone the user chose for an AI to use over MCP, or asks to use their second phone (send a KakaoTalk message, read notifications, open an app on that phone). Triggers include "set up my second phone", "세컨폰 세팅해줘", "공폰 연결", "폰으로 카톡 보내줘".
 ---
 
 # SecondPhone
 
-SecondPhone turns a spare Android phone into a remote MCP server. The phone connects out to a relay and terminates TLS itself, so the relay can't read traffic. The Android package is `dev.sweetheart.secondphone`.
+SecondPhone turns an Android phone into a remote MCP server. The phone connects out to a relay and terminates TLS itself, so the relay can't read traffic. The Android package is `dev.sweetheart.secondphone`.
+
+## Before you start
+
+- **The phone is the user's choice.** Any arm64 Android 9+ phone they own or are authorized to use. A spare or dedicated phone is the recommendation, not a requirement: say so once, then work with the phone they picked.
+- **Summarize the risks once**, before the first setup or connection, in a few sentences: accessibility and notification access let an approved assistant read the screen and notifications and act in every app that is not protected, including sending messages from the signed-in accounts; some apps' terms restrict automation and that responsibility is the user's; the relay cannot read traffic but its operator sees IP addresses and timing (`docs/security.md`); **Pause**, **Revoke** and uninstalling stop it. The full list is "Know the risks" in the README. When the user then asks you to go ahead, go ahead. Don't repeat the summary or ask again on later requests.
+- **Consent stays with the user and the platform.** Android's permission prompts, the pairing code, the consent page, **Protected apps** and **Pause** are the user's decisions. Never work around them, and never hide what setup or an assistant did.
 
 ## Set up a phone
 
@@ -16,18 +22,20 @@ Pick the path from what the user has.
 ```sh
 npx github:sweetheart-dev/secondphone#v0.2.0 doctor             # read-only: what is missing
 npx github:sweetheart-dev/secondphone#v0.2.0 setup --dry-run    # what setup would do, no changes
-npx github:sweetheart-dev/secondphone#v0.2.0 setup              # install, grant permissions, wait until live, register Claude Code
+npx github:sweetheart-dev/secondphone#v0.2.0 setup              # install, switch on permissions, wait until live, register Claude Code
 ```
 
 - Several phones plugged in: add `--serial <serial>`.
-- After setup succeeds, adb is no longer needed: the user can unplug USB, or turn Wireless debugging off after `setup --wifi`. The phone is reached through the relay and must stay powered and connected to the internet.
-- Claude Code not installed: add `--no-claude`, or setup stops with an error at its last step. With Claude Code installed, setup registers the phone in user scope as `secondphone`.
+- Show the user the `--dry-run` plan if they ask what setup changes. "What setup does" in the README lists every change on the computer and the phone, and how to undo each.
+- After setup succeeds, adb is no longer needed: the user can unplug USB, or turn Wireless debugging off after `setup --wifi`. The phone is reached through the relay and must stay charged and connected to the internet. After a reboot the user has to unlock the phone once before Android starts SecondPhone again; don't promise how quickly it reconnects.
+- With Claude Code installed, setup registers the phone in user scope as `secondphone` (`claude mcp add --transport http secondphone <url> -s user`). `--no-claude` skips that: the `claude` command is not run and nothing is written to Claude Code. Use it when the user doesn't want the registration or Claude Code is not installed; without it, a missing Claude Code stops setup with an error at its last step.
+- Registration gives no access. Pairing is always done by the user with a code from the phone (see below).
 - `setup` installs the latest release after checking it against `SHA256SUMS.txt` and checking that it is signed with the SecondPhone release certificate. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present, and the same signer check applies.
 - If `adb devices` shows `unauthorized`, ask the user to tap **Allow** on the phone. If it still fails, restart adb with `adb kill-server; adb start-server`.
-- If doctor reports the accessibility setting enabled but the service not bound, another automation tool holds UiAutomation, usually a mobile-mcp helper. Run `setup --fix`, or stop that tool. Don't use mobile-mcp or `uiautomator dump` on a SecondPhone device.
+- If doctor reports the accessibility setting enabled but the service not bound, and lists a **UiAutomation owner**, another automation tool (usually a mobile-mcp helper or `uiautomator`) is holding UiAutomation and Android can't bind SecondPhone's service meanwhile. Tell the user which tool it is and that the two can't operate the phone at the same time, then follow their choice: `setup --fix` stops that helper, or they keep the other tool and SecondPhone waits. Tools that don't hold UiAutomation don't conflict. The same applies in the other direction: starting such a tool on the phone can stop SecondPhone's service, so say so before you start one.
 - If doctor reports **Paused**, the user paused it. Ask them to tap **Resume** in the app; setup refuses to run while paused.
 - If the MCP address can't be read from the phone any more, pass the known one with `--url https://<phone-id>.sp.log8.kr/mcp`.
-- Never uninstall the app or clear its data. That deletes the phone's key, so the phone gets a new address and every client must pair again.
+- Don't uninstall the app or clear its data on your own. That deletes the phone's key, so the phone gets a new address and every client must pair again. If the user asks to remove SecondPhone, tell them that and do it.
 
 **No computer:** send the user `secondphone-v<version>.apk` from https://github.com/sweetheart-dev/secondphone/releases/latest. In the app's **Finish setup** screen they switch on **Notifications**, **Accessibility service**, **Notification access** and **Battery optimization**. On Android 13+ they first need **Open App Info** → **⋮** → **Allow restricted settings**. Then they wait for **Live · Relay** on the Home tab.
 
@@ -43,11 +51,12 @@ The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/m
 
 ## Use the phone well
 
-- Call `phone_status` first. If it reports paused or locked, tell the user.
+- Call `phone_status` first. If it reports paused or locked, tell the user; resuming and unlocking are theirs to do.
 - Batch known sequences in one `phone_script` call instead of many single taps. It is several times faster.
 - Scripts follow the policy the user set under Settings → **Scripts**. Saving a script may need the user's approval through a link.
 - Recipes are script files in `recipes/` (`recipes/kakaotalk/send.js` saved as `kakao_send`, `recipes/kakaotalk/read.js` as `kakao_read`, `recipes/system/notification_summary.js` as `notification_summary`). Each folder's `manifest.json` says whether a recipe was verified on a real phone, with which app version, and how long it took; these three were checked on one phone with the Korean KakaoTalk interface. An unverified recipe is a draft and returns `recipe_unverified`. Nothing is saved automatically: run `secondphone recipes install` for the list, show the user the script, and save it with `phone_scripts` only after they approve. Otherwise use `phone_script`.
 - Before sending a message, confirm the exact chat room. If two rooms share a name, ask the user which one.
+- Follow each app's terms and the user's instructions about what to automate. Don't disguise automated actions as manual ones.
 - Apps the user marked under **Protected apps** are off-limits: they can't be opened, read or touched, and their notifications are hidden. Don't try to work around them. Nothing is protected by default, so suggest protecting banking, wallet and password apps.
 - Call `phone_release` when you are done with the screen.
 
