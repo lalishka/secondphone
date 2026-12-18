@@ -3,12 +3,12 @@
     {
       "name": "kakao_send",
       "file": "send.js",
-      "description": "Send one KakaoTalk message to the chat room with exactly this name. Refuses if the name is not unique.",
+      "description": "Send one message to the exact, visibly marked KakaoTalk chat with yourself. No search or other chat.",
       "args": {
         "room": {
           "type": "string",
           "required": true,
-          "description": "Exact chat room name. Substrings and look-alikes do not match"
+          "description": "Exact title of your visibly marked chat with yourself"
         },
         "text": {
           "type": "string",
@@ -17,8 +17,8 @@
         },
         "self": {
           "type": "boolean",
-          "required": false,
-          "description": "true: accept only the chat with yourself that has this name"
+          "required": true,
+          "description": "Must be true; only the marked chat with yourself is supported"
         }
       },
       "verified": true,
@@ -31,17 +31,21 @@
       "timing_ms": {
         "median": 5000,
         "n": 5
-      }
+      },
+      "version": 2,
+      "default_enabled": false,
+      "verification_note": "The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements.",
+      "mock_only": true
     },
     {
       "name": "kakao_read",
       "file": "read.js",
-      "description": "Read the last messages on screen in the KakaoTalk chat room with exactly this name. Opening the room marks it as read.",
+      "description": "Read the last messages in the exact, visibly marked KakaoTalk chat with yourself. No search or other chat; opening marks it as read.",
       "args": {
         "room": {
           "type": "string",
           "required": true,
-          "description": "Exact chat room name. Substrings and look-alikes do not match"
+          "description": "Exact title of your visibly marked chat with yourself"
         },
         "n": {
           "type": "integer",
@@ -50,8 +54,8 @@
         },
         "self": {
           "type": "boolean",
-          "required": false,
-          "description": "true: accept only the chat with yourself that has this name"
+          "required": true,
+          "description": "Must be true; only the marked chat with yourself is supported"
         }
       },
       "verified": true,
@@ -64,7 +68,11 @@
       "timing_ms": {
         "median": 2607,
         "n": 5
-      }
+      },
+      "version": 2,
+      "default_enabled": false,
+      "verification_note": "The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements.",
+      "mock_only": true
     }
   ]
 }

@@ -26,7 +26,9 @@
       "timing_ms": {
         "median": 47,
         "n": 5
-      }
+      },
+      "version": 1,
+      "default_enabled": true
     }
   ]
 }

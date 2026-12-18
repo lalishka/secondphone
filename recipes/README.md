@@ -16,7 +16,7 @@ Nothing is installed for you. To add a recipe to your phone:
 
 1. Read the script. It is short, and it is what will run on your phone.
 2. Ask your AI to save it: `phone_scripts` with `action: "save"`, the `name` from the manifest (for example `kakao_send`) and the file's contents as `code`. Depending on the policy under Settings → **Scripts**, the phone shows you an approval link first.
-3. Run it: `phone_run_script` with that `name` and `args`, for example `{"room": "Family", "text": "On my way"}`.
+3. Run it: `phone_run_script` with that `name` and `args`, for example, the read-only `notification_summary` with `{}`. KakaoTalk recipes are disabled by default; the owner must read the risk notice and explicitly enable them, and they require `self: true`.
 
 `secondphone recipes install` prints these steps as a prompt you can paste into an AI. It does not save or run anything. A recipe marked "not verified on a real phone" returns `recipe_unverified` or has only been run against a mock; treat it as a draft.
 
@@ -42,5 +42,5 @@ Copy [`_template/`](_template/README.md). A recipe is accepted when all of this 
 3. **One send, no retry.** A tap that sends, pays, posts or deletes happens at most once. An uncertain outcome is reported, never repeated.
 4. **Mock tests.** `npm test` covers the unique, ambiguous, wrong-target and invalid-argument paths, and shows that the unverified script does nothing.
 5. **No private data.** No names, numbers, room titles or message text in the script, tests or docs. They are arguments.
-6. **Honest manifest.** `verified` is `true` only after a run on a real phone, and then `tested_with` (`app_version`, `android`, `device`, `date`) and `timing_ms` (`median`, `n`) are required. The script's own `verified` flag must say the same. Timing is the whole request as an MCP client sees it, measured over at least 5 runs.
+6. **Honest manifest.** `verified` is `true` only after a run on a real phone, and then `tested_with` (`app_version`, `android`, `device`, `date`) and `timing_ms` (`median`, `n`) are required. The script's own `verified` flag must say the same. Timing is the whole request as an MCP client sees it, measured over at least 5 runs. If a later safety-only revision was mock-tested, disclose that in `verification_note` and distinguish historical timing from current behavior.
 7. **Runtime limits.** Synchronous ES5, under 32 KiB, no more than 30 inputs. See `app/tsfunnel/guides/script-api.md`.

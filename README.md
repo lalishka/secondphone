@@ -173,6 +173,7 @@ Read this once before you connect an assistant.
 - **What the permissions allow.** The accessibility service can read what is on the screen and tap, type and swipe in any app. Notification access can read notifications and answer them. That is how SecondPhone works, and it is everything an approved assistant works with.
 - **What a connected assistant can do.** An assistant you approve with control can see and change app state and send messages from the accounts signed in on the phone, in every app you have not protected. A read-only approval lets it look but not act. Text on the screen or in a notification can try to give the assistant instructions.
 - **App terms and responsibility.** Some apps' terms restrict automated use. What an assistant does on the phone is done from your accounts, and following each app's terms is up to you.
+- **Account restriction observed.** On 2026-12-18, a development account received an Open Chat usage restriction after repeated KakaoTalk testing (up to 83 read attempts in about 40 minutes and 20 confirmed self-chat sends during the day). The cause has not been established. KakaoTalk recipes are disabled by default, require the owner to enable them, limit all recipe attempts (reading, opening and sending) to one per 60 seconds and five per ten minutes, and accept only a visibly marked self-chat without search. The revised safeguards were tested with mocks only.
 - **Other automation tools.** Android cannot run SecondPhone's accessibility service while another tool holds UiAutomation, as a mobile-mcp helper or `uiautomator` does while it runs. Tools that do not hold it are unaffected. `doctor` shows whether one is holding it; you decide which tool to stop.
 - **The relay.** The relay cannot read requests, screens, messages, tokens or pairing codes. Its operator can see IP addresses, the phone's hostname and the timing and size of traffic, can drop connections, and controls the domain the phone's name lives under. [docs/security.md](docs/security.md) states exactly where that trust ends; to avoid it, [self-host the relay](#self-host-the-relay).
 - **How to stop.** **Pause** stops all remote access at once. **Revoke** disconnects one assistant or all of them. Uninstalling SecondPhone removes its permissions and its key, which ends all access. All of these are on the phone; see [Stay in control](#stay-in-control).
@@ -208,7 +209,7 @@ These numbers are an earlier baseline measured with DroidPod, the app SecondPhon
 | Meta Muse | **27.7 s** | sent one script with 18 steps |
 | Pickle | **121.3 s** | 13 separate tool calls |
 
-The earlier baseline is useful because it measured the full request-to-message interval. We measured the same task using SecondPhone's saved `kakao_send` recipe, on the same model of phone with KakaoTalk 26.11.0 and Wi-Fi.
+The earlier baseline measured the full request-to-message interval. Before adding the current KakaoTalk restrictions, we measured the same task using SecondPhone's saved `kakao_send` recipe, on the same model of phone with KakaoTalk 26.11.0 and Wi-Fi. These are historical measurements.
 
 | SecondPhone measurement | Time | Conditions |
 |---|---:|---|
@@ -276,7 +277,7 @@ Documents under `app/` come from DroidPod and still describe its Tailscale trans
 
 ## Roadmap
 
-- One-shot recipes for popular apps. The first ones are in [`recipes/`](recipes/README.md): `kakao_send` and `kakao_read` in `recipes/kakaotalk/`, `notification_summary` in `recipes/system/`. They were checked on one phone (Galaxy S24+, Android 17, KakaoTalk 26.11.0 with the Korean interface); timings are in [`docs/benchmarks.md`](docs/benchmarks.md). `secondphone recipes install` lists them and how to save one; it installs nothing. Opening a link in an app is still planned. Saved scripts (`phone_scripts`, `phone_run_script`) work today
+- One-shot recipes for popular apps. The first ones are in [`recipes/`](recipes/README.md): `kakao_send` and `kakao_read` in `recipes/kakaotalk/`, `notification_summary` in `recipes/system/`. The earlier self-chat path and notification recipe were checked on one phone (Galaxy S24+, Android 17, KakaoTalk 26.11.0 with the Korean interface). The restricted KakaoTalk revision is disabled by default and mock-tested only; historical timings are in [`docs/benchmarks.md`](docs/benchmarks.md). `secondphone recipes install` lists them and how to save one; it installs nothing. Opening a link in an app is still planned. Saved scripts (`phone_scripts`, `phone_run_script`) work today
 - Volume-key emergency stop
 - Approve new connections with a button on the phone (no code to type)
 - Faster screen reading and an optional Shizuku mode
