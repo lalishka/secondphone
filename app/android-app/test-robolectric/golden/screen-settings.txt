@@ -456,7 +456,7 @@ ScrollView
 -               Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF506076 size=14 top=2
 -             Switch "" color=#FF000000 size=14 off desc="Look for new versions"
 +               Text "Control indicator" color=#FF162235 size=16
-+               Text "Show a border, status and cursor while AI controls this phone. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
++               Text "Show a border and cursor during control. Tap the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
 +             Switch "" color=#FF000000 size=14 on desc="Control indicator"
   ...
               LinearLayout

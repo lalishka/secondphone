@@ -98,6 +98,7 @@ final class RpcDispatcher {
     JSONObject dispatch(String action, JSONObject p, long deadline, String callerName, long leaseTtlMs) {
         boolean mutating = MUTATING.contains(action);
         boolean showOverlay = OVERLAY_ACTIONS.contains(action);
+        String callerId = p.optString(PARAM_CALLER_ID, "");
         PhoneAccessibilityService ax = showOverlay ? PhoneAccessibilityService.instance : null;
         // A read can carry the previous control's full TTL. Never renew from the read path.
         ControlScreenHold hold = ax == null || !mutating || leaseTtlMs <= 0
@@ -113,8 +114,8 @@ final class RpcDispatcher {
             return BridgeException.guarded("paused", "SecondPhone is paused on the phone.").toJson(true);
         }
         if (!mutating) {
-            if (showOverlay) screenCaller = p.optString(PARAM_CALLER_ID, "");
-            boolean overlayStarted = startOverlay(ax, callerName, action);
+            if (showOverlay) screenCaller = callerId;
+            boolean overlayStarted = startOverlay(ax, callerName, callerId, action);
             JSONObject result;
             try {
                 result = dispatchInner(action, p, deadline);
@@ -143,11 +144,11 @@ final class RpcDispatcher {
         boolean provisional = false;
         try {
             busyWith = action;
-            if (showOverlay) screenCaller = p.optString(PARAM_CALLER_ID, "");
+            if (showOverlay) screenCaller = callerId;
             // Node ids from before this input are no longer added to by a find.
             PhoneAccessibilityService service = PhoneAccessibilityService.instance;
             if (service != null) service.noteInput();
-            overlayStarted = startOverlay(ax, callerName, action);
+            overlayStarted = startOverlay(ax, callerName, callerId, action);
             if (hold != null && overlayStarted) provisional = hold.begin(ticket, leaseTtlMs);
             try {
                 result = dispatchInner(action, p, deadline);
@@ -183,14 +184,26 @@ final class RpcDispatcher {
      * down at once rather than lingering over the protected app until its
      * lease runs out.
      */
-    private static boolean startOverlay(PhoneAccessibilityService ax, String callerName, String action) {
+    private static boolean startOverlay(PhoneAccessibilityService ax, String callerName, String callerId, String action) {
         if (ax == null) return false;
         if (LegacyScreenCapture.consentPending() || ax.sensitiveOnScreen() != null) {
             ax.screenHold.cancel();
             ax.hideOverlay();
             return false;
         }
-        ax.overlayActionStart(callerName, action);
+        // The trusted local RPC envelope supplies the caller. Never infer an
+        // owner from the first paired client or from a tool argument.
+        String name = callerName == null ? "" : callerName.trim();
+        if (name.isEmpty() || name.equals(callerId)) {
+            name = "";
+            for (BridgeState.ConnectedClient client : BridgeState.get().connectedClients) {
+                if (client.clientId.equals(callerId) && !callerId.equals(client.clientName)) {
+                    name = client.clientName;
+                    break;
+                }
+            }
+        }
+        ax.overlayActionStart(name, action);
         return true;
     }
 

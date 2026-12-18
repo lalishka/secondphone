@@ -173,6 +173,7 @@
     </plurals>
     <string name="guard_apps_refused">无法保护：%1$s 会出现在所有屏幕上</string>
     <string name="overlay_title">操控指示器</string>
+    <string name="notification_pause">暂停</string>
     <string name="overlay_desc">智能体操控期间显示发光的屏幕边框、状态标签，以及滑向每次点按和滑动位置的光标。输入会等待光标最多 0.3 秒。</string>
     <string name="overlay_controlling">%1$s 正在操控</string>
     <string name="overlay_default_agent">智能体</string>

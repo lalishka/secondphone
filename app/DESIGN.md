@@ -69,3 +69,11 @@ Use the approved originals in [docs/brand](../docs/brand/). Preserve the aspect 
 - The launcher uses the supplied 108dp foreground and monochrome artwork over coral `#FF6B57`. Legacy square and circular icons use the full 48dp artwork. All three launcher variants ship at mdpi through xxxhdpi.
 - The header uses the transparent mark at 36dp. The 24dp notification icon uses the white silhouette with transparent cutouts so Android can apply its own tint.
 - Browser consent, Device Flow and script approval share the 44px rounded logo from `/logo.png`. Serve the supplied 32px favicon, ICO, 180px touch icon and 512px MCP icon at their own routes. The SVG embeds the same 512px image and preserves its proportions. The browser needs no external asset request.
+
+## Active control
+
+The screen edge, pointer and small control label use the same coral as the launcher. On the label, dark ink `#30100E` against `#FF6B57` gives 6.21 to 1 contrast. Keep the mark on the left and the pause symbol on the right. Truncate a long client name before truncating the localized action.
+
+- The glow and cursor occupy a non-touchable window. A separate 48dp-high button accepts a tap only in the label area. Both windows use the existing title filter and disappear for a phone screenshot. The label moves clear of input and never takes focus.
+- The foreground notification keeps its connection status. Its title shows the authenticated screen owner during control, including when the optional visual indicator is off. Prefer the OAuth display name. Only use a cached name that matches the same authenticated ID. Fall back to a localized generic name when unidentified.
+- The label and notification both pause through the existing phone switch. The notification uses an immutable intent to the private service. Pausing twice stays paused. Resume from the app. Clear the active name on release, expiry, interruption, protection or pause.

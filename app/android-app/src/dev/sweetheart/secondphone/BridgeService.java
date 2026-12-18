@@ -38,6 +38,7 @@ import org.json.JSONObject;
 public class BridgeService extends Service {
     private static final String TAG = "SecondPhone";
     public static final String PACKAGE = "dev.sweetheart.secondphone";
+    private static final String ACTION_PAUSE = "dev.sweetheart.secondphone.PAUSE";
     /** Restart tsfunnel even when hostname and auth key are unchanged (the UI's explicit restart). */
     public static final String EXTRA_FORCE_RESTART = "force_restart";
     public static final String CHANNEL_ID = "droidpod_channel";
@@ -61,6 +62,7 @@ public class BridgeService extends Service {
     static final String localSecret = randomHex(24);
     static final LocalLink localLink = new LocalLink(localSecret);
 
+    private volatile String controlOwner = "";
     volatile boolean running = false;
     private volatile ServerSocket rpcServer;
     private final ExecutorService rpcPool = Executors.newCachedThreadPool();
@@ -235,7 +237,10 @@ public class BridgeService extends Service {
             Updater.cancelAgentUpdate(null);
         }
         BridgeService svc = instance;
-        if (svc != null) svc.postStatus();
+        if (svc != null) {
+            if (paused) svc.controlOwner = "";
+            svc.postStatus();
+        }
         ControlClient.controlPool.execute(() -> ControlClient.syncControl(app));
     }
 
@@ -374,6 +379,12 @@ public class BridgeService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // The notification targets this non-exported service. A stale tap can
+        // only pause, never resume or apply setup extras.
+        if (intent != null && ACTION_PAUSE.equals(intent.getAction())) {
+            if (!Prefs.isPaused(this)) setPaused(this, true);
+            return START_STICKY;
+        }
         if (intent != null) {
             SharedPreferences sp = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
             boolean changed = intent.getBooleanExtra(EXTRA_FORCE_RESTART, false);
@@ -517,11 +528,30 @@ public class BridgeService extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    /** Only the screen lease reports an owner. A paired client can be idle. */
+    static void showControlOwner(String name) {
+        BridgeService svc = instance;
+        if (svc == null || svc.controlOwner.equals(name) || Prefs.isPaused(svc)) return;
+        svc.controlOwner = name;
+        svc.postStatus();
+    }
+
     private Notification buildNotification(String text) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-        return b.setContentTitle(getString(R.string.app_name))
+        boolean paused = Prefs.isPaused(this);
+        String owner = controlOwner;
+        String title = paused || owner.isEmpty() ? getString(R.string.app_name)
+                : getString(R.string.overlay_controlling, owner);
+        if (!paused) {
+            Intent stop = new Intent(this, BridgeService.class).setAction(ACTION_PAUSE);
+            PendingIntent pause = PendingIntent.getService(this, 0, stop,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            b.addAction(new Notification.Action.Builder(null, getString(R.string.notification_pause), pause).build());
+        }
+        return b.setContentTitle(title)
+                .setOnlyAlertOnce(true)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setSmallIcon(R.drawable.ic_stat_secondphone)

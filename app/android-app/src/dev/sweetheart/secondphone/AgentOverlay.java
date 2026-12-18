@@ -3,7 +3,11 @@ package dev.sweetheart.secondphone;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.res.Resources;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -29,14 +33,16 @@ import android.view.RoundedCorner;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.Button;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Shows that a remote agent holds the screen, in a TYPE_ACCESSIBILITY_OVERLAY
- * window that never takes touch or focus:
- *   1. Edge glow. A blue line on the real display outline (per-corner radii)
+ * window that never takes touch or focus. Only the separate pause button
+ * window accepts taps.
+ *   1. Edge glow. A coral line on the real display outline (per-corner radii)
  *      with a halo falling off inward. A brighter segment travels clockwise
  *      around the whole outline at an even speed, measured along the true arc
  *      length, so it never slows in a corner and has no seam.
@@ -95,13 +101,13 @@ public final class AgentOverlay {
     private static final float HEAD_SOFT = 0.20f;
     private static final float TAIL_FROM = 0.42f;
 
-    // The halo is a deep blue, which is what shows on a light app; the line on
-    // the edge is a lighter blue, which is what shows on a dark one. Both
+    // The halo is a deep coral, which is what shows on a light app; the line on
+    // the edge is a lighter coral, which is what shows on a dark one. Both
     // brighten inside the travelling highlight. The shader repeats these values.
-    private static final int GLOW_BASE = 0xFF1F6FEB;
-    private static final int GLOW_HI = 0xFF2E90FF;
-    private static final int GLOW_CORE = 0xFF3888FF;
-    private static final int GLOW_CORE_HI = 0xFF80C7FF;
+    private static final int GLOW_BASE = 0xFFDF402E;
+    private static final int GLOW_HI = 0xFFFF6B57;
+    private static final int GLOW_CORE = 0xFFFF6B57;
+    private static final int GLOW_CORE_HI = 0xFFFFB2A3;
     private static final float CORE_ALPHA_HOLD = 0.46f;
     private static final float CORE_ALPHA_ACT = 0.55f;
     private static final float CORE_ALPHA_HI_HOLD = 0.82f;
@@ -115,9 +121,12 @@ public final class AgentOverlay {
     private static final int FALLBACK_SLICES = 10;
 
     // ----------------------------------------------------------------- label
-    private static final int LABEL_FILL = 0xFF0B1220;
-    private static final int LABEL_TEXT = 0xFFF3F7FF;
-    private static final int LABEL_DOT = 0xFF5AB0FF;
+    private static final int LABEL_FILL = 0xFFFF6B57;
+    private static final int LABEL_TEXT = 0xFF30100E;
+    private static final int LABEL_MARK_DP = 28;
+    private static final int LABEL_PAUSE_DP = 19;
+    private static final int LABEL_PAD_DP = 12;
+    private static final int LABEL_GAP_DP = 8;
     private static final long LABEL_ENTER_MS = 260L;
     private static final long LABEL_FLIP_OUT_MS = 90L;
     private static final long LABEL_FLIP_IN_MS = 140L;
@@ -157,7 +166,7 @@ public final class AgentOverlay {
     private static final float BURST_HOLD_DP = 20f;
     private static final float BURST_MAX_DP = 34f;
     private static final float BURST_HOLD_ALPHA = 0.62f;
-    private static final int CURSOR_FILL_PRESSED = 0xFF8FC6FF;
+    private static final int CURSOR_FILL_PRESSED = 0xFFFFBBAD;
     /** A node long click has no finger time of its own; hold this long to tell it from a click. */
     public static final long NODE_LONG_HOLD_MS = 420L;
     private static final float NUDGE_DP = 14f;
@@ -170,9 +179,9 @@ public final class AgentOverlay {
     private static final long TRAIL_MS = 55L;
     private static final float TRAIL_MIN_DP_PER_MS = 1.0f;
 
-    private static final int CURSOR_FILL = 0xFF2E86FF;
+    private static final int CURSOR_FILL = 0xFFFF6B57;
     private static final int CURSOR_OUTLINE = 0xFFFFFFFF;
-    private static final int CURSOR_INK = 0xFF06101F;
+    private static final int CURSOR_INK = 0xFF3A1814;
     private static final float CURSOR_SIZE_DP = 20f;
     private static final float CURSOR_OUTLINE_DP = 1.75f;
 
@@ -267,8 +276,8 @@ public final class AgentOverlay {
             + "                      mix(" + CORE_ALPHA_HI_HOLD + ", " + CORE_ALPHA_HI_ACT + ", e), hl);\n"
             + "    float haloA = mix(mix(" + HALO_ALPHA_HOLD + ", " + HALO_ALPHA_ACT + ", e), " + HALO_ALPHA_HI + ", hl);\n"
             + "\n"
-            + "    float3 col = mix(float3(0.122, 0.435, 0.922), float3(0.180, 0.565, 1.0), hl);\n"
-            + "    col = mix(col, mix(float3(0.220, 0.533, 1.0), float3(0.502, 0.780, 1.0), hl), core);\n"
+            + "    float3 col = mix(float3(0.875, 0.251, 0.180), float3(1.0, 0.420, 0.341), hl);\n"
+            + "    col = mix(col, mix(float3(1.0, 0.420, 0.341), float3(1.0, 0.698, 0.639), hl), core);\n"
             + "    float a = mix(haloA * halo, coreA, core);\n"
             + "    a = clamp(a, 0.0, 1.0) * inside * uAlpha;\n"
             + "    return half4(half3(col * a), half(a));\n"
@@ -289,6 +298,9 @@ public final class AgentOverlay {
 
     // Everything below is touched on the main thread only.
     private OverlayView view;
+    private Button pauseLabel;
+    private WindowManager.LayoutParams labelWindow;
+    private boolean labelAttached;
     private boolean attached;
     private boolean suppressed;
 
@@ -316,12 +328,15 @@ public final class AgentOverlay {
      */
     public void onActionStart(String callerName, String action) {
         final String owner = sanitizeOwner(callerName);
-        shownHint = true;
+        shownHint = Prefs.showOverlayEnabled(service);
         main.post(() -> {
+            if (Prefs.isPaused(service)) return;
             main.removeCallbacks(expireTask);
             main.removeCallbacks(detachTask);
             long now = SystemClock.uptimeMillis();
             inFlight = true;
+            BridgeService.showControlOwner(owner);
+            if (!Prefs.showOverlayEnabled(service)) return;
             activeUntil = now + ACTION_MIN_MS;
             fadeOutAt = 0L;
             boolean fresh = !visible;
@@ -345,7 +360,6 @@ public final class AgentOverlay {
         final long holdMs = leaseTtlMs > 0 ? leaseTtlMs : DEFAULT_IDLE_TTL_MS;
         main.post(() -> {
             inFlight = false;
-            if (!visible) return;
             main.removeCallbacks(expireTask);
             main.postDelayed(expireTask, holdMs);
             if (view != null) view.postInvalidateOnAnimation();
@@ -372,6 +386,7 @@ public final class AgentOverlay {
         Runnable apply = () -> {
             suppressed = suppress;
             wasAttached[0] = attached;
+            if (suppress && pauseLabel != null) pauseLabel.setVisibility(View.INVISIBLE);
             if (view != null && attached) {
                 view.setVisibility(suppress ? View.INVISIBLE : View.VISIBLE);
                 if (!suppress) view.postInvalidateOnAnimation();
@@ -551,7 +566,9 @@ public final class AgentOverlay {
     // -------------------------------------------------------------- lifecycle
 
     private void beginFadeOut() {
-        if (!visible || inFlight) return;
+        if (inFlight) return;
+        BridgeService.showControlOwner("");
+        if (!visible) return;
         fadeOutAt = SystemClock.uptimeMillis();
         main.removeCallbacks(detachTask);
         // The view detaches itself when the fade completes; this only fires if
@@ -563,6 +580,7 @@ public final class AgentOverlay {
     private void ensureAttached() {
         if (attached || wm == null) return;
         try {
+            if (pauseLabel == null) pauseLabel = makePauseLabel();
             if (view == null) view = new OverlayView(service);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -589,9 +607,19 @@ public final class AgentOverlay {
             }
             wm.addView(view, lp);
             attached = true;
+            // Keep the full screen permanently touch-through. The button has
+            // its own bounded window in exactly the same screen coordinates.
+            labelWindow = new WindowManager.LayoutParams();
+            labelWindow.copyFrom(lp);
+            labelWindow.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            labelWindow.gravity = Gravity.TOP | Gravity.LEFT;
+            labelWindow.width = labelWindow.height = 1;
+            pauseLabel.setVisibility(View.INVISIBLE);
+            wm.addView(pauseLabel, labelWindow);
+            labelAttached = true;
         } catch (Throwable t) {
             Log.w(TAG, "Could not attach AgentOverlay: " + t.getMessage());
-            attached = false;
+            removeWindows();
         }
     }
 
@@ -600,29 +628,85 @@ public final class AgentOverlay {
         visible = false;
         shownHint = false;
         fadeOutAt = 0L;
+        BridgeService.showControlOwner("");
         if (view != null) view.clearCursor();
-        if (!attached || view == null || wm == null) {
-            attached = false;
+        removeWindows();
+    }
+
+    private void removeWindows() {
+        if (labelAttached) removeWindow(pauseLabel);
+        if (attached) removeWindow(view);
+        labelAttached = attached = false;
+    }
+
+    private void removeWindow(View window) {
+        window.setVisibility(View.INVISIBLE);
+        try {
+            wm.removeViewImmediate(window);
+        } catch (IllegalArgumentException ignored) {
+            // Android already removed the window when the service disconnected.
+        }
+    }
+
+    private Button makePauseLabel() {
+        Button label = new Button(service);
+        label.setAllCaps(false);
+        label.setMaxLines(1);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setMinWidth(0);
+        label.setMinimumWidth(0);
+        label.setStateListAnimator(null);
+        label.setGravity(Gravity.CENTER);
+        label.setTextColor(LABEL_TEXT);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        label.setLetterSpacing(0f);
+        float scale = Math.min(1.3f, Math.max(0.85f, service.getResources().getConfiguration().fontScale));
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(14) * scale);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(LABEL_FILL);
+        fill.setCornerRadius(dp(24));
+        label.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000), fill, null));
+        int pad = Math.round(dp(LABEL_PAD_DP));
+        label.setPadding(pad, 0, pad, 0);
+        Drawable mark = service.getDrawable(R.drawable.secondphone_mark);
+        int markSize = Math.round(dp(LABEL_MARK_DP));
+        mark.setBounds(0, 0, markSize, markSize);
+        Drawable pause = service.getDrawable(R.drawable.ic_paused).mutate();
+        pause.setTint(LABEL_TEXT);
+        int pauseSize = Math.round(dp(LABEL_PAUSE_DP));
+        pause.setBounds(0, 0, pauseSize, pauseSize);
+        label.setCompoundDrawables(mark, null, pause, null);
+        label.setCompoundDrawablePadding(Math.round(dp(LABEL_GAP_DP)));
+        label.setOnClickListener(v -> {
+            if (visible && !suppressed && v.isShown() && !Prefs.isPaused(service)) {
+                BridgeService.setPaused(service, true);
+            }
+        });
+        return label;
+    }
+
+    private void positionButton(int x, int y, int w, int h, float alpha) {
+        if (!labelAttached || suppressed || alpha <= 0.01f || fadeOutAt > 0L) {
+            pauseLabel.setVisibility(View.INVISIBLE);
             return;
         }
-        try {
-            wm.removeViewImmediate(view);
-        } catch (Throwable ignored) {
-            try {
-                wm.removeView(view);
-            } catch (Throwable ignored2) {
-            }
-        } finally {
-            attached = false;
+        if (x != labelWindow.x || y != labelWindow.y || w != labelWindow.width || h != labelWindow.height) {
+            labelWindow.x = x;
+            labelWindow.y = y;
+            labelWindow.width = w;
+            labelWindow.height = h;
+            wm.updateViewLayout(pauseLabel, labelWindow);
         }
+        pauseLabel.setAlpha(alpha);
+        pauseLabel.setVisibility(View.VISIBLE);
     }
 
     private String sanitizeOwner(String name) {
         if (name == null) return service.getString(R.string.overlay_default_agent);
-        String s = name.replaceAll("\\s+", " ").trim();
+        String s = name.replaceAll("[\\p{Cc}\\p{Cf}\\s]+", " ").trim();
         if (s.isEmpty()) return service.getString(R.string.overlay_default_agent);
         // The label ellipsizes to the room it has; this only bounds the measuring work.
-        return s.length() > 48 ? s.substring(0, 48) : s;
+        return s.codePointCount(0, s.length()) > 48 ? s.substring(0, s.offsetByCodePoints(0, 48)) : s;
     }
 
     // ----------------------------------------------------------- math helpers
@@ -790,13 +874,9 @@ public final class AgentOverlay {
         private boolean edgePathDirty = true;
 
         // --- status label
-        private final Paint labelFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint labelRim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint labelPaint = pauseLabel.getPaint();
         private final RectF labelBottomRect = new RectF();
         private final RectF labelTopRect = new RectF();
-        private final float labelBaselineShift;
         private String shownOwner = "";
         private String labelText = "";
         private boolean labelDirty = true;
@@ -858,18 +938,6 @@ public final class AgentOverlay {
             edgeStroke.setStyle(Paint.Style.STROKE);
             edgeStroke.setStrokeCap(Paint.Cap.BUTT);
 
-            labelFill.setStyle(Paint.Style.FILL);
-            labelRim.setStyle(Paint.Style.STROKE);
-            labelRim.setStrokeWidth(Math.max(1f, dp(1f)));
-            dotPaint.setStyle(Paint.Style.FILL);
-            // 12.5sp, but a very large system font must not turn the pill into a banner.
-            float fontScale = Math.min(1.3f, Math.max(0.85f, getResources().getConfiguration().fontScale));
-            labelPaint.setTextSize(dp(12.5f) * fontScale);
-            labelPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            labelPaint.setLetterSpacing(0.01f);
-            Paint.FontMetrics fm = labelPaint.getFontMetrics();
-            labelBaselineShift = -(fm.ascent + fm.descent) / 2f;
-
             // An arrowhead symmetric about its diagonal, pointing up and left.
             // The outline is a round-joined stroke centred on this path, so the
             // path starts half a stroke in: the outline's tip is the origin.
@@ -892,7 +960,7 @@ public final class AgentOverlay {
             cursorInk.setStrokeWidth(dp(CURSOR_OUTLINE_DP) * 2f + dp(1.5f));
             cursorInk.setColor(withAlpha(CURSOR_INK, 0.30f));
 
-            // White at the touch point, a blue rim, then nothing: reads on dark and light content.
+            // White at the touch point, a coral rim, then nothing: reads on dark and light content.
             burstMax = dp(BURST_MAX_DP);
             burstPaint.setStyle(Paint.Style.FILL);
             burstPaint.setShader(new RadialGradient(0f, 0f, burstMax,
@@ -1084,6 +1152,11 @@ public final class AgentOverlay {
             tgtX2 = x2;
             tgtY2 = y2;
             targetPending = true;
+            // Hide before a gesture near the button, including no-settle input.
+            if (labelAttached && pathNear(labelBottomRect,
+                    labelBottomRect.top - labelWindow.y + locOnScreen[1])) {
+                pauseLabel.setVisibility(View.INVISIBLE);
+            }
         }
 
         // ------------------------------------------------------- geometry
@@ -1214,11 +1287,7 @@ public final class AgentOverlay {
         private void layoutLabel(int w, int h) {
             if (!labelDirty) return;
             labelDirty = false;
-            float padL = dp(12f);
-            float dot = dp(7f);
-            float gap = dp(8f);
-            float padR = dp(14f);
-            float fixed = padL + dot + gap + padR;
+            int fixed = pauseLabel.getCompoundPaddingLeft() + pauseLabel.getCompoundPaddingRight();
             float templateW = labelPaint.measureText(service.getString(R.string.overlay_controlling, ""));
             float maxPill = Math.min(w - dp(48f), dp(300f));
             float maxText = Math.max(dp(40f), maxPill - fixed);
@@ -1228,8 +1297,10 @@ public final class AgentOverlay {
             String name = TextUtils.ellipsize(shownOwner, labelPaint, maxName, TextUtils.TruncateAt.END).toString();
             String formatted = service.getString(R.string.overlay_controlling, name);
             labelText = TextUtils.ellipsize(formatted, labelPaint, maxText, TextUtils.TruncateAt.END).toString();
-            float labelW = fixed + labelPaint.measureText(labelText);
-            float labelH = dp(32f);
+            pauseLabel.setText(labelText);
+            pauseLabel.setContentDescription(formatted + " · " + service.getString(R.string.notification_pause));
+            float labelW = fixed + (float) Math.ceil(labelPaint.measureText(labelText)) + dp(2);
+            float labelH = dp(48);
             float left = Math.max(dp(8f), (w - labelW) / 2f);
             float bottom = h - Math.max(insetBottom, dp(8f)) - dp(14f);
             labelBottomRect.set(left, bottom - labelH, left + labelW, bottom);
@@ -1336,7 +1407,7 @@ public final class AgentOverlay {
             float head = (headOrigin + lap * perimeter) % perimeter;
 
             drawEdge(canvas, w, h, alpha, head);
-            boolean labelMoving = drawLabel(canvas, now, alpha);
+            boolean labelMoving = positionLabel(now, alpha);
             boolean cursorMoving = drawCursor(canvas, now, dt, alpha);
 
             if (fadingOut || presence < 1f || labelMoving || cursorMoving || idleFrameDelayMs <= 0L) {
@@ -1437,7 +1508,7 @@ public final class AgentOverlay {
         // --------------------------------------------------- status label
 
         /** Returns whether the label is still animating. */
-        private boolean drawLabel(Canvas canvas, long now, float masterAlpha) {
+        private boolean positionLabel(long now, float masterAlpha) {
             if (labelText.isEmpty()) return false;
             float in = easeOutCubic((now - enterAt) / (float) LABEL_ENTER_MS);
             float a = masterAlpha * in;
@@ -1471,37 +1542,13 @@ public final class AgentOverlay {
                 }
             }
             labelShownTop = top;
-            if (a <= 0.004f) return moving;
-
             RectF r = labelBottomRect;
-            float dy = top < labelBottomRect.top - dp(LABEL_LIFT_MAX_DP) - dp(4f) ? -slide : slide;
-            float l = r.left;
-            float t = top + dy;
-            float rr = r.right;
-            float b = t + r.height();
-            float cy = (t + b) / 2f;
-            float radius = (b - t) / 2f;
-
-            // A soft footing so the pill separates from dark content too.
-            labelFill.setColor(withAlpha(0xFF000000, 0.16f * a));
-            canvas.drawRoundRect(l, t + dp(1.5f), rr, b + dp(1.5f), radius, radius, labelFill);
-            labelFill.setColor(withAlpha(LABEL_FILL, 0.88f * a));
-            canvas.drawRoundRect(l, t, rr, b, radius, radius, labelFill);
-            float half = labelRim.getStrokeWidth() / 2f;
-            labelRim.setColor(withAlpha(0xFFFFFFFF, 0.16f * a));
-            canvas.drawRoundRect(l + half, t + half, rr - half, b - half, radius - half, radius - half, labelRim);
-
-            float dotR = dp(3.5f);
-            float dotX = l + dp(12f) + dotR;
-            if (energy > 0.01f) {
-                dotPaint.setColor(withAlpha(LABEL_DOT, 0.28f * energy * a));
-                canvas.drawCircle(dotX, cy, dotR + dp(2.5f) * energy, dotPaint);
-            }
-            dotPaint.setColor(withAlpha(LABEL_DOT, a));
-            canvas.drawCircle(dotX, cy, dotR, dotPaint);
-
-            labelPaint.setColor(withAlpha(LABEL_TEXT, 0.97f * a));
-            canvas.drawText(labelText, l + dp(27f), cy + labelBaselineShift, labelPaint);
+            float dy = top < r.top - dp(LABEL_LIFT_MAX_DP) - dp(4f) ? -slide : slide;
+            // While dodging a remote input, keep the button hidden until it
+            // reaches a clear position. The glow never receives input.
+            if (inFlight && pathNear(r, r.top - top - dy)) a = 0f;
+            positionButton(Math.round(r.left) + locOnScreen[0], Math.round(top + dy) + locOnScreen[1],
+                    Math.round(r.width()), Math.round(r.height()), a);
             return moving;
         }
 

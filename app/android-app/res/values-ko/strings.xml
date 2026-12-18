@@ -172,7 +172,8 @@
     </plurals>
     <string name="guard_apps_refused">보호할 수 없음: 모든 화면에 나오는 앱(%1$s)</string>
     <string name="overlay_title">제어 표시기</string>
-    <string name="overlay_desc">AI가 제어할 때 테두리와 상태, 커서를 표시해요. 탭과 스와이프는 커서가 움직일 때까지 최대 0.3초 기다려요.</string>
+    <string name="notification_pause">멈추기</string>
+    <string name="overlay_desc">AI가 제어할 때 테두리와 커서를 표시해요. 이름을 누르면 바로 멈춰요. 탭과 스와이프는 커서가 움직일 때까지 최대 0.3초 기다려요.</string>
     <string name="overlay_controlling">%1$s 제어 중</string>
     <string name="overlay_default_agent">에이전트</string>
 

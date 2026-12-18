@@ -299,6 +299,12 @@ func TestHTTPMultiBotScreenLeaseEndToEnd(t *testing.T) {
 	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {
 		var req bridgeRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.Action == "open_app" {
+			want := map[string]string{"Messages": "Alpha Bot", "Calendar": "Beta Bot"}[req.Params["app"].(string)]
+			if req.CallerName != want || req.CallerID == "" || req.CallerID == req.CallerName {
+				t.Error("screen owner must carry the authenticated registration name separately from the client ID")
+			}
+		}
 		if req.Action == "get_notifications" {
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]any{"count": 0, "notifications": []any{}}})
 			return

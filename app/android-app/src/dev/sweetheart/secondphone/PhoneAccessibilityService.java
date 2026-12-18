@@ -168,6 +168,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     @Override
     public void onInterrupt() {
         screenHold.cancel();
+        hideOverlay();
         LegacyScreenCapture.release(this);
     }
 
@@ -189,9 +190,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     public void overlayActionStart(String callerName, String action) {
         AgentOverlay ov = overlay;
-        if (ov != null && Prefs.showOverlayEnabled(this)) {
-            ov.onActionStart(callerName, action);
-        }
+        // Owner status is also shown in the foreground notification when
+        // the optional on-screen indicator is off.
+        if (ov != null) ov.onActionStart(callerName, action);
     }
 
     public void overlayActionEnd(long leaseTtlMs) {

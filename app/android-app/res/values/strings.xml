@@ -179,7 +179,8 @@
     <string name="keep_screen_on_title">Keep screen on while controlling</string>
     <string name="keep_screen_on_detail">Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it.</string>
     <string name="overlay_title">Control indicator</string>
-    <string name="overlay_desc">Show a border, status and cursor while AI controls this phone. Taps and swipes wait up to 0.3 seconds for the cursor.</string>
+    <string name="notification_pause">Pause</string>
+    <string name="overlay_desc">Show a border and cursor during control. Tap the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor.</string>
     <string name="overlay_controlling">%1$s is controlling</string>
     <string name="overlay_default_agent">Agent</string>
 
