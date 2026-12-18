@@ -199,7 +199,19 @@ GOOS=linux GOARCH=amd64 go build -o secondphone-relay ./cmd/secondphone-relay
 ./secondphone-relay -domain sp.example.com -listen :443
 ```
 
-Point `relay.sp.example.com` and `*.sp.example.com` at the server as **DNS only**. A CDN proxy would end TLS in front of the phone, so don't use one. In the app, enter `relay.sp.example.com:443` under Settings → **Network** → **Relay address (host:port)** and tap **Save & Restart**. The phone's address changes to the new domain, so connect your assistants again. `relay/cmd/fakephone` checks a deployment end to end from any computer.
+Point `sp.example.com`, `relay.sp.example.com` and `*.sp.example.com` at the server as **DNS only**. A CDN proxy would end TLS in front of the phone, so don't use one. In the app, enter `relay.sp.example.com:443` under Settings → **Network** → **Relay address (host:port)** and tap **Save & Restart**. The phone's address changes to the new domain, so connect your assistants again. `relay/cmd/fakephone` checks a deployment end to end from any computer.
+
+Limits and abuse handling (defaults are in brackets):
+
+| Flag | What it does |
+|---|---|
+| `-max-conns` [4096], `-max-conns-per-ip` [64] | Concurrent TCP connections, total and per client IP |
+| `-max-streams` [64], `-max-streams-per-ip` [8] | Concurrent connections to one phone, total and from one IP |
+| `-max-phones` [2000] | Phones online at once |
+| `-registrations-per-ip-hour` [10] | New device keys accepted from one IP per hour |
+| `-idle` [2m] | Close a forwarded connection after this long with no bytes |
+| `-deny-file` | Blocked device IDs, one per line. Reloaded on `SIGHUP` and every 30 s; denied phones are cut off at once |
+| `-abuse-email`, `-security-email` | Contacts on the page at `https://sp.example.com` and in its `/.well-known/security.txt` |
 
 ## Repository layout
 

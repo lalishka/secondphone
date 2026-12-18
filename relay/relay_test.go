@@ -15,7 +15,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"time"
 
@@ -77,10 +77,17 @@ func (ca *testCA) leaf(t *testing.T, host string) tls.Certificate {
 // quietAfter logs through t until the test ends. The relay logs "phone offline"
 // from its own goroutine after cleanup, and t.Logf panics once a test is done.
 func quietAfter(t *testing.T) func(string, ...any) {
-	var done atomic.Bool
-	t.Cleanup(func() { done.Store(true) })
+	var mu sync.Mutex
+	var done bool
+	t.Cleanup(func() {
+		mu.Lock()
+		done = true
+		mu.Unlock()
+	})
 	return func(format string, args ...any) {
-		if !done.Load() {
+		mu.Lock()
+		defer mu.Unlock()
+		if !done {
 			t.Logf(format, args...)
 		}
 	}
@@ -94,20 +101,33 @@ type harness struct {
 
 func startRelay(t *testing.T) *harness {
 	t.Helper()
+	return startRelayWith(t, server.Config{})
+}
+
+func startRelayWith(t *testing.T, cfg server.Config) *harness {
+	t.Helper()
 	ca := newCA(t)
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	cfg.Domain = domain
+	cfg.ControlHost = control
+	cfg.TLS = &tls.Config{Certificates: []tls.Certificate{ca.leaf(t, control), ca.leaf(t, domain)}, NextProtos: []string{"h2", "http/1.1"}}
+	if cfg.AbuseEmail == "" {
+		cfg.AbuseEmail = "abuse@" + domain
+	}
+	cfg.Logf = quietAfter(t)
+	h := &harness{srv: server.New(cfg), ca: ca}
+	return h.listen(t, "127.0.0.1:0")
+}
+
+// A second loopback listener reaches the same relay from a different IP.
+func (h *harness) listen(t *testing.T, addr string) *harness {
+	t.Helper()
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ln.Close() })
-	srv := server.New(server.Config{
-		Domain:      domain,
-		ControlHost: control,
-		TLS:         &tls.Config{Certificates: []tls.Certificate{ca.leaf(t, control)}, NextProtos: []string{"h2", "http/1.1"}},
-		Logf:        quietAfter(t),
-	})
-	go srv.Serve(ln)
-	return &harness{relayAddr: ln.Addr().String(), srv: srv, ca: ca}
+	go h.srv.Serve(ln)
+	return &harness{relayAddr: ln.Addr().String(), srv: h.srv, ca: h.ca}
 }
 
 // startPhone runs an HTTPS server behind the relay, like the phone's Go server.
@@ -287,5 +307,27 @@ func TestKeepAliveConnectionIsReused(t *testing.T) {
 	}
 	if reused != 2 {
 		t.Fatalf("reused %d of 2 follow-up requests", reused)
+	}
+}
+
+func TestDomainRootServesAbusePageAndSecurityTxtButNoTunnels(t *testing.T) {
+	h := startRelay(t)
+	body, _, err := h.get(domain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "abuse@"+domain) || !strings.Contains(body, "Report abuse") || !strings.Contains(body, "/security/advisories/new") {
+		t.Fatalf("root page = %q", body)
+	}
+	// A tunnel attempt on the root name must not register a phone.
+	key := newKey(t)
+	l, err := client.Listen(client.Options{RelayAddr: h.relayAddr, ControlHost: domain, Key: key, TLS: &tls.Config{RootCAs: h.ca.pool}})
+	if err == nil {
+		defer l.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+		defer cancel()
+		if _, err := l.WaitOnline(ctx); err == nil {
+			t.Fatal("tunnel registered on the domain root")
+		}
 	}
 }

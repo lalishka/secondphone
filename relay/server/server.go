@@ -5,6 +5,8 @@
 //
 //   - SNI == ControlHost: the relay terminates TLS itself. ALPN TunnelALPN opens a
 //     phone tunnel; anything else gets a short info page.
+//   - SNI == Domain: the relay terminates TLS and serves the abuse/info page and
+//     /.well-known/security.txt. No tunnels here.
 //   - SNI == <device-id>.<Domain>: the raw TLS bytes are piped into that phone's
 //     tunnel. The phone holds the certificate and private key for its own name.
 //   - anything else: closed.
@@ -20,12 +22,23 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/yamux"
 	"github.com/sweetheart-dev/secondphone/relay/internal/proto"
+)
+
+const (
+	DefaultMaxPhones              = 2000
+	DefaultRegistrationsPerIPHour = 10
+	DefaultIdleTimeout            = 120 * time.Second
+	DefaultMaxStreamsPerPhone     = 64
+	DefaultMaxStreamsPerIP        = 8
+	DefaultMaxConnections         = 4096
+	DefaultMaxConnectionsPerIP    = 64
 )
 
 type Config struct {
@@ -37,29 +50,89 @@ type Config struct {
 	// (Server adds it if missing). In production this comes from autocert.
 	TLS *tls.Config
 	// Limits (zero means default).
-	MaxStreamsPerPhone int
-	HelloTimeout       time.Duration
-	Logf               func(format string, args ...any)
+	MaxPhones              int
+	RegistrationsPerIPHour int
+	IdleTimeout            time.Duration // no bytes in either direction on a forwarded connection
+	MaxStreamsPerIP        int           // per destination phone
+	MaxConnections         int
+	MaxConnectionsPerIP    int
+	MaxStreamsPerPhone     int
+	HelloTimeout           time.Duration
+	Logf                   func(format string, args ...any)
+	// Contacts shown on the info pages and in security.txt.
+	AbuseEmail    string
+	SecurityEmail string
 }
 
 type Server struct {
 	cfg Config
 
-	mu     sync.Mutex
-	phones map[string]*phone
+	mu            sync.Mutex
+	phones        map[string]*phone
+	connections   slots
+	registrations registrations
+	denied        map[string]struct{}
+}
+
+// slots is protected by Server.mu. Remove IPs as soon as their last slot is free.
+type slots struct {
+	total int
+	byIP  map[netip.Addr]int
+}
+
+func (l *slots) acquire(ip netip.Addr, total, perIP int) bool {
+	if l.total >= total || l.byIP[ip] >= perIP {
+		return false
+	}
+	if l.byIP == nil {
+		l.byIP = make(map[netip.Addr]int)
+	}
+	l.total++
+	l.byIP[ip]++
+	return true
+}
+
+func (l *slots) release(ip netip.Addr) {
+	l.total--
+	l.byIP[ip]--
+	if l.byIP[ip] == 0 {
+		delete(l.byIP, ip)
+	}
+}
+
+func remoteIP(c net.Conn) netip.Addr {
+	addr, _ := netip.ParseAddrPort(c.RemoteAddr().String())
+	return addr.Addr().Unmap()
 }
 
 type phone struct {
-	id      string
-	sess    *yamux.Session
-	streams chan struct{} // semaphore
+	sess    *yamux.Session // nil while reserved, before Welcome
+	streams slots
 }
 
 func New(cfg Config) *Server {
 	cfg.Domain = strings.ToLower(strings.TrimSuffix(cfg.Domain, "."))
 	cfg.ControlHost = strings.ToLower(strings.TrimSuffix(cfg.ControlHost, "."))
-	if cfg.MaxStreamsPerPhone == 0 {
-		cfg.MaxStreamsPerPhone = 64
+	if cfg.MaxPhones <= 0 {
+		cfg.MaxPhones = DefaultMaxPhones
+	}
+	if cfg.RegistrationsPerIPHour <= 0 {
+		cfg.RegistrationsPerIPHour = DefaultRegistrationsPerIPHour
+	}
+	if cfg.MaxConnections <= 0 {
+		cfg.MaxConnections = DefaultMaxConnections
+	}
+	if cfg.MaxConnectionsPerIP <= 0 {
+		cfg.MaxConnectionsPerIP = DefaultMaxConnectionsPerIP
+	}
+	if cfg.MaxStreamsPerIP <= 0 {
+		cfg.MaxStreamsPerIP = DefaultMaxStreamsPerIP
+	}
+	if cfg.MaxStreamsPerPhone <= 0 {
+		cfg.MaxStreamsPerPhone = DefaultMaxStreamsPerPhone
+	}
+	if cfg.IdleTimeout <= 0 {
+		cfg.IdleTimeout = DefaultIdleTimeout
 	}
 	if cfg.HelloTimeout == 0 {
 		cfg.HelloTimeout = 10 * time.Second
@@ -89,7 +162,22 @@ func (s *Server) Serve(ln net.Listener) error {
 		if err != nil {
 			return err
 		}
-		go s.handle(c)
+		ip := remoteIP(c)
+		s.mu.Lock()
+		ok := s.connections.acquire(ip, s.cfg.MaxConnections, s.cfg.MaxConnectionsPerIP)
+		s.mu.Unlock()
+		if !ok {
+			c.Close()
+			continue
+		}
+		go func() {
+			defer func() {
+				s.mu.Lock()
+				s.connections.release(ip)
+				s.mu.Unlock()
+			}()
+			s.handle(c, ip)
+		}()
 	}
 }
 
@@ -98,10 +186,10 @@ func (s *Server) Online(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.phones[id]
-	return p != nil && !p.sess.IsClosed()
+	return p != nil && p.sess != nil && !p.sess.IsClosed()
 }
 
-func (s *Server) handle(c net.Conn) {
+func (s *Server) handle(c net.Conn, ip netip.Addr) {
 	sni, _, raw, err := proto.PeekClientHello(c, s.cfg.HelloTimeout)
 	if err != nil {
 		c.Close()
@@ -111,43 +199,45 @@ func (s *Server) handle(c net.Conn) {
 	pc := proto.NewPrefixConn(c, raw)
 	switch {
 	case sni == s.cfg.ControlHost:
-		s.handleControl(pc)
+		s.handleControl(pc, ip, true)
+	case sni == s.cfg.Domain:
+		s.handleControl(pc, ip, false)
 	case strings.HasSuffix(sni, "."+s.cfg.Domain):
 		id := strings.TrimSuffix(sni, "."+s.cfg.Domain)
 		if strings.Contains(id, ".") {
 			c.Close()
 			return
 		}
-		s.forward(id, pc)
+		s.forward(id, pc, ip)
 	default:
 		c.Close()
 	}
 }
 
-func (s *Server) forward(id string, c net.Conn) {
+func (s *Server) forward(id string, c net.Conn, ip netip.Addr) {
 	s.mu.Lock()
 	p := s.phones[id]
+	_, denied := s.denied[id]
+	ok := !denied && p != nil && p.sess != nil && !p.sess.IsClosed() && p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
 	s.mu.Unlock()
-	if p == nil || p.sess.IsClosed() {
+	if !ok {
 		c.Close()
 		return
 	}
-	select {
-	case p.streams <- struct{}{}:
-	default:
-		c.Close() // phone is at its connection limit
-		return
-	}
-	defer func() { <-p.streams }()
+	defer func() {
+		s.mu.Lock()
+		p.streams.release(ip)
+		s.mu.Unlock()
+	}()
 	st, err := p.sess.OpenStream()
 	if err != nil {
 		c.Close()
 		return
 	}
-	pipe(c, st)
+	pipe(c, st, s.cfg.IdleTimeout)
 }
 
-func (s *Server) handleControl(c net.Conn) {
+func (s *Server) handleControl(c net.Conn, ip netip.Addr, tunnels bool) {
 	if s.cfg.TLS == nil {
 		c.Close()
 		return
@@ -158,48 +248,57 @@ func (s *Server) handleControl(c net.Conn) {
 		tc.Close()
 		return
 	}
-	if tc.ConnectionState().NegotiatedProtocol != proto.TunnelALPN {
+	if !tunnels || tc.ConnectionState().NegotiatedProtocol != proto.TunnelALPN {
 		_ = tc.SetDeadline(time.Time{})
-		serveInfo(tc)
+		serveInfoPage(tc, s.page())
 		return
 	}
 	id, err := s.authenticate(tc)
+	var p *phone
+	if err == nil {
+		p, err = s.reserve(ip, id)
+	}
 	if err != nil {
 		_ = proto.WriteMsg(tc, proto.Welcome{Error: err.Error()})
 		tc.Close()
 		return
 	}
-	_ = tc.SetDeadline(time.Time{})
+	defer s.unregister(id, p)
 	host := id + "." + s.cfg.Domain
 	if err := proto.WriteMsg(tc, proto.Welcome{Host: host}); err != nil {
 		tc.Close()
 		return
 	}
-	ycfg := yamux.DefaultConfig()
-	ycfg.LogOutput = io.Discard
-	ycfg.EnableKeepAlive = true
-	ycfg.KeepAliveInterval = 20 * time.Second
-	sess, err := yamux.Client(tc, ycfg)
+	_ = tc.SetDeadline(time.Time{})
+	sess, err := yamux.Client(tc, tunnelConfig())
 	if err != nil {
 		tc.Close()
 		return
 	}
-	p := &phone{id: id, sess: sess, streams: make(chan struct{}, s.cfg.MaxStreamsPerPhone)}
 	s.mu.Lock()
-	old := s.phones[id]
-	s.phones[id] = p
-	s.mu.Unlock()
-	if old != nil {
-		old.sess.Close() // newest tunnel for a key wins
+	if s.phones[id] != p {
+		s.mu.Unlock()
+		sess.Close()
+		return
 	}
+	p.sess = sess
+	s.mu.Unlock()
 	s.cfg.Logf("phone online %s", short(id))
-	<-sess.CloseChan()
-	s.mu.Lock()
-	if s.phones[id] == p {
-		delete(s.phones, id)
-	}
-	s.mu.Unlock()
+	// Only the relay may initiate streams. Accept also unblocks on shutdown.
+	_, _ = sess.AcceptStream()
+	sess.Close()
 	s.cfg.Logf("phone offline %s", short(id))
+}
+
+func tunnelConfig() *yamux.Config {
+	ycfg := yamux.DefaultConfig()
+	ycfg.LogOutput = io.Discard
+	ycfg.EnableKeepAlive = true
+	ycfg.KeepAliveInterval = 20 * time.Second
+	// AcceptBacklog also bounds simultaneous outbound opens awaiting an ACK.
+	ycfg.AcceptBacklog = 4
+	ycfg.MaxStreamWindowSize = 256 * 1024 // yamux protocol minimum
+	return ycfg
 }
 
 func (s *Server) authenticate(c net.Conn) (string, error) {
@@ -227,13 +326,71 @@ func (s *Server) authenticate(c net.Conn) (string, error) {
 	return proto.DeviceID(ed25519.PublicKey(h.Pub)), nil
 }
 
-func serveInfo(c net.Conn) {
+const (
+	repoURL     = "https://github.com/sweetheart-dev/secondphone"
+	advisoryURL = repoURL + "/security/advisories/new"
+)
+
+// infoPage is what the relay itself serves on the control host and the domain root.
+type infoPage struct {
+	abuse, security, canonical string
+}
+
+func (s *Server) page() infoPage {
+	return infoPage{abuse: s.cfg.AbuseEmail, security: s.cfg.SecurityEmail, canonical: "https://" + s.cfg.Domain}
+}
+
+func (p infoPage) root() string {
+	var b strings.Builder
+	b.WriteString("SecondPhone relay. Pass-through only: phone traffic stays encrypted end to end.\n")
+	b.WriteString(repoURL + "\n\n")
+	b.WriteString("Each name under this domain belongs to one user's phone. The phone holds its own\n")
+	b.WriteString("certificate and key; this relay only forwards encrypted bytes and cannot read them.\n\n")
+	b.WriteString("Report abuse (phishing, malware, spam) hosted under this domain:\n")
+	if p.abuse != "" {
+		b.WriteString("  email: " + p.abuse + "\n")
+	}
+	b.WriteString("  web:   " + advisoryURL + "\n")
+	b.WriteString("Include the full host name. Reported names are blocked at the relay.\n")
+	if p.security != "" {
+		b.WriteString("\nSecurity issues in SecondPhone itself: " + p.security + "\n")
+	}
+	return b.String()
+}
+
+func (p infoPage) securityTxt(now time.Time) string {
+	var b strings.Builder
+	if p.security != "" {
+		b.WriteString("Contact: mailto:" + p.security + "\n")
+	}
+	if p.abuse != "" {
+		b.WriteString("Contact: mailto:" + p.abuse + "\n")
+	}
+	b.WriteString("Contact: " + advisoryURL + "\n")
+	b.WriteString("Expires: " + now.UTC().AddDate(1, 0, 0).Truncate(24*time.Hour).Format(time.RFC3339) + "\n")
+	b.WriteString("Preferred-Languages: en, ko\n")
+	b.WriteString("Canonical: " + p.canonical + "/.well-known/security.txt\n")
+	b.WriteString("Policy: " + repoURL + "/blob/main/SECURITY.md\n")
+	return b.String()
+}
+
+func serveInfo(c net.Conn) { serveInfoPage(c, infoPage{}) }
+
+func serveInfoPage(c net.Conn, page infoPage) {
 	srv := &http.Server{
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			io.WriteString(w, "SecondPhone relay. Pass-through only: phone traffic stays encrypted end to end.\nhttps://github.com/sweetheart-dev/secondphone\n")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			switch r.URL.Path {
+			case "/.well-known/security.txt":
+				io.WriteString(w, page.securityTxt(time.Now()))
+			default:
+				io.WriteString(w, page.root())
+			}
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		IdleTimeout:       15 * time.Second,
 	}
 	ln := &oneConnListener{c: c, done: make(chan struct{})}
 	go func() { _ = srv.Serve(ln) }()
@@ -243,14 +400,44 @@ func serveInfo(c net.Conn) {
 	_ = srv.Shutdown(ctx)
 }
 
-func pipe(a, b net.Conn) {
-	var once sync.Once
-	closeBoth := func() { a.Close(); b.Close() }
+// Both readers reset the same timer so a one-way stream can stay open.
+type activityReader struct {
+	io.Reader
+	timer   *time.Timer
+	timeout time.Duration
+}
+
+func (r activityReader) Read(buf []byte) (int, error) {
+	n, err := r.Reader.Read(buf)
+	if n > 0 {
+		r.timer.Reset(r.timeout)
+	}
+	return n, err
+}
+
+func pipe(public, stream net.Conn, timeout time.Duration) {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
 	done := make(chan struct{}, 2)
-	go func() { io.Copy(a, b); once.Do(closeBoth); done <- struct{}{} }()
-	go func() { io.Copy(b, a); once.Do(closeBoth); done <- struct{}{} }()
-	<-done
-	<-done
+	copyTo := func(dst, src net.Conn) {
+		_, _ = io.Copy(dst, activityReader{src, timer, timeout})
+		done <- struct{}{}
+	}
+	go copyTo(public, stream)
+	go copyTo(stream, public)
+	remaining := 2
+	select {
+	case <-timer.C:
+	case <-done:
+		remaining--
+	}
+	public.Close()
+	// A local yamux Close only half-closes the stream. Wake a blocked read too.
+	_ = stream.SetDeadline(time.Now())
+	stream.Close()
+	for range remaining {
+		<-done
+	}
 }
 
 func short(id string) string {
