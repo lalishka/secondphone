@@ -1,12 +1,31 @@
 {
   "name": "secondphone",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn a spare Android phone into an AI-controlled second phone with SecondPhone.",
   "type": "module",
-  "bin": { "secondphone": "./bin/secondphone.js" },
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test" },
-  "files": ["bin/", "lib/", "recipes/", "SKILL.md", "README.md", "LICENSE"],
+  "bin": {
+    "secondphone": "./bin/secondphone.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "recipes/",
+    "SKILL.md",
+    "README.md",
+    "LICENSE"
+  ],
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/sweetheart-dev/secondphone.git" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sweetheart-dev/secondphone.git"
+  },
+  "dependencies": {
+    "qrcode-terminal": "0.12.0"
+  }
 }

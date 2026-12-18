@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -13,7 +13,8 @@ test('setup --dry-run reports planned actions without adb writes or config chang
     writeFileSync(adb,`#!/usr/bin/env node
 const fs=require('node:fs');
 const a=process.argv.slice(2).join(' ');
-if(a==='devices -l') console.log('List of devices attached\\nabc\\tdevice');
+if(a==='version') console.log('Android Debug Bridge version 1.0.41');
+else if(a==='devices -l') console.log('List of devices attached\\nabc\\tdevice');
 else if(a.includes('getprop') && a.includes('ro.build.version.sdk')) console.log('37');
 else if(a.includes('getprop') && a.includes('ro.build.version.release')) console.log('17');
 else if(a.includes('getprop') && a.includes('ro.product.cpu.abi')) console.log('arm64-v8a');
@@ -43,7 +44,8 @@ test('local APK dry run and mismatched checksum never write to the phone', () =>
     writeFileSync(join(dir,'adb'),`#!/usr/bin/env node
 const fs=require('node:fs');
 const a=process.argv.slice(2).join(' ');
-if(a==='devices -l') console.log('List of devices attached\\nabc\\tdevice');
+if(a==='version') console.log('Android Debug Bridge version 1.0.41');
+else if(a==='devices -l') console.log('List of devices attached\\nabc\\tdevice');
 else if(a.includes('ro.build.version.sdk')) console.log('37');
 else if(a.includes('ro.build.version.release')) console.log('17');
 else if(a.includes('ro.product.cpu.abi')) console.log('arm64-v8a');
@@ -61,5 +63,69 @@ else {fs.appendFileSync(process.env.MUTATION_LOG,a+'\\n'); process.exit(1);}
     assert.equal(install.status,1);
     assert.match(JSON.parse(install.stdout).error,/SHA256 verification failed/);
     assert.equal(existsSync(marker),false);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+/** A PATH that holds node only, so adb is absent. */
+function isolated(prefix) {
+  const dir=mkdtempSync(join(tmpdir(),prefix));
+  const home=join(dir,'home'); const bin=join(dir,'bin');
+  mkdirSync(home); mkdirSync(bin);
+  return {dir,home,bin,env:{PATH:bin,HOME:home,XDG_CONFIG_HOME:join(home,'.config')}};
+}
+
+test('setup --wifi --dry-run prints the plan without QR, adb calls, pairing or files', () => {
+  const s=isolated('secondphone-wifi-dry-');
+  try {
+    const marker=join(s.dir,'adb-calls');
+    writeFileSync(join(s.bin,'adb'),'#!/bin/sh\necho "$@" >> "'+marker+'"\necho "Android Debug Bridge version 1.0.41"\n',{mode:0o755});
+    const r=spawnSync(process.execPath,['bin/secondphone.js','setup','--wifi','--dry-run','--json','--no-claude'],{encoding:'utf8',env:s.env});
+    assert.equal(r.status,0,r.stderr);
+    const result=JSON.parse(r.stdout);
+    assert.equal(result.dryRun,true);
+    assert.match(result.actions.join('\n'),/Pair device with QR code/);
+    assert.match(result.actions.join('\n'),/_adb-tls-pairing\._tcp/);
+    assert.doesNotMatch(r.stdout+r.stderr,/WIFI:T:ADB|[▄█▀]/);
+    assert.deepEqual(readFileSync(marker,'utf8').trim().split('\n'),['version']);
+    assert.deepEqual(readdirSync(s.home),[]);
+  } finally {rmSync(s.dir,{recursive:true,force:true});}
+});
+
+test('without adb, dry-run plans the official download and writes nothing; doctor explains the bootstrap', () => {
+  const s=isolated('secondphone-noadb-');
+  try {
+    const dry=spawnSync(process.execPath,['bin/secondphone.js','setup','--dry-run','--json'],{encoding:'utf8',env:s.env});
+    assert.equal(dry.status,0,dry.stderr);
+    const plan=JSON.parse(dry.stdout);
+    assert.match(plan.actions[0],/Platform-Tools.*dl\.google\.com.*SHA-1.*~\/\.secondphone/);
+    assert.equal(plan.dryRun,true);
+    assert.deepEqual(readdirSync(s.home),[]);
+    const doc=spawnSync(process.execPath,['bin/secondphone.js','doctor','--json'],{encoding:'utf8',env:s.env});
+    assert.equal(doc.status,1);
+    assert.match(JSON.parse(doc.stdout).error,/adb was not found.*secondphone setup/);
+    assert.deepEqual(readdirSync(s.home),[]);
+  } finally {rmSync(s.dir,{recursive:true,force:true});}
+});
+
+test('doctor reports which adb binary is in use and keeps JSON parseable', () => {
+  const dir=mkdtempSync(join(tmpdir(),'secondphone-doctor-'));
+  try {
+    writeFileSync(join(dir,'adb'),`#!/usr/bin/env node
+const a=process.argv.slice(2).join(' ');
+if(a==='version') console.log('Android Debug Bridge version 1.0.41\\nVersion 37.0.3-test');
+else if(a==='devices -l') console.log('List of devices attached\\nabc\\tdevice');
+else if(a.includes('ro.build.version.sdk')) console.log('37');
+else if(a.includes('ro.build.version.release')) console.log('17');
+else if(a.includes('ro.product.cpu.abi')) console.log('arm64-v8a');
+else if(a.includes('get-current-user')) console.log('0');
+else if(a.includes('settings') && a.includes('get')) console.log('null');
+else console.log('');
+`,{mode:0o755});
+    const r=spawnSync(process.execPath,['bin/secondphone.js','doctor','--serial','abc','--json'],{encoding:'utf8',env:{...process.env,PATH:dir+':'+process.env.PATH,XDG_CONFIG_HOME:dir,HOME:dir}});
+    const result=JSON.parse(r.stdout);
+    const row=result.checks.find(c=>c.name==='ADB binary');
+    assert.equal(row.ok,true);
+    assert.match(row.detail,/PATH.*37\.0\.3-test/);
+    assert.equal(result.checks.find(c=>c.name==='ADB').detail,'abc');
   } finally {rmSync(dir,{recursive:true,force:true});}
 });

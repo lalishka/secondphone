@@ -84,3 +84,18 @@ test('existing Claude MCP URL is parsed without credential contents and recipe h
   assert.throws(()=>parseClaudeConfig('secondphone:\n URL: https://evil.example/mcp?token=secret\n'),/URL/);
   for (const n of ['kakao_send','kakao_read','open_url_in_app','phone_scripts','phone_run_script']) assert.match(recipePrompt(),new RegExp(n));
 });
+
+test('--wifi is a setup-only flag that cannot be combined with --serial', () => {
+  assert.deepEqual(parseArgs(['setup','--wifi','--dry-run']).options,{wifi:true,dryRun:true});
+  assert.throws(()=>parseArgs(['doctor','--wifi']),/setup/);
+  assert.throws(()=>parseArgs(['setup','--wifi','--serial','abc']),/--serial/);
+});
+
+test('one phone visible over USB and wireless debugging is one device; wireless serials are selectable', () => {
+  const both='List of devices attached\nR5TEST123\tdevice\nadb-R5TEST123-AbCdEf._adb-tls-connect._tcp\tdevice\n';
+  assert.equal(selectDevice(both),'R5TEST123');
+  assert.equal(selectDevice(both,'adb-R5TEST123-AbCdEf._adb-tls-connect._tcp'),'adb-R5TEST123-AbCdEf._adb-tls-connect._tcp');
+  assert.throws(()=>selectDevice(both+'adb-OTHER-zz._adb-tls-connect._tcp\tdevice\n'),/--serial/);
+  assert.equal(selectDevice('List of devices attached\nadb-R5TEST123-AbCdEf._adb-tls-connect._tcp\tdevice\n'),'adb-R5TEST123-AbCdEf._adb-tls-connect._tcp');
+  assert.equal(parseArgs(['doctor','--serial','[fe80::1%en0]:5555']).options.serial,'[fe80::1%en0]:5555');
+});

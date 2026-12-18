@@ -1,17 +1,22 @@
 #!/usr/bin/env node
-import {parseArgs,agentPrompt,recipePrompt} from '../lib/core.js';
-import {connectDevice,doctor,setup} from '../lib/device.js';
+import {parseArgs,agentPrompt,recipePrompt,VERSION} from '../lib/core.js';
+import {connectDevice,doctor,setup,plan,useAdb,adbRun} from '../lib/device.js';
+import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
+import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
 
 function help(){
-  console.log(`secondphone 0.1.0
+  console.log(`secondphone ${VERSION}
   secondphone doctor [--serial SERIAL] [--url https://device.sp.log8.kr/mcp]
-  secondphone setup [--serial SERIAL] [--url URL] [--apk FILE] [--fix] [--fast] [--no-claude] [--dry-run]
+  secondphone setup [--wifi | --serial SERIAL] [--url URL] [--apk FILE] [--fix] [--fast] [--no-claude] [--dry-run]
   secondphone recipes install
   Common options: --json, --dry-run, --serial
+  --wifi: pair over Wi-Fi by scanning a QR code with Android 11+ wireless debugging (no USB cable)
   --fix: stop known UiAutomation processes preventing accessibility binding
   --fast: set all three Android animation scales to 0
   --no-claude: skip Claude Code MCP registration
-  --apk: install an explicitly selected local APK\n  --url: supply a known MCP address when the logcat entry has expired`);
+  --apk: install an explicitly selected local APK\n  --url: supply a known MCP address when the logcat entry has expired
+  adb: used from PATH when present. Otherwise setup downloads the official Android Platform-Tools from
+  dl.google.com into ~/.secondphone, after checking the size and SHA-1 digest that Google publishes.`);
 }
 
 let json=process.argv.includes('--json');
@@ -19,14 +24,17 @@ try{
   const {command,options}=parseArgs(process.argv.slice(2));
   json=Boolean(options.json);
   if(command==='help')help();
-  else if(command==='version')console.log('0.1.0');
+  else if(command==='version')console.log(VERSION);
   else if(command==='recipes'){
     const result={dryRun:Boolean(options.dryRun),prompt:recipePrompt()};
     console.log(json?JSON.stringify(result,null,2):result.prompt);
   }else{
-    const device=connectDevice(options.serial);
+    const progress=s=>console.error(s);
+    const adb=await ensureAdb({dryRun:Boolean(options.dryRun),download:command==='setup',progress});
+    if(adb.path)useAdb(adb.path);
     if(command==='doctor'){
-      const result=await doctor(device,options);
+      if(!adb.path)throw new Error('adb was not found on PATH or in ~/.secondphone. Run secondphone setup to download the official Android Platform-Tools from dl.google.com (checked against the SHA-1 digest Google publishes), or install adb yourself.');
+      const result=await doctor(connectDevice(options.serial),options,adb);
       if(json)console.log(JSON.stringify(result,null,2));
       else{
         for(const row of result.checks)console.log((row.ok?'✓':'✗')+' '+row.name+' | '+row.detail);
@@ -34,7 +42,23 @@ try{
       }
       if(!result.ok)process.exitCode=1;
     }else{
-      const result=await setup(device,options,s=>console.error(s));
+      let result;
+      if(options.dryRun&&(options.wifi||!adb.path)){
+        // Nothing may touch the network, the cache or a phone here, so the plan is listed without reading a device.
+        result={dryRun:true,actions:[...(adb.path?[]:[BOOTSTRAP_PLAN]),...(options.wifi?WIFI_PLAN:[]),...plan(options)]};
+      }else{
+        let serial=options.serial;
+        if(options.wifi){
+          const cancel=new AbortController();
+          process.once('SIGINT',()=>cancel.abort());
+          // The QR code goes to stderr so that --json output on stdout stays parseable.
+          serial=await pairOverWifi({adb:adbRun,progress,showQr:payload=>process.stderr.write('\n'+renderQr(payload)+'\n'),signal:cancel.signal});
+        }
+        result=await setup(connectDevice(serial),options,progress);
+        if(options.wifi)result.actions.unshift('Paired and connected over Wi-Fi');
+        if(adb.source==='downloaded')result.actions.unshift('Android Platform-Tools '+adb.version+' downloaded into ~/.secondphone (official SHA-1 checked)');
+      }
+      result.adb=adb.detail;
       if(result.mcpUrl&&!result.dryRun)result.agentPrompt=agentPrompt(result.mcpUrl);
       result.recipePrompt=recipePrompt();
       if(json)console.log(JSON.stringify(result,null,2));
