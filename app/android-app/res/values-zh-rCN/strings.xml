@@ -88,10 +88,10 @@
 
     <string name="banner_paused_title">已暂停</string>
     <string name="banner_paused_detail">在你继续之前，远程访问和 Webhook 均已关闭。</string>
-    <string name="banner_reconnecting_title">正在重新连接…</string>
+    <string name="banner_reconnecting_title">离线</string>
     <string name="banner_reconnecting_detail">Tailscale 连接已中断，正在自动重连。</string>
-    <string name="banner_live_title">在线 · %1$s</string>
-    <string name="banner_live_detail">%1$s · TLS 已启用</string>
+    <string name="banner_live_title">已连接</string>
+    <string name="banner_live_detail">%1$s · %2$s · TLS 已启用</string>
     <string name="banner_clients_checking">正在检查客户端…</string>
     <string name="banner_clients_none">尚未配对任何客户端</string>
     <plurals name="banner_clients_count">
@@ -130,7 +130,7 @@
     </plurals>
 
     <string name="mcp_url_label">MCP URL</string>
-    <string name="mcp_url_placeholder">Tailscale 连接后显示</string>
+    <string name="mcp_url_placeholder">连接后显示</string>
     <string name="mcp_url_share_title">分享 MCP URL</string>
     <string name="connection_names_format">"设备     %1$s\nTailnet  %2$s"</string>
 
@@ -141,17 +141,17 @@
     <string name="action_copy_setup_prompt">复制设置提示词</string>
     <string name="clipboard_agent_prompt">智能体提示词</string>
     <!-- Keep MCP tool names and OAuth protocol identifiers (RFC 8628, phone:read, phone:control, phone_status) untranslated. -->
-    <string name="prompt_setup_funnel">帮我通过 %1$s 上的 SecondPhone 连接我的 Android 手机，使用 Streamable HTTP 和 OAuth。如果你直接处理 OAuth，在对方声明支持时使用 RFC 8628 设备流程。注册 urn:ietf:params:oauth:grant-type:device_code，并请求 phone:read phone:control，不要使用 localhost 回调。向我显示请求码和验证链接，妥善保管令牌并轮询等待批准。如果你无法添加远程 MCP 服务器，请指导我完成连接器设置。我只会在 SecondPhone 授权页面输入配对码。授权完成后，调用 phone_status 并报告任何设置问题。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md）。只有在我明确同意后才能安装。</string>
-    <string name="prompt_setup_tailnet">帮我通过 %1$s 上的 SecondPhone 连接我的 Android 手机，使用 Streamable HTTP 和 OAuth。MCP 客户端必须位于我的 Tailnet 中。如果你直接处理 OAuth，在对方声明支持时使用 RFC 8628 设备流程。注册 urn:ietf:params:oauth:grant-type:device_code，并请求 phone:read phone:control，不要使用 localhost 回调。向我显示请求码和验证链接，妥善保管令牌并轮询等待批准。如果你无法添加远程 MCP 服务器，请指导我完成连接器设置。我只会在 SecondPhone 授权页面输入配对码。授权完成后，调用 phone_status 并报告任何设置问题。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md）。只有在我明确同意后才能安装。</string>
-    <string name="prompt_first">调用 phone_status 检查我的 Android 手机。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md）。只有在我明确同意后才能安装。根据我的目标，提出三个你可以用这台手机完成的有用任务，并提供一个计算器演示。等我选择后再继续。</string>
+    <string name="prompt_setup_funnel">帮我通过 %1$s 上的 SecondPhone 连接我的 Android 手机，使用 Streamable HTTP 和 OAuth。如果你直接处理 OAuth，在对方声明支持时使用 RFC 8628 设备流程。注册 urn:ietf:params:oauth:grant-type:device_code，并请求 phone:read phone:control，不要使用 localhost 回调。向我显示请求码和验证链接，妥善保管令牌并轮询等待批准。如果你无法添加远程 MCP 服务器，请指导我完成连接器设置。我只会在 SecondPhone 授权页面输入配对码。授权完成后，调用 phone_status 并报告任何设置问题。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md）。只有在我明确同意后才能安装。</string>
+    <string name="prompt_setup_tailnet">帮我通过 %1$s 上的 SecondPhone 连接我的 Android 手机，使用 Streamable HTTP 和 OAuth。MCP 客户端必须位于我的 Tailnet 中。如果你直接处理 OAuth，在对方声明支持时使用 RFC 8628 设备流程。注册 urn:ietf:params:oauth:grant-type:device_code，并请求 phone:read phone:control，不要使用 localhost 回调。向我显示请求码和验证链接，妥善保管令牌并轮询等待批准。如果你无法添加远程 MCP 服务器，请指导我完成连接器设置。我只会在 SecondPhone 授权页面输入配对码。授权完成后，调用 phone_status 并报告任何设置问题。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md）。只有在我明确同意后才能安装。</string>
+    <string name="prompt_first">调用 phone_status 检查我的 Android 手机。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md）。只有在我明确同意后才能安装。根据我的目标，提出三个你可以用这台手机完成的有用任务，并提供一个计算器演示。等我选择后再继续。</string>
 
     <!-- Home Access & Protection Card -->
     <string name="access_card_title">访问与保护</string>
-    <string name="clients_label">已连接的客户端</string>
+    <string name="clients_label">已配对的 AI</string>
     <string name="clients_checking">正在检查…</string>
     <string name="clients_none">尚未配对</string>
-    <string name="clients_connected_count">已连接 %1$d 个</string>
-    <string name="clients_connected_with_names">已连接 %1$d 个 · %2$s</string>
+    <string name="clients_connected_count">已配对 %1$d 个</string>
+    <string name="clients_connected_with_names">已配对 %1$d 个 · %2$s</string>
     <string name="clients_owner_sessions">已登录脚本批准页面的浏览器：%1$d 个</string>
     <string name="clients_paired_meta">配对于 %1$s · %2$s</string>
     <string name="action_revoke">撤销</string>
@@ -190,7 +190,7 @@
     <string name="settings_webhook_desc">将每条新通知以 JSON 形式推送到公开或 Tailnet 内的端点。</string>
     <string name="settings_webhook_url_label">Webhook URL</string>
     <string name="settings_webhook_secret_label">签名密钥（可选）</string>
-    <string name="settings_webhook_secret_hint">使用 HMAC-SHA256 为每次推送签名</string>
+    <string name="settings_webhook_secret_hint">HMAC-SHA256</string>
     <string name="settings_webhook_packages_label">应用过滤（可选）</string>
     <string name="settings_webhook_packages_desc">留空则发送所有经「敏感应用保护」允许的应用的通知。</string>
     <string name="action_save">保存</string>

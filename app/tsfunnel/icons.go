@@ -11,7 +11,7 @@ const (
 	serverTitle          = "SecondPhone"
 	serverDescription    = "Turn a spare Android phone into a remote MCP server. Read screens, operate apps, reply to alerts."
 	serverWebsiteURL     = "https://github.com/sweetheart-dev/secondphone"
-	defaultServerIconURL = "https://hyunseob.github.io/droidpod/assets/droidpod-icon.png"
+	defaultServerIconURL = "https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/app/docs/assets/droidpod-icon.png"
 )
 
 //go:embed assets/droidpod-icon.png

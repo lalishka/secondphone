@@ -5,6 +5,8 @@ final class MainUiTest {
     private static final long NOW = 1_765_500_000L;
 
     static void run() {
+        skillLinks();
+        relayStates();
         banner();
         tailscaleStep();
         setup();
@@ -87,15 +89,42 @@ final class MainUiTest {
         }
     }
 
+    private static void relayStates() {
+        MainUi.Inputs in = inputs(bs -> {
+            bs.mcpUrl = "https://example.org/mcp";
+            bs.clientCount = 1;
+            bs.funnelReady = true;
+            TsEvents.apply(bs, "RELAY_OFFLINE", false, true, 0, UiStrings.english());
+        });
+        in.relayMode = true;
+        MainUi ui = MainUi.of(in);
+        Check.eq("Offline", ui.statusTitle, "a dropped relay is offline even when an address remains");
+        Check.eq("1 paired", ui.clientsText, "paired grants can persist offline");
+        Check.eq(null, ui.setupPrompt, "offline cannot invite a new agent");
+        in.paused = true;
+        Check.eq("Paused", MainUi.of(in).statusTitle, "pause has priority");
+        in.paused = false;
+        in.st = BridgeState.update(bs -> TsEvents.apply(bs, "RELAY_ONLINE", false, true, 0, UiStrings.english()));
+        Check.that(!MainUi.of(in).live, "wait for the certificate before showing connected");
+        in.st = BridgeState.update(bs -> {
+            bs.certProvisioning = true;
+            bs.certProvisioningSince = in.elapsedNow - 5000;
+        });
+        Check.that(MainUi.of(in).statusDetail.contains("5s") && !MainUi.of(in).statusDetail.contains("Tailscale"),
+                "relay retains certificate progress without the legacy network label");
+        in.st = BridgeState.update(bs -> TsEvents.apply(bs, "RELAY_READY", false, true, 0, UiStrings.english()));
+        Check.eq("Connected", MainUi.of(in).statusTitle, "relay and TLS ready");
+    }
+
     private static void banner() {
         MainUi.Inputs in = inputs(bs -> {
             bs.funnelReady = true;
             bs.clientCount = 2;
         });
         MainUi ui = MainUi.of(in);
-        Check.eq("Live · Public Funnel", ui.statusTitle, "a live server says so");
-        Check.eq("2 clients · TLS active", ui.statusDetail, "with the clients counted");
-        Check.eq(MainUi.Tone.GREEN, ui.bannerTone, "in green");
+        Check.eq("Connected", ui.statusTitle, "a live server says so");
+        Check.eq("Public Funnel · 2 clients · TLS active", ui.statusDetail, "with the clients counted");
+        Check.eq(MainUi.Status.CONNECTED, ui.status, "connected state");
         Check.eq("Pause", ui.statusAction, "and offers to pause");
         Check.that(!ui.statusPrimary && ui.statusRun.act == MainUi.Act.TOGGLE_PAUSE, "as a quiet button");
 
@@ -109,8 +138,8 @@ final class MainUiTest {
             bs.tsOnline = false;
         });
         ui = MainUi.of(in);
-        Check.eq("Reconnecting…", ui.statusTitle, "an outage while live reads as reconnecting");
-        Check.that(ui.spinning && ui.bannerTone == MainUi.Tone.AMBER, "with a spinner on amber");
+        Check.eq("Offline", ui.statusTitle, "a stale listener is offline");
+        Check.eq(MainUi.Status.OFFLINE, ui.status, "offline even with a cached live listener");
 
         in = inputs(bs -> {
             bs.authUrl = "https://login.tailscale.com/a/1";
@@ -141,7 +170,7 @@ final class MainUiTest {
         });
         ui = MainUi.of(in);
         Check.eq("Retrying HTTPS certificate…", ui.statusTitle, "a cert failure says it is retrying");
-        Check.eq(MainUi.Tone.AMBER, ui.bannerTone, "in amber so the user notices");
+        Check.eq(MainUi.Status.RETRYING, ui.status, "show progress while retrying");
         Check.that(ui.statusDetail.startsWith("Could not reach Let's Encrypt."),
                 "network/DNS cert failure gives cellular/DNS guidance");
         Check.that(ui.statusDetail.contains("lookup acme-v02.api.letsencrypt.org: i/o timeout"),
@@ -272,7 +301,7 @@ final class MainUiTest {
         Check.eq("Tailscale key expires in 3 days. Disable key expiry in the admin console.", ui.warningText,
                 "a key about to expire warns with the days left");
         Check.eq(MainUi.MACHINES_SETTINGS_URL, ui.warningRun.url, "and links the machines page");
-        Check.eq("1 connected · Claude", ui.clientsText, "clients are counted and named");
+        Check.eq("1 paired · Claude", ui.clientsText, "clients are counted and named");
         Check.that(ui.canRevoke && !ui.hasUrl, "they can be revoked; there is no address to copy yet");
         Check.eq("On", ui.webhookBadge, "a configured webhook is on");
         Check.that("Delivered".equals(ui.webhookLine) && ui.webhookLineTone == MainUi.Tone.AMBER,
@@ -358,6 +387,19 @@ final class MainUiTest {
         Check.eq("https://github.com/sweetheart-dev/secondphone/releases/latest", ui.updateRun.url, "which is a fixed address");
     }
 
+    private static void skillLinks() {
+        String source = "https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md";
+        for (String dir : new String[] {"values", "values-ko", "values-es", "values-zh-rCN"}) {
+            java.io.File resource = new java.io.File(UiStrings.XmlLoader.locateResDir(), dir + "/strings.xml");
+            UiStrings strings = UiStrings.XmlLoader.load(resource, UiStrings.english());
+            for (UiStrings.Key key : new UiStrings.Key[] {
+                    UiStrings.Key.PROMPT_FIRST, UiStrings.Key.PROMPT_SETUP_FUNNEL, UiStrings.Key.PROMPT_SETUP_TAILNET}) {
+                String prompt = strings.get(key, "https://example.org/mcp");
+                Check.that(prompt.contains(source) && !prompt.contains("/droidpod/"), dir + " " + key + " links to SecondPhone");
+            }
+        }
+    }
+
     private static void localized() {
         java.io.File koFile = new java.io.File(UiStrings.XmlLoader.locateResDir(), "values-ko/strings.xml");
         UiStrings ko = UiStrings.XmlLoader.load(koFile, UiStrings.english());
@@ -369,8 +411,8 @@ final class MainUiTest {
         });
         in.strings = ko;
         MainUi ui = MainUi.of(in);
-        Check.eq("실행 중 · Public Funnel", ui.statusTitle, "Korean banner title renders from strings.xml");
-        Check.eq("클라이언트 2개 · TLS 활성", ui.statusDetail, "Korean plurals and formatting work");
+        Check.eq("연결됨", ui.statusTitle, "Korean banner title renders from strings.xml");
+        Check.eq("Public Funnel · AI 2개 · TLS 암호화", ui.statusDetail, "Korean plurals and formatting work");
         Check.eq("일시정지", ui.statusAction, "Korean action label");
         Check.eq("기기     droidpod\nTailnet  green-fox", ui.connectionNames, "quoted spacing is preserved in Korean");
 
@@ -381,7 +423,7 @@ final class MainUiTest {
             bs.recentBackgroundKillNotice = BridgeState.BG_KILL_LOW_MEMORY;
         });
         bgIn.strings = ko;
-        Check.eq("메모리 부족으로 Android가 SecondPhone를 중지했습니다. 배터리 사용을 제한 없음으로 유지하세요.",
+        Check.eq("메모리 부족으로 Android가 세컨폰을 중지했습니다. 배터리 사용을 제한 없음으로 유지하세요.",
                 MainUi.of(bgIn).warningText, "Korean UI localizes standard background-kill notice");
         Check.eq(BridgeState.BG_KILL_LOW_MEMORY,
                 StatusIssues.collect(bgIn.st, true, true, true, true, true, NOW).get(0).userAction,

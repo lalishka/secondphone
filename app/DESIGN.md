@@ -1,57 +1,63 @@
-# DroidPod Design System
+# SecondPhone design
 
-## Direction
+The owner should be able to tell whether this phone is reachable at a glance. Put the connection state first, keep the relevant action next to it and give sensitive decisions their own space. Use the product name **SecondPhone** in English and **세컨폰** in Korean. English is the fallback.
 
-Intuition-first utility standard (`Canon`, `seed:bf36e12a00100b16`) benchmarked against Tailscale, Cloudflare WARP, and Bitwarden. Designed for a set-and-forget headless Android phone appliance: immediate 0.5-second glanceability, zero decorative metaphor, progressive first-run setup that gets out of the way once live, and token-for-token visual continuity between the Android app (`MainActivity.java`) and browser OAuth consent page (`tsfunnel/authorize.go`).
+## Screens
 
-## Color Tokens
+- **Setup** shows progress through five checks. Expand the current step with its purpose and one Android action. Keep completed steps compact. Explain restricted settings only when they apply. Preserve the option to finish later when the link is ready.
+- **Home** starts with the app mark, name and Settings button. The status card comes first, followed by any outstanding warnings or update, pairing code and MCP URL, paired AI, protection and activity. Group each value with its own actions. Keep individual revocation next to the client and mass revocation beside the list heading.
+- **Settings** opens with a Back button. System Back also returns home. Keep a network change and its restart action together. Keep screen timeout, webhook delivery, scripts, updates and system checks in separate sections. Show legacy transport controls only in their existing mode. Use native switches, editable fields, scrolling and confirmation dialogs.
+- **Browser consent** identifies the client, destination or request code and requested permissions before asking for a pairing code. Show the existing scope choices only for a control request. Keep the warning for Device Flow, the optional browser session and every available decline action visible. Place errors at the field that needs attention.
+- **Owner approval** at `/approve/<id>` starts with sign-in when required. Keep the requester, policy, complete scrollable script and existing decisions visible. Changes require explicit submission. The phone serves JSON at `/` and `/health`. Neither is a landing page.
 
-| Role | Token | Hex | Usage |
+## State
+
+`MainUi.of` derives one status from bridge events. `MainActivity` gives it a heading, symbol, background, short detail and the relevant action. A polite live region announces title changes. The decorative symbol adds no duplicate announcement.
+
+| Status | Appearance | Meaning |
+| --- | --- | --- |
+| Connected | Blue check on blue tint | Listener ready and transport online. Detail shows mode, client count and TLS. |
+| Offline | Minus on slate | The connection is down. A cached MCP URL can still be visible. Explain automatic reconnection. |
+| Paused | Pause bars on amber | The owner suspended remote access and webhooks. Offer Resume. |
+| Waiting | Spinner on a plain surface | Connection, listener or certificate is being prepared. Show certificate progress when available. |
+| Retrying | Spinner on amber | Certificate provisioning failed and will retry. Show the reason. |
+| Attention | Amber symbol and specific heading | An owner action such as sign-in or configuration is needed. Offer that action directly. |
+
+## Palette
+
+Android uses `res/values/colors.xml` and `res/values-night/colors.xml`. The companion themes switch system bars and native controls with the system setting. Browser pages share `consentHeadStyle` in `tsfunnel/authorize.go` and follow `prefers-color-scheme`. The owner page adds layout rules in `owner_web.go`. Keep shared roles in sync.
+
+| Role | Light | Dark | Use |
 | --- | --- | --- | --- |
-| Ground | `bg` | `#141619` | Root activity window, OAuth page body, input field interiors |
-| Surface | `surface` | `#1C2026` | Primary cards (`Connect`, `Access & Protection`, `Network`, `Notification webhook`, OAuth card) |
-| Surface Alt | `surfaceAlt` | `#1E2227` | Top segmented tab track (`Home \| Settings`) |
-| Stroke | `stroke` | `#2A3038` | `1dp` / `1px` card borders and hairline dividers |
-| Control Fill | `button` | `#262C34` | Secondary buttons (`Pause`, `Save`, `Send Test`, `Open App Info`) |
-| Control Stroke | `buttonStroke` | `#353D47` | Secondary button and text input borders |
-| Text Primary | `text` | `#F1F3F5` | Headings, pairing code, active values |
-| Text Secondary | `textDim` | `#9AA4B0` | Body copy, descriptions, field labels (≥6.4:1 on `#1C2026`) |
-| Text Hint | `hint` | `#8B96A3` | Input hints, footer caption (≥4.5:1 WCAG AA on `#1C2026`) |
-| Primary Action | `greenPrimary` | `#1F7A31` | Primary setup CTAs, active `Public Funnel` / `Tailnet Only` toggle, OAuth `Approve and connect` (`#196829` hover) |
-| Live Accent | `green` / `greenText` | `#3FB950` / `#56D364` | Live status indicator dot, live banner title, OAuth input focus ring, switch thumb |
-| Live Surface | `greenSurface` / `greenStroke` | `#16281E` / `#274835` | Tinted `Live` hero status banner |
-| Caution / Paused | `amberText` / `amberSurface` / `amberStroke` | `#F0B072` / `#292014` / `#543D1D` | `Paused` banner, Android 13+ restricted-settings guide, OAuth inline error alert |
-| Inline Link | `blue` | `#6CB6FF` | Inline card actions (`Copy`, `New`, `Share`) |
-| Destructive | `red` | `#F87171` | `Revoke All` button label |
+| Ground | #F3F6FA | #10141C | Window, input and metadata inset |
+| Surface | #FFFFFF | #1C2330 | Cards, dialogs |
+| Control | #EDF1F7 | #2C3647 | Secondary buttons |
+| Divider | #E7EBF1 | #333E50 | Within a group |
+| Outline | #7D899C | #7D8DA5 | Input boundaries |
+| Ink | #162235 | #F5F8FF | Titles and values |
+| Secondary | #506076 | #BDC9DB | Supporting text |
+| Hint | #59697D | #A7B5CA | Hints and captions |
+| Accent | #145BDE | #8DBAFF | Links, focus, active controls and connected state |
+| Primary | #165FDF | #2364DC | White text on a blue action |
+| Active | #E6F0FF | #1B345A | Connected and selected surfaces |
+| Offline surface | #E5EAF2 | #273140 | Offline card |
+| Caution | #8B4705 | #FFCA80 | Pause, warnings and recovery |
+| Caution surface | #FFF2DA | #402E1C | Warning and pause backgrounds |
+| Caution border | #F6D9A5 | #624723 | Inline Android warnings |
+| Danger | #B33241 | #FFA1A8 | Revoke, delete and destructive confirmations |
 
-## Typography
+Use one blue accent. Reserve amber and red for meaning. Pair every status with text. Maintain at least 4.5 to 1 contrast for normal text and 3 to 1 for control boundaries and focus. Check both themes with `SurfaceTest` when changing the palette.
 
-- **UI Sans:** System sans (`Roboto` on Android, system sans stack on OAuth web) with `sans-serif-medium` for headings, tabs, buttons, and row titles.
-- **Data / Monospace:** System monospace (`Typeface.MONOSPACE` on Android, `ui-monospace` stack with `font-variant-numeric: tabular-nums` on OAuth web) reserved strictly for the 6-digit pairing code, MCP URL, hostname/webhook inputs, and OAuth metadata values.
-- **Scale:** App title `20sp`, section headings `16–18sp`, primary status `16sp`, body/controls `13–14sp`, helper captions `12sp`, pairing code `32sp` bold (`26px` on OAuth input).
+## Type and layout
 
-## Layout, Spacing & Native Ergonomics
+- Use the system sans family. Android uses 30sp for status, 26sp for the Settings title, 25sp for setup, 22sp for the product name, 19sp for card headings, 16sp for row titles and 14sp for details and actions. Use bold for large headings and medium weight for controls.
+- Use monospace for the 28sp pairing code, URLs, machine-readable values and code. Let long addresses and names wrap. Use a scrollable field when a value must be edited on a single line.
+- Center a scrollable Android column up to 600dp wide. Allow for system bars, cutouts and the keyboard. Use 16dp outer gutters, 12–14dp between cards, 20dp padding inside a card, 24dp card and dialog corners and 14dp button and field corners. Keep primary controls at least 48dp high.
+- Below 360dp width or above 1.15 font scale, reduce card padding to 16dp and stack the status action, paired buttons and longer row actions. Test at 320dp with 1.3 font scale. Keep all content reachable by scrolling.
+- Browser cards are at most 520px wide or 720px for script review. Use 20–36px padding, 24px corners, 1rem body text, 1.375–1.75rem headings and 50px minimum button height. Stack metadata below 421px. Keep native radio, checkbox and select behavior, visible keyboard focus and reduced-motion support.
 
-- **Information Architecture:**
-  - **First-Run Setup (`activeTab == HOME` before initial 5/5):** Shows completed steps as compact single-line checks and expands only the single active blocking step (surfacing the Android 13+ Restricted Settings card directly above Accessibility / Notification Access). Automatically transitions to **Home** at 5/5.
-  - **Home:** Top bar (`DroidPod` icon + `Home | Settings` switch) → full-width tinted status banner with `Pause` / `Resume` → inline warning banner (only when a permission drops) → `Connect` card (Pairing code + MCP URL) → `Access & Protection` card (`Revoke All` + `Protect sensitive apps`). Fits cleanly above the fold with zero scroll on standard phone heights.
-  - **Settings:** `Network` (`Public Funnel` / `Tailnet Only` + hostname) → `Notification webhook` → collapsible `System checks` (`5/5 ready · Show/Hide`) → version/security footer.
-- **Android Platform Guarantees:** Edge-to-edge `WindowInsets` (status bar, cutout, gesture bar, IME keyboard reveal), `600dp` centered `maxWidth` container for tablets and landscape viewports, aligned `16dp` vertical rail across Setup steps, multi-stage Let's Encrypt certificate provisioning progress indicator with elapsed seconds, `OnBackInvokedCallback` (API 33+) + `onBackPressed` fallback returning from `Settings` to `Home`, `44–48dp` touch targets, and `sp` scaling verified at `font_scale=1.3`.
-- **Dialogs:** every `AlertDialog` takes `R.style.Dialog` (`res/values/styles.xml`) from the app theme: `surface` fill, `16dp` corners, `18sp` medium title, sentence-case `blue` text buttons, `green` for a checked choice. A question whose yes takes something away goes through `MainActivity.askDanger`, which makes that button `red`.
-- **GitHub Pages Landing (`docs/index.html`):** Zero-dependency static single-page landing with English default + Korean toggle (`EN | 한국어`). Muse-first hero: a dual-device stage pairing the agent's own chat UI (`Muse` / `Dots` / `Grok Bot`, official logos) with a `9:19.5` Android handset across three scenes (reply, use apps, forward alerts). Below the hero every section leads with a UI specimen and one-line copy: agent → direct encrypted tunnel → phone flow with `Public Funnel` / `Tailnet Only` toggle cards, a numbered screen-to-tree lens with the 13 tools grouped as `Screen` / `Input` / `Apps` / `Notifications` chips, security specimens (pairing code, Sensitive App Guard switch, `protected_ui`, `Pause` / `Revoke All`), and a four-step quick start beside a tabbed one-click-copy prompt block (install prompt, Claude Code CLI, first prompt). `1280×640` OG preview at `docs/assets/og-card.png`.
+## Private by default
 
-## Brand & Iconography
-
-- **Master App Icon:** Satin-3D matte emerald Android dome head with dark circular eyes seated directly above a brushed off-white server deck bar (emerald LED left, dual recessed slots right) on deep charcoal (`#161A1E`), cropped to maximize legibility at `48dp` while clearing Circle and Squircle adaptive masks.
-- **Assets:**
-  - Adaptive Icon: `android-app/res/mipmap-anydpi-v26/ic_launcher.xml` & `ic_launcher_round.xml` (`ic_launcher_background.xml` + `mipmap-*/ic_launcher_foreground.png` + Android 13+ `ic_launcher_monochrome.xml`).
-  - Legacy Launcher Icons: `android-app/res/mipmap-*/ic_launcher.png` & `ic_launcher_round.png`.
-  - Ongoing Notification Status Icon: `android-app/res/drawable/ic_stat_droidpod.xml` (`24dp` monochrome vector).
-  - Browser OAuth Mark: Self-contained inline SVG in `tsfunnel/authorize.go` (`consentBrandMark`).
-  - README Mark: `docs/assets/droidpod-icon.png` (`512×512`).
-
-## Security UI Invariants
-
-- Pairing code `TextView` retains `IMPORTANT_FOR_ACCESSIBILITY_NO` in addition to `PhoneAccessibilityService.ownSafe` redaction.
-- `setRecentsScreenshotEnabled(false)` remains active on API 33+.
-- Webhook URL (`TYPE_TEXT_VARIATION_VISIBLE_PASSWORD`) and Signing Secret (`TYPE_TEXT_VARIATION_PASSWORD`) retain password-type masking and redaction.
+- Keep the pairing code excluded from accessibility and redacted by `PhoneAccessibilityService.ownSafe`. Describe actions by field name only. Keep sensitive clipboard handling, password input types and webhook redaction intact.
+- Disable recents screenshots on API 33 and newer. Retain `FLAG_SECURE` on API 30–32. Use only synthetic or masked screenshots for review.
+- Keep every OAuth field, existing grant default, request validation, rate limit, CSRF check and response security header. Escape all client data, script content and errors. Never echo a submitted code. Remembering a browser is opt-in.

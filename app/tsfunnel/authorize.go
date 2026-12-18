@@ -295,7 +295,7 @@ type consentData struct {
 // The page is assembled by hand rather than with html/template: the template
 // package's reflection stops the linker from dropping unused methods, which
 // costs about 7 MB in the Android binary. Every value goes through esc().
-const consentBrandMark = `<div class="brand"><svg class="mark" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#141619" stroke="#2A3038"/><path d="M13.5 9.8 L15.5 13.4 M26.5 9.8 L24.5 13.4" stroke="#3FB950" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 21.6 A10.5 9.2 0 0 1 30.5 21.6 Z" fill="#3FB950"/><circle cx="15.5" cy="18.6" r="1.35" fill="#141619"/><circle cx="24.5" cy="18.6" r="1.35" fill="#141619"/><rect x="9.5" y="24.2" width="21" height="6.2" rx="3.1" fill="#F1F3F5"/><circle cx="13.2" cy="27.3" r="1.3" fill="#3FB950"/><rect x="21.5" y="26.1" width="5.8" height="1" rx="0.5" fill="#2A3038"/><rect x="21.5" y="27.9" width="5.8" height="1" rx="0.5" fill="#2A3038"/></svg>`
+const consentBrandMark = `<div class="brand"><img class="mark" src="/icon.png" width="44" height="44" alt="">`
 
 const consentHeadPrefix = `<!doctype html>
 <html lang="`
@@ -303,7 +303,7 @@ const consentHeadPrefix = `<!doctype html>
 const consentHeadMid = `"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light dark">
 <title>`
 
 const consentHeadStyle = `</title>
@@ -311,45 +311,59 @@ const consentHeadStyle = `</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
+:root{
+  color-scheme:light dark;
+  --ground:#f3f6fa;--surface:#fff;--control:#edf1f7;--divider:#e7ebf1;--outline:#7d899c;
+  --ink:#162235;--secondary:#506076;--hint:#59697d;--accent:#145bde;--primary:#165fdf;--active:#e6f0ff;
+  --caution:#8b4705;--warning:#fff2da;--danger:#b33241
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#10141c;--surface:#1c2330;--control:#2c3647;--divider:#333e50;--outline:#7d8da5;
+    --ink:#f5f8ff;--secondary:#bdc9db;--hint:#a7b5ca;--accent:#8dbaff;--primary:#2364dc;--active:#1b345a;
+    --caution:#ffca80;--warning:#402e1c;--danger:#ffa1a8
+  }
+}
 *{box-sizing:border-box}
-::selection{background:rgba(63,185,80,.28);color:#f1f3f5}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#141619;color:#f1f3f5;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;-webkit-font-smoothing:antialiased}
-.card{background:#1c2026;border:1px solid #2a3038;border-radius:14px;padding:24px;max-width:416px;width:100%}
-.brand{display:flex;align-items:center;gap:12px;margin:0 0 14px}
-.mark{flex:none;display:block}
-h1{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.25}
-p{color:#9aa4b0;font-size:14px;line-height:1.55;margin:0}
-p strong{color:#f1f3f5;font-weight:600}
-dl{margin:18px 0;padding:12px 14px;background:#141619;border:1px solid #2a3038;border-radius:10px;font-size:12.5px}
-dt{color:#9aa4b0;font-size:12px;margin-bottom:2px}
-dd{margin:0 0 10px;color:#e6edf3;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
-dd:last-child{margin-bottom:0}
-label{display:block;font-size:13px;font-weight:600;color:#e6edf3;margin-bottom:8px}
-fieldset.scopes{border:0;margin:0 0 18px;padding:0}
-fieldset.scopes legend{font-size:13px;font-weight:600;color:#e6edf3;margin-bottom:8px;padding:0}
-.opt{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border:1px solid #2a3038;border-radius:10px;background:#141619;cursor:pointer;margin-bottom:8px;font-weight:400;transition:border-color .12s ease,background-color .12s ease}
+body{font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--ground);color:var(--ink);margin:0;padding:clamp(12px,4vw,48px);min-height:100vh;display:flex;overflow-wrap:anywhere}
+:lang(ko){word-break:keep-all}
+.card{background:var(--surface);border-radius:24px;padding:clamp(20px,5vw,36px);max-width:520px;min-width:0;width:100%;margin:auto}
+.brand{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+.mark{flex:none;border-radius:12px}
+h1{margin:0;font-size:clamp(1.375rem,4vw,1.75rem);letter-spacing:-.03em;line-height:1.22}
+p{color:var(--secondary);font-size:.96rem;margin:0}
+strong{color:var(--ink);font-weight:650}
+dl{display:grid;grid-template-columns:fit-content(35%) minmax(0,1fr);gap:8px 16px;margin:20px 0 24px;padding:16px;background:var(--ground);border-radius:16px;font-size:.875rem}
+dt{color:var(--secondary)}
+dd{margin:0;font-weight:550;unicode-bidi:isolate;word-break:normal}
+label,.scopes legend{display:block;font-weight:650;margin:0 0 10px;padding:0}
+.scopes{border:0;margin:0 0 24px;padding:0;min-width:0}
+.opt,.remember{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.opt{border:1px solid var(--divider);border-radius:16px;padding:14px;margin-bottom:10px;font-weight:400}
 .opt:last-child{margin-bottom:0}
-.opt:hover{border-color:#3b434f}
-.opt:has(input:checked){border-color:#3fb950;background:rgba(63,185,80,.08)}
-.opt input[type=radio]{margin:3px 0 0;width:16px;height:16px;flex:none;accent-color:#3fb950}
-.opt-t{display:block;font-size:13.5px;font-weight:600;color:#f1f3f5;line-height:1.35}
-.opt-d{display:block;font-size:12px;color:#9aa4b0;margin-top:2px;line-height:1.45}
-.opt code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#8b96a3;margin-left:6px;font-weight:400}
-input[type=text]{width:100%;padding:14px;border-radius:10px;border:1px solid #353d47;background:#141619;color:#f1f3f5;caret-color:#3fb950;font:700 26px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:.26em;text-align:center}
-input[type=text]::placeholder{color:#8b96a3}
-input[type=text]:focus{outline:2px solid #3fb950;outline-offset:1px;border-color:transparent}
-.hint{font-size:12px;color:#9aa4b0;margin-top:8px}
-.err{margin:0 0 16px;padding:12px 14px;border-radius:10px;border:1px solid #543d1d;background:#292014;color:#f0b072;font-size:13px;line-height:1.5}
-button{width:100%;margin-top:18px;padding:13px 16px;min-height:48px;border-radius:10px;border:0;background:#1f7a31;color:#fff;font-weight:600;font-size:15px;cursor:pointer;transition:background-color .12s ease}
-button:hover{background:#196829}
-button:focus-visible{outline:2px solid #56d364;outline-offset:2px}
-.star{margin-top:16px}
-.star a{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;border:1px solid #2a3038;background:#141619;color:#e6edf3;font-size:13px;font-weight:500;text-decoration:none;transition:border-color .12s ease,color .12s ease}
-.star a:hover{border-color:#3fb950;color:#fff}
-.star a:focus-visible{outline:2px solid #56d364;outline-offset:2px}
-.star svg{flex:none;color:#e3b341}
-.foot{margin-top:16px;padding-top:12px;border-top:1px solid #2a3038;font-size:12px;color:#8b96a3;text-align:center}
-@media (prefers-reduced-motion:reduce){button,.star a{transition:none}}
+.opt:has(input:checked){border-color:var(--accent);background:var(--active)}
+input[type=radio],input[type=checkbox]{flex:none;margin:2px 0 0;width:20px;height:20px;accent-color:var(--accent)}
+.opt-t{display:block;font-weight:650}
+.opt-d,.hint{display:block;color:var(--secondary);font-size:.875rem;font-weight:400;margin-top:5px}
+.opt code{display:block;color:var(--secondary);font-size:.8125rem;font-weight:400}
+.remember{margin:20px 0 0;font-size:.9375rem;font-weight:550}
+.remember + .hint{margin-left:32px}
+input[type=text]{width:100%;padding:14px 10px;border-radius:14px;border:1px solid var(--outline);background:var(--ground);color:var(--ink);caret-color:var(--accent);font:700 1.625rem ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.16em;text-align:center}
+input[type=text]::placeholder{color:var(--hint)}
+#request{font-size:1rem;letter-spacing:.06em}
+.err,.warning,.ok{margin:0 0 20px;padding:14px 16px;border-radius:14px;background:var(--warning);color:var(--caution);font-size:.9375rem}
+button,select,.star a{font:inherit;font-weight:600;cursor:pointer;border-radius:14px;min-height:50px;padding:13px 16px}
+button{width:100%;margin-top:24px;border:0;background:var(--primary);color:white}
+.secondary,.star a{background:var(--control);color:var(--ink)}
+button + button{margin-top:10px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.star a{display:inline-flex;align-items:center;gap:8px;margin-top:16px;text-decoration:none}
+.star svg{flex:none;color:var(--caution)}
+.foot{margin-top:24px;padding-top:16px;border-top:1px solid var(--divider);font-size:.8125rem;color:var(--hint);text-align:center}
+@media (hover:hover){button:hover,.star a:hover{filter:brightness(.93)}.opt:hover{border-color:var(--outline)}}
+@media (prefers-reduced-motion:no-preference){button:active,.star a:active{transform:scale(.98)}}
+@media (max-width:420px){dl{display:block}dd+dt{margin-top:8px}.opt{gap:10px;padding:12px}.brand{gap:10px}}
+@media (max-width:360px){.brand{flex-direction:column;align-items:flex-start}}
 </style></head><body><main class="card">
 `
 
@@ -394,11 +408,8 @@ func renderConsent(w http.ResponseWriter, status int, cat *catalog, d consentDat
 			b.WriteString("<dt>" + esc(cat.T("label_returns_to")) + "</dt><dd>" + esc(d.RedirectURI) + "</dd>\n")
 		}
 		b.WriteString("<dt>" + esc(cat.T("label_permissions")) + "</dt><dd>" + esc(d.Scope) + "</dd>\n</dl>\n")
-		if d.Error != "" {
-			b.WriteString(`<div class="err" role="alert">` + esc(d.Error) + "</div>\n")
-		}
 		if d.UserCode != "" {
-			b.WriteString(`<p>` + esc(cat.T("device_verify_warning")) + `</p><br>
+			b.WriteString(`<p class="warning">` + esc(cat.T("device_verify_warning")) + `</p>
 <form method="POST" action="/oauth/verify" autocomplete="off"><input type="hidden" name="user_code" value="` + esc(d.UserCode) + `">`)
 		} else {
 			b.WriteString(`<form method="POST" action="/oauth/authorize" autocomplete="off">` + "\n")
@@ -423,22 +434,33 @@ func renderConsent(w http.ResponseWriter, status int, cat *catalog, d consentDat
 			b.WriteString(`<label class="opt"><input type="radio" name="grant_scope" value="` + scopeRead + `"` + readChecked + `><span><span class="opt-t">` + esc(cat.T("scope_read_title")) + `<code>` + scopeRead + `</code></span><span class="opt-d">` + esc(cat.T("scope_read_desc")) + `</span></span></label>`)
 			b.WriteString(`</fieldset>` + "\n")
 		}
-		autofocus := ""
-		if d.Error != "" {
-			autofocus = " autofocus"
-		}
-		b.WriteString(`<label for="pairing_code">` + esc(cat.T("label_pairing_code")) + `</label>
-<input type="text" id="pairing_code" name="pairing_code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="000 000" required` + autofocus + `>
-<p class="hint">` + esc(cat.T("pairing_code_hint")) + `</p>
-<label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;margin-top:16px"><input type="checkbox" name="remember_owner" value="1" style="margin-top:2px;width:18px;height:18px;flex:none;accent-color:#3fb950"><span>` + esc(cat.T("remember_owner_label")) + `</span></label>
-<p class="hint">` + esc(cat.T("remember_owner_hint")) + `</p>
+		b.WriteString(pairingField(cat, d.Error, d.Error != ""))
+		b.WriteString(`<label class="remember"><input type="checkbox" name="remember_owner" value="1" aria-describedby="remember-hint"><span>` + esc(cat.T("remember_owner_label")) + `</span></label>
+<p id="remember-hint" class="hint">` + esc(cat.T("remember_owner_hint")) + `</p>
 <button type="submit">` + esc(cat.T("btn_approve")) + `</button>`)
 		if d.UserCode != "" {
-			b.WriteString(`<button style="background:#353d47" name="deny" value="1" formnovalidate>` + esc(cat.T("btn_decline")) + `</button>`)
+			b.WriteString(`<button class="secondary" name="deny" value="1" formnovalidate>` + esc(cat.T("btn_decline")) + `</button>`)
 		}
 		b.WriteString("</form>")
 	}
 	writeConsentPage(w, status, cat, b.String(), d.UserCode != "")
+}
+
+// The same input serves OAuth, Device Flow and owner sign-in. Keep errors
+// beside the focused field and never echo a submitted value.
+func pairingField(cat *catalog, message string, focus bool) string {
+	alert, description, autofocus := "", "pairing-hint", ""
+	if message != "" {
+		alert = `<div class="err" role="alert" id="pairing-error">` + esc(message) + "</div>\n"
+		description = "pairing-error pairing-hint"
+	}
+	if focus {
+		autofocus = " autofocus"
+	}
+	return alert + `<label for="pairing_code">` + esc(cat.T("label_pairing_code")) + `</label>
+<input type="text" id="pairing_code" aria-describedby="` + description + `" name="pairing_code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="••• •••" required` + autofocus + `>
+<p class="hint" id="pairing-hint">` + esc(cat.T("pairing_code_hint")) + `</p>
+`
 }
 
 func writeConsentPage(w http.ResponseWriter, status int, cat *catalog, page string, device bool) {

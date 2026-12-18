@@ -31,7 +31,8 @@ final class RelayTest {
         in.appVersion = "0.1.0";
         MainUi ui = MainUi.of(in);
         Check.eq("Relay connection", ui.tsTitle, "relay setup step");
-        Check.eq("Live · Relay", ui.statusTitle, "live banner identifies relay");
+        Check.eq("Connected", ui.statusTitle, "live banner confirms connection");
+        Check.that(ui.statusDetail.startsWith("Relay · "), "live banner identifies relay");
         Check.that(ui.setupPrompt != null && ui.setupPrompt.contains("https://device.sp.log8.kr/mcp"), "pairing prompt includes relay MCP URL");
     }
 }

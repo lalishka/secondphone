@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">세컨폰 SecondPhone</string>
+    <string name="app_name">세컨폰</string>
     <!-- App & Services -->
-    <string name="service_accessibility_label">SecondPhone 접근성</string>
-    <string name="service_notifications_label">SecondPhone 알림</string>
+    <string name="service_accessibility_label">세컨폰 접근성</string>
+    <string name="service_notifications_label">세컨폰 알림</string>
 
     <!-- Top Navigation -->
     <string name="tab_home">홈</string>
     <string name="tab_settings">설정</string>
 
     <!-- First-Run Setup -->
-    <string name="setup_title">설정 완료하기</string>
+    <string name="setup_title">세컨폰 시작하기</string>
     <string name="setup_progress">5개 중 %1$d개 완료</string>
-    <string name="setup_intro">이 단계를 한 번만 완료하면 이 스마트폰이 독립 실행형 MCP 서버로 동작합니다.</string>
+    <string name="setup_intro">AI에 허용할 기능을 선택하세요. 각 단계를 마치면 이 화면으로 돌아오세요.</string>
     <string name="setup_restricted_title">제한된 설정 먼저 허용 (Android 13 이상)</string>
     <string name="setup_restricted_body">Android는 직접 설치한 앱의 접근성 및 알림 접근을 차단합니다. 앱 정보 → 오른쪽 상단 ⋮ 메뉴 → 제한된 설정 허용을 선택하세요. 메뉴가 보이지 않으면 접근성을 한 번 켜보신 뒤 돌아오세요.</string>
     <string name="setup_restricted_action">앱 정보 열기</string>
@@ -24,21 +24,21 @@
     <string name="setup_step_tailscale_initial">Tailscale 및 Funnel 연결</string>
 
     <string name="setup_step_notifications_title">알림</string>
-    <string name="setup_step_notifications_desc">서버를 백그라운드에서 유지하기 위한 상단 상태 알림을 표시합니다.</string>
+    <string name="setup_step_notifications_desc">세컨폰이 백그라운드에서 실행되는 동안 연결 상태를 알림에 표시해요.</string>
     <string name="setup_step_notifications_action">알림 허용</string>
 
     <string name="setup_step_accessibility_title">접근성 서비스</string>
-    <string name="setup_step_accessibility_desc">연결된 에이전트가 화면을 읽고 탭할 수 있도록 합니다. SecondPhone 접근성을 켜세요.</string>
+    <string name="setup_step_accessibility_desc">연결된 에이전트가 화면을 읽고 탭할 수 있도록 합니다. 세컨폰 접근성을 켜세요.</string>
     <string name="setup_step_accessibility_action">접근성 설정 열기</string>
 
     <string name="setup_step_notification_access_title">알림 접근</string>
-    <string name="setup_step_notification_access_desc">에이전트가 수신 알림을 읽고 인라인 답장을 보낼 수 있도록 합니다. SecondPhone 알림을 켜세요.</string>
+    <string name="setup_step_notification_access_desc">에이전트가 수신 알림을 읽고 인라인 답장을 보낼 수 있도록 합니다. 세컨폰 알림을 켜세요.</string>
     <string name="setup_step_notification_access_unbound_title">알림 접근이 연결되지 않음</string>
-    <string name="setup_step_notification_access_unbound_desc">알림 접근이 켜져 있지만 Android가 아직 SecondPhone에 연결하지 않았습니다. 잠시 후에도 그대로면 SecondPhone 알림을 껐다가 다시 켜세요.</string>
+    <string name="setup_step_notification_access_unbound_desc">알림 접근이 켜져 있지만 Android가 아직 세컨폰에 연결하지 않았습니다. 잠시 후에도 그대로면 세컨폰 알림을 껐다가 다시 켜세요.</string>
     <string name="setup_step_notification_access_action">알림 접근 설정 열기</string>
 
     <string name="setup_step_battery_title">배터리 최적화</string>
-    <string name="setup_step_battery_desc">기기가 대기 상태일 때 Android가 서버를 중지하지 않도록 합니다.</string>
+    <string name="setup_step_battery_desc">휴대폰을 사용하지 않을 때도 세컨폰이 계속 실행되도록 해요.</string>
     <string name="setup_step_battery_action">백그라운드 사용 허용</string>
 
     <string name="setup_tailnet_switch_hint">Public Funnel 대신 비공개 Tailnet 전용으로 쓰시겠어요? 설정에서 모드 전환 →</string>
@@ -86,16 +86,16 @@
     <string name="action_console">콘솔</string>
     <string name="action_dismiss">닫기</string>
 
-    <string name="banner_paused_title">일시정지됨</string>
-    <string name="banner_paused_detail">재개할 때까지 원격 접근과 웹훅이 꺼집니다.</string>
-    <string name="banner_reconnecting_title">재연결 중…</string>
+    <string name="banner_paused_title">일시정지</string>
+    <string name="banner_paused_detail">원격 접근과 웹훅을 멈췄어요.</string>
+    <string name="banner_reconnecting_title">오프라인</string>
     <string name="banner_reconnecting_detail">Tailscale 연결이 끊겼습니다. 자동으로 다시 연결하고 있습니다.</string>
-    <string name="banner_live_title">실행 중 · %1$s</string>
-    <string name="banner_live_detail">%1$s · TLS 활성</string>
-    <string name="banner_clients_checking">클라이언트 확인 중…</string>
-    <string name="banner_clients_none">페어링된 클라이언트 없음</string>
+    <string name="banner_live_title">연결됨</string>
+    <string name="banner_live_detail">%1$s · %2$s · TLS 암호화</string>
+    <string name="banner_clients_checking">AI 확인 중…</string>
+    <string name="banner_clients_none">페어링된 AI 없음</string>
     <plurals name="banner_clients_count">
-        <item quantity="other">클라이언트 %1$d개</item>
+        <item quantity="other">AI %1$d개</item>
     </plurals>
     <string name="banner_key_expired_title">Tailscale 키 만료됨</string>
     <string name="banner_key_expired_detail">다시 로그인하고 Tailscale 관리 콘솔에서 키 만료를 해제하세요.</string>
@@ -123,34 +123,34 @@
     <string name="action_new">새로 발급</string>
     <string name="action_share">공유</string>
     <string name="action_unlock">잠금 해제</string>
-    <string name="pairing_code_hint">새 클라이언트를 연결할 때 브라우저 승인 페이지에 이 코드를 입력하세요.</string>
+    <string name="pairing_code_hint">이 코드는 연결 승인 화면에만 입력하세요.</string>
     <string name="pairing_lock_less_than_minute">잘못된 코드 입력으로 페어링이 1분 미만 동안 잠겼습니다. 본인이 입력하지 않았다면 다른 사람이 추측을 시도 중일 수 있습니다.</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="other">잘못된 코드 입력으로 페어링이 %1$d분 동안 잠겼습니다. 본인이 입력하지 않았다면 다른 사람이 추측을 시도 중일 수 있습니다.</item>
     </plurals>
 
     <string name="mcp_url_label">MCP URL</string>
-    <string name="mcp_url_placeholder">Tailscale이 연결되면 표시됩니다</string>
+    <string name="mcp_url_placeholder">연결되면 주소가 표시돼요</string>
     <string name="mcp_url_share_title">MCP URL 공유</string>
     <string name="connection_names_format">"기기     %1$s\nTailnet  %2$s"</string>
 
-    <string name="agent_hint_paired">페어링된 에이전트에 첫 프롬프트를 붙여넣어 연결을 확인하고 활용 아이디어를 받아보세요.</string>
+    <string name="agent_hint_paired">첫 프롬프트를 AI에게 보내 연결을 확인하세요.</string>
     <string name="agent_hint_tailnet">tailnet 안의 클라이언트를 사용하세요. 클라우드 에이전트는 설정에서 Public Funnel이 필요합니다.</string>
-    <string name="agent_hint_funnel">Muse, Grok Bot 등 에이전트에 설정 프롬프트를 붙여넣으세요. 필요하면 커넥터 설정에 MCP URL을 추가하세요.</string>
+    <string name="agent_hint_funnel">설정 프롬프트를 AI 대화창에 붙여넣으세요.</string>
     <string name="action_copy_first_prompt">첫 프롬프트 복사</string>
     <string name="action_copy_setup_prompt">설정 프롬프트 복사</string>
     <string name="clipboard_agent_prompt">에이전트 프롬프트</string>
-    <string name="prompt_setup_funnel">Streamable HTTP와 OAuth를 사용해 %1$s의 SecondPhone로 내 Android 폰을 연결해 줘. OAuth를 직접 처리한다면 RFC 8628 Device Flow가 지원될 때 이를 사용해 줘. urn:ietf:params:oauth:grant-type:device_code로 등록하고 localhost 콜백 없이 phone:read phone:control 권한을 요청해 줘. 요청 코드와 인증 링크를 보여주고 토큰은 비공개로 유지하면서 승인을 폴링해 줘. 원격 MCP 서버를 직접 추가할 수 없다면 커넥터 설정 방법을 안내해 줘. 페어링 코드는 SecondPhone 승인 페이지에만 직접 입력할게. 인증이 끝나면 phone_status를 호출해서 설정 문제를 알려줘. phone_status가 성공하고 스킬을 지원한다면 선택 사항인 SecondPhone 스킬(https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md) 설치를 한 번만 제안해 줘. 내가 명시적으로 동의한 뒤에만 설치해 줘.</string>
-    <string name="prompt_setup_tailnet">Streamable HTTP와 OAuth를 사용해 %1$s의 SecondPhone로 내 Android 폰을 연결해 줘. MCP 클라이언트는 내 tailnet 안에 있어야 해. OAuth를 직접 처리한다면 RFC 8628 Device Flow가 지원될 때 이를 사용해 줘. urn:ietf:params:oauth:grant-type:device_code로 등록하고 localhost 콜백 없이 phone:read phone:control 권한을 요청해 줘. 요청 코드와 인증 링크를 보여주고 토큰은 비공개로 유지하면서 승인을 폴링해 줘. 원격 MCP 서버를 직접 추가할 수 없다면 커넥터 설정 방법을 안내해 줘. 페어링 코드는 SecondPhone 승인 페이지에만 직접 입력할게. 인증이 끝나면 phone_status를 호출해서 설정 문제를 알려줘. phone_status가 성공하고 스킬을 지원한다면 선택 사항인 SecondPhone 스킬(https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md) 설치를 한 번만 제안해 줘. 내가 명시적으로 동의한 뒤에만 설치해 줘.</string>
-    <string name="prompt_first">phone_status를 호출해서 내 Android 폰 상태를 확인해 줘. phone_status가 성공하고 스킬을 지원한다면 선택 사항인 SecondPhone 스킬(https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md) 설치를 한 번만 제안해 줘. 내가 명시적으로 동의한 뒤에만 설치해 줘. 내 목표에 맞춰 이 폰으로 할 수 있는 유용한 작업 3가지를 제안하고, 계산기 데모도 권해 줘. 내가 고를 때까지 기다려 줘.</string>
+    <string name="prompt_setup_funnel">Streamable HTTP와 OAuth를 사용해 %1$s의 SecondPhone으로 내 Android 폰을 연결해 줘. OAuth를 직접 처리한다면 RFC 8628 Device Flow가 지원될 때 이를 사용해 줘. urn:ietf:params:oauth:grant-type:device_code로 등록하고 localhost 콜백 없이 phone:read phone:control 권한을 요청해 줘. 요청 코드와 인증 링크를 보여주고 토큰은 비공개로 유지하면서 승인을 폴링해 줘. 원격 MCP 서버를 직접 추가할 수 없다면 커넥터 설정 방법을 안내해 줘. 페어링 코드는 SecondPhone 승인 페이지에만 직접 입력할게. 인증이 끝나면 phone_status를 호출해서 설정 문제를 알려줘. phone_status가 성공하고 스킬을 지원한다면 선택 사항인 SecondPhone 스킬(https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md) 설치를 한 번만 제안해 줘. 내가 명시적으로 동의한 뒤에만 설치해 줘.</string>
+    <string name="prompt_setup_tailnet">Streamable HTTP와 OAuth를 사용해 %1$s의 SecondPhone으로 내 Android 폰을 연결해 줘. MCP 클라이언트는 내 tailnet 안에 있어야 해. OAuth를 직접 처리한다면 RFC 8628 Device Flow가 지원될 때 이를 사용해 줘. urn:ietf:params:oauth:grant-type:device_code로 등록하고 localhost 콜백 없이 phone:read phone:control 권한을 요청해 줘. 요청 코드와 인증 링크를 보여주고 토큰은 비공개로 유지하면서 승인을 폴링해 줘. 원격 MCP 서버를 직접 추가할 수 없다면 커넥터 설정 방법을 안내해 줘. 페어링 코드는 SecondPhone 승인 페이지에만 직접 입력할게. 인증이 끝나면 phone_status를 호출해서 설정 문제를 알려줘. phone_status가 성공하고 스킬을 지원한다면 선택 사항인 SecondPhone 스킬(https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md) 설치를 한 번만 제안해 줘. 내가 명시적으로 동의한 뒤에만 설치해 줘.</string>
+    <string name="prompt_first">phone_status를 호출해서 내 Android 폰 상태를 확인해 줘. phone_status가 성공하고 스킬을 지원한다면 선택 사항인 SecondPhone 스킬(https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md) 설치를 한 번만 제안해 줘. 내가 명시적으로 동의한 뒤에만 설치해 줘. 내 목표에 맞춰 이 폰으로 할 수 있는 유용한 작업 3가지를 제안하고, 계산기 데모도 권해 줘. 내가 고를 때까지 기다려 줘.</string>
 
     <!-- Home Access & Protection Card -->
-    <string name="access_card_title">접근 및 보호</string>
-    <string name="clients_label">연결된 클라이언트</string>
+    <string name="access_card_title">보호 및 활동</string>
+    <string name="clients_label">페어링한 AI</string>
     <string name="clients_checking">확인 중…</string>
     <string name="clients_none">페어링된 클라이언트 없음</string>
-    <string name="clients_connected_count">%1$d개 연결됨</string>
-    <string name="clients_connected_with_names">%1$d개 연결됨 · %2$s</string>
+    <string name="clients_connected_count">%1$d개 페어링됨</string>
+    <string name="clients_connected_with_names">%1$d개 페어링됨 · %2$s</string>
     <string name="clients_owner_sessions">스크립트 승인 페이지에 로그인한 브라우저: %1$d개</string>
     <string name="clients_paired_meta">%1$s 페어링됨 · %2$s</string>
     <string name="action_revoke">연결 해제</string>
@@ -172,7 +172,7 @@
     </plurals>
     <string name="guard_apps_refused">보호할 수 없음: 모든 화면에 나오는 앱(%1$s)</string>
     <string name="overlay_title">제어 표시기</string>
-    <string name="overlay_desc">에이전트가 제어하는 동안 화면 테두리 빛, 상태 라벨, 탭과 스와이프를 따라 이동하는 커서를 표시합니다. 입력은 커서를 위해 최대 0.3초 대기합니다.</string>
+    <string name="overlay_desc">AI가 제어할 때 테두리와 상태, 커서를 표시해요. 탭과 스와이프는 커서가 움직일 때까지 최대 0.3초 기다려요.</string>
     <string name="overlay_controlling">%1$s 제어 중</string>
     <string name="overlay_default_agent">에이전트</string>
 
@@ -189,7 +189,7 @@
     <string name="settings_webhook_desc">새 알림을 공개 또는 tailnet 엔드포인트로 JSON 전송합니다.</string>
     <string name="settings_webhook_url_label">웹훅 URL</string>
     <string name="settings_webhook_secret_label">서명 시크릿 (선택)</string>
-    <string name="settings_webhook_secret_hint">각 전송을 HMAC-SHA256으로 서명</string>
+    <string name="settings_webhook_secret_hint">HMAC-SHA256</string>
     <string name="settings_webhook_packages_label">앱 필터 (선택)</string>
     <string name="settings_webhook_packages_desc">비워 두면 민감한 앱 보호가 허용하는 모든 앱의 알림을 전송합니다.</string>
     <string name="action_save">저장</string>
@@ -246,7 +246,7 @@
     <string name="toast_script_policy_set">스크립트 정책: %1$s</string>
     <string name="toast_script_temp_ended">임시 전체 허용을 종료했습니다.</string>
     <string name="toast_script_deleted">%1$s 스크립트를 삭제했습니다.</string>
-    <string name="toast_script_unreachable">SecondPhone 서버에 연결할 수 없습니다. 다시 시도하세요.</string>
+    <string name="toast_script_unreachable">세컨폰 서버에 연결할 수 없습니다. 다시 시도하세요.</string>
     <string name="toast_script_changed">스크립트가 표시된 뒤에 바뀌었습니다. 다시 열어 새 코드를 먼저 확인하세요.</string>
 
     <!-- Settings: System Checks -->
@@ -254,12 +254,12 @@
     <string name="checks_summary_show">%1$d/5 완료 · 보기</string>
     <string name="checks_summary_hide">%1$d/5 완료 · 숨기기</string>
     <string name="checks_notifications_desc">서버 상태 알림을 계속 표시합니다.</string>
-    <string name="checks_accessibility_desc">화면을 읽고 조작하려면 SecondPhone 접근성을 켜세요.</string>
-    <string name="checks_notification_access_desc">알림을 읽고 답장하려면 SecondPhone 알림을 켜세요.</string>
+    <string name="checks_accessibility_desc">화면을 읽고 조작하려면 세컨폰 접근성을 켜세요.</string>
+    <string name="checks_notification_access_desc">알림을 읽고 답장하려면 세컨폰 알림을 켜세요.</string>
     <string name="checks_battery_desc">제한 없는 백그라운드 실행을 허용합니다.</string>
     <string name="action_allow">허용</string>
     <string name="action_open_settings">설정 열기</string>
-    <string name="settings_footer">SecondPhone v%1$s · OAuth 2.0 (PKCE S256) · 독립 실행형 tsnet</string>
+    <string name="settings_footer">세컨폰 v%1$s · OAuth 2.0 (PKCE S256) · 독립 실행형 tsnet</string>
 
     <!-- Dialogs -->
     <string name="action_cancel">취소</string>
@@ -272,7 +272,7 @@
     <string name="dialog_reset_tailscale_title">Tailscale 노드를 초기화할까요?</string>
     <string name="dialog_reset_tailscale_message">로컬 Tailscale 로그인 상태, 저장된 인증 키, 인증서 캐시를 지운 뒤 새로 로그인할 수 있도록 Tailscale을 재시작합니다.\n\nAndroid 권한, 페어링된 클라이언트, 저장된 스크립트, 최근 활동은 유지됩니다(기존 연결을 끊으려면 모두 해제를 사용하세요). Tailscale 관리 콘솔에 이 기기가 이미 남아 있다면 먼저 삭제하지 않으면 호스트명이 바뀔 수 있습니다(예: droidpod-1).</string>
     <string name="dialog_incoming_title">Tailscale 설정을 적용할까요?</string>
-    <string name="dialog_incoming_intro">앱 외부(adb 또는 이 기기의 다른 앱)에서 SecondPhone의 Tailscale 설정 변경을 요청했습니다:</string>
+    <string name="dialog_incoming_intro">앱 외부(adb 또는 이 기기의 다른 앱)에서 세컨폰의 Tailscale 설정 변경을 요청했습니다:</string>
     <string name="dialog_incoming_hostname">• 호스트명: %1$s</string>
     <string name="dialog_incoming_authkey">• Tailscale 인증 키. 이 기기가 해당 키의 tailnet에 참여합니다.</string>
     <string name="dialog_incoming_footer">직접 시작한 요청일 때만 적용하세요. 서버가 재시작됩니다.</string>
@@ -309,10 +309,10 @@
     <string name="toast_ignored_bad_authkey">Tailscale 인증 키 형식이 아닌 설정 데이터를 무시했습니다.</string>
 
     <!-- Foreground Service, Channels & Runtime Status -->
-    <string name="channel_alerts_name">SecondPhone 경고</string>
+    <string name="channel_alerts_name">세컨폰 경고</string>
     <string name="channel_alerts_desc">연결 상태, 배터리 제한, Tailscale 키 만료 경고</string>
     <string name="status_starting">시작 중…</string>
-    <string name="status_standalone_starting">SecondPhone 시작 중...</string>
+    <string name="status_standalone_starting">세컨폰 시작 중...</string>
     <string name="status_paused">일시정지됨. 재개할 때까지 원격 접근이 꺼집니다.</string>
     <string name="status_switching_tailnet">Tailnet 전용으로 전환 중…</string>
     <string name="status_switching_funnel">Public Funnel로 전환 중…</string>
@@ -330,30 +330,30 @@
     <string name="status_cert_retrying">인증서 요청 실패, 재시도 중: %1$s</string>
     <string name="status_serving_funnel">Tailscale Funnel로 MCP를 서비스하고 있습니다.</string>
     <string name="status_serving_tailnet">Tailnet 전용으로 MCP를 서비스하고 있습니다.</string>
-    <string name="status_ts_needs_login">Tailscale 로그인이 필요합니다. 다시 연결하려면 SecondPhone를 여세요.</string>
+    <string name="status_ts_needs_login">Tailscale 로그인이 필요합니다. 다시 연결하려면 세컨폰을 여세요.</string>
     <string name="status_ts_key_expired">Tailscale 키가 만료되었습니다. 다시 연결하려면 로그인하세요.</string>
     <string name="status_ts_login_required">Tailscale 로그인이 필요합니다.</string>
     <string name="status_ts_reconnecting">Tailscale 연결이 끊겼습니다. 재연결 중…</string>
     <string name="status_ts_sign_in_bring_online">이 기기를 온라인으로 연결하려면 Tailscale에 로그인하세요.</string>
     <string name="status_ts_start_error_ipv6">IPv6 주소 할당 중 Tailscale 로그인이 실패했습니다.</string>
     <string name="status_ts_start_error_timeout">Tailscale 로그인 시간이 초과되었습니다. 재시도 중…</string>
-    <string name="status_ts_start_error">Tailscale을 시작하지 못했습니다. 복구하려면 SecondPhone를 여세요.</string>
-    <string name="notice_bg_kill_low_memory">메모리 부족으로 Android가 SecondPhone를 중지했습니다. 배터리 사용을 제한 없음으로 유지하세요.</string>
-    <string name="notice_bg_kill_generic">이전에 Android가 백그라운드에서 SecondPhone를 중지했습니다. 배터리 및 자동 시작 설정을 확인하세요.</string>
+    <string name="status_ts_start_error">Tailscale을 시작하지 못했습니다. 복구하려면 세컨폰을 여세요.</string>
+    <string name="notice_bg_kill_low_memory">메모리 부족으로 Android가 세컨폰을 중지했습니다. 배터리 사용을 제한 없음으로 유지하세요.</string>
+    <string name="notice_bg_kill_generic">이전에 Android가 백그라운드에서 세컨폰을 중지했습니다. 배터리 및 자동 시작 설정을 확인하세요.</string>
 
     <!-- Heads-up Alert Notifications -->
     <string name="alert_key_expired_title">Tailscale 키 만료됨</string>
     <string name="alert_key_expired_body">다시 로그인하고 Tailscale 관리 콘솔에서 키 만료를 해제하세요.</string>
     <string name="alert_needs_login_title">Tailscale 로그인 필요</string>
-    <string name="alert_needs_login_body">이 기기를 tailnet에 다시 연결하려면 SecondPhone를 여세요.</string>
+    <string name="alert_needs_login_body">이 기기를 tailnet에 다시 연결하려면 세컨폰을 여세요.</string>
     <string name="alert_battery_title">배터리 최적화가 켜져 있음</string>
-    <string name="alert_battery_body">Android가 중지하지 않도록 SecondPhone 배터리 사용을 제한 없음으로 설정하세요.</string>
+    <string name="alert_battery_body">Android가 중지하지 않도록 세컨폰 배터리 사용을 제한 없음으로 설정하세요.</string>
     <string name="alert_key_expiring_title">Tailscale 키 곧 만료</string>
     <string name="alert_key_expiring_24h">24시간 내에 만료됩니다. Tailscale 관리 콘솔에서 키 만료를 해제하세요.</string>
     <plurals name="alert_key_expiring_days">
         <item quantity="other">%1$d일 후 만료됩니다. Tailscale 관리 콘솔에서 키 만료를 해제하세요.</item>
     </plurals>
-    <string name="alert_bg_kill_title">Android가 SecondPhone를 중지했습니다</string>
+    <string name="alert_bg_kill_title">Android가 세컨폰을 중지했습니다</string>
 
     <!-- Recent Activity -->
     <string name="activity_title">최근 활동</string>
@@ -399,8 +399,8 @@
     <string name="activity_event_owner_signed_in">스크립트 승인용 브라우저 로그인</string>
     <string name="activity_event_client_revoked">클라이언트 연결 해제</string>
     <string name="activity_event_all_revoked">모든 연결 해제</string>
-    <string name="activity_event_paused">SecondPhone 일시정지</string>
-    <string name="activity_event_resumed">SecondPhone 재개</string>
+    <string name="activity_event_paused">세컨폰 일시정지</string>
+    <string name="activity_event_resumed">세컨폰 재개</string>
     <string name="activity_event_script_approved">스크립트 승인</string>
     <string name="activity_event_script_denied">스크립트 요청 거절</string>
     <string name="activity_event_script_withdrawn">스크립트 승인 취소</string>
@@ -424,15 +424,15 @@
     </plurals>
 
     <!-- Updates of SecondPhone itself -->
-    <string name="update_available_title">SecondPhone %1$s 버전이 나왔습니다</string>
+    <string name="update_available_title">세컨폰 %1$s 버전이 나왔습니다</string>
     <string name="update_available_detail">지금 버전은 %1$s입니다. 업데이트는 약 40MB이며, 페어링, 설정, 권한은 그대로 유지됩니다. 연결된 에이전트는 1분쯤 끊깁니다.</string>
     <string name="update_downloading">내려받는 중… %1$d%%</string>
-    <string name="update_installing">설치하는 중… SecondPhone가 저절로 다시 시작됩니다.</string>
+    <string name="update_installing">설치하는 중… 세컨폰이 저절로 다시 시작됩니다.</string>
     <string name="update_waiting">Android가 설치를 확인해 달라고 합니다.</string>
     <string name="update_not_official">이 앱은 정식 릴리스와 서명이 달라 스스로 업데이트할 수 없습니다.</string>
     <string name="update_error_download">내려받지 못했습니다. 연결을 확인하고 다시 시도하세요.</string>
     <string name="update_error_no_apk">이 릴리스에는 아직 이 폰에 맞는 파일이 없습니다. 나중에 다시 시도하세요.</string>
-    <string name="update_error_verify">내려받은 파일이 진짜 SecondPhone 새 버전이 아니어서 설치하지 않았습니다.</string>
+    <string name="update_error_verify">내려받은 파일이 진짜 세컨폰 새 버전이 아니어서 설치하지 않았습니다.</string>
     <string name="update_error_storage">업데이트할 저장 공간이 부족합니다.</string>
     <string name="update_error_declined">설치를 확인하지 않아 업데이트하지 않았습니다.</string>
     <string name="update_error_cancelled">에이전트의 접근 권한이 끝나 에이전트가 시작한 업데이트를 멈췄습니다.</string>
@@ -447,31 +447,31 @@
     <string name="action_check_now">지금 확인</string>
     <string name="action_release_page">릴리스 페이지</string>
     <string name="settings_updates_title">업데이트</string>
-    <string name="update_version_label">SecondPhone 버전</string>
+    <string name="update_version_label">세컨폰 버전</string>
     <string name="update_checks_title">새 버전 확인</string>
     <string name="update_checks_desc">하루에 한 번 GitHub에 최신 릴리스를 묻습니다. GitHub는 이 폰의 IP 주소만 볼 수 있습니다.</string>
     <string name="update_agents_title">에이전트가 업데이트하도록 허용</string>
     <string name="update_agents_desc">폰을 제어할 수 있는 에이전트가 새 버전 소식을 듣고 설치할 수 있습니다. 항상 최신 공식 릴리스만 설치되며, 다른 파일은 고를 수 없습니다.</string>
     <string name="update_permission_title">업데이트 설치 권한</string>
-    <string name="update_permission_desc">Android에서 SecondPhone의 앱 설치를 허용해야 합니다. SecondPhone는 자신의 업데이트만 설치합니다.</string>
-    <string name="dialog_update_permission_message">처음 한 번은 Android에서 SecondPhone의 앱 설치를 허용해야 합니다. SecondPhone는 자신의 업데이트만 설치합니다. 다음 화면에서 허용한 뒤 돌아와 업데이트를 다시 누르세요.</string>
-    <string name="channel_updates_name">SecondPhone 업데이트</string>
-    <string name="channel_updates_desc">SecondPhone 새 버전과 업데이트 완료 알림</string>
-    <string name="update_available_body">SecondPhone를 열어 업데이트하세요.</string>
-    <string name="update_done_title">SecondPhone가 %1$s 버전으로 업데이트되었습니다</string>
+    <string name="update_permission_desc">Android에서 세컨폰의 앱 설치를 허용해야 합니다. 세컨폰은 자신의 업데이트만 설치합니다.</string>
+    <string name="dialog_update_permission_message">처음 한 번은 Android에서 세컨폰의 앱 설치를 허용해야 합니다. 세컨폰은 자신의 업데이트만 설치합니다. 다음 화면에서 허용한 뒤 돌아와 업데이트를 다시 누르세요.</string>
+    <string name="channel_updates_name">세컨폰 업데이트</string>
+    <string name="channel_updates_desc">세컨폰 새 버전과 업데이트 완료 알림</string>
+    <string name="update_available_body">세컨폰을 열어 업데이트하세요.</string>
+    <string name="update_done_title">세컨폰이 %1$s 버전으로 업데이트되었습니다</string>
     <string name="update_done_body">페어링, 설정, 권한은 그대로 유지됩니다.</string>
-    <string name="update_confirm_title">SecondPhone 업데이트를 확인하세요</string>
-    <string name="update_confirm_body">에이전트가 시작했으며 Android가 확인을 기다립니다. SecondPhone를 열고 계속을 누르세요.</string>
-    <string name="activity_tool_update">SecondPhone 업데이트</string>
+    <string name="update_confirm_title">세컨폰 업데이트를 확인하세요</string>
+    <string name="update_confirm_body">에이전트가 시작했으며 Android가 확인을 기다립니다. 세컨폰을 열고 계속을 누르세요.</string>
+    <string name="activity_tool_update">세컨폰 업데이트</string>
     <string name="keep_screen_on_title">제어 중 화면 켜기</string>
-    <string name="keep_screen_on_detail">제어 동작 후 잠금이 풀린 화면을 최대 30초 동안 켜 둡니다. 읽기 동작으로 시간이 연장되지는 않습니다. 일시정지하면 즉시 해제됩니다.</string>
+    <string name="keep_screen_on_detail">제어할 때마다 잠금 해제된 화면을 최대 30초간 켜 둬요. 읽기만 하면 연장되지 않아요. 일시정지하면 바로 해제돼요.</string>
     <string name="legacy_screenshot_title">스크린샷 (Android 10 이하)</string>
     <string name="legacy_screenshot_desc">이 Android 버전은 연결된 에이전트가 스크린샷을 요청하기 전에 사용자의 허용이 필요합니다. 요청 전에는 화면을 캡처하지 않으며 일시정지하거나 연결을 취소하면 꺼집니다.</string>
     <string name="legacy_screenshot_enable">스크린샷 허용</string>
     <string name="legacy_screenshot_enabled">스크린샷 허용됨</string>
     <string name="legacy_screenshot_waiting">권한 대기 중…</string>
     <string name="legacy_capture_channel">화면 캡처</string>
-    <string name="legacy_capture_title">SecondPhone 화면 캡처</string>
+    <string name="legacy_capture_title">세컨폰 화면 캡처</string>
     <string name="legacy_capture_text">연결된 에이전트의 스크린샷이 허용됩니다</string>
     <string name="toast_legacy_screenshot_on">스크린샷을 허용했습니다.</string>
     <string name="toast_legacy_screenshot_off">스크린샷을 허용하지 않았습니다.</string>
@@ -479,11 +479,11 @@
     <string name="relay_step_title">중계 연결</string>
     <string name="relay_connecting">중계 서버에 연결 중…</string>
     <string name="relay_connected">중계 연결됨. HTTPS 준비 중…</string>
-    <string name="relay_offline">중계 연결이 끊겼습니다. 자동으로 다시 연결합니다.</string>
+    <string name="relay_offline">중계 서버에 다시 연결하고 있어요.</string>
     <string name="relay_serving">중계를 통해 MCP를 서비스하고 있습니다.</string>
     <string name="relay_setup_prompt">SecondPhone %1$s 에 Streamable HTTP와 OAuth로 연결해 줘. 원격 MCP 커넥터 또는 OAuth Device Flow를 사용하고 제어는 내가 승인한 범위에서만 요청해. 토큰을 비공개로 저장하고 동의 링크와 요청 코드를 표시해 줘. 폰의 페어링 코드는 내가 그 페이지에 입력할게. 승인 후 phone_status를 호출해.</string>
-    <string name="relay_settings_description">SecondPhone은 중계 서버에 발신 연결하고 폰에서 TLS를 설정합니다. 중계 주소를 바꾸면 공개 주소가 바뀔 수 있어 에이전트 재연결이 필요할 수 있습니다.</string>
+    <string name="relay_settings_description">이 휴대폰에서 연결을 암호화해요. 중계 서버를 바꾸면 공개 주소가 달라져 AI를 다시 연결해야 할 수 있어요.</string>
     <string name="relay_address_label">중계 주소 (호스트:포트)</string>
     <string name="relay_invalid_address">올바른 DNS 호스트명과 포트를 입력하세요.</string>
-    <string name="relay_settings_footer">SecondPhone v%1$s · OAuth 2.0 (PKCE S256) · 중계</string>
+    <string name="relay_settings_footer">세컨폰 v%1$s · OAuth 2.0 (PKCE S256) · 중계</string>
 </resources>

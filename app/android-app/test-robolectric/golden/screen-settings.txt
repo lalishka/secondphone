@@ -3,265 +3,262 @@
 > tap "Settings"
 == Settings, everything in order
 ScrollView
-  LinearLayout pad=20,16,20,32
+  LinearLayout pad=16,12,16,32
     LinearLayout
       LinearLayout
-        Image
-        Text "SecondPhone" color=#FFF1F3F5 size=20
-        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
-          Text "Home" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
-          Text "Settings" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
-      LinearLayout top=18
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
-          Text "Network" color=#FFF1F3F5 size=16
-          LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
-            Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-            Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
-          View bg=#FF2A3038 top=16
-          Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
-          LinearLayout top=8
-            Field "secondphone" hint="" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0
-            Button "Save & Restart" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-          View bg=#FF2A3038 top=16
+        LinearLayout
+          Image desc="Home" bg=#00000000 pad=12,12,12,12 tappable
+          Text "Settings" color=#FF162235 size=26
+      LinearLayout top=12
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16
+          Text "Network" color=#FF162235 size=19
+          LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 pad=3,3,3,3 top=12
+            Text "Public Funnel" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=10,10,10,10 tappable
+            Text "Tailnet Only" color=#FF506076 size=14 plain bg=#00000000 pad=10,10,10,10 tappable
+          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF506076 size=14 top=8
+          View bg=#FFE7EBF1 top=16
+          Text "Tailscale hostname" color=#FF506076 size=14 top=14
+          Field "secondphone" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+          Button "Save & Restart" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable
+          View bg=#FFE7EBF1 top=16
           LinearLayout top=14
             LinearLayout
-              Text "Tailscale node" color=#FFF1F3F5 size=14
-              Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF9AA4B0 size=12 top=2
-            Button "Reset" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+              Text "Tailscale node" color=#FF162235 size=16
+              Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF506076 size=14 top=2
+            Button "Reset" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
             LinearLayout
-              Text "Keep screen on while controlling" color=#FFF1F3F5 size=14
-              Text "Keeps an unlocked screen on for up to 30 seconds after each control action. Reading does not extend it. Pause releases it immediately." color=#FF9AA4B0 size=12 top=2
-            Switch "" color=#FFFFFFFF size=14 on desc="Keep screen on while controlling"
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+              Text "Keep screen on while controlling" color=#FF162235 size=16
+              Text "Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it." color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 on desc="Keep screen on while controlling"
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
-            Text "Notification webhook" color=#FFF1F3F5 size=16
-            Text "Off" color=#FF9AA4B0 size=12
-          Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF9AA4B0 size=12 top=4
-          Text "Webhook URL" color=#FF9AA4B0 size=13 top=14
-          Field "" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
-          Text "Signing secret (optional)" color=#FF9AA4B0 size=13 top=12
-          Field "" hint="Signs each delivery with HMAC-SHA256" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
-          Text "Apps filter (optional)" color=#FF9AA4B0 size=13 top=12
-          Field "" hint="com.whatsapp, com.kakao.talk" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
-          Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF9AA4B0 size=12 top=6
+            Text "Notification webhook" color=#FF162235 size=19
+            Text "Off" color=#FF506076 size=14
+          Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF506076 size=14 top=4
+          Text "Webhook URL" color=#FF506076 size=14 top=14
+          Field "" hint="https://example.org" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+          Text "Signing secret (optional)" color=#FF506076 size=14 top=12
+          Field "" hint="HMAC-SHA256" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+          Text "Apps filter (optional)" color=#FF506076 size=14 top=12
+          Field "" hint="com.example.app" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+          Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF506076 size=14 top=6
           LinearLayout top=14
-            Button "Save" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-            Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-          Text "Off. Add a URL to push new notifications as they arrive." color=#FF9AA4B0 size=12 top=10
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+            Button "Save" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 tappable
+            Button "Send Test" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+          Text "Off. Add a URL to push new notifications as they arrive." color=#FF506076 size=14 top=10
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
-            Text "Scripts" color=#FFF1F3F5 size=16
-            Text "" color=#FF56D364 size=12
-          Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF9AA4B0 size=12 top=4
+            Text "Scripts" color=#FF162235 size=19
+            Text "" color=#FF145BDE size=14
+          Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF506076 size=14 top=4
           LinearLayout top=10
             LinearLayout
-              Text "Policy" color=#FFF1F3F5 size=14
-              Text "Unavailable while the server is starting" color=#FF9AA4B0 size=12 top=2
-            Text "Change" color=#FF56D364 size=13 pad=10,8,2,8 disabled alpha=0.4 tappable
-          Text "" color=#FF8B96A3 size=12 top=2
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
-          Text "Updates" color=#FFF1F3F5 size=16
+              Text "Policy" color=#FF162235 size=16
+              Text "Unavailable while the server is starting" color=#FF506076 size=14 top=2
+            Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 disabled alpha=0.4 tappable
+          Text "" color=#FF59697D size=14 top=2
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          Text "Updates" color=#FF162235 size=19
           LinearLayout top=14
             LinearLayout
-              Text "SecondPhone version" color=#FFF1F3F5 size=14
-              Text "This phone has <version>. No check yet." color=#FF9AA4B0 size=12 top=2
-            Button "Check now" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-          View bg=#FF2A3038 top=14
+              Text "SecondPhone version" color=#FF162235 size=16
+              Text "This phone has <version>. No check yet." color=#FF506076 size=14 top=2
+            Button "Check now" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+          View bg=#FFE7EBF1 top=14
           LinearLayout top=14
             LinearLayout
-              Text "Look for new versions" color=#FFF1F3F5 size=14
-              Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF9AA4B0 size=12 top=2
-            Switch "" color=#FFFFFFFF size=14 off desc="Look for new versions"
-          View bg=#FF2A3038 top=14
+              Text "Look for new versions" color=#FF162235 size=16
+              Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 off desc="Look for new versions"
+          View bg=#FFE7EBF1 top=14
           LinearLayout top=14
             LinearLayout
-              Text "Let agents update SecondPhone" color=#FFF1F3F5 size=14
-              Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF9AA4B0 size=12 top=2
-            Switch "" color=#FFFFFFFF size=14 off desc="Let agents update SecondPhone"
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
-          LinearLayout tappable
-            Text "System checks" color=#FFF1F3F5 size=16
-            Text "5/5 ready · Show" color=#FF56D364 size=13
-        Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF8B96A3 size=12 top=20
+              Text "Let agents update SecondPhone" color=#FF162235 size=16
+              Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 off desc="Let agents update SecondPhone"
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          LinearLayout bg=#00000000 tappable
+            Text "System checks" color=#FF162235 size=19
+            Text "5/5 ready · Show" color=#FF145BDE size=13
+        Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
 > tap "System checks"
 == checks opened (changes)
-              Text "System checks" color=#FFF1F3F5 size=16
--             Text "5/5 ready · Show" color=#FF56D364 size=13
-+             Text "5/5 ready · Hide" color=#FF56D364 size=13
+              Text "System checks" color=#FF162235 size=19
+-             Text "5/5 ready · Show" color=#FF145BDE size=13
++             Text "5/5 ready · Hide" color=#FF145BDE size=13
 +           LinearLayout
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Notifications" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Notifications" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Accessibility service" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Accessibility service" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Notification access" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Notification access" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Battery optimization" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Battery optimization" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Tailscale & Funnel" color=#FF506076 size=16
 > tap "System checks"
 == checks closed (changes)
-              Text "System checks" color=#FFF1F3F5 size=16
--             Text "5/5 ready · Hide" color=#FF56D364 size=13
+              Text "System checks" color=#FF162235 size=19
+-             Text "5/5 ready · Hide" color=#FF145BDE size=13
 -           LinearLayout
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Notifications" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Notifications" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Accessibility service" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Accessibility service" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Notification access" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Notification access" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Battery optimization" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Battery optimization" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
-+             Text "5/5 ready · Show" color=#FF56D364 size=13
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Tailscale & Funnel" color=#FF506076 size=16
++             Text "5/5 ready · Show" color=#FF145BDE size=13
 > android: notifications allowed, accessibility service off, notification access on, battery optimized
 == two checks fail: they open by themselves (changes)
-              Text "System checks" color=#FFF1F3F5 size=16
--             Text "5/5 ready · Show" color=#FF56D364 size=13
-+             Text "3/5 ready · Hide" color=#FFF0B072 size=13
+              Text "System checks" color=#FF162235 size=19
+-             Text "5/5 ready · Show" color=#FF145BDE size=13
++             Text "3/5 ready · Hide" color=#FF8B4705 size=13
 +           LinearLayout
-+             LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=14,12,14,14 top=12
-+               Text "Allow restricted settings first (Android 13+)" color=#FFF0B072 size=14
-+               Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FFF1F3F5 size=12 top=4
-+               Button "Open App Info" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
++             LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=12
++               Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
++               Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
++               Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Notifications" color=#FF9AA4B0 size=14
-+             LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Notifications" color=#FF506076 size=16
++             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
 +               LinearLayout
-+                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-+                 Text "Accessibility service" color=#FFF1F3F5 size=14
-+               Text "Turn on SecondPhone Accessibility to read and operate the screen." color=#FF9AA4B0 size=13 top=8
-+               Button "Open Settings" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=20,0,20,0 top=12 tappable
++                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
++                 Text "Accessibility service" color=#FF162235 size=16
++               Text "Turn on SecondPhone Accessibility to read and operate the screen." color=#FF506076 size=14 top=8
++               Button "Open Settings" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=16 tappable
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Notification access" color=#FF9AA4B0 size=14
-+             LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Notification access" color=#FF506076 size=16
++             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
 +               LinearLayout
-+                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-+                 Text "Battery optimization" color=#FFF1F3F5 size=14
-+               Text "Allow unrestricted background operation." color=#FF9AA4B0 size=13 top=8
-+               Button "Allow" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=20,0,20,0 top=12 tappable
++                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
++                 Text "Battery optimization" color=#FF162235 size=16
++               Text "Allow unrestricted background operation." color=#FF506076 size=14 top=8
++               Button "Allow" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=16 tappable
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Tailscale & Funnel" color=#FF506076 size=16
 > android: notifications allowed, accessibility service on, notification access on, battery unrestricted
 == and close again (changes)
-              Text "System checks" color=#FFF1F3F5 size=16
--             Text "3/5 ready · Hide" color=#FFF0B072 size=13
+              Text "System checks" color=#FF162235 size=19
+-             Text "3/5 ready · Hide" color=#FF8B4705 size=13
 -           LinearLayout
--             LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=14,12,14,14 top=12
--               Text "Allow restricted settings first (Android 13+)" color=#FFF0B072 size=14
--               Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FFF1F3F5 size=12 top=4
--               Button "Open App Info" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
+-             LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=12
+-               Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
+-               Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
+-               Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Notifications" color=#FF9AA4B0 size=14
--             LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Notifications" color=#FF506076 size=16
+-             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
 -               LinearLayout
--                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--                 Text "Accessibility service" color=#FFF1F3F5 size=14
--               Text "Turn on SecondPhone Accessibility to read and operate the screen." color=#FF9AA4B0 size=13 top=8
--               Button "Open Settings" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=20,0,20,0 top=12 tappable
+-                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
+-                 Text "Accessibility service" color=#FF162235 size=16
+-               Text "Turn on SecondPhone Accessibility to read and operate the screen." color=#FF506076 size=14 top=8
+-               Button "Open Settings" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=16 tappable
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Notification access" color=#FF9AA4B0 size=14
--             LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Notification access" color=#FF506076 size=16
+-             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
 -               LinearLayout
--                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--                 Text "Battery optimization" color=#FFF1F3F5 size=14
--               Text "Allow unrestricted background operation." color=#FF9AA4B0 size=13 top=8
--               Button "Allow" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=20,0,20,0 top=12 tappable
+-                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
+-                 Text "Battery optimization" color=#FF162235 size=16
+-               Text "Allow unrestricted background operation." color=#FF506076 size=14 top=8
+-               Button "Allow" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=16 tappable
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
-+             Text "5/5 ready · Show" color=#FF56D364 size=13
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Tailscale & Funnel" color=#FF506076 size=16
++             Text "5/5 ready · Show" color=#FF145BDE size=13
 > android: notification access on, but the listener is not connected
 == notification access is on but not connected (changes)
-              Text "System checks" color=#FFF1F3F5 size=16
--             Text "5/5 ready · Show" color=#FF56D364 size=13
-+             Text "4/5 ready · Hide" color=#FFF0B072 size=13
+              Text "System checks" color=#FF162235 size=19
+-             Text "5/5 ready · Show" color=#FF145BDE size=13
++             Text "4/5 ready · Hide" color=#FF8B4705 size=13
 +           LinearLayout
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Notifications" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Notifications" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Accessibility service" color=#FF9AA4B0 size=14
-+             LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Accessibility service" color=#FF506076 size=16
++             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
 +               LinearLayout
-+                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-+                 Text "Notification access" color=#FFF1F3F5 size=14
-+               Text "Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again." color=#FF9AA4B0 size=13 top=8
-+               Button "Open Settings" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=20,0,20,0 top=12 tappable
++                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
++                 Text "Notification access" color=#FF162235 size=16
++               Text "Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
++               Button "Open Settings" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=16 tappable
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Battery optimization" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Battery optimization" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Tailscale & Funnel" color=#FF506076 size=16
 > android: notifications allowed, accessibility service on, notification access on, battery unrestricted
 == connected again (changes)
-              Text "System checks" color=#FFF1F3F5 size=16
--             Text "4/5 ready · Hide" color=#FFF0B072 size=13
+              Text "System checks" color=#FF162235 size=19
+-             Text "4/5 ready · Hide" color=#FF8B4705 size=13
 -           LinearLayout
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Notifications" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Notifications" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Accessibility service" color=#FF9AA4B0 size=14
--             LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Accessibility service" color=#FF506076 size=16
+-             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
 -               LinearLayout
--                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--                 Text "Notification access" color=#FFF1F3F5 size=14
--               Text "Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again." color=#FF9AA4B0 size=13 top=8
--               Button "Open Settings" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=20,0,20,0 top=12 tappable
+-                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
+-                 Text "Notification access" color=#FF162235 size=16
+-               Text "Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
+-               Button "Open Settings" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=16 tappable
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Battery optimization" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Battery optimization" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
-+             Text "5/5 ready · Show" color=#FF56D364 size=13
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Tailscale & Funnel" color=#FF506076 size=16
++             Text "5/5 ready · Show" color=#FF145BDE size=13
 > tap "Public Funnel"
 == the mode that is already on (changes)
 (nothing changed)
@@ -270,70 +267,70 @@ ScrollView
   starts service: .BridgeService
   toast: "Tailnet Only. Restarting; public access is off."
 == Tailnet Only (changes)
-            LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
--             Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
--             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-+             Text "Public Funnel" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-+             Text "Tailnet Only" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
+            LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 pad=3,3,3,3 top=12
+-             Text "Public Funnel" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=10,10,10,10 tappable
+-             Text "Tailnet Only" color=#FF506076 size=14 plain bg=#00000000 pad=10,10,10,10 tappable
++             Text "Public Funnel" color=#FF506076 size=14 plain bg=#00000000 pad=10,10,10,10 tappable
++             Text "Tailnet Only" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=10,10,10,10 tappable
 > tap "Public Funnel"
   pref network_mode: tailnet -> funnel
   starts service: .BridgeService
   toast: "Public Funnel. Restarting; the MCP URL is public again."
 == Public Funnel again (changes)
-            LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
--             Text "Public Funnel" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
--             Text "Tailnet Only" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-+             Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-+             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
+            LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 pad=3,3,3,3 top=12
+-             Text "Public Funnel" color=#FF506076 size=14 plain bg=#00000000 pad=10,10,10,10 tappable
+-             Text "Tailnet Only" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=10,10,10,10 tappable
++             Text "Public Funnel" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=10,10,10,10 tappable
++             Text "Tailnet Only" color=#FF506076 size=14 plain bg=#00000000 pad=10,10,10,10 tappable
 > type " My Phone_2! " into field 1
 > tap "Save & Restart"
   starts service: .BridgeService force_restart=true ts_hostname="myphone2"
   toast: "Restarting as myphone2"
 == a hostname is cleaned before it is saved (changes)
-            LinearLayout top=8
--             Field "secondphone" hint="" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0
-+             Field "myphone2" hint="" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0
+            Text "Tailscale hostname" color=#FF506076 size=14 top=14
+-           Field "secondphone" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
++           Field "myphone2" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
 > type "---" into field 1
 > tap "Save & Restart"
   toast: "Use letters, digits and hyphens."
 == a hostname with nothing usable in it (changes)
-            LinearLayout top=8
--             Field "myphone2" hint="" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0
-+             Field "---" hint="" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0
+            Text "Tailscale hostname" color=#FF506076 size=14 top=14
+-           Field "myphone2" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
++           Field "---" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
 > state: the listener is down
   state funnelReady: true -> false
 == the Tailscale check opens while it is not live (changes)
-              Text "System checks" color=#FFF1F3F5 size=16
--             Text "5/5 ready · Show" color=#FF56D364 size=13
-+             Text "4/5 ready · Hide" color=#FFF0B072 size=13
+              Text "System checks" color=#FF162235 size=19
+-             Text "5/5 ready · Show" color=#FF145BDE size=13
++             Text "4/5 ready · Hide" color=#FF8B4705 size=13
 +           LinearLayout
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Notifications" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Notifications" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Accessibility service" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Accessibility service" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Notification access" color=#FF9AA4B0 size=14
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Notification access" color=#FF506076 size=16
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
-+                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Battery optimization" color=#FF9AA4B0 size=14
-+             LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
++                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++                 Text "Battery optimization" color=#FF506076 size=16
++             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
 +               LinearLayout
-+                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
-+                 Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
++                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
++                 Text "Tailscale & Funnel" color=#FF162235 size=16
 +               LinearLayout top=10
 +                 LinearLayout
-+                   Text "✓" color=#FF56D364 size=12
-+                   Text "Tailscale connected" color=#FFF1F3F5 size=13
++                   Text "✓" color=#FF145BDE size=12
++                   Text "Tailscale connected" color=#FF162235 size=14
 +                 LinearLayout top=6
-+                   Spinner tint=#FF56D364
-+                   Text "Opening Tailscale Funnel…" color=#FF9AA4B0 size=13
++                   Spinner tint=#FF145BDE
++                   Text "Opening Tailscale Funnel…" color=#FF506076 size=14
 > preference: a saved Tailscale auth key
 > tap "Reset"
   pref ts_authkey: null -> tskey-auth-stale
@@ -349,156 +346,155 @@ ScrollView
   toast: "Resetting Tailscale node… Sign in again once ready."
 == resetting the Tailscale node clears state and restarts (changes)
                   LinearLayout
--                   Text "✓" color=#FF56D364 size=12
--                   Text "Tailscale connected" color=#FFF1F3F5 size=13
+-                   Text "✓" color=#FF145BDE size=12
+-                   Text "Tailscale connected" color=#FF162235 size=14
 -                 LinearLayout top=6
   ...
-                    Spinner tint=#FF56D364
--                   Text "Opening Tailscale Funnel…" color=#FF9AA4B0 size=13
-+                   Text "Connecting to Tailscale…" color=#FF9AA4B0 size=13
+                    Spinner tint=#FF145BDE
+-                   Text "Opening Tailscale Funnel…" color=#FF506076 size=14
++                   Text "Connecting to Tailscale…" color=#FF506076 size=14
 > go back
 == back goes Home (changes)
-          LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
--           Text "Home" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
--           Text "Settings" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
-+           Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
-+           Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+          LinearLayout
+-           Image desc="Home" bg=#00000000 pad=12,12,12,12 tappable
+-           Text "Settings" color=#FF162235 size=26
++           Image
++           Text "SecondPhone" color=#FF162235 size=22
++           Image desc="Settings" bg=#00000000 pad=12,12,12,12 tappable
   ...
-        LinearLayout top=18
--         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
--           Text "Network" color=#FFF1F3F5 size=16
--           LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
--             Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
--             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
--           Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
--           View bg=#FF2A3038 top=16
--           Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
--           LinearLayout top=8
--             Field "---" hint="" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0
--             Button "Save & Restart" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
--           View bg=#FF2A3038 top=16
+        LinearLayout top=12
+-         LinearLayout bg=#FFFFFFFF pad=16,16,16,16
+-           Text "Network" color=#FF162235 size=19
+-           LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 pad=3,3,3,3 top=12
+-             Text "Public Funnel" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=10,10,10,10 tappable
+-             Text "Tailnet Only" color=#FF506076 size=14 plain bg=#00000000 pad=10,10,10,10 tappable
+-           Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF506076 size=14 top=8
+-           View bg=#FFE7EBF1 top=16
+-           Text "Tailscale hostname" color=#FF506076 size=14 top=14
+-           Field "---" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+-           Button "Save & Restart" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable
+-           View bg=#FFE7EBF1 top=16
 -           LinearLayout top=14
 -             LinearLayout
--               Text "Tailscale node" color=#FFF1F3F5 size=14
--               Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF9AA4B0 size=12 top=2
--             Button "Reset" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
--         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
-+         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,16,18,16
-  ...
-              LinearLayout
--               Text "Keep screen on while controlling" color=#FFF1F3F5 size=14
--               Text "Keeps an unlocked screen on for up to 30 seconds after each control action. Reading does not extend it. Pause releases it immediately." color=#FF9AA4B0 size=12 top=2
--             Switch "" color=#FFFFFFFF size=14 on desc="Keep screen on while controlling"
--         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
--           LinearLayout
--             Text "Notification webhook" color=#FFF1F3F5 size=16
--             Text "Off" color=#FF9AA4B0 size=12
--           Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF9AA4B0 size=12 top=4
--           Text "Webhook URL" color=#FF9AA4B0 size=13 top=14
--           Field "" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
--           Text "Signing secret (optional)" color=#FF9AA4B0 size=13 top=12
--           Field "" hint="Signs each delivery with HMAC-SHA256" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
--           Text "Apps filter (optional)" color=#FF9AA4B0 size=13 top=12
--           Field "" hint="com.whatsapp, com.kakao.talk" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
--           Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF9AA4B0 size=12 top=6
--           LinearLayout top=14
--             Button "Save" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
--             Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
--           Text "Off. Add a URL to push new notifications as they arrive." color=#FF9AA4B0 size=12 top=10
-+               Spinner tint=#FF9AA4B0
-+               Text "Connecting to Tailscale…" color=#FFF1F3F5 size=16
-+             Text "Resetting Tailscale node…" color=#FF9AA4B0 size=13 top=3
-+           Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
+-               Text "Tailscale node" color=#FF162235 size=16
+-               Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF506076 size=14 top=2
+-             Button "Reset" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+-         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
++         LinearLayout bg=#FFFFFFFF pad=20,18,20,20
   ...
             LinearLayout
--             Text "Scripts" color=#FFF1F3F5 size=16
--             Text "" color=#FF56D364 size=12
--           Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF9AA4B0 size=12 top=4
-+             Text "Pairing code" color=#FF9AA4B0 size=13
-+             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
-+             Text "New" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
-+           Text "123 456" color=#FFF1F3F5 size=32 top=2
-+           Text "Enter this code on the browser consent page when connecting a new client." color=#FF9AA4B0 size=12 top=6
-+           View bg=#FF2A3038 top=16
-  ...
-            LinearLayout top=10
 -             LinearLayout
--               Text "Policy" color=#FFF1F3F5 size=14
--               Text "Unavailable while the server is starting" color=#FF9AA4B0 size=12 top=2
--             Text "Change" color=#FF56D364 size=13 pad=10,8,2,8 disabled alpha=0.4 tappable
--           Text "" color=#FF8B96A3 size=12 top=2
-+             Text "MCP URL" color=#FF9AA4B0 size=13
-+             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 disabled alpha=0.4 tappable
-+             Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 disabled alpha=0.4 tappable
-+           Text "Appears once Tailscale is connected" color=#FF9AA4B0 size=13 top=2
+-               Text "Keep screen on while controlling" color=#FF162235 size=16
+-               Text "Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it." color=#FF506076 size=14 top=2
+-             Switch "" color=#FF000000 size=14 on desc="Keep screen on while controlling"
++             Spinner tint=#FF162235
++             Text "Connecting to Tailscale…" color=#FF162235 size=30
++           Text "Resetting Tailscale node…" color=#FF506076 size=14 top=4
++           Button "Pause" color=#FF162235 size=14 plain bg=#FFFFFFFF pad=12,10,12,10 top=14 tappable
   ...
-          LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
--           Text "Updates" color=#FFF1F3F5 size=16
-+           Text "Access & Protection" color=#FFF1F3F5 size=16
+            LinearLayout
+-             Text "Notification webhook" color=#FF162235 size=19
+-             Text "Off" color=#FF506076 size=14
+-           Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF506076 size=14 top=4
+-           Text "Webhook URL" color=#FF506076 size=14 top=14
+-           Field "" hint="https://example.org" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+-           Text "Signing secret (optional)" color=#FF506076 size=14 top=12
+-           Field "" hint="HMAC-SHA256" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+-           Text "Apps filter (optional)" color=#FF506076 size=14 top=12
+-           Field "" hint="com.example.app" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+-           Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF506076 size=14 top=6
+-           LinearLayout top=14
+-             Button "Save" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 tappable
+-             Button "Send Test" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+-           Text "Off. Add a URL to push new notifications as they arrive." color=#FF506076 size=14 top=10
++             Text "Pairing code" color=#FF162235 size=19
++             Text "Copy" color=#FF145BDE size=14 desc="Pairing code · Copy" bg=#00000000 pad=10,8,10,8 tappable
++             Text "New" color=#FF145BDE size=14 desc="Pairing code · New" bg=#00000000 pad=10,8,2,8 tappable
++           Text "123 456" color=#FF162235 size=28 top=2
++           Text "Enter this code only on the approval page." color=#FF506076 size=14 top=6
++           View bg=#FFE7EBF1 top=16
++           LinearLayout top=10
++             Text "MCP URL" color=#FF162235 size=17
++             Text "Copy" color=#FF145BDE size=14 desc="MCP URL · Copy" bg=#00000000 pad=10,8,10,8 disabled alpha=0.4 tappable
++             Text "Share" color=#FF145BDE size=14 desc="MCP URL · Share" bg=#00000000 pad=10,8,2,8 disabled alpha=0.4 tappable
++           Text "Available once connected" color=#FF506076 size=14 top=2
+  ...
+            LinearLayout
+-             Text "Scripts" color=#FF162235 size=19
+-             Text "" color=#FF145BDE size=14
+-           Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF506076 size=14 top=4
+-           LinearLayout top=10
   ...
               LinearLayout
--               Text "SecondPhone version" color=#FFF1F3F5 size=14
--               Text "This phone has <version>. No check yet." color=#FF9AA4B0 size=12 top=2
--             Button "Check now" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-+               Text "Connected clients" color=#FFF1F3F5 size=14
-+               Text "None paired yet" color=#FF9AA4B0 size=13 top=2
-+             Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
+-               Text "Policy" color=#FF162235 size=16
+-               Text "Unavailable while the server is starting" color=#FF506076 size=14 top=2
+-             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 disabled alpha=0.4 tappable
+-           Text "" color=#FF59697D size=14 top=2
++               Text "Paired AI" color=#FF162235 size=19
++               Text "None paired yet" color=#FF506076 size=14 top=2
++             Button "Revoke All" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 disabled alpha=0.4 tappable
+  ...
+          LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+-           Text "Updates" color=#FF162235 size=19
++           Text "Protection & activity" color=#FF162235 size=19
   ...
               LinearLayout
--               Text "Look for new versions" color=#FFF1F3F5 size=14
--               Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF9AA4B0 size=12 top=2
--             Switch "" color=#FFFFFFFF size=14 off desc="Look for new versions"
-+               Text "Protect sensitive apps" color=#FFF1F3F5 size=14
-+               Text "Only apps you select are protected" color=#FF9AA4B0 size=12 top=2
-+             Switch "" color=#FFFFFFFF size=14 on desc="Protect sensitive apps"
+-               Text "SecondPhone version" color=#FF162235 size=16
+-               Text "This phone has <version>. No check yet." color=#FF506076 size=14 top=2
+-             Button "Check now" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
++               Text "Protect sensitive apps" color=#FF162235 size=16
++               Text "Only apps you select are protected" color=#FF506076 size=14 top=2
++             Switch "" color=#FF000000 size=14 on desc="Protect sensitive apps"
 +           LinearLayout top=10
 +             LinearLayout
-+               Text "Protected apps" color=#FFF1F3F5 size=14
-+               Text "No apps selected" color=#FF9AA4B0 size=12 top=2
-+             Text "Change" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
++               Text "Protected apps" color=#FF162235 size=16
++               Text "No apps selected" color=#FF506076 size=14 top=2
++             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
   ...
               LinearLayout
--               Text "Let agents update SecondPhone" color=#FFF1F3F5 size=14
--               Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF9AA4B0 size=12 top=2
--             Switch "" color=#FFFFFFFF size=14 off desc="Let agents update SecondPhone"
--         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
--           LinearLayout tappable
--             Text "System checks" color=#FFF1F3F5 size=16
--             Text "4/5 ready · Hide" color=#FFF0B072 size=13
+-               Text "Look for new versions" color=#FF162235 size=16
+-               Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF506076 size=14 top=2
+-             Switch "" color=#FF000000 size=14 off desc="Look for new versions"
++               Text "Control indicator" color=#FF162235 size=16
++               Text "Show a border, status and cursor while AI controls this phone. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
++             Switch "" color=#FF000000 size=14 on desc="Control indicator"
+  ...
+              LinearLayout
+-               Text "Let agents update SecondPhone" color=#FF162235 size=16
+-               Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF506076 size=14 top=2
+-             Switch "" color=#FF000000 size=14 off desc="Let agents update SecondPhone"
+-         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+-           LinearLayout bg=#00000000 tappable
+-             Text "System checks" color=#FF162235 size=19
+-             Text "4/5 ready · Hide" color=#FF8B4705 size=13
 -           LinearLayout
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Notifications" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Notifications" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Accessibility service" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Accessibility service" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Notification access" color=#FF9AA4B0 size=14
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Notification access" color=#FF506076 size=16
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
--                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Battery optimization" color=#FF9AA4B0 size=14
--             LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
+-                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+-                 Text "Battery optimization" color=#FF506076 size=16
+-             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
 -               LinearLayout
--                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
--                 Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
+-                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
+-                 Text "Tailscale & Funnel" color=#FF162235 size=16
 -               LinearLayout top=10
 -                 LinearLayout
--                   Spinner tint=#FF56D364
--                   Text "Connecting to Tailscale…" color=#FF9AA4B0 size=13
--         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF8B96A3 size=12 top=20
-+               Text "Control indicator" color=#FFF1F3F5 size=14
-+               Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF9AA4B0 size=12 top=2
-+             Switch "" color=#FFFFFFFF size=14 on desc="Control indicator"
-+           View bg=#FF2A3038 top=14
-+           LinearLayout top=14
-+             LinearLayout
-+               Text "Recent activity" color=#FFF1F3F5 size=14
-+               Text "See which agent did what on this phone" color=#FF9AA4B0 size=12 top=2
-+             Text "View" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+-                   Spinner tint=#FF145BDE
+-                   Text "Connecting to Tailscale…" color=#FF506076 size=14
+-         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
++               Text "Recent activity" color=#FF162235 size=16
++               Text "See which agent did what on this phone" color=#FF506076 size=14 top=2
++             Text "View" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
 > go back
   the app closes

@@ -10,9 +10,9 @@
     <string name="tab_settings">Settings</string>
 
     <!-- First-Run Setup -->
-    <string name="setup_title">Finish setup</string>
+    <string name="setup_title">Set up this phone</string>
     <string name="setup_progress">%1$d of 5 ready</string>
-    <string name="setup_intro">Complete these steps once to turn this phone into a standalone MCP server.</string>
+    <string name="setup_intro">Choose what your AI can do. Return here after each step in Android settings.</string>
     <string name="setup_restricted_title">Allow restricted settings first (Android 13+)</string>
     <string name="setup_restricted_body">Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return.</string>
     <string name="setup_restricted_action">Open App Info</string>
@@ -24,7 +24,7 @@
     <string name="setup_step_tailscale_initial">Connect Tailscale &amp; Funnel</string>
 
     <string name="setup_step_notifications_title">Notifications</string>
-    <string name="setup_step_notifications_desc">Shows the persistent status notification that keeps the server alive.</string>
+    <string name="setup_step_notifications_desc">Show the connection status while SecondPhone runs in the background.</string>
     <string name="setup_step_notifications_action">Allow Notifications</string>
 
     <string name="setup_step_accessibility_title">Accessibility service</string>
@@ -38,7 +38,7 @@
     <string name="setup_step_notification_access_action">Open Notification Access</string>
 
     <string name="setup_step_battery_title">Battery optimization</string>
-    <string name="setup_step_battery_desc">Prevents Android from freezing the server while the device sits idle.</string>
+    <string name="setup_step_battery_desc">Keep SecondPhone running when the phone is idle.</string>
     <string name="setup_step_battery_action">Allow Background Use</string>
 
     <string name="setup_tailnet_switch_hint">Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →</string>
@@ -87,11 +87,11 @@
     <string name="action_dismiss">Dismiss</string>
 
     <string name="banner_paused_title">Paused</string>
-    <string name="banner_paused_detail">Remote access and webhooks are off until you resume.</string>
-    <string name="banner_reconnecting_title">Reconnecting…</string>
+    <string name="banner_paused_detail">Remote access and webhooks are off.</string>
+    <string name="banner_reconnecting_title">Offline</string>
     <string name="banner_reconnecting_detail">Tailscale connection interrupted. Reconnecting automatically.</string>
-    <string name="banner_live_title">Live · %1$s</string>
-    <string name="banner_live_detail">%1$s · TLS active</string>
+    <string name="banner_live_title">Connected</string>
+    <string name="banner_live_detail">%1$s · %2$s · TLS active</string>
     <string name="banner_clients_checking">Checking clients…</string>
     <string name="banner_clients_none">No clients paired yet</string>
     <plurals name="banner_clients_count">
@@ -125,7 +125,7 @@
     <string name="action_new">New</string>
     <string name="action_share">Share</string>
     <string name="action_unlock">Unlock</string>
-    <string name="pairing_code_hint">Enter this code on the browser consent page when connecting a new client.</string>
+    <string name="pairing_code_hint">Enter this code only on the approval page.</string>
     <string name="pairing_lock_less_than_minute">Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing.</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="one">Pairing is locked for %1$d minute after wrong codes. If that was not you, someone else is guessing.</item>
@@ -133,28 +133,28 @@
     </plurals>
 
     <string name="mcp_url_label">MCP URL</string>
-    <string name="mcp_url_placeholder">Appears once Tailscale is connected</string>
+    <string name="mcp_url_placeholder">Available once connected</string>
     <string name="mcp_url_share_title">Share MCP URL</string>
     <string name="connection_names_format">"Device   %1$s\nTailnet  %2$s"</string>
 
-    <string name="agent_hint_paired">Paste the first prompt into a paired agent to check the connection and get ideas.</string>
+    <string name="agent_hint_paired">Send the first prompt to test your connection.</string>
     <string name="agent_hint_tailnet">Use a client on your tailnet. Cloud agents need Public Funnel in Settings.</string>
-    <string name="agent_hint_funnel">Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings.</string>
+    <string name="agent_hint_funnel">Paste the setup prompt into your AI chat.</string>
     <string name="action_copy_first_prompt">Copy first prompt</string>
     <string name="action_copy_setup_prompt">Copy setup prompt</string>
     <string name="clipboard_agent_prompt">Agent prompt</string>
     <!-- Keep MCP tool names and OAuth protocol identifiers (RFC 8628, phone:read, phone:control, phone_status) untranslated. -->
-    <string name="prompt_setup_funnel">Help me connect my Android phone via SecondPhone at %1$s using Streamable HTTP and OAuth. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read phone:control without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the SecondPhone consent page. Once authorized, call phone_status and report any setup issues. If phone_status succeeds and you support skills, offer to install the optional SecondPhone skill (https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md) once. Install it only with my explicit consent.</string>
-    <string name="prompt_setup_tailnet">Help me connect my Android phone via SecondPhone at %1$s using Streamable HTTP and OAuth. The MCP client must be on my tailnet. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read phone:control without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the SecondPhone consent page. Once authorized, call phone_status and report any setup issues. If phone_status succeeds and you support skills, offer to install the optional SecondPhone skill (https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md) once. Install it only with my explicit consent.</string>
-    <string name="prompt_first">Call phone_status to check my Android phone. If phone_status succeeds and you support skills, offer to install the optional SecondPhone skill (https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md) once. Install it only with my explicit consent. Based on my goals, suggest three useful tasks you can do with it. Offer a Calculator demo. Wait for me to choose.</string>
+    <string name="prompt_setup_funnel">Help me connect my Android phone via SecondPhone at %1$s using Streamable HTTP and OAuth. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read phone:control without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the SecondPhone consent page. Once authorized, call phone_status and report any setup issues. If phone_status succeeds and you support skills, offer to install the optional SecondPhone skill (https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md) once. Install it only with my explicit consent.</string>
+    <string name="prompt_setup_tailnet">Help me connect my Android phone via SecondPhone at %1$s using Streamable HTTP and OAuth. The MCP client must be on my tailnet. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read phone:control without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the SecondPhone consent page. Once authorized, call phone_status and report any setup issues. If phone_status succeeds and you support skills, offer to install the optional SecondPhone skill (https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md) once. Install it only with my explicit consent.</string>
+    <string name="prompt_first">Call phone_status to check my Android phone. If phone_status succeeds and you support skills, offer to install the optional SecondPhone skill (https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md) once. Install it only with my explicit consent. Based on my goals, suggest three useful tasks you can do with it. Offer a Calculator demo. Wait for me to choose.</string>
 
     <!-- Home Access & Protection Card -->
-    <string name="access_card_title">Access &amp; Protection</string>
-    <string name="clients_label">Connected clients</string>
+    <string name="access_card_title">Protection &amp; activity</string>
+    <string name="clients_label">Paired AI</string>
     <string name="clients_checking">Checking…</string>
     <string name="clients_none">None paired yet</string>
-    <string name="clients_connected_count">%1$d connected</string>
-    <string name="clients_connected_with_names">%1$d connected · %2$s</string>
+    <string name="clients_connected_count">%1$d paired</string>
+    <string name="clients_connected_with_names">%1$d paired · %2$s</string>
     <string name="clients_owner_sessions">Browsers signed in to script approvals: %1$d</string>
     <string name="clients_paired_meta">Paired %1$s · %2$s</string>
     <string name="action_revoke">Revoke</string>
@@ -177,9 +177,9 @@
     </plurals>
     <string name="guard_apps_refused">Can\'t be protected: %1$s is on every screen</string>
     <string name="keep_screen_on_title">Keep screen on while controlling</string>
-    <string name="keep_screen_on_detail">Keeps an unlocked screen on for up to 30 seconds after each control action. Reading does not extend it. Pause releases it immediately.</string>
+    <string name="keep_screen_on_detail">Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it.</string>
     <string name="overlay_title">Control indicator</string>
-    <string name="overlay_desc">Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor.</string>
+    <string name="overlay_desc">Show a border, status and cursor while AI controls this phone. Taps and swipes wait up to 0.3 seconds for the cursor.</string>
     <string name="overlay_controlling">%1$s is controlling</string>
     <string name="overlay_default_agent">Agent</string>
 
@@ -196,7 +196,7 @@
     <string name="settings_webhook_desc">Pushes each new notification as JSON to a public or tailnet endpoint.</string>
     <string name="settings_webhook_url_label">Webhook URL</string>
     <string name="settings_webhook_secret_label">Signing secret (optional)</string>
-    <string name="settings_webhook_secret_hint">Signs each delivery with HMAC-SHA256</string>
+    <string name="settings_webhook_secret_hint">HMAC-SHA256</string>
     <string name="settings_webhook_packages_label">Apps filter (optional)</string>
     <string name="settings_webhook_packages_desc">Leave blank to send every app allowed by Sensitive App Guard.</string>
     <string name="action_save">Save</string>
@@ -485,16 +485,16 @@
     <string name="update_confirm_body">An agent started it, and Android wants your OK. Open SecondPhone and tap Continue.</string>
     <string name="activity_tool_update">Updated SecondPhone</string>
 
-    <string name="settings_webhook_url_hint" translatable="false">https://example.com/hook</string>
-    <string name="settings_webhook_packages_hint" translatable="false">com.whatsapp, com.kakao.talk</string>
+    <string name="settings_webhook_url_hint" translatable="false">https://example.org</string>
+    <string name="settings_webhook_packages_hint" translatable="false">com.example.app</string>
     <string name="relay_mode">Relay</string>
     <string name="relay_step_title">Relay connection</string>
     <string name="relay_connecting">Connecting to relay…</string>
     <string name="relay_connected">Relay connected. Preparing HTTPS…</string>
-    <string name="relay_offline">Relay connection interrupted. Reconnecting automatically.</string>
+    <string name="relay_offline">Trying to reconnect to the relay…</string>
     <string name="relay_serving">Serving MCP through the relay.</string>
     <string name="relay_setup_prompt">Connect to my SecondPhone at %1$s using Streamable HTTP and OAuth. Use a remote MCP connector or OAuth Device Flow if available. Request phone:read phone:control only for operations I authorize. Keep tokens private, show the consent link and request code, and let me enter the phone pairing code on that page. After approval, call phone_status.</string>
-    <string name="relay_settings_description">SecondPhone connects outbound to a relay. TLS is established on this phone. Changing the relay may change your public address; reconnect agents if needed.</string>
+    <string name="relay_settings_description">This phone encrypts the connection. Changing the relay can change your public URL and require you to reconnect your AI.</string>
     <string name="relay_address_label">Relay address (host:port)</string>
     <string name="relay_invalid_address">Enter a DNS hostname and valid port.</string>
     <string name="relay_settings_footer">SecondPhone v%1$s · OAuth 2.0 (PKCE S256) · Relay</string>

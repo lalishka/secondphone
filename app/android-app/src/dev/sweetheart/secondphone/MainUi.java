@@ -25,7 +25,8 @@ final class MainUi {
     static final String MACHINES_SETTINGS_URL = "https://login.tailscale.com/admin/machines";
 
     /** A colour by its role. MainActivity owns the palette. */
-    enum Tone { GREEN, AMBER, PLAIN, DIM }
+    enum Tone { ACCENT, AMBER, PLAIN, DIM }
+    enum Status { CONNECTED, PAUSED, OFFLINE, WAITING, ATTENTION, RETRYING }
 
     /** What a tap does. */
     enum Act {
@@ -161,10 +162,7 @@ final class MainUi {
 
     // ---- Home: the status banner
 
-    Tone bannerTone;
-    boolean spinning;
-    Tone indicatorTone;
-    Tone titleTone;
+    Status status;
     String statusTitle;
     String statusDetail;
     String statusAction;
@@ -358,25 +356,27 @@ final class MainUi {
         String modeLabel = s.get(relayMode ? UiStrings.Key.RELAY_MODE : tailnetOnly ? UiStrings.Key.MODE_TAILNET_ONLY : UiStrings.Key.MODE_PUBLIC_FUNNEL);
         String lastStatus = "Starting…".equals(st.lastStatus) ? s.get(UiStrings.Key.STATUS_STARTING) : st.lastStatus;
         if (paused && !needsLogin && !needsFunnel && !hasStartError) {
-            ui.banner(Tone.AMBER, false, Tone.AMBER, Tone.AMBER);
+            ui.status = Status.PAUSED;
             ui.statusTitle = s.get(UiStrings.Key.BANNER_PAUSED_TITLE);
             ui.statusDetail = s.get(UiStrings.Key.BANNER_PAUSED_DETAIL);
             ui.statusButton(s.get(UiStrings.Key.ACTION_RESUME), true, new Action(Act.TOGGLE_PAUSE));
-        } else if (live && !st.tsOnline) {
-            ui.banner(Tone.AMBER, true, Tone.AMBER, Tone.AMBER);
+        } else if ((live || relayMode) && !st.tsOnline) {
+            // A dropped relay clears funnelReady but keeps the public address.
+            // The cached address does not mean the listener can be reached.
+            ui.status = Status.OFFLINE;
             ui.statusTitle = s.get(UiStrings.Key.BANNER_RECONNECTING_TITLE);
             ui.statusDetail = s.get(relayMode ? UiStrings.Key.RELAY_OFFLINE : UiStrings.Key.BANNER_RECONNECTING_DETAIL);
             ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
         } else if (live) {
-            ui.banner(Tone.GREEN, false, Tone.GREEN, Tone.GREEN);
-            ui.statusTitle = s.get(UiStrings.Key.BANNER_LIVE_TITLE, modeLabel);
+            ui.status = Status.CONNECTED;
+            ui.statusTitle = s.get(UiStrings.Key.BANNER_LIVE_TITLE);
             String clientSummary = clients < 0 ? s.get(UiStrings.Key.BANNER_CLIENTS_CHECKING)
                     : (clients == 0 ? s.get(UiStrings.Key.BANNER_CLIENTS_NONE)
                             : s.plural(UiStrings.PluralKey.BANNER_CLIENTS_COUNT, clients, clients));
-            ui.statusDetail = s.get(UiStrings.Key.BANNER_LIVE_DETAIL, clientSummary);
+            ui.statusDetail = s.get(UiStrings.Key.BANNER_LIVE_DETAIL, modeLabel, clientSummary);
             ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
         } else if (needsLogin) {
-            ui.banner(Tone.AMBER, false, Tone.AMBER, Tone.AMBER);
+            ui.status = Status.ATTENTION;
             ui.statusTitle = s.get(st.tsKeyExpired
                     ? UiStrings.Key.BANNER_KEY_EXPIRED_TITLE
                     : UiStrings.Key.BANNER_LOGIN_TITLE);
@@ -387,32 +387,32 @@ final class MainUi {
         } else if (needsFunnel) {
             String helpUrl = st.funnelHelpUrl;
             String target = helpUrl.isEmpty() ? DNS_SETTINGS_URL : helpUrl;
-            ui.banner(Tone.AMBER, false, Tone.AMBER, Tone.AMBER);
+            ui.status = Status.ATTENTION;
             ui.statusTitle = s.get(tailnetOnly
                     ? UiStrings.Key.BANNER_HTTPS_SETUP_TITLE
                     : UiStrings.Key.BANNER_FUNNEL_SETUP_TITLE);
             ui.statusDetail = lastStatus;
             ui.statusButton(s.get(UiStrings.Key.ACTION_CONFIGURE), true, new Action(Act.OPEN_TAILSCALE, target));
         } else if (hasStartError) {
-            ui.banner(Tone.AMBER, false, Tone.AMBER, Tone.AMBER);
+            ui.status = Status.ATTENTION;
             ui.statusTitle = s.get(UiStrings.Key.BANNER_START_ERROR_TITLE);
             ui.statusDetail = startErrorDesc(tsStartError, s);
             ui.statusButton(s.get(UiStrings.Key.TAB_SETTINGS), true, new Action(Act.OPEN_SETTINGS));
         } else if (st.certProvisioning) {
             if (!st.certError.isEmpty()) {
-                ui.banner(Tone.AMBER, true, Tone.AMBER, Tone.AMBER);
+                ui.status = Status.RETRYING;
                 ui.statusTitle = s.get(UiStrings.Key.BANNER_CERT_RETRYING_TITLE);
                 ui.statusDetail = certErrorDetail(st.certError, s);
             } else {
-                ui.banner(Tone.PLAIN, true, Tone.GREEN, Tone.PLAIN);
+                ui.status = Status.WAITING;
                 ui.statusTitle = s.get(UiStrings.Key.BANNER_CERT_TITLE);
-                ui.statusDetail = s.get(UiStrings.Key.BANNER_CERT_DETAIL,
-                        certWait("Let's Encrypt", st.certProvisioningSince, in.elapsedNow, s));
+                String progress = certWait("Let's Encrypt", st.certProvisioningSince, in.elapsedNow, s);
+                ui.statusDetail = relayMode ? progress : s.get(UiStrings.Key.BANNER_CERT_DETAIL, progress);
             }
             ui.statusButton(s.get(paused ? UiStrings.Key.ACTION_RESUME : UiStrings.Key.ACTION_PAUSE),
                     paused, new Action(Act.TOGGLE_PAUSE));
         } else {
-            ui.banner(Tone.PLAIN, true, Tone.DIM, Tone.PLAIN);
+            ui.status = Status.WAITING;
             ui.statusTitle = s.get(!st.mcpUrl.isEmpty()
                     ? UiStrings.Key.BANNER_STARTING_LISTENER_TITLE
                     : relayMode ? UiStrings.Key.RELAY_CONNECTING : UiStrings.Key.BANNER_CONNECTING_TITLE);
@@ -533,7 +533,7 @@ final class MainUi {
         ui.showChecks = in.checksExpanded || done < 5;
         ui.checksSummary = s.get(ui.showChecks ? UiStrings.Key.CHECKS_SUMMARY_HIDE : UiStrings.Key.CHECKS_SUMMARY_SHOW,
                 done);
-        ui.checksTone = done == 5 ? Tone.GREEN : Tone.AMBER;
+        ui.checksTone = done == 5 ? Tone.ACCENT : Tone.AMBER;
 
         ui.updates(in, s);
         return ui;
@@ -615,13 +615,6 @@ final class MainUi {
         }
     }
 
-    private void banner(Tone banner, boolean spinning, Tone indicator, Tone title) {
-        this.bannerTone = banner;
-        this.spinning = spinning;
-        this.indicatorTone = indicator;
-        this.titleTone = title;
-    }
-
     private void statusButton(String label, boolean primary, Action run) {
         this.statusAction = label;
         this.statusPrimary = primary;
@@ -631,7 +624,7 @@ final class MainUi {
     private void webhook(boolean configured, boolean paused, boolean testing, String last, boolean lastOk, UiStrings s) {
         webhookBadge = s.get(!configured ? UiStrings.Key.WEBHOOK_BADGE_OFF
                 : (paused ? UiStrings.Key.WEBHOOK_BADGE_PAUSED : UiStrings.Key.WEBHOOK_BADGE_ON));
-        webhookBadgeTone = !configured ? Tone.DIM : (paused ? Tone.AMBER : Tone.GREEN);
+        webhookBadgeTone = !configured ? Tone.DIM : (paused ? Tone.AMBER : Tone.ACCENT);
 
         webhookLineTone = Tone.DIM;
         if (testing) {
@@ -642,7 +635,7 @@ final class MainUi {
             webhookLine = s.get(paused ? UiStrings.Key.WEBHOOK_STATUS_PAUSED_IDLE : UiStrings.Key.WEBHOOK_STATUS_ACTIVE_IDLE);
         } else {
             webhookLine = paused ? s.get(UiStrings.Key.WEBHOOK_STATUS_PAUSED_LAST, last) : last;
-            webhookLineTone = lastOk ? Tone.GREEN : Tone.AMBER;
+            webhookLineTone = lastOk ? Tone.ACCENT : Tone.AMBER;
         }
         webhookTestEnabled = !testing;
     }

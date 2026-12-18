@@ -79,31 +79,28 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
-    // Palette tokens shared with tsfunnel/authorize.go (Canon utility standard).
-    private static final int BG = 0xFF141619;
-    private static final int SURFACE = 0xFF1C2026;
-    private static final int SURFACE_ALT = 0xFF1E2227;
-    private static final int STROKE = 0xFF2A3038;
-    private static final int BUTTON = 0xFF262C34;
-    private static final int BUTTON_STROKE = 0xFF353D47;
-    private static final int TEXT = 0xFFF1F3F5;
-    private static final int TEXT_DIM = 0xFF9AA4B0;
-    private static final int HINT = 0xFF8B96A3;
+    // Resolved for this Activity's configuration. A system theme change recreates it.
+    private int ground, surface, dividerColor, controlColor, outline, ink, secondary, hintColor;
+    private int accent, primaryFill, activeFill, caution, cautionFill, cautionBorder, danger, offlineFill;
 
-    private static final int GREEN = 0xFF3FB950;
-    private static final int GREEN_TEXT = 0xFF56D364;
-    private static final int GREEN_PRIMARY = 0xFF1F7A31;
-    private static final int GREEN_SURFACE = 0xFF16281E;
-    private static final int GREEN_STROKE = 0xFF274835;
-
-    private static final int AMBER = 0xFFD29922;
-    private static final int AMBER_TEXT = 0xFFF0B072;
-    private static final int AMBER_SURFACE = 0xFF292014;
-    private static final int AMBER_STROKE = 0xFF543D1D;
-
-    private static final int BLUE = 0xFF6CB6FF;
-    private static final int RED = 0xFFF87171;
-    private static final int GRAY = 0xFF8B949E;
+    private void readPalette() {
+        ground = getColor(R.color.ground);
+        surface = getColor(R.color.surface);
+        dividerColor = getColor(R.color.divider);
+        controlColor = getColor(R.color.control);
+        outline = getColor(R.color.outline);
+        ink = getColor(R.color.ink);
+        secondary = getColor(R.color.secondary);
+        hintColor = getColor(R.color.hint);
+        accent = getColor(R.color.accent);
+        primaryFill = getColor(R.color.primary);
+        activeFill = getColor(R.color.active);
+        caution = getColor(R.color.caution);
+        cautionFill = getColor(R.color.caution_surface);
+        cautionBorder = getColor(R.color.caution_border);
+        danger = getColor(R.color.danger);
+        offlineFill = getColor(R.color.offline_surface);
+    }
 
     /** Caps content width on tablets and landscape screens so cards and labels stay balanced. */
     private static final int MAX_CONTENT_DP = 600;
@@ -133,8 +130,8 @@ public class MainActivity extends Activity {
     private ScrollView scroll;
     private LinearLayout contentColumn;
     private int keyboardHeight;
-    private TextView tabHomeBtn;
-    private TextView tabSettingsBtn;
+    private View homeHeader;
+    private View settingsHeader;
     private LinearLayout setupContainer;
     private LinearLayout homeContainer;
     private LinearLayout settingsContainer;
@@ -148,7 +145,8 @@ public class MainActivity extends Activity {
 
     // Home views
     private LinearLayout statusBanner;
-    private View statusDot;
+    private ImageView statusSymbol;
+    private MainUi.Status shownStatus;
     private ProgressBar statusSpinner;
     private TextView statusTitle;
     private TextView statusDetail;
@@ -227,7 +225,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setBackgroundDrawable(new ColorDrawable(BG));
+        readPalette();
+        getWindow().setBackgroundDrawable(new ColorDrawable(ground));
         // The recents thumbnail would show the pairing code to anything that
         // can capture the screen while the app switcher is open.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
@@ -266,14 +265,14 @@ public class MainActivity extends Activity {
                 b = insets.getSystemWindowInsetBottom();
             }
             v.setPadding(l, t, r, 0);
-            root.setPadding(dp(20), dp(16), dp(20), dp(32) + b);
+            root.setPadding(dp(16), dp(12), dp(16), dp(32) + b);
             keyboardHeight = Build.VERSION.SDK_INT >= 30
                     ? insets.getInsets(WindowInsets.Type.ime()).bottom : (b > dp(160) ? b : 0);
             applyContentMaxWidth(root);
             revealFocusedField();
             return insets;
         });
-        root.setPadding(dp(20), dp(16), dp(20), dp(32));
+        root.setPadding(dp(16), dp(12), dp(16), dp(32));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if ((r - l) != (or - ol)) applyContentMaxWidth(root);
         });
@@ -285,8 +284,8 @@ public class MainActivity extends Activity {
         settingsContainer = buildSettingsView();
 
         contentColumn.addView(setupContainer, topMargin(18));
-        contentColumn.addView(homeContainer, topMargin(18));
-        contentColumn.addView(settingsContainer, topMargin(18));
+        contentColumn.addView(homeContainer, topMargin(12));
+        contentColumn.addView(settingsContainer, topMargin(12));
 
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = () -> selectTab(TAB_HOME);
@@ -346,53 +345,53 @@ public class MainActivity extends Activity {
     // ---- Top bar ----------------------------------------------------------
 
     private View buildTopBar() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setMinimumHeight(dp(48));
-
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout home = new LinearLayout(this);
+        home.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.mipmap.ic_launcher);
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(30), dp(30));
-        ilp.rightMargin = dp(10);
-        bar.addView(icon, ilp);
+        LinearLayout.LayoutParams mark = new LinearLayout.LayoutParams(dp(36), dp(36));
+        mark.rightMargin = dp(10);
+        home.addView(icon, mark);
+        home.addView(heading(R.string.app_name, 22), weighted());
+        home.addView(navButton(R.drawable.ic_settings, R.string.tab_settings, TAB_SETTINGS), wrap());
+        header.addView(home);
+        homeHeader = home;
 
-        TextView title = text(getString(R.string.app_name), 20, TEXT, true);
-        bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        LinearLayout seg = new LinearLayout(this);
-        seg.setOrientation(LinearLayout.HORIZONTAL);
-        seg.setPadding(dp(3), dp(3), dp(3), dp(3));
-        GradientDrawable segBg = new GradientDrawable();
-        segBg.setCornerRadius(dp(10));
-        segBg.setColor(SURFACE_ALT);
-        segBg.setStroke(dp(1), STROKE);
-        seg.setBackground(segBg);
-
-        tabHomeBtn = segTab(getString(R.string.tab_home));
-        tabHomeBtn.setOnClickListener(v -> selectTab(TAB_HOME));
-        tabSettingsBtn = segTab(getString(R.string.tab_settings));
-        tabSettingsBtn.setOnClickListener(v -> selectTab(TAB_SETTINGS));
-
-        seg.addView(tabHomeBtn);
-        LinearLayout.LayoutParams slp = wrap();
-        slp.leftMargin = dp(2);
-        seg.addView(tabSettingsBtn, slp);
-        bar.addView(seg, wrap());
-        return bar;
+        LinearLayout settings = new LinearLayout(this);
+        settings.setGravity(Gravity.CENTER_VERTICAL);
+        settings.addView(navButton(R.drawable.ic_back, R.string.tab_home, TAB_HOME), wrap());
+        settings.addView(heading(R.string.tab_settings, 26), weighted());
+        header.addView(settings);
+        settingsHeader = settings;
+        return header;
     }
 
-    private TextView segTab(String label) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextSize(13);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(38));
-        t.setPadding(dp(14), dp(8), dp(14), dp(8));
-        return t;
+    private View navButton(int icon, int label, int destination) {
+        android.widget.ImageButton button = new android.widget.ImageButton(this);
+        button.setImageResource(icon);
+        button.setContentDescription(getString(label));
+        button.setPadding(dp(12), dp(12), dp(12), dp(12));
+        button.setBackground(ripple(Color.TRANSPARENT, 24));
+        button.setOnClickListener(v -> selectTab(destination));
+        return button;
+    }
+
+    private TextView heading(int label, int size) {
+        TextView view = text(getString(label), size, ink, true);
+        view.setAccessibilityHeading(true);
+        return view;
+    }
+
+    private LinearLayout.LayoutParams weighted() {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    }
+
+    private boolean compactWidth() {
+        android.content.res.Configuration config = getResources().getConfiguration();
+        return config.screenWidthDp < 360 || config.fontScale > 1.15f;
     }
 
     private void selectTab(int tab) {
@@ -411,14 +410,14 @@ public class MainActivity extends Activity {
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(text(getString(R.string.setup_title), 18, TEXT, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        setupProgressText = text("", 13, TEXT_DIM, true);
+        if (compactWidth()) header.setOrientation(LinearLayout.VERTICAL);
+        header.addView(heading(R.string.setup_title, 25), compactWidth() ? wrap() : weighted());
+        setupProgressText = text("", 14, secondary, true);
         header.addView(setupProgressText, wrap());
         container.addView(header);
 
         TextView intro = text(getString(R.string.setup_intro),
-                13, TEXT_DIM, false);
+                14, secondary, false);
         intro.setLineSpacing(dp(2), 1f);
         container.addView(intro, topMargin(4));
 
@@ -443,14 +442,14 @@ public class MainActivity extends Activity {
         }
 
         tailnetSwitchHint = text(getString(R.string.setup_tailnet_switch_hint),
-                12, BLUE, true);
+                14, accent, true);
         tailnetSwitchHint.setPadding(dp(16), dp(12), dp(16), dp(12));
         tailnetSwitchHint.setMinHeight(dp(48));
         tailnetSwitchHint.setGravity(Gravity.CENTER_VERTICAL);
         tailnetSwitchHint.setOnClickListener(v -> selectTab(TAB_SETTINGS));
         container.addView(tailnetSwitchHint, topMargin(6));
 
-        setupSkipLink = text(getString(R.string.setup_continue_without_all), 12, BLUE, true);
+        setupSkipLink = text(getString(R.string.setup_continue_without_all), 14, accent, true);
         setupSkipLink.setPadding(dp(16), dp(12), dp(16), dp(12));
         setupSkipLink.setMinHeight(dp(48));
         setupSkipLink.setGravity(Gravity.CENTER_VERTICAL);
@@ -469,7 +468,7 @@ public class MainActivity extends Activity {
     private void applyContentMaxWidth(View parent) {
         int available = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
         if (available <= 0) {
-            available = getResources().getDisplayMetrics().widthPixels - dp(40);
+            available = getResources().getDisplayMetrics().widthPixels - dp(32);
         }
         int target = Math.min(available, dp(MAX_CONTENT_DP));
         ViewGroup.LayoutParams lp = contentColumn.getLayoutParams();
@@ -485,46 +484,40 @@ public class MainActivity extends Activity {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
 
-        // 1) Status Hero Banner
+        // 1) Connection state
         statusBanner = new LinearLayout(this);
-        statusBanner.setOrientation(LinearLayout.HORIZONTAL);
-        statusBanner.setGravity(Gravity.CENTER_VERTICAL);
-        statusBanner.setPadding(dp(18), dp(16), dp(18), dp(16));
-
-        LinearLayout statusCol = new LinearLayout(this);
-        statusCol.setOrientation(LinearLayout.VERTICAL);
+        statusBanner.setOrientation(LinearLayout.VERTICAL);
+        statusBanner.setPadding(dp(20), dp(18), dp(20), dp(20));
 
         LinearLayout titleRow = new LinearLayout(this);
-        titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        statusDot = new View(this);
-        GradientDrawable dotBg = new GradientDrawable();
-        dotBg.setShape(GradientDrawable.OVAL);
-        dotBg.setColor(GREEN_TEXT);
-        statusDot.setBackground(dotBg);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(8), dp(8));
-        dlp.rightMargin = dp(8);
-        titleRow.addView(statusDot, dlp);
+        statusSymbol = new ImageView(this);
+        statusSymbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int symbolSize = dp(28 * Math.min(1.3f, getResources().getConfiguration().fontScale));
+        LinearLayout.LayoutParams symbol = new LinearLayout.LayoutParams(symbolSize, symbolSize);
+        symbol.rightMargin = dp(10);
+        titleRow.addView(statusSymbol, symbol);
+        statusSpinner = makeSpinner(accent);
+        titleRow.addView(statusSpinner, new LinearLayout.LayoutParams(symbol));
 
-        statusSpinner = makeSpinner(GREEN_TEXT);
-        LinearLayout.LayoutParams splp = new LinearLayout.LayoutParams(dp(15), dp(15));
-        splp.rightMargin = dp(8);
-        statusSpinner.setVisibility(View.GONE);
-        titleRow.addView(statusSpinner, splp);
+        statusTitle = text("", 30, ink, true);
+        statusTitle.setAccessibilityHeading(true);
+        statusTitle.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        titleRow.addView(statusTitle, weighted());
+        statusBanner.addView(titleRow);
 
-        statusTitle = text("", 16, GREEN_TEXT, true);
-        titleRow.addView(statusTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        statusDetail = text("", 13, TEXT_DIM, false);
+        statusDetail = text("", 14, secondary, false);
         statusDetail.setLineSpacing(dp(2), 1f);
-        statusCol.addView(titleRow);
-        statusCol.addView(statusDetail, topMargin(3));
-
+        statusBanner.addView(statusDetail, topMargin(4));
         statusActionBtn = button(getString(R.string.action_pause), false);
-        statusBanner.addView(statusCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams alp = wrap();
-        alp.leftMargin = dp(12);
-        statusBanner.addView(statusActionBtn, alp);
+        statusActionBtn.setTag(null);
+        if (compactWidth()) {
+            statusBanner.addView(statusActionBtn, topMargin(14));
+        } else {
+            LinearLayout.LayoutParams action = wrap();
+            action.leftMargin = dp(8);
+            titleRow.addView(statusActionBtn, action);
+        }
         container.addView(statusBanner);
 
         // 2) Inline Warning / Persistent Setup Checklist Banner (shown when permissions drop, key nears expiry, or OS killed app)
@@ -533,22 +526,22 @@ public class MainActivity extends Activity {
         warningBanner.setPadding(dp(16), dp(12), dp(14), dp(12));
         GradientDrawable wbg = new GradientDrawable();
         wbg.setCornerRadius(dp(12));
-        wbg.setColor(AMBER_SURFACE);
-        wbg.setStroke(dp(1), AMBER_STROKE);
+        wbg.setColor(cautionFill);
+        wbg.setStroke(dp(1), cautionBorder);
         warningBanner.setBackground(wbg);
 
         LinearLayout warningHeader = new LinearLayout(this);
         warningHeader.setOrientation(LinearLayout.HORIZONTAL);
         warningHeader.setGravity(Gravity.CENTER_VERTICAL);
 
-        warningText = text("", 13, AMBER_TEXT, true);
+        warningText = text("", 14, caution, true);
         warningText.setLineSpacing(dp(2), 1f);
         warningActionBtn = button(getString(R.string.action_checks), false);
         warningActionBtn.setOnClickListener(v -> {
             checksExpanded = true;
             selectTab(TAB_SETTINGS);
         });
-        warningHeader.addView(warningText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        warningHeader.addView(warningText, weighted());
         LinearLayout.LayoutParams flp = wrap();
         flp.leftMargin = dp(10);
         warningHeader.addView(warningActionBtn, flp);
@@ -562,8 +555,8 @@ public class MainActivity extends Activity {
 
         // Shown only while there is a newer release.
         updateCard = card();
-        updateTitle = text("", 14, TEXT, true);
-        updateDetail = text("", 12, TEXT_DIM, false);
+        updateTitle = text("", 14, ink, true);
+        updateDetail = text("", 14, secondary, false);
         updateDetail.setLineSpacing(dp(2), 1f);
         updateButton = button(getString(R.string.action_update), true);
         LinearLayout updateCol = new LinearLayout(this);
@@ -572,7 +565,7 @@ public class MainActivity extends Activity {
         updateCol.addView(updateDetail, topMargin(2));
         LinearLayout updateRow = new LinearLayout(this);
         updateRow.setGravity(Gravity.CENTER_VERTICAL);
-        updateRow.addView(updateCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        updateRow.addView(updateCol, weighted());
         LinearLayout.LayoutParams ulp = wrap();
         ulp.leftMargin = dp(12);
         updateRow.addView(updateButton, ulp);
@@ -585,11 +578,10 @@ public class MainActivity extends Activity {
 
         LinearLayout codeHeader = new LinearLayout(this);
         codeHeader.setGravity(Gravity.CENTER_VERTICAL);
-        codeHeader.addView(text(getString(R.string.pairing_code_label), 13, TEXT_DIM, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        copyCodeLink = inlineAction(getString(R.string.action_copy), BLUE, false);
+        codeHeader.addView(heading(R.string.pairing_code_label, 19), weighted());
+        copyCodeLink = fieldAction(R.string.pairing_code_label, R.string.action_copy, false);
         copyCodeLink.setOnClickListener(v -> copy(getString(R.string.pairing_code_label), Prefs.getPairingCode(this), true));
-        regenCodeLink = inlineAction(getString(R.string.action_new), BLUE, true);
+        regenCodeLink = fieldAction(R.string.pairing_code_label, R.string.action_new, true);
         regenCodeLink.setOnClickListener(v -> {
             Prefs.rotatePairingCode(this);
             updateUi();
@@ -599,16 +591,16 @@ public class MainActivity extends Activity {
         codeHeader.addView(regenCodeLink, wrap());
         connectCard.addView(codeHeader);
 
-        codeText = text("", 32, TEXT, false);
+        codeText = text("", 28, ink, false);
         codeText.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
-        codeText.setLetterSpacing(0.06f);
+        codeText.setLetterSpacing(0.055f);
         // Keeps the code out of accessibility trees that skip unimportant views;
         // PhoneAccessibilityService.ownSafe also redacts it as a second layer.
         codeText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         connectCard.addView(codeText, topMargin(2));
 
         TextView codeHint = text(getString(R.string.pairing_code_hint),
-                12, TEXT_DIM, false);
+                14, secondary, false);
         codeHint.setLineSpacing(dp(2), 1f);
         connectCard.addView(codeHint, topMargin(6));
 
@@ -616,11 +608,10 @@ public class MainActivity extends Activity {
         // reach the consent page can cause the lock; only this button lifts it.
         pairingLockBox = new LinearLayout(this);
         pairingLockBox.setGravity(Gravity.CENTER_VERTICAL);
-        pairingLockText = text("", 12, AMBER_TEXT, true);
+        pairingLockText = text("", 14, caution, true);
         pairingLockText.setLineSpacing(dp(2), 1f);
-        pairingLockBox.addView(pairingLockText,
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        pairingUnlockLink = inlineAction(getString(R.string.action_unlock), BLUE, true);
+        pairingLockBox.addView(pairingLockText, weighted());
+        pairingUnlockLink = inlineAction(getString(R.string.action_unlock), accent, true);
         pairingUnlockLink.setOnClickListener(v -> unlockPairing());
         pairingLockBox.addView(pairingUnlockLink, wrap());
         pairingLockBox.setVisibility(View.GONE);
@@ -630,11 +621,10 @@ public class MainActivity extends Activity {
 
         LinearLayout urlHeader = new LinearLayout(this);
         urlHeader.setGravity(Gravity.CENTER_VERTICAL);
-        urlHeader.addView(text(getString(R.string.mcp_url_label), 13, TEXT_DIM, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        copyUrlLink = inlineAction(getString(R.string.action_copy), BLUE, false);
+        urlHeader.addView(heading(R.string.mcp_url_label, 17), weighted());
+        copyUrlLink = fieldAction(R.string.mcp_url_label, R.string.action_copy, false);
         copyUrlLink.setOnClickListener(v -> copy(getString(R.string.mcp_url_label), BridgeState.get().mcpUrl, false));
-        shareUrlLink = inlineAction(getString(R.string.action_share), BLUE, true);
+        shareUrlLink = fieldAction(R.string.mcp_url_label, R.string.action_share, true);
         shareUrlLink.setOnClickListener(v -> {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
@@ -645,12 +635,12 @@ public class MainActivity extends Activity {
         urlHeader.addView(shareUrlLink, wrap());
         connectCard.addView(urlHeader, topMargin(10));
 
-        connectionNames = text("", 15, TEXT, false);
+        connectionNames = text("", 15, ink, false);
         connectionNames.setTypeface(Typeface.MONOSPACE);
         connectionNames.setLineSpacing(dp(4), 1f);
         connectCard.addView(connectionNames, topMargin(6));
 
-        urlText = text("", 13, TEXT, false);
+        urlText = text("", 14, ink, false);
         urlText.setTypeface(Typeface.MONOSPACE);
         urlText.setTextIsSelectable(true);
         urlText.setLineSpacing(dp(2), 1f);
@@ -658,56 +648,46 @@ public class MainActivity extends Activity {
 
         agentGuide = new LinearLayout(this);
         agentGuide.setOrientation(LinearLayout.VERTICAL);
-        addDivider(agentGuide, 16);
-        agentHint = text("", 13, TEXT_DIM, false);
+        agentGuide.setGravity(Gravity.CENTER_HORIZONTAL);
+        agentHint = text("", 14, secondary, false);
         agentHint.setLineSpacing(dp(2), 1f);
         agentGuide.addView(agentHint, topMargin(12));
-        firstPromptButton = button(getString(R.string.action_copy_first_prompt), true);
+        firstPromptButton = button(getString(R.string.action_copy_first_prompt), false);
         setupPromptButton = button(getString(R.string.action_copy_setup_prompt), false);
-        agentGuide.addView(firstPromptButton, topMargin(10));
-        agentGuide.addView(setupPromptButton, topMargin(10));
+        agentGuide.addView(buttonRow(firstPromptButton, setupPromptButton), topMargin(12));
         connectCard.addView(agentGuide);
         container.addView(connectCard, topMargin(14));
 
         // 4) Access & Protection Card
-        LinearLayout accessCard = card();
-        accessCard.addView(text(getString(R.string.access_card_title), 16, TEXT, true));
+        LinearLayout clientsCard = card();
 
-        clientsText = text("", 13, TEXT_DIM, false);
+        clientsText = text("", 14, secondary, false);
         clientsText.setLineSpacing(dp(2), 1f);
         revokeButton = dangerButton(getString(R.string.action_revoke_all));
         revokeButton.setOnClickListener(v -> confirmRevokeAll());
-        accessCard.addView(settingRow(getString(R.string.clients_label), clientsText, revokeButton), topMargin(14));
+        clientsCard.addView(settingRow(heading(R.string.clients_label, 19), clientsText, revokeButton));
 
         clientsListBox = new LinearLayout(this);
         clientsListBox.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable clBg = new GradientDrawable();
-        clBg.setCornerRadius(dp(10));
-        clBg.setColor(BG);
-        clBg.setStroke(dp(1), STROKE);
-        clientsListBox.setBackground(clBg);
         clientsListBox.setVisibility(View.GONE);
-        accessCard.addView(clientsListBox, topMargin(12));
+        clientsCard.addView(clientsListBox, topMargin(10));
+        container.addView(clientsCard, topMargin(14));
 
-        addDivider(accessCard, 14);
+        LinearLayout accessCard = card();
+        accessCard.addView(heading(R.string.access_card_title, 19));
 
         TextView guardDesc = text(getString(R.string.guard_desc),
-                12, TEXT_DIM, false);
+                14, secondary, false);
         guardDesc.setLineSpacing(dp(2), 1f);
-        guardSwitch = new Switch(this);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        guardSwitch.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        guardSwitch.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
-        guardSwitch.setMinHeight(dp(48));
+        guardSwitch = labeledSwitch(getString(R.string.guard_title));
         guardSwitch.setChecked(Prefs.sensitiveGuardEnabled(this));
         guardSwitch.setOnCheckedChangeListener((v, on) -> {
             Prefs.setSensitiveGuard(this, on);
             Toast.makeText(this, on ? R.string.toast_guard_on : R.string.toast_guard_off, Toast.LENGTH_SHORT).show();
         });
-        guardSwitch.setContentDescription(getString(R.string.guard_title));
         accessCard.addView(settingRow(getString(R.string.guard_title), guardDesc, guardSwitch), topMargin(14));
-        guardAppsText = text("", 12, TEXT_DIM, false);
-        TextView changeGuardApps = inlineAction(getString(R.string.action_change), BLUE, true);
+        guardAppsText = text("", 14, secondary, false);
+        TextView changeGuardApps = inlineAction(getString(R.string.action_change), accent, true);
         changeGuardApps.setOnClickListener(v -> showGuardApps());
         accessCard.addView(settingRow(getString(R.string.guard_apps_title), guardAppsText, changeGuardApps),
                 topMargin(10));
@@ -717,7 +697,7 @@ public class MainActivity extends Activity {
             // granted here by the user — never triggered remotely.
             addDivider(accessCard, 14);
             TextView legacyDesc = text(getString(R.string.legacy_screenshot_desc),
-                    12, TEXT_DIM, false);
+                    14, secondary, false);
             legacyDesc.setLineSpacing(dp(2), 1f);
             legacyScreenshotButton = button(getString(R.string.legacy_screenshot_enable), true);
             legacyScreenshotButton.setOnClickListener(v -> requestLegacyScreenshotConsent());
@@ -728,26 +708,22 @@ public class MainActivity extends Activity {
         addDivider(accessCard, 14);
 
         TextView overlayDesc = text(getString(R.string.overlay_desc),
-                12, TEXT_DIM, false);
+                14, secondary, false);
         overlayDesc.setLineSpacing(dp(2), 1f);
-        overlaySwitch = new Switch(this);
-        overlaySwitch.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        overlaySwitch.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
-        overlaySwitch.setMinHeight(dp(48));
+        overlaySwitch = labeledSwitch(getString(R.string.overlay_title));
         overlaySwitch.setChecked(Prefs.showOverlayEnabled(this));
         overlaySwitch.setOnCheckedChangeListener((v, on) -> {
             Prefs.setShowOverlay(this, on);
             Toast.makeText(this, on ? R.string.toast_overlay_on : R.string.toast_overlay_off, Toast.LENGTH_SHORT).show();
         });
-        overlaySwitch.setContentDescription(getString(R.string.overlay_title));
         accessCard.addView(settingRow(getString(R.string.overlay_title), overlayDesc, overlaySwitch), topMargin(14));
 
         addDivider(accessCard, 14);
 
-        activityText = text("", 12, TEXT_DIM, false);
+        activityText = text("", 14, secondary, false);
         activityText.setLineSpacing(dp(2), 1f);
         activityText.setId(R.id.activity_log);
-        TextView viewActivity = inlineAction(getString(R.string.action_view), BLUE, true);
+        TextView viewActivity = inlineAction(getString(R.string.action_view), accent, true);
         viewActivity.setOnClickListener(v -> showActivity());
         accessCard.addView(settingRow(getString(R.string.activity_title), activityText, viewActivity), topMargin(14));
 
@@ -763,11 +739,11 @@ public class MainActivity extends Activity {
 
         // 1) Network & Hostname Card
         LinearLayout netCard = card();
-        netCard.addView(text(getString(R.string.settings_network_title), 16, TEXT, true));
+        netCard.addView(heading(R.string.settings_network_title, 19));
 
         if (Prefs.MODE_RELAY.equals(Prefs.networkMode(this))) {
-            netCard.addView(text(getString(R.string.relay_settings_description), 12, TEXT_DIM, false), topMargin(8));
-            netCard.addView(text(getString(R.string.relay_address_label), 13, TEXT_DIM, true), topMargin(14));
+            netCard.addView(text(getString(R.string.relay_settings_description), 14, secondary, false), topMargin(8));
+            netCard.addView(text(getString(R.string.relay_address_label), 14, secondary, true), topMargin(14));
             EditText relayInput = field(Prefs.relayAddress(this), "", InputType.TYPE_CLASS_TEXT
                     | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             Button saveRelay = button(getString(R.string.action_save_and_restart), false);
@@ -781,39 +757,34 @@ public class MainActivity extends Activity {
                 relayInput.clearFocus();
                 updateUi();
             });
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.addView(relayInput, new LinearLayout.LayoutParams(0, dp(48), 1f));
-            LinearLayout.LayoutParams lp = wrap();
-            lp.leftMargin = dp(8);
-            row.addView(saveRelay, lp);
-            netCard.addView(row, topMargin(8));
+            netCard.addView(relayInput, fieldParams());
+            netCard.addView(saveRelay, topMargin(12));
         } else {
         LinearLayout modeRow = new LinearLayout(this);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
         modeRow.setPadding(dp(3), dp(3), dp(3), dp(3));
         GradientDrawable mbg = new GradientDrawable();
         mbg.setCornerRadius(dp(10));
-        mbg.setColor(BG);
-        mbg.setStroke(dp(1), STROKE);
+        mbg.setColor(ground);
+        mbg.setStroke(dp(1), dividerColor);
         modeRow.setBackground(mbg);
 
         modeFunnelSeg = modeSegment(getString(R.string.mode_public_funnel));
         modeFunnelSeg.setOnClickListener(v -> switchMode(Prefs.MODE_FUNNEL));
         modeTailnetSeg = modeSegment(getString(R.string.mode_tailnet_only));
         modeTailnetSeg.setOnClickListener(v -> switchMode(Prefs.MODE_TAILNET));
-        modeRow.addView(modeFunnelSeg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        modeRow.addView(modeFunnelSeg, weighted());
+        LinearLayout.LayoutParams mlp = weighted();
         mlp.leftMargin = dp(4);
         modeRow.addView(modeTailnetSeg, mlp);
         netCard.addView(modeRow, topMargin(12));
 
-        TextView modeHint = text(getString(R.string.settings_network_mode_hint), 12, TEXT_DIM, false);
+        TextView modeHint = text(getString(R.string.settings_network_mode_hint), 14, secondary, false);
         modeHint.setLineSpacing(dp(2), 1f);
         netCard.addView(modeHint, topMargin(8));
 
         addDivider(netCard, 16);
-        netCard.addView(text(getString(R.string.settings_hostname_label), 13, TEXT_DIM, true), topMargin(14));
+        netCard.addView(text(getString(R.string.settings_hostname_label), 14, secondary, true), topMargin(14));
 
         SharedPreferences sp = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
         hostInput = field(sp.getString(Prefs.KEY_HOSTNAME, Prefs.DEFAULT_HOSTNAME), "",
@@ -822,16 +793,11 @@ public class MainActivity extends Activity {
         Button saveHost = button(getString(R.string.action_save_and_restart), false);
         saveHost.setOnClickListener(v -> saveHostname());
 
-        LinearLayout hostRow = new LinearLayout(this);
-        hostRow.setGravity(Gravity.CENTER_VERTICAL);
-        hostRow.addView(hostInput, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        LinearLayout.LayoutParams hlp = wrap();
-        hlp.leftMargin = dp(8);
-        hostRow.addView(saveHost, hlp);
-        netCard.addView(hostRow, topMargin(8));
+        netCard.addView(hostInput, fieldParams());
+        netCard.addView(saveHost, topMargin(12));
 
         addDivider(netCard, 16);
-        TextView resetDesc = text(getString(R.string.settings_reset_tailscale_desc), 12, TEXT_DIM, false);
+        TextView resetDesc = text(getString(R.string.settings_reset_tailscale_desc), 14, secondary, false);
         resetDesc.setLineSpacing(dp(2), 1f);
         Button resetTailscale = dangerButton(getString(R.string.action_reset));
         resetTailscale.setOnClickListener(v -> confirmResetTailscale());
@@ -842,14 +808,9 @@ public class MainActivity extends Activity {
 
         LinearLayout displayCard = card();
         String keepTitle = getString(R.string.keep_screen_on_title);
-        TextView keepDesc = text(getString(R.string.keep_screen_on_detail), 12, TEXT_DIM, false);
+        TextView keepDesc = text(getString(R.string.keep_screen_on_detail), 14, secondary, false);
         keepDesc.setLineSpacing(dp(2), 1f);
-        Switch keepScreen = new Switch(this);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        keepScreen.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        keepScreen.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
-        keepScreen.setMinHeight(dp(48));
-        keepScreen.setContentDescription(keepTitle);
+        Switch keepScreen = labeledSwitch(keepTitle);
         keepScreen.setChecked(Prefs.keepScreenOn(this));
         keepScreen.setOnCheckedChangeListener((v, on) -> Prefs.setKeepScreenOn(this, on));
         displayCard.addView(settingRow(keepTitle, keepDesc, keepScreen));
@@ -859,18 +820,17 @@ public class MainActivity extends Activity {
         LinearLayout hookCard = card();
         LinearLayout hookHeader = new LinearLayout(this);
         hookHeader.setGravity(Gravity.CENTER_VERTICAL);
-        hookHeader.addView(text(getString(R.string.settings_webhook_title), 16, TEXT, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        webhookBadge = text("", 12, TEXT_DIM, true);
+        hookHeader.addView(heading(R.string.settings_webhook_title, 19), weighted());
+        webhookBadge = text("", 14, secondary, true);
         hookHeader.addView(webhookBadge, wrap());
         hookCard.addView(hookHeader);
 
         TextView hookDesc = text(getString(R.string.settings_webhook_desc),
-                12, TEXT_DIM, false);
+                14, secondary, false);
         hookDesc.setLineSpacing(dp(2), 1f);
         hookCard.addView(hookDesc, topMargin(4));
 
-        hookCard.addView(text(getString(R.string.settings_webhook_url_label), 13, TEXT_DIM, true), topMargin(14));
+        hookCard.addView(text(getString(R.string.settings_webhook_url_label), 14, secondary, true), topMargin(14));
         // Visible-password keeps the URL readable here while PhoneAccessibilityService
         // treats it as a password field and never reads it back to remote clients.
         webhookUrlInput = field(Prefs.webhookUrl(this), getString(R.string.settings_webhook_url_hint),
@@ -878,17 +838,17 @@ public class MainActivity extends Activity {
                         | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         hookCard.addView(webhookUrlInput, fieldParams());
 
-        hookCard.addView(text(getString(R.string.settings_webhook_secret_label), 13, TEXT_DIM, true), topMargin(12));
+        hookCard.addView(text(getString(R.string.settings_webhook_secret_label), 14, secondary, true), topMargin(12));
         webhookSecretInput = field(Prefs.webhookSecret(this), getString(R.string.settings_webhook_secret_hint),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         hookCard.addView(webhookSecretInput, fieldParams());
 
-        hookCard.addView(text(getString(R.string.settings_webhook_packages_label), 13, TEXT_DIM, true), topMargin(12));
+        hookCard.addView(text(getString(R.string.settings_webhook_packages_label), 14, secondary, true), topMargin(12));
         webhookPackagesInput = field(Prefs.webhookPackages(this), getString(R.string.settings_webhook_packages_hint),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
                         | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         hookCard.addView(webhookPackagesInput, fieldParams());
-        hookCard.addView(text(getString(R.string.settings_webhook_packages_desc), 12, TEXT_DIM, false),
+        hookCard.addView(text(getString(R.string.settings_webhook_packages_desc), 14, secondary, false),
                 topMargin(6));
 
         Button saveHook = button(getString(R.string.action_save), false);
@@ -897,7 +857,7 @@ public class MainActivity extends Activity {
         webhookTestButton.setOnClickListener(v -> sendTestWebhook());
         hookCard.addView(buttonRow(saveHook, webhookTestButton), topMargin(14));
 
-        webhookStatus = text("", 12, TEXT_DIM, false);
+        webhookStatus = text("", 14, secondary, false);
         webhookStatus.setLineSpacing(dp(2), 1f);
         hookCard.addView(webhookStatus, topMargin(10));
         container.addView(hookCard, topMargin(14));
@@ -909,11 +869,11 @@ public class MainActivity extends Activity {
         LinearLayout checksCard = card();
         LinearLayout checksHeader = new LinearLayout(this);
         checksHeader.setGravity(Gravity.CENTER_VERTICAL);
-        checksHeader.setMinimumHeight(dp(44));
-        checksHeader.addView(text(getString(R.string.settings_checks_title), 16, TEXT, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        checksSummaryText = text("", 13, GREEN_TEXT, true);
+        checksHeader.setMinimumHeight(dp(48));
+        checksHeader.addView(heading(R.string.settings_checks_title, 19), weighted());
+        checksSummaryText = text("", 13, accent, true);
         checksHeader.addView(checksSummaryText, wrap());
+        checksHeader.setBackground(ripple(Color.TRANSPARENT, 14));
         checksHeader.setOnClickListener(v -> {
             checksExpanded = !checksExpanded;
             updateUi();
@@ -944,7 +904,7 @@ public class MainActivity extends Activity {
         // 4) Version & security footer
         TextView footer = text(getString(Prefs.MODE_RELAY.equals(Prefs.networkMode(this))
                 ? R.string.relay_settings_footer : R.string.settings_footer, appVersionName()),
-                12, HINT, false);
+                14, hintColor, false);
         footer.setGravity(Gravity.CENTER_HORIZONTAL);
         container.addView(footer, topMargin(20));
 
@@ -953,9 +913,9 @@ public class MainActivity extends Activity {
 
     private LinearLayout buildUpdatesCard() {
         LinearLayout card = card();
-        card.addView(text(getString(R.string.settings_updates_title), 16, TEXT, true));
+        card.addView(heading(R.string.settings_updates_title, 19));
 
-        updateStatus = text("", 12, TEXT_DIM, false);
+        updateStatus = text("", 14, secondary, false);
         updateStatus.setLineSpacing(dp(2), 1f);
         updateStatusButton = button(getString(R.string.action_check_now), false);
         card.addView(settingRow(getString(R.string.update_version_label), updateStatus, updateStatusButton),
@@ -963,7 +923,7 @@ public class MainActivity extends Activity {
 
         // Shown only while the permission is missing. An agent's update needs it
         // in advance: nobody may be there to give it then.
-        TextView permissionDesc = text(getString(R.string.update_permission_desc), 12, TEXT_DIM, false);
+        TextView permissionDesc = text(getString(R.string.update_permission_desc), 14, secondary, false);
         permissionDesc.setLineSpacing(dp(2), 1f);
         Button allow = button(getString(R.string.action_allow), false);
         allow.setOnClickListener(v -> openInstallPermission());
@@ -979,15 +939,21 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private View switchRow(int title, int desc, boolean checked, Consumer<Boolean> changed) {
-        TextView detail = text(getString(desc), 12, TEXT_DIM, false);
-        detail.setLineSpacing(dp(2), 1f);
+    private Switch labeledSwitch(String title) {
         Switch toggle = new Switch(this);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        toggle.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        toggle.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
+        toggle.setThumbTintList(new ColorStateList(states, new int[] {accent, secondary}));
+        toggle.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(accent, 0x66), dividerColor}));
         toggle.setMinHeight(dp(48));
-        toggle.setContentDescription(getString(title));
+        toggle.setMinWidth(dp(48));
+        toggle.setContentDescription(title);
+        return toggle;
+    }
+
+    private View switchRow(int title, int desc, boolean checked, Consumer<Boolean> changed) {
+        TextView detail = text(getString(desc), 14, secondary, false);
+        detail.setLineSpacing(dp(2), 1f);
+        Switch toggle = labeledSwitch(getString(title));
         toggle.setChecked(checked);
         toggle.setOnCheckedChangeListener((v, on) -> changed.accept(on));
         return settingRow(getString(title), detail, toggle);
@@ -999,13 +965,13 @@ public class MainActivity extends Activity {
         box.setPadding(dp(14), dp(12), dp(14), dp(14));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
-        bg.setColor(AMBER_SURFACE);
-        bg.setStroke(dp(1), AMBER_STROKE);
+        bg.setColor(cautionFill);
+        bg.setStroke(dp(1), cautionBorder);
         box.setBackground(bg);
 
-        box.addView(text(getString(R.string.setup_restricted_title), 14, AMBER_TEXT, true));
+        box.addView(text(getString(R.string.setup_restricted_title), 14, caution, true));
         TextView body = text(getString(R.string.setup_restricted_body),
-                12, TEXT, false);
+                14, ink, false);
         body.setLineSpacing(dp(2), 1f);
         box.addView(body, topMargin(4));
         Button open = button(getString(R.string.setup_restricted_action), false);
@@ -1069,8 +1035,8 @@ public class MainActivity extends Activity {
         homeContainer.setVisibility(ui.activeTab == TAB_HOME && !ui.showFirstRunSetup ? View.VISIBLE : View.GONE);
         settingsContainer.setVisibility(ui.activeTab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
 
-        styleSegTab(tabHomeBtn, ui.activeTab == TAB_HOME);
-        styleSegTab(tabSettingsBtn, ui.activeTab == TAB_SETTINGS);
+        homeHeader.setVisibility(ui.activeTab == TAB_HOME ? View.VISIBLE : View.GONE);
+        settingsHeader.setVisibility(ui.activeTab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
 
         // ---- First-Run Setup
         Runnable tsRun = runner(ui.tsRun);
@@ -1104,9 +1070,7 @@ public class MainActivity extends Activity {
         setupSkipLink.setVisibility(ui.canSkipSetup ? View.VISIBLE : View.GONE);
 
         // ---- Home Hero Banner
-        styleBanner(surfaceOf(ui.bannerTone), strokeOf(ui.bannerTone));
-        showStatusIndicator(ui.spinning, textOf(ui.indicatorTone));
-        statusTitle.setTextColor(textOf(ui.titleTone));
+        styleStatus(ui);
         setText(statusTitle, ui.statusTitle);
         setText(statusDetail, ui.statusDetail);
         setText(statusActionBtn, ui.statusAction);
@@ -1149,7 +1113,7 @@ public class MainActivity extends Activity {
         connectionNames.setVisibility(ui.connectionNames == null ? View.GONE : View.VISIBLE);
         if (ui.connectionNames != null) setText(connectionNames, ui.connectionNames);
         setText(urlText, ui.urlText);
-        urlText.setTextColor(ui.hasUrl ? TEXT : TEXT_DIM);
+        urlText.setTextColor(ui.hasUrl ? ink : secondary);
         setEnabled(copyUrlLink, ui.hasUrl);
         setEnabled(shareUrlLink, ui.hasUrl);
 
@@ -1157,6 +1121,7 @@ public class MainActivity extends Activity {
         if (ui.agentHint != null) setText(agentHint, ui.agentHint);
         bindPrompt(setupPromptButton, ui.setupPrompt);
         bindPrompt(firstPromptButton, ui.firstPrompt);
+        styleButton(setupPromptButton, ui.firstPrompt == null);
 
         setText(clientsText, ui.clientsText);
         setEnabled(revokeButton, ui.canRevoke);
@@ -1289,38 +1254,16 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static int textOf(MainUi.Tone tone) {
+    private int textOf(MainUi.Tone tone) {
         switch (tone) {
-            case GREEN:
-                return GREEN_TEXT;
+            case ACCENT:
+                return accent;
             case AMBER:
-                return AMBER_TEXT;
+                return caution;
             case DIM:
-                return TEXT_DIM;
+                return secondary;
             default:
-                return TEXT;
-        }
-    }
-
-    private static int surfaceOf(MainUi.Tone tone) {
-        switch (tone) {
-            case GREEN:
-                return GREEN_SURFACE;
-            case AMBER:
-                return AMBER_SURFACE;
-            default:
-                return SURFACE;
-        }
-    }
-
-    private static int strokeOf(MainUi.Tone tone) {
-        switch (tone) {
-            case GREEN:
-                return GREEN_STROKE;
-            case AMBER:
-                return AMBER_STROKE;
-            default:
-                return STROKE;
+                return ink;
         }
     }
 
@@ -1436,18 +1379,18 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(44));
+        row.setMinimumHeight(dp(48));
         row.setPadding(dp(12), dp(8), dp(12), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(9));
-        bg.setColor(BG);
-        bg.setStroke(dp(1), AMBER_STROKE);
+        bg.setColor(ground);
+        bg.setStroke(dp(1), cautionBorder);
         row.setBackground(bg);
 
-        TextView labelView = text(item.label, 13, TEXT, true);
-        row.addView(labelView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView labelView = text(item.label, 14, ink, true);
+        row.addView(labelView, weighted());
 
-        TextView actionView = text(item.actionLabel, 13, BLUE, true);
+        TextView actionView = text(item.actionLabel, 14, accent, true);
         LinearLayout.LayoutParams alp = wrap();
         alp.leftMargin = dp(10);
         row.addView(actionView, alp);
@@ -1496,7 +1439,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < clients.size(); i++) {
             if (i > 0) {
                 View sep = new View(this);
-                sep.setBackgroundColor(STROKE);
+                sep.setBackgroundColor(dividerColor);
                 clientsListBox.addView(sep, new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
             }
@@ -1509,26 +1452,26 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(12), dp(8), dp(10), dp(8));
+        row.setPadding(0, dp(6), 0, dp(6));
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        TextView nameView = text(c.clientName, 14, TEXT, true);
+        TextView nameView = text(c.clientName, 16, ink, true);
         nameView.setSingleLine(true);
         nameView.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(nameView);
 
         String sub = formatClientMeta(c);
-        TextView metaView = text(sub, 12, TEXT_DIM, false);
-        metaView.setSingleLine(true);
+        TextView metaView = text(sub, 14, secondary, false);
+        metaView.setMaxLines(3);
         metaView.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(metaView, topMargin(2));
 
-        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(col, weighted());
 
         boolean revoking = revokingClientIds.contains(c.clientId);
-        TextView revokeLink = inlineAction(getString(revoking ? R.string.action_revoking : R.string.action_revoke), RED, true);
+        TextView revokeLink = inlineAction(getString(revoking ? R.string.action_revoking : R.string.action_revoke), danger, true);
         setEnabled(revokeLink, !revoking);
         revokeLink.setContentDescription(getString(R.string.action_revoke_client_desc, c.clientName));
         revokeLink.setOnClickListener(v -> confirmRevokeClient(c));
@@ -1615,7 +1558,7 @@ public class MainActivity extends Activity {
         slp.rightMargin = dp(24);
         slp.bottomMargin = dp(6);
         box.addView(search, slp);
-        TextView message = text(getString(R.string.activity_loading), 14, TEXT_DIM, false);
+        TextView message = text(getString(R.string.activity_loading), 14, secondary, false);
         message.setPadding(dp(24), dp(10), dp(24), dp(16));
         box.addView(message);
         ListView list = new ListView(this);
@@ -1746,7 +1689,7 @@ public class MainActivity extends Activity {
             }
             GradientDrawable tile = new GradientDrawable();
             tile.setCornerRadius(dp(8));
-            tile.setColor(BUTTON);
+            tile.setColor(controlColor);
             place.setBackground(tile);
             if (prefix || icons.containsKey(entry)) return;
             icons.put(entry, null);
@@ -1790,7 +1733,7 @@ public class MainActivity extends Activity {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(24), dp(10), dp(20), dp(10));
                 row.setMinimumHeight(dp(56));
-                TextView icon = text("", 18, TEXT_DIM, true);
+                TextView icon = text("", 18, secondary, true);
                 icon.setGravity(Gravity.CENTER);
                 icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(36), dp(36));
@@ -1798,12 +1741,12 @@ public class MainActivity extends Activity {
                 row.addView(icon, ilp);
                 LinearLayout col = new LinearLayout(MainActivity.this);
                 col.setOrientation(LinearLayout.VERTICAL);
-                col.addView(text("", 14, TEXT, true));
-                col.addView(text("", 12, TEXT_DIM, false), topMargin(2));
-                row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                col.addView(text("", 14, ink, true));
+                col.addView(text("", 14, secondary, false), topMargin(2));
+                row.addView(col, weighted());
                 CheckBox box = new CheckBox(MainActivity.this);
                 box.setButtonTintList(new ColorStateList(
-                        new int[][] {{android.R.attr.state_checked}, {}}, new int[] {GREEN, GRAY}));
+                        new int[][] {{android.R.attr.state_checked}, {}}, new int[] {accent, secondary}));
                 // The row takes the tap.
                 box.setClickable(false);
                 box.setFocusable(false);
@@ -1853,15 +1796,15 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         // Keeps the list out of what remote clients read; see isActivityLogNode.
         box.setId(R.id.activity_log);
-        TextView note = text(getString(R.string.activity_note), 12, TEXT_DIM, false);
+        TextView note = text(getString(R.string.activity_note), 14, secondary, false);
         note.setLineSpacing(dp(2), 1f);
         note.setPadding(dp(24), dp(8), dp(24), dp(10));
         box.addView(note);
-        TextView message = text(getString(R.string.activity_loading), 14, TEXT, false);
+        TextView message = text(getString(R.string.activity_loading), 14, ink, false);
         message.setPadding(dp(24), dp(10), dp(24), dp(16));
         box.addView(message);
         ListView list = new ListView(this);
-        list.setDivider(new ColorDrawable(STROKE));
+        list.setDivider(new ColorDrawable(dividerColor));
         list.setDividerHeight(dp(1));
         list.setSelector(new ColorDrawable(Color.TRANSPARENT));
         list.setVisibility(View.GONE);
@@ -1922,8 +1865,8 @@ public class MainActivity extends Activity {
                 row = new LinearLayout(MainActivity.this);
                 row.setOrientation(LinearLayout.VERTICAL);
                 row.setPadding(dp(24), dp(10), dp(24), dp(10));
-                row.addView(text("", 14, TEXT, true));
-                TextView meta = text("", 12, TEXT_DIM, false);
+                row.addView(text("", 14, ink, true));
+                TextView meta = text("", 14, secondary, false);
                 meta.setLineSpacing(dp(2), 1f);
                 row.addView(meta, topMargin(2));
             }
@@ -1931,7 +1874,7 @@ public class MainActivity extends Activity {
             ((TextView) row.getChildAt(0)).setText(ActivityLog.title(MainActivity.this, e));
             TextView meta = (TextView) row.getChildAt(1);
             meta.setText(ActivityLog.meta(MainActivity.this, e, formatDateTime(e.lastAt)));
-            meta.setTextColor(e.isProblem() ? AMBER_TEXT : TEXT_DIM);
+            meta.setTextColor(e.isProblem() ? caution : secondary);
             return row;
         }
     }
@@ -1969,22 +1912,22 @@ public class MainActivity extends Activity {
         LinearLayout card = card();
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(text(getString(R.string.settings_scripts_title), 16, TEXT, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        scriptsBadge = text("", 12, TEXT_DIM, true);
+        if (compactWidth()) header.setOrientation(LinearLayout.VERTICAL);
+        header.addView(heading(R.string.settings_scripts_title, 19), compactWidth() ? wrap() : weighted());
+        scriptsBadge = text("", 14, secondary, true);
         header.addView(scriptsBadge, wrap());
         card.addView(header);
 
-        TextView desc = text(getString(R.string.settings_scripts_desc), 12, TEXT_DIM, false);
+        TextView desc = text(getString(R.string.settings_scripts_desc), 14, secondary, false);
         desc.setLineSpacing(dp(2), 1f);
         card.addView(desc, topMargin(4));
 
-        scriptPolicyDetail = text("", 12, TEXT_DIM, false);
-        scriptPolicyChange = inlineAction(getString(R.string.action_change), GREEN_TEXT, true);
+        scriptPolicyDetail = text("", 14, secondary, false);
+        scriptPolicyChange = inlineAction(getString(R.string.action_change), accent, true);
         scriptPolicyChange.setOnClickListener(v -> chooseScriptPolicy());
         card.addView(settingRow(getString(R.string.settings_scripts_policy_label), scriptPolicyDetail,
                 scriptPolicyChange), topMargin(10));
-        scriptPolicyHint = text("", 12, HINT, false);
+        scriptPolicyHint = text("", 14, hintColor, false);
         scriptPolicyHint.setLineSpacing(dp(2), 1f);
         card.addView(scriptPolicyHint, topMargin(2));
 
@@ -1993,26 +1936,26 @@ public class MainActivity extends Activity {
         scriptTempBox.setPadding(dp(12), dp(4), dp(8), dp(4));
         GradientDrawable tbg = new GradientDrawable();
         tbg.setCornerRadius(dp(10));
-        tbg.setColor(AMBER_SURFACE);
-        tbg.setStroke(dp(1), AMBER_STROKE);
+        tbg.setColor(cautionFill);
+        tbg.setStroke(dp(1), cautionBorder);
         scriptTempBox.setBackground(tbg);
-        scriptTempText = text("", 12, AMBER_TEXT, true);
-        scriptTempBox.addView(scriptTempText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView endNow = inlineAction(getString(R.string.action_end_now), AMBER_TEXT, true);
+        scriptTempText = text("", 14, caution, true);
+        scriptTempBox.addView(scriptTempText, weighted());
+        TextView endNow = inlineAction(getString(R.string.action_end_now), caution, true);
         endNow.setOnClickListener(v -> setScriptPolicy(null, true));
         scriptTempBox.addView(endNow, wrap());
         scriptTempBox.setVisibility(View.GONE);
         card.addView(scriptTempBox, topMargin(10));
 
-        scriptsEmpty = text(getString(R.string.scripts_empty), 12, HINT, false);
+        scriptsEmpty = text(getString(R.string.scripts_empty), 14, hintColor, false);
         card.addView(scriptsEmpty, topMargin(12));
 
         scriptsListBox = new LinearLayout(this);
         scriptsListBox.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable lbg = new GradientDrawable();
         lbg.setCornerRadius(dp(10));
-        lbg.setColor(BG);
-        lbg.setStroke(dp(1), STROKE);
+        lbg.setColor(ground);
+        lbg.setStroke(dp(1), dividerColor);
         scriptsListBox.setBackground(lbg);
         scriptsListBox.setVisibility(View.GONE);
         card.addView(scriptsListBox, topMargin(12));
@@ -2057,7 +2000,7 @@ public class MainActivity extends Activity {
         boolean temp = known && st.tempPolicyUntil > now && !st.effectiveScriptPolicy.equals(st.scriptPolicy);
         String effective = known ? st.effectiveScriptPolicy : "";
         setText(scriptsBadge, known ? scriptPolicyLabel(effective) : "");
-        scriptsBadge.setTextColor("full".equals(effective) ? AMBER_TEXT : "off".equals(effective) ? TEXT_DIM : GREEN_TEXT);
+        scriptsBadge.setTextColor("full".equals(effective) ? caution : "off".equals(effective) ? secondary : accent);
         setText(scriptPolicyDetail, scriptPolicyLabel(st.scriptPolicy));
         setText(scriptPolicyHint, scriptPolicyHintText(st.scriptPolicy));
         setEnabled(scriptPolicyChange, known);
@@ -2082,7 +2025,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < scripts.size(); i++) {
             if (i > 0) {
                 View sep = new View(this);
-                sep.setBackgroundColor(STROKE);
+                sep.setBackgroundColor(dividerColor);
                 scriptsListBox.addView(sep, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
             }
             scriptsListBox.addView(buildScriptRow(scripts.get(i)));
@@ -2102,17 +2045,17 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(dp(12), dp(10), dp(12), dp(10));
-        TextView name = text(sc.name, 14, sc.enabled ? TEXT : TEXT_DIM, true);
+        TextView name = text(sc.name, 14, sc.enabled ? ink : secondary, true);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(name);
         if (!sc.description.isEmpty()) {
-            TextView d = text(sc.description, 12, TEXT_DIM, false);
+            TextView d = text(sc.description, 14, secondary, false);
             d.setMaxLines(2);
             d.setEllipsize(TextUtils.TruncateAt.END);
             row.addView(d, topMargin(2));
         }
-        TextView meta = text(scriptMeta(sc), 12, sc.approved ? GREEN_TEXT : AMBER_TEXT, false);
+        TextView meta = text(scriptMeta(sc), 12, sc.approved ? accent : caution, false);
         meta.setSingleLine(true);
         meta.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(meta, topMargin(2));
@@ -2180,7 +2123,7 @@ public class MainActivity extends Activity {
      */
     private void showScript(BridgeState.SavedScript sc) {
         ScrollView box = new ScrollView(this);
-        TextView code = text(getString(R.string.script_loading_code), 12, TEXT, false);
+        TextView code = text(getString(R.string.script_loading_code), 14, ink, false);
         code.setTypeface(Typeface.MONOSPACE);
         code.setPadding(dp(20), dp(8), dp(20), dp(8));
         box.addView(code);
@@ -2566,7 +2509,7 @@ public class MainActivity extends Activity {
             LinearLayout header = new LinearLayout(MainActivity.this);
             header.setOrientation(LinearLayout.HORIZONTAL);
             header.setGravity(Gravity.CENTER_VERTICAL);
-            header.setMinimumHeight(dp(36));
+            header.setMinimumHeight(dp(48));
 
             icon = new TextView(MainActivity.this);
             icon.setGravity(Gravity.CENTER);
@@ -2577,11 +2520,11 @@ public class MainActivity extends Activity {
             ilp.rightMargin = dp(12);
             header.addView(icon, ilp);
 
-            titleView = text(index + ". " + title, 14, TEXT, true);
-            header.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            titleView = text(index + ". " + title, 16, ink, true);
+            header.addView(titleView, weighted());
             view.addView(header);
 
-            desc = text("", 13, TEXT_DIM, false);
+            desc = text("", 14, secondary, false);
             desc.setLineSpacing(dp(2), 1f);
             LinearLayout.LayoutParams dlp = topMargin(8);
             dlp.leftMargin = dp(34);
@@ -2600,39 +2543,37 @@ public class MainActivity extends Activity {
             TextView check = new TextView(MainActivity.this);
             check.setText("✓");
             check.setTextSize(12);
-            check.setTextColor(GREEN_TEXT);
+            check.setTextColor(accent);
             check.setTypeface(Typeface.DEFAULT_BOLD);
             LinearLayout.LayoutParams clp = wrap();
             clp.rightMargin = dp(8);
             subDoneRow.addView(check, clp);
-            subDoneText = text("", 13, TEXT, true);
-            subDoneRow.addView(subDoneText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            subDoneText = text("", 14, ink, true);
+            subDoneRow.addView(subDoneText, weighted());
             progressBox.addView(subDoneRow);
 
             subWaitRow = new LinearLayout(MainActivity.this);
             subWaitRow.setOrientation(LinearLayout.HORIZONTAL);
             subWaitRow.setGravity(Gravity.CENTER_VERTICAL);
-            ProgressBar spin = makeSpinner(GREEN_TEXT);
+            ProgressBar spin = makeSpinner(accent);
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(15), dp(15));
             slp.rightMargin = dp(8);
             subWaitRow.addView(spin, slp);
-            subWaitText = text("", 13, TEXT_DIM, false);
+            subWaitText = text("", 14, secondary, false);
             subWaitText.setLineSpacing(dp(2), 1f);
-            subWaitRow.addView(subWaitText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            subWaitRow.addView(subWaitText, weighted());
             progressBox.addView(subWaitRow, topMargin(6));
 
             action = button("", true);
-            action.setMinWidth(dp(180));
-            action.setMinimumWidth(dp(180));
-            action.setPadding(dp(20), 0, dp(20), 0);
+            action.setPadding(dp(12), dp(10), dp(12), dp(10));
             action.setOnClickListener(v -> {
                 if (onAction != null) onAction.run();
             });
-            LinearLayout.LayoutParams alp = topMargin(12, true);
-            alp.leftMargin = dp(34);
+            LinearLayout.LayoutParams alp = topMargin(16);
             view.addView(action, alp);
 
             if (onHeaderTap != null) {
+                header.setBackground(ripple(Color.TRANSPARENT, 14));
                 header.setOnClickListener(v -> onHeaderTap.run());
             }
         }
@@ -2649,10 +2590,9 @@ public class MainActivity extends Activity {
                 shownExpanded = showDetail;
 
                 GradientDrawable cardBg = new GradientDrawable();
-                cardBg.setCornerRadius(dp(12));
+                cardBg.setCornerRadius(dp(22));
                 if (showDetail) {
-                    cardBg.setColor(SURFACE);
-                    cardBg.setStroke(dp(1), state == TODO ? BUTTON_STROKE : STROKE);
+                    cardBg.setColor(view.getParent() == checksListBox ? ground : surface);
                     view.setPadding(dp(16), dp(14), dp(16), dp(16));
                 } else {
                     cardBg.setColor(Color.TRANSPARENT);
@@ -2664,20 +2604,20 @@ public class MainActivity extends Activity {
                 GradientDrawable ibg = new GradientDrawable();
                 ibg.setShape(GradientDrawable.OVAL);
                 if (state == DONE) {
-                    ibg.setColor(GREEN_PRIMARY);
+                    ibg.setColor(primaryFill);
                     icon.setText("✓");
                     icon.setTextColor(Color.WHITE);
-                    titleView.setTextColor(TEXT_DIM);
+                    titleView.setTextColor(secondary);
                 } else if (showDetail) {
                     ibg.setColor(Color.TRANSPARENT);
-                    ibg.setStroke(dp(2), state == TODO ? GREEN : GREEN_TEXT);
+                    ibg.setStroke(dp(2), accent);
                     icon.setText("");
-                    titleView.setTextColor(TEXT);
+                    titleView.setTextColor(ink);
                 } else {
                     ibg.setColor(Color.TRANSPARENT);
-                    ibg.setStroke(dp(1.5f), 0xFF484F58);
+                    ibg.setStroke(dp(1.5f), outline);
                     icon.setText("");
-                    titleView.setTextColor(TEXT_DIM);
+                    titleView.setTextColor(secondary);
                 }
                 icon.setBackground(ibg);
             }
@@ -2717,45 +2657,56 @@ public class MainActivity extends Activity {
         return pb;
     }
 
-    private void styleBanner(int fill, int stroke) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(14));
-        bg.setColor(fill);
-        bg.setStroke(dp(1), stroke);
-        statusBanner.setBackground(bg);
-    }
-
-    private void showStatusIndicator(boolean spinning, int color) {
-        statusSpinner.setVisibility(spinning ? View.VISIBLE : View.GONE);
-        statusDot.setVisibility(spinning ? View.GONE : View.VISIBLE);
-        if (spinning) {
+    private void styleStatus(MainUi ui) {
+        if (shownStatus == ui.status) return;
+        shownStatus = ui.status;
+        int fill = surface;
+        int color = ink;
+        int mark = R.drawable.ic_offline;
+        boolean loading = false;
+        switch (ui.status) {
+            case CONNECTED:
+                fill = activeFill;
+                color = accent;
+                mark = R.drawable.ic_connected;
+                break;
+            case PAUSED:
+                fill = cautionFill;
+                color = caution;
+                mark = R.drawable.ic_paused;
+                break;
+            case OFFLINE:
+                fill = offlineFill;
+                break;
+            case ATTENTION:
+            case RETRYING:
+                fill = cautionFill;
+                color = caution;
+                loading = ui.status == MainUi.Status.RETRYING;
+                break;
+            case WAITING:
+                loading = true;
+                break;
+        }
+        statusBanner.setBackground(rounded(fill, 24));
+        statusTitle.setTextColor(color);
+        statusSpinner.setVisibility(loading ? View.VISIBLE : View.GONE);
+        statusSymbol.setVisibility(loading ? View.GONE : View.VISIBLE);
+        if (loading) {
             statusSpinner.setIndeterminateTintList(ColorStateList.valueOf(color));
         } else {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setShape(GradientDrawable.OVAL);
-            bg.setColor(color);
-            statusDot.setBackground(bg);
+            statusSymbol.setImageResource(mark);
+            statusSymbol.setColorFilter(color);
         }
-    }
-
-    private void styleSegTab(TextView tab, boolean active) {
-        Object cur = tab.getTag();
-        if (cur != null && (Boolean) cur == active) return;
-        tab.setTag(active);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(7));
-        bg.setColor(active ? 0xFF2D333B : Color.TRANSPARENT);
-        tab.setBackground(bg);
-        tab.setTextColor(active ? Color.WHITE : TEXT_DIM);
     }
 
     private TextView modeSegment(String label) {
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextSize(13);
+        t.setTextSize(14);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(44));
+        t.setMinHeight(dp(48));
         t.setPadding(dp(10), dp(10), dp(10), dp(10));
         return t;
     }
@@ -2764,20 +2715,27 @@ public class MainActivity extends Activity {
         Object cur = seg.getTag();
         if (cur != null && (Boolean) cur == active) return;
         seg.setTag(active);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(7));
-        bg.setColor(active ? GREEN_PRIMARY : Color.TRANSPARENT);
-        seg.setBackground(bg);
-        seg.setTextColor(active ? Color.WHITE : TEXT_DIM);
+        seg.setBackground(ripple(active ? primaryFill : Color.TRANSPARENT, 12));
+        seg.setSelected(active);
+        seg.setTextColor(active ? Color.WHITE : secondary);
+    }
+
+    private TextView fieldAction(int subject, int action, boolean trailing) {
+        TextView view = inlineAction(getString(action), accent, trailing);
+        // Keep the field name in TalkBack's action list, never the field value.
+        view.setContentDescription(getString(subject) + " · " + view.getText());
+        return view;
     }
 
     private TextView inlineAction(String label, int color, boolean trailing) {
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextSize(13);
+        t.setTextSize(14);
         t.setTextColor(color);
+        t.setMinWidth(dp(48));
+        t.setBackground(ripple(Color.TRANSPARENT, 14));
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setMinHeight(dp(44));
+        t.setMinHeight(dp(48));
         t.setGravity(Gravity.CENTER);
         // Align the trailing inline link flush with the card's right edge (matching Pause / Revoke All / Switch).
         t.setPadding(dp(10), dp(8), trailing ? dp(2) : dp(10), dp(8));
@@ -2785,23 +2743,29 @@ public class MainActivity extends Activity {
     }
 
     private View settingRow(String title, TextView detail, View control) {
+        return settingRow(text(title, 16, ink, true), detail, control);
+    }
+
+    private View settingRow(TextView label, TextView detail, View control) {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(text(title, 14, TEXT, true));
+        col.addView(label);
         col.addView(detail, topMargin(2));
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams clp = wrap();
-        clp.leftMargin = dp(12);
+        boolean stack = compactWidth() && control instanceof Button && !(control instanceof Switch);
+        if (stack) row.setOrientation(LinearLayout.VERTICAL);
+        row.addView(col, stack ? topMargin(0) : weighted());
+        LinearLayout.LayoutParams clp = stack ? topMargin(8) : wrap();
+        if (!stack) clp.leftMargin = dp(12);
         row.addView(control, clp);
         return row;
     }
 
     private void addDivider(LinearLayout card, int topDp) {
         View divider = new View(this);
-        divider.setBackgroundColor(STROKE);
+        divider.setBackgroundColor(dividerColor);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
         lp.topMargin = dp(topDp);
         card.addView(divider, lp);
@@ -2810,12 +2774,9 @@ public class MainActivity extends Activity {
     private LinearLayout card() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(18), dp(18), dp(18));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(14));
-        bg.setColor(SURFACE);
-        bg.setStroke(dp(1), STROKE);
-        card.setBackground(bg);
+        int padding = dp(compactWidth() ? 16 : 20);
+        card.setPadding(padding, padding, padding, padding);
+        card.setBackground(rounded(surface, 24));
         return card;
     }
 
@@ -2825,23 +2786,22 @@ public class MainActivity extends Activity {
         e.setInputType(inputType);
         e.setText(value);
         e.setHint(hint);
-        e.setHintTextColor(HINT);
-        e.setTextColor(TEXT);
+        e.setHintTextColor(hintColor);
+        e.setTextColor(ink);
         e.setTextSize(14);
         e.setTypeface(Typeface.MONOSPACE);
         e.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        e.setPadding(dp(12), 0, dp(12), 0);
+        e.setPadding(dp(14), dp(12), dp(14), dp(12));
         e.setMinHeight(dp(48));
         e.setMinimumHeight(dp(48));
         if (Build.VERSION.SDK_INT >= 26) e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        GradientDrawable bg = rounded(ground, 14);
+        bg.setStroke(dp(1), outline);
+        e.setBackground(bg);
         e.setOnFocusChangeListener((v, focused) -> {
+            bg.setStroke(dp(focused ? 2 : 1), focused ? accent : outline);
             if (focused) revealFocusedField();
         });
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(8));
-        bg.setColor(BG);
-        bg.setStroke(dp(1), BUTTON_STROKE);
-        e.setBackground(bg);
         return e;
     }
 
@@ -2863,9 +2823,7 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout.LayoutParams fieldParams() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-        lp.topMargin = dp(6);
-        return lp;
+        return topMargin(8);
     }
 
     private TextView text(String value, int sp, int color, boolean medium) {
@@ -2873,7 +2831,8 @@ public class MainActivity extends Activity {
         t.setText(value);
         t.setTextSize(sp);
         t.setTextColor(color);
-        if (medium) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        if (medium) t.setTypeface(sp >= 18 ? Typeface.DEFAULT_BOLD
+                : Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return t;
     }
 
@@ -2881,28 +2840,28 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(13);
+        b.setTextSize(14);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setMinHeight(dp(44));
-        b.setMinimumHeight(dp(44));
-        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setMinWidth(dp(48));
+        b.setMinimumWidth(dp(48));
+        b.setMinHeight(dp(48));
+        b.setMinimumHeight(dp(48));
+        b.setPadding(dp(12), dp(10), dp(12), dp(10));
         b.setStateListAnimator(null);
         styleButton(b, primary);
         return b;
     }
 
     /** Shows a question whose yes takes something away; that button is red. */
-    private static AlertDialog askDanger(AlertDialog.Builder question) {
+    private AlertDialog askDanger(AlertDialog.Builder question) {
         AlertDialog dialog = question.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(RED);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(danger);
         return dialog;
     }
 
     private Button dangerButton(String label) {
         Button b = button(label, false);
-        b.setTextColor(RED);
+        b.setTextColor(danger);
         b.setTag(null);
         return b;
     }
@@ -2911,23 +2870,36 @@ public class MainActivity extends Activity {
         Object current = b.getTag();
         if (current != null && (Boolean) current == primary) return;
         b.setTag(primary);
+        int fill = primary ? primaryFill : b == statusActionBtn ? surface : controlColor;
+        b.setBackground(ripple(fill, 14));
+        b.setTextColor(primary ? Color.WHITE : ink);
+    }
+
+    private GradientDrawable rounded(int fill, int radius) {
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(9));
-        bg.setColor(primary ? GREEN_PRIMARY : BUTTON);
-        if (!primary) bg.setStroke(dp(1), BUTTON_STROKE);
-        GradientDrawable mask = new GradientDrawable();
-        mask.setCornerRadius(dp(9));
-        mask.setColor(Color.WHITE);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, mask));
-        b.setTextColor(primary ? Color.WHITE : TEXT);
+        bg.setCornerRadius(dp(radius));
+        bg.setColor(fill);
+        return bg;
+    }
+
+    private RippleDrawable ripple(int fill, int radius) {
+        int feedback = fill == primaryFill ? Color.WHITE : accent;
+        return new RippleDrawable(ColorStateList.valueOf(withAlpha(feedback, 0x28)),
+                rounded(fill, radius), rounded(Color.WHITE, radius));
     }
 
     private LinearLayout buttonRow(Button first, Button second) {
         LinearLayout row = new LinearLayout(this);
-        row.addView(first, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = dp(8);
-        row.addView(second, lp);
+        if (compactWidth()) {
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.addView(first);
+            row.addView(second, topMargin(8));
+        } else {
+            row.addView(first, weighted());
+            LinearLayout.LayoutParams lp = weighted();
+            lp.leftMargin = dp(8);
+            row.addView(second, lp);
+        }
         return row;
     }
 

@@ -20,18 +20,15 @@ import (
 // bound to the session.
 
 const ownerCSS = `.card.wide{max-width:720px}
-.code{margin:14px 0;padding:12px 14px;background:#0d0f12;border:1px solid #2a3038;border-radius:10px;max-height:420px;overflow:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#e6edf3;white-space:pre;tab-size:2}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.row button,.row select{flex:1 1 180px;width:auto}
-button.secondary{background:#353d47}
-button.secondary:hover{background:#2c333c}
-button.danger{background:#8b2a2a}
-button.danger:hover{background:#73201f}
-select{margin-top:18px;min-height:48px;padding:10px;border-radius:10px;border:1px solid #353d47;background:#141619;color:#f1f3f5;font-size:14px}
-.ok{margin:0 0 16px;padding:12px 14px;border-radius:10px;border:1px solid #1f5130;background:#14241a;color:#7ee2a0;font-size:13px;line-height:1.5}
-.note{font-size:12px;color:#9aa4b0;margin-top:10px;line-height:1.5}
-h2{font-size:15px;margin:22px 0 8px}
-a{color:#58a6ff}
+.code{padding:16px;border-radius:16px;background:var(--ground);max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:.875rem/1.6 ui-monospace,monospace;tab-size:2}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.row button,.row select{flex:1 1 180px;width:auto;min-width:0;margin:0}
+button.danger{background:var(--control);color:var(--danger)}
+select{border:1px solid var(--outline);background:var(--ground);color:var(--ink)}
+.ok{background:var(--active);color:var(--accent)}
+.note{font-size:.875rem;margin-top:10px}
+h2{font-size:1.125rem;margin:28px 0 10px}
+a{color:var(--accent)}
 `
 
 // ownerHeadHTML is the consent pages' head with the owner pages' styles and
@@ -73,13 +70,10 @@ func okBox(msg string) string {
 
 // loginForm asks for the pairing code; it posts back to action.
 func loginForm(cat *catalog, action, errMsg string) string {
-	return "<p>" + esc(cat.T("owner_login_intro")) + "</p><br>\n" + errBox(errMsg) +
+	return "<p>" + esc(cat.T("owner_login_intro")) + "</p><br>\n" +
 		`<form method="POST" action="` + esc(action) + `" autocomplete="off">
 <input type="hidden" name="login" value="1">
-<label for="pairing_code">` + esc(cat.T("label_pairing_code")) + `</label>
-<input type="text" id="pairing_code" name="pairing_code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="000 000" required autofocus>
-<p class="hint">` + esc(cat.T("pairing_code_hint")) + `</p>
-<button type="submit">` + esc(cat.T("owner_btn_sign_in")) + `</button></form>`
+` + pairingField(cat, errMsg, true) + `<button type="submit">` + esc(cat.T("owner_btn_sign_in")) + `</button></form>`
 }
 
 // readOwnerForm reads a small urlencoded form.

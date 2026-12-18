@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:colorControlActivated">#3FB950</item>
+    <style name="App" parent="@style/BaseApp">
+        <item name="android:colorControlActivated">@color/accent</item>
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:navigationBarColor">@color/ground</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+        <item name="android:colorAccent">@color/accent</item>
         <item name="android:alertDialogTheme">@style/Dialog</item>
     </style>
 
@@ -13,12 +19,13 @@
     </style>
 
     <!-- A dialog on the app's own surface instead of the system's gray one. The colors are the tokens of DESIGN.md. -->
-    <style name="Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorBackgroundFloating">#1C2026</item>
-        <item name="android:dialogCornerRadius">16dp</item>
-        <item name="android:colorAccent">#6CB6FF</item>
-        <item name="android:colorControlActivated">#3FB950</item>
-        <item name="android:textColorPrimary">#F1F3F5</item>
+    <style name="Dialog" parent="@style/BaseDialog">
+        <item name="android:colorBackgroundFloating">@color/surface</item>
+        <item name="android:dialogCornerRadius">24dp</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorControlActivated">@color/accent</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/secondary</item>
         <item name="android:windowTitleStyle">@style/DialogTitle</item>
         <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
     </style>
@@ -28,8 +35,8 @@
     </style>
 
     <style name="DialogTitleText" parent="@android:style/TextAppearance.Material.DialogWindowTitle">
-        <item name="android:textSize">18sp</item>
-        <item name="android:textColor">#F1F3F5</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/ink</item>
     </style>
 
     <style name="DialogButton" parent="@android:style/Widget.Material.Button.Borderless.Colored">

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"image/png"
 	"io"
 	"net/http"
 	"os"
@@ -20,8 +21,9 @@ func TestIconAssetsAreValidAndInSync(t *testing.T) {
 	if !bytes.Equal(droidpodIconPNG, docsPNG) {
 		t.Error("tsfunnel/assets/droidpod-icon.png differs from docs/assets/droidpod-icon.png")
 	}
-	if !bytes.HasPrefix(droidpodIconPNG, []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}) {
-		t.Error("embedded PNG lacks PNG magic header")
+	size, err := png.DecodeConfig(bytes.NewReader(droidpodIconPNG))
+	if err != nil || size.Width != 512 || size.Height != 512 {
+		t.Error("icon must match the 512x512 size advertised to clients")
 	}
 	// Standard ICO header: reserved=0, type=1 (icon), count>=1.
 	if len(droidpodFaviconICO) < 22 || !bytes.HasPrefix(droidpodFaviconICO, []byte{0, 0, 1, 0}) {
@@ -29,6 +31,23 @@ func TestIconAssetsAreValidAndInSync(t *testing.T) {
 	}
 	if !strings.HasPrefix(string(droidpodIconSVG), "<svg ") || !strings.Contains(string(droidpodIconSVG), `xmlns="http://www.w3.org/2000/svg"`) {
 		t.Error("embedded favicon.svg is not a standalone SVG")
+	}
+}
+
+func TestFallbackIconMatchesRegistry(t *testing.T) {
+	manifest, err := os.ReadFile(filepath.Join("..", "server.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var registered struct {
+		Icons []struct{ Src string }
+	}
+	if err := json.Unmarshal(manifest, &registered); err != nil {
+		t.Fatal(err)
+	}
+	app := &App{}
+	if len(registered.Icons) == 0 || app.serverIcons(t.Context())[0]["src"] != registered.Icons[0].Src {
+		t.Error("fallback icon must use SecondPhone's published asset")
 	}
 }
 

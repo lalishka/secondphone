@@ -123,7 +123,7 @@ func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		form = r.URL.Query()
 		if form.Get("user_code") == "" {
-			devicePage(w, 200, cat, cat.T("consent_heading"), `<form method="get" action="/oauth/verify"><label for="request">`+esc(cat.T("device_code_label"))+`</label><input type="text" id="request" name="user_code" required pattern="[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}" maxlength="14" style="font-size:16px;letter-spacing:.08em" placeholder="XXXX-XXXX-XXXX"><button>`+esc(cat.T("device_btn_review"))+`</button></form>`)
+			devicePage(w, 200, cat, cat.T("consent_heading"), `<form method="get" action="/oauth/verify"><label for="request">`+esc(cat.T("device_code_label"))+`</label><input type="text" id="request" name="user_code" required pattern="[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}" maxlength="14" placeholder="XXXX-XXXX-XXXX"><button>`+esc(cat.T("device_btn_review"))+`</button></form>`)
 			return
 		}
 	case http.MethodPost:

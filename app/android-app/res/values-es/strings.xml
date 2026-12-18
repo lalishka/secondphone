@@ -88,10 +88,10 @@
 
     <string name="banner_paused_title">En pausa</string>
     <string name="banner_paused_detail">El acceso remoto y los webhooks están apagados hasta que reanudes.</string>
-    <string name="banner_reconnecting_title">Reconectando…</string>
+    <string name="banner_reconnecting_title">Sin conexión</string>
     <string name="banner_reconnecting_detail">Se interrumpió la conexión con Tailscale. Reconectando automáticamente.</string>
-    <string name="banner_live_title">Activo · %1$s</string>
-    <string name="banner_live_detail">%1$s · TLS activo</string>
+    <string name="banner_live_title">Conectado</string>
+    <string name="banner_live_detail">%1$s · %2$s · TLS activo</string>
     <string name="banner_clients_checking">Comprobando clientes…</string>
     <string name="banner_clients_none">Aún no hay clientes emparejados</string>
     <plurals name="banner_clients_count">
@@ -133,7 +133,7 @@
     </plurals>
 
     <string name="mcp_url_label">URL de MCP</string>
-    <string name="mcp_url_placeholder">Aparece cuando Tailscale está conectado</string>
+    <string name="mcp_url_placeholder">Aparecerá al conectar</string>
     <string name="mcp_url_share_title">Compartir URL de MCP</string>
     <string name="connection_names_format">"Dispositivo  %1$s\nTailnet      %2$s"</string>
 
@@ -144,17 +144,17 @@
     <string name="action_copy_setup_prompt">Copiar prompt de configuración</string>
     <string name="clipboard_agent_prompt">Prompt para el agente</string>
     <!-- Keep MCP tool names and OAuth protocol identifiers (RFC 8628, phone:read, phone:control, phone_status) untranslated. -->
-    <string name="prompt_setup_funnel">Ayúdame a conectar mi teléfono Android mediante SecondPhone en %1$s usando Streamable HTTP y OAuth. Si gestionas OAuth directamente, usa el Device Flow de RFC 8628 cuando se anuncie. Regístrate para urn:ietf:params:oauth:grant-type:device_code y solicita phone:read phone:control sin callback de localhost. Muéstrame el código de solicitud y el enlace de verificación, mantén los tokens en privado y consulta la aprobación periódicamente. Si no puedes agregar un servidor MCP remoto, guíame por los ajustes de conectores. Ingresaré el código de emparejamiento solo en la página de consentimiento de SecondPhone. Una vez autorizado, llama a phone_status e informa cualquier problema de configuración. Si phone_status tiene éxito y admites skills, ofréceme una sola vez instalar la skill opcional de SecondPhone (https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md). Instálala solo con mi consentimiento explícito.</string>
-    <string name="prompt_setup_tailnet">Ayúdame a conectar mi teléfono Android mediante SecondPhone en %1$s usando Streamable HTTP y OAuth. El cliente MCP debe estar en mi tailnet. Si gestionas OAuth directamente, usa el Device Flow de RFC 8628 cuando se anuncie. Regístrate para urn:ietf:params:oauth:grant-type:device_code y solicita phone:read phone:control sin callback de localhost. Muéstrame el código de solicitud y el enlace de verificación, mantén los tokens en privado y consulta la aprobación periódicamente. Si no puedes agregar un servidor MCP remoto, guíame por los ajustes de conectores. Ingresaré el código de emparejamiento solo en la página de consentimiento de SecondPhone. Una vez autorizado, llama a phone_status e informa cualquier problema de configuración. Si phone_status tiene éxito y admites skills, ofréceme una sola vez instalar la skill opcional de SecondPhone (https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md). Instálala solo con mi consentimiento explícito.</string>
-    <string name="prompt_first">Llama a phone_status para revisar mi teléfono Android. Si phone_status tiene éxito y admites skills, ofréceme una sola vez instalar la skill opcional de SecondPhone (https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md). Instálala solo con mi consentimiento explícito. Según mis objetivos, sugiere tres tareas útiles que puedas hacer con él. Ofrece una demostración de la calculadora. Espera a que yo elija.</string>
+    <string name="prompt_setup_funnel">Ayúdame a conectar mi teléfono Android mediante SecondPhone en %1$s usando Streamable HTTP y OAuth. Si gestionas OAuth directamente, usa el Device Flow de RFC 8628 cuando se anuncie. Regístrate para urn:ietf:params:oauth:grant-type:device_code y solicita phone:read phone:control sin callback de localhost. Muéstrame el código de solicitud y el enlace de verificación, mantén los tokens en privado y consulta la aprobación periódicamente. Si no puedes agregar un servidor MCP remoto, guíame por los ajustes de conectores. Ingresaré el código de emparejamiento solo en la página de consentimiento de SecondPhone. Una vez autorizado, llama a phone_status e informa cualquier problema de configuración. Si phone_status tiene éxito y admites skills, ofréceme una sola vez instalar la skill opcional de SecondPhone (https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md). Instálala solo con mi consentimiento explícito.</string>
+    <string name="prompt_setup_tailnet">Ayúdame a conectar mi teléfono Android mediante SecondPhone en %1$s usando Streamable HTTP y OAuth. El cliente MCP debe estar en mi tailnet. Si gestionas OAuth directamente, usa el Device Flow de RFC 8628 cuando se anuncie. Regístrate para urn:ietf:params:oauth:grant-type:device_code y solicita phone:read phone:control sin callback de localhost. Muéstrame el código de solicitud y el enlace de verificación, mantén los tokens en privado y consulta la aprobación periódicamente. Si no puedes agregar un servidor MCP remoto, guíame por los ajustes de conectores. Ingresaré el código de emparejamiento solo en la página de consentimiento de SecondPhone. Una vez autorizado, llama a phone_status e informa cualquier problema de configuración. Si phone_status tiene éxito y admites skills, ofréceme una sola vez instalar la skill opcional de SecondPhone (https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md). Instálala solo con mi consentimiento explícito.</string>
+    <string name="prompt_first">Llama a phone_status para revisar mi teléfono Android. Si phone_status tiene éxito y admites skills, ofréceme una sola vez instalar la skill opcional de SecondPhone (https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md). Instálala solo con mi consentimiento explícito. Según mis objetivos, sugiere tres tareas útiles que puedas hacer con él. Ofrece una demostración de la calculadora. Espera a que yo elija.</string>
 
     <!-- Home Access & Protection Card -->
     <string name="access_card_title">Acceso y protección</string>
-    <string name="clients_label">Clientes conectados</string>
+    <string name="clients_label">IA vinculada</string>
     <string name="clients_checking">Comprobando…</string>
     <string name="clients_none">Aún no hay ninguno emparejado</string>
-    <string name="clients_connected_count">Conectados: %1$d</string>
-    <string name="clients_connected_with_names">Conectados: %1$d · %2$s</string>
+    <string name="clients_connected_count">Vinculados: %1$d</string>
+    <string name="clients_connected_with_names">Vinculados: %1$d · %2$s</string>
     <string name="clients_paired_meta">Emparejado %1$s · %2$s</string>
     <string name="action_revoke">Revocar</string>
     <string name="action_revoking">Revocando…</string>
@@ -195,7 +195,7 @@
     <string name="settings_webhook_desc">Envía cada notificación nueva como JSON a un endpoint público o de tailnet.</string>
     <string name="settings_webhook_url_label">URL del webhook</string>
     <string name="settings_webhook_secret_label">Secreto de firma (opcional)</string>
-    <string name="settings_webhook_secret_hint">Firma cada envío con HMAC-SHA256</string>
+    <string name="settings_webhook_secret_hint">HMAC-SHA256</string>
     <string name="settings_webhook_packages_label">Filtro de apps (opcional)</string>
     <string name="settings_webhook_packages_desc">Déjalo en blanco para enviar todas las apps permitidas por la protección de apps sensibles.</string>
     <string name="action_save">Guardar</string>
