@@ -14,14 +14,14 @@ Pick the path from what the user has.
 **Phone plugged in over USB (preferred, almost no taps).** Needs Node.js 20+, `adb` on `PATH`, and an arm64 phone on Android 9+.
 
 ```sh
-npx github:sweetheart-dev/secondphone doctor             # read-only: what is missing
-npx github:sweetheart-dev/secondphone setup --dry-run    # what setup would do, no changes
-npx github:sweetheart-dev/secondphone setup              # install, grant permissions, wait until live, register Claude Code
+npx github:sweetheart-dev/secondphone#v0.2.0 doctor             # read-only: what is missing
+npx github:sweetheart-dev/secondphone#v0.2.0 setup --dry-run    # what setup would do, no changes
+npx github:sweetheart-dev/secondphone#v0.2.0 setup              # install, grant permissions, wait until live, register Claude Code
 ```
 
 - Several phones plugged in: add `--serial <serial>`.
 - Claude Code not installed: add `--no-claude`, or setup stops with an error at its last step. With Claude Code installed, setup registers the phone in user scope as `secondphone`.
-- `setup` installs the latest release after checking it against `SHA256SUMS.txt`. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present.
+- `setup` installs the latest release after checking it against `SHA256SUMS.txt` and checking that it is signed with the SecondPhone release certificate. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present, and the same signer check applies.
 - If `adb devices` shows `unauthorized`, ask the user to tap **Allow** on the phone. If it still fails, restart adb with `adb kill-server; adb start-server`.
 - If doctor reports the accessibility setting enabled but the service not bound, another automation tool holds UiAutomation, usually a mobile-mcp helper. Run `setup --fix`, or stop that tool. Don't use mobile-mcp or `uiautomator dump` on a SecondPhone device.
 - If doctor reports **Paused**, the user paused it. Ask them to tap **Resume** in the app; setup refuses to run while paused.
@@ -37,7 +37,7 @@ The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/m
 - Claude Code: `claude mcp add --transport http secondphone <url> -s user`, then `/mcp` → **secondphone** → **Authenticate**.
 - Assistants with custom connectors: add a remote MCP connector with the URL.
 - Chat agents: the user taps **Copy setup prompt** on the Home tab and pastes it into the chat. `setup` prints a similar prompt.
-- Approval happens on a browser consent page and always needs the 6-digit **Pairing code** from the Home tab. The user enters it there. Never print it or store it.
+- Approval happens on a browser consent page and always needs a pairing code. The user taps **Connect a new AI** (새 AI 연결) on the phone's Home tab; the code is shown and valid for 10 minutes only. If it expired or the app restarted, they tap the button again. After 10 wrong codes pairing locks until the user unlocks it on the phone. Clients that are already connected stay connected. A script approval or owner sign-in page that asks for a code uses the same button. The user enters the code; never print it or store it.
 - Request `phone:read` first and `phone:control` only when the user wants the phone operated. The user can approve a client as read-only.
 
 ## Use the phone well

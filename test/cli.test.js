@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {makeSigner, makeZip, signApk} from './helpers.js';
 import assert from 'node:assert/strict';
 import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -62,6 +64,14 @@ else {fs.appendFileSync(process.env.MUTATION_LOG,a+'\\n'); process.exit(1);}
     const install=spawnSync(process.execPath,flags,{encoding:'utf8',env});
     assert.equal(install.status,1);
     assert.match(JSON.parse(install.stdout).error,/SHA256 verification failed/);
+    assert.equal(existsSync(marker),false);
+    // A well-formed APK with a matching checksum, but signed by someone else: refused before adb install.
+    const foreign=signApk(makeZip([{name:'AndroidManifest.xml',data:'x'}]),[{scheme:'v2',signers:[{key:makeSigner()}]}]);
+    writeFileSync(apk,foreign);
+    writeFileSync(join(dir,'SHA256SUMS.txt'),createHash('sha256').update(foreign).digest('hex')+'  secondphone-v0.1.0.apk\n');
+    const unsigned=spawnSync(process.execPath,flags,{encoding:'utf8',env});
+    assert.equal(unsigned.status,1);
+    assert.match(JSON.parse(unsigned.stdout).error,/not signed by the SecondPhone release key/);
     assert.equal(existsSync(marker),false);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });

@@ -50,20 +50,20 @@ You need an **arm64 Android phone running Android 9 or newer** that you don't us
 On a Mac or Linux computer you need [Node.js](https://nodejs.org) 20 or newer. Plug the phone in with USB debugging on, then run:
 
 ```sh
-npx github:sweetheart-dev/secondphone setup
+npx github:sweetheart-dev/secondphone#v0.2.0 setup
 ```
 
 That one command:
 
 - finds `adb`, or downloads it if your computer has none (see [About adb](#about-adb))
-- downloads the latest release APK, checks it against the release's `SHA256SUMS.txt`, and installs it (an up-to-date install is kept as it is)
+- downloads the latest release APK, checks it against the release's `SHA256SUMS.txt` and checks that it is signed with the SecondPhone release certificate, then installs it (an up-to-date install is kept as it is)
 - turns on every permission over USB: notifications, restricted settings, accessibility, notification access and the battery exemption, so you don't tap through Android settings
 - checks that accessibility is really bound, not just switched on
 - opens the app if needed, waits until the phone is live on the relay, and prints its MCP address
 - registers the phone with Claude Code in user scope as `secondphone`
 - prints a setup prompt you can paste into a chat agent
 
-When it finishes, unplug the phone. Run `npx github:sweetheart-dev/secondphone doctor` at any time to see what is working. It only reads; it changes nothing.
+When it finishes, unplug the phone. Run `npx github:sweetheart-dev/secondphone#v0.2.0 doctor` at any time to see what is working. It only reads; it changes nothing.
 
 > **Turn on USB debugging:** open Settings → About phone → Software information and tap **Build number** 7 times. Then go to Settings → Developer options and turn on **USB debugging**. When the phone asks, tap **Allow**.
 
@@ -74,7 +74,7 @@ Options:
 | `--wifi` | `setup` | Pairs over Wi-Fi with a QR code instead of a USB cable. See Option B |
 | `--dry-run` | `setup` | Lists what setup would do. Changes nothing on the phone or the computer: no download, no QR code, no pairing |
 | `--no-claude` | `setup` | Skips Claude Code registration. **Use it if Claude Code is not installed**, otherwise setup stops with an error at that last step |
-| `--apk FILE` | `setup` | Installs a local APK instead of downloading. A `SHA256SUMS.txt` next to it is checked if present |
+| `--apk FILE` | `setup` | Installs a local APK instead of downloading. A `SHA256SUMS.txt` next to it is checked if present. The file must be signed with the SecondPhone release certificate; an APK you built and signed yourself is refused, so install that one with `adb install` |
 | `--fix` | `setup` | Stops a known automation helper (mobile-mcp, `uiautomator`) that keeps accessibility from binding |
 | `--fast` | `setup` | Sets the three Android animation scales to 0 |
 | `--serial SERIAL` | both | Picks a phone when several are connected. With `--wifi`, give the phone's hardware serial: setup then accepts the QR scan from that phone only |
@@ -89,7 +89,7 @@ This needs **Android 11 or newer**, and the phone and the computer on the same W
 2. On the computer, run:
 
    ```sh
-   npx github:sweetheart-dev/secondphone setup --wifi
+   npx github:sweetheart-dev/secondphone#v0.2.0 setup --wifi
    ```
 
 3. A QR code appears in the terminal. On the phone, tap **Wireless debugging** → **Pair device with QR code** and scan it.
@@ -114,7 +114,7 @@ If it is not, `setup` downloads the official [Android Platform-Tools](https://de
 1. On the phone, download `secondphone-v0.1.0.apk` from [Releases](https://github.com/sweetheart-dev/secondphone/releases/latest) and install it. Android asks you to allow your browser to install apps.
 2. Open SecondPhone. The **Finish setup** screen lists five items: **Notifications**, **Accessibility service**, **Notification access**, **Battery optimization** and **Relay connection**. Tap the button on each of the first four and switch the setting on. The relay connects by itself.
 3. On Android 13 or newer, Android blocks accessibility and notification access for apps installed from a file. Tap **Open App Info**, then the **⋮** menu at the top right, then **Allow restricted settings**, and go back to step 2.
-4. Wait for the Home tab to show **Live · Relay**. The first certificate can take a minute. The **Pairing code** and **MCP URL** appear below it.
+4. Wait for the Home tab to show **Live · Relay**. The first certificate can take a minute. The **MCP URL** and the **Connect a new AI** button appear below it.
 
 Android does not let any app grant itself these permissions, so without a computer they must be turned on once by hand.
 
@@ -128,7 +128,12 @@ The Home tab shows your phone's **MCP URL**: `https://<phone-id>.sp.log8.kr/mcp`
 | **An assistant with custom connectors** (Meta Muse and others) | Add a remote MCP connector with the MCP URL and approve it on the consent page |
 | **A chat agent** (Pickle and others) | On the Home tab tap **Copy setup prompt** and paste it into the chat. `setup` prints the same kind of prompt. The agent connects and shows you a link to approve |
 
-Every new connection opens a consent page in a browser. Approve it there with the **6-digit pairing code** from the Home tab. Someone who knows the address still can't connect without it. Wrong codes lock pairing for a while; **New** next to the code issues a fresh one without disconnecting anyone.
+Every new connection opens a consent page in a browser, and that page asks for a **pairing code**. To get one, tap **Connect a new AI** on the phone's Home tab. The code is shown for 10 minutes and works only during that time; outside it, nobody can pair, even with the address.
+
+- If the code expired or the app was restarted, tap **Connect a new AI** again for a new one.
+- After 10 wrong codes pairing locks until you unlock it on the phone.
+- Assistants that are already connected stay connected through all of this.
+- When a script approval or an owner sign-in page asks for a code, use the same button.
 
 ## Stay in control
 
@@ -178,7 +183,7 @@ SecondPhone gives an AI full control of a phone. Treat it like that.
 
 - **Use a dedicated phone.** Sign in only to accounts you are willing to let an AI use.
 - **End-to-end TLS.** TLS ends on the phone. The relay forwards encrypted bytes and does not hold the certificate key.
-- **Pairing on the phone.** New clients need the 6-digit code shown on the phone, and can be approved as read-only or with control.
+- **Pairing on the phone.** New clients need a code that the phone shows for 10 minutes after you tap **Connect a new AI**, and can be approved as read-only or with control.
 - **Pause, revoke, protect.** See [Stay in control](#stay-in-control).
 - **Platform rules.** Automating apps like Instagram or KakaoTalk may break their terms. Go slow and act like a person.
 
