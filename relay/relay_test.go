@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -73,6 +74,18 @@ func (ca *testCA) leaf(t *testing.T, host string) tls.Certificate {
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 }
 
+// quietAfter logs through t until the test ends. The relay logs "phone offline"
+// from its own goroutine after cleanup, and t.Logf panics once a test is done.
+func quietAfter(t *testing.T) func(string, ...any) {
+	var done atomic.Bool
+	t.Cleanup(func() { done.Store(true) })
+	return func(format string, args ...any) {
+		if !done.Load() {
+			t.Logf(format, args...)
+		}
+	}
+}
+
 type harness struct {
 	relayAddr string
 	srv       *server.Server
@@ -91,7 +104,7 @@ func startRelay(t *testing.T) *harness {
 		Domain:      domain,
 		ControlHost: control,
 		TLS:         &tls.Config{Certificates: []tls.Certificate{ca.leaf(t, control)}, NextProtos: []string{"h2", "http/1.1"}},
-		Logf:        t.Logf,
+		Logf:        quietAfter(t),
 	})
 	go srv.Serve(ln)
 	return &harness{relayAddr: ln.Addr().String(), srv: srv, ca: ca}
