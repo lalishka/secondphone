@@ -62,7 +62,7 @@ The phone's address comes from a key in the app's private storage. Uninstalling 
 
 ## Updates and the setup command
 
-- `secondphone setup` downloads the APK and `SHA256SUMS.txt` from this repository's GitHub release, and installs the APK only if its SHA-256 matches. With `--apk`, it checks a `SHA256SUMS.txt` next to the local file if there is one.
+- `secondphone setup` downloads the APK and `SHA256SUMS.txt` from this repository's GitHub release, and installs the APK only if its SHA-256 matches and the APK is signed with the SecondPhone release certificate. The checksum alone would only prove the file matches its own release page. The signer check runs on the computer before `adb install` and before any permission is granted: it verifies the APK signature (schemes v2, v3 and v3.1), that the contents match it, that there is exactly one signer, and that the certificate's SHA-256 is `e87b2d11d37119353118ec86b1f15b22dd37236969fa548594af20812290c923`, the same value the app pins for its own updates. With `--apk`, it checks a `SHA256SUMS.txt` next to the local file if there is one, and applies the same signer check, so an APK you signed yourself is refused.
 - The app checks GitHub once a day for a newer release (Settings → Updates → **Look for new versions**). GitHub sees the phone's IP address. An update is installed only if it matches the release checksums and is signed with the same certificate as the installed app.
 - **Let agents update SecondPhone** (Settings → Updates) decides whether a client with control may start an update. It can only install the latest official release.
 
