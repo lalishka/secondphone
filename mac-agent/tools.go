@@ -206,10 +206,7 @@ func (t *Tool) prepare() error {
 	return nil
 }
 
-// buildArgv checks the caller's arguments and puts each into its slots. A
-// value stays inside the argv element its slot is in, is never expanded
-// again, and cannot turn an element into an option.
-func (t Tool) buildArgv(args map[string]any) ([]string, error) {
+func (t Tool) validate(args map[string]any) (map[string]string, error) {
 	values := map[string]string{}
 	for _, spec := range t.Args {
 		raw, present := args[spec.Name]
@@ -244,6 +241,17 @@ func (t Tool) buildArgv(args map[string]any) ([]string, error) {
 		if _, known := values[name]; !known {
 			return nil, fmt.Errorf("unknown argument %q", name)
 		}
+	}
+	return values, nil
+}
+
+// buildArgv checks the caller's arguments and puts each into its slots. A
+// value stays inside the argv element its slot is in, is never expanded
+// again, and cannot turn an element into an option.
+func (t Tool) buildArgv(args map[string]any) ([]string, error) {
+	values, err := t.validate(args)
+	if err != nil {
+		return nil, err
 	}
 	argv := make([]string, len(t.Argv))
 	argv[0] = t.Argv[0]

@@ -510,3 +510,16 @@ func TestEventStreamNeedsTokenAndOtherMethodsAreRefused(t *testing.T) {
 		t.Fatalf("stream %q %v %v", buf, err, resp.Header)
 	}
 }
+
+func TestMCPRejectsForeignOriginAndResource(t *testing.T) {
+	h := newHarness(t)
+	access, _ := h.login(nil)
+	if rec := h.do("POST", "/mcp", map[string]string{"Origin": "https://unrelated.example", "Authorization": "Bearer " + access}, `{"jsonrpc":"2.0","id":1,"method":"ping"}`); rec.Code != 403 {
+		t.Error("accepted foreign Origin")
+	}
+	v := h.authQuery()
+	v.Set("resource", "https://unrelated.example/mcp")
+	if rec := h.do("GET", "/oauth/authorize?"+v.Encode(), nil, ""); rec.Code != 400 {
+		t.Error("accepted foreign resource")
+	}
+}

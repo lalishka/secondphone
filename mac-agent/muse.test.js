@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+
+const source = readFileSync(new URL('./muse.js', import.meta.url), 'utf8')
+const thread = 'https://muse.ai/thread/aaaaaaaa-1111-4000-8000-bbbbbbbbbbbb'
+
+// Exercise the actual REPL script without a browser, real credentials or wall-clock sleeps.
+function fakeAside({ before = '', switchAt = Infinity } = {}) {
+  let now = 0
+  let url = 'https://muse.ai/'
+  const events = []
+  const tab = {
+    url: () => url,
+    getByRole(role, { name, exact }) {
+      if (role === 'log' && name === '채팅 메시지') return {
+        innerText: () => before,
+        locator: selector => {
+          assert.match(selector, /\.prose/)
+          return { allInnerTexts: () => [now < 3500 ? '받았' : '받았음'] }
+        },
+      }
+      if (role === 'button' && name === '새로운 사이드 채팅') return {
+        click: () => { url = 'https://muse.ai/thread/new' },
+      }
+      if (role === 'button' && name.test('중지')) return { count: () => now < 3000 ? 1 : 0 }
+      if (role === 'textbox' && name === '메시지 보내기' && exact) return {
+        waitFor() {},
+        fill: value => events.push(value),
+        press: key => { events.push(key); url = thread },
+      }
+      assert.fail('unexpected locator')
+    },
+  }
+  const run = () => runInNewContext('(async () => {\n' + source + '\n})()', {
+    Buffer,
+    Date: { now: () => now },
+    sleep(ms) {
+      now += ms
+      if (now >= switchAt) url = thread.replace('aaaa', 'cccc')
+    },
+    secret: key => 'opaque-' + key,
+    openTab: () => tab,
+    closeTab: t => { assert.equal(t, tab); events.push('closed') },
+    console: { log(line) {
+      assert.match(line, /^MUSE:/)
+      events.push([now, JSON.parse(Buffer.from(line.slice(5), 'base64'))])
+    } },
+  })
+  return { run, events }
+}
+
+test('Muse waits for generation to stop and the answer to stabilize', async () => {
+  const { run, events } = fakeAside()
+  await run()
+  assert.deepEqual(events, ['opaque-message', 'Enter', [5000, { URL: thread, Text: '받았음' }], 'closed'])
+})
+
+test('Muse does not type into an existing conversation', async () => {
+  const { run, events } = fakeAside({ before: 'another conversation' })
+  await assert.rejects(run(), /empty new thread/)
+  assert.deepEqual(events, ['closed'])
+})
+
+test('Muse refuses a reply if the tab changes thread', async () => {
+  const { run, events } = fakeAside({ switchAt: 2000 })
+  await assert.rejects(run(), /Unexpected thread/)
+  assert.deepEqual(events, ['opaque-message', 'Enter', 'closed'])
+})

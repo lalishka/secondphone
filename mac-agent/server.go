@@ -83,6 +83,7 @@ type Server struct {
 	base      string // https://<device host>
 	statePath string
 	tools     []Tool
+	muse      *museBridge
 	limiter   rateLimiter
 	runs      chan struct{}
 
@@ -310,6 +311,9 @@ func (s *Server) parseAuthRequest(v url.Values) (authRequest, error) {
 		a.rec = *rec
 	}
 	s.mu.Unlock()
+	if resource := v.Get("resource"); resource != "" && resource != s.base+"/mcp" {
+		return a, errors.New("unknown resource")
+	}
 	if !ok {
 		return a, errors.New("unknown client")
 	}
@@ -492,6 +496,10 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := r.PostForm
+	if resource := f.Get("resource"); resource != "" && resource != s.base+"/mcp" {
+		oauthError(w, 400, "invalid_target", "unknown resource")
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -574,6 +582,10 @@ type rpcRequest struct {
 }
 
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
+	if origin := r.Header.Get("Origin"); origin != "" && origin != s.base {
+		http.Error(w, "forbidden origin", http.StatusForbidden)
+		return
+	}
 	g, ok := s.grantFor(r)
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+s.base+`/.well-known/oauth-protected-resource"`)
@@ -667,7 +679,7 @@ func (t Tool) describe() map[string]any {
 	}
 	return map[string]any{"name": t.Name, "description": t.Description,
 		"inputSchema": map[string]any{"type": "object", "properties": props, "required": required, "additionalProperties": false},
-		"annotations": map[string]any{"readOnlyHint": t.Mode == "read", "destructiveHint": false, "openWorldHint": false}}
+		"annotations": map[string]any{"readOnlyHint": t.Mode == "read", "destructiveHint": t.Name == "send", "openWorldHint": t.Name == "send" || t.Name == "read_reply"}}
 }
 
 func (s *Server) call(ctx context.Context, g grant, name string, args map[string]any) (string, error) {
@@ -677,6 +689,15 @@ func (s *Server) call(ctx context.Context, g grant, name string, args map[string
 		}
 		if g.ReadOnly && t.Mode != "read" {
 			return "", errors.New("this connection was approved as read only")
+		}
+		if s.muse != nil {
+			s.mu.Lock()
+			sender := "Dot"
+			if rec := s.st.Clients[g.Client]; rec != nil {
+				sender = senderName(rec.Name)
+			}
+			s.mu.Unlock()
+			return s.muse.call(t, g.Client, sender, args, s.now())
 		}
 		if !s.limiter.allow(t.Name, t.perMinute, t.perHour, s.now()) {
 			return "", errors.New("this tool was called too often; try again later")

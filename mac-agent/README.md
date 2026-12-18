@@ -1,0 +1,47 @@
+# Mac agent for Muse
+
+This opt-in MCP connector sends messages from an approved client to Muse through a signed-in Aside profile on the Mac. Muse may act on a message with the full permissions of that account. Only pair clients you trust. The sender label comes from OAuth registration and does not authenticate a human.
+
+## Install on macOS
+
+Use a SecondPhone relay with a control host of `relay.<domain>`. The agent makes an outbound connection. The Mac keeps the device key and terminates TLS. Sign into Muse in the intended Aside profile and use the Korean interface. The adapter uses Korean accessibility labels and stops if it cannot confirm an empty new chat.
+
+From this directory, run the following checks and build the agent.
+
+```sh
+go vet ./...
+go test -race -count=1 ./...
+node --test muse.test.js
+umask 077
+dir="$HOME/Library/Application Support/SecondPhoneMac"
+mkdir -p "$dir" "$HOME/Library/Logs" "$HOME/Library/LaunchAgents"
+CGO_ENABLED=0 go build -trimpath -o "$dir/mac-agent" .
+```
+
+1. Copy `launchagent.plist` to `~/Library/LaunchAgents/dev.sweetheart.secondphone-mac.plist`. Edit the copy with the full binary path, parent domain, Aside account and profile (`u0:<profile-id>`), full path from `command -v aside`, and both log paths. Use absolute paths throughout. Launchd does not expand `~`. Keep the local copy private.
+2. Set both output paths to the same file under your Library/Logs directory, for example `secondphone-mac.log`. Use the commands below to load the job. Launchd starts it again at login.
+3. Look for the connector URL and `relay online` in the log. Allow time for certificate issuance on the first HTTPS connection. Check `/health` for HTTP 200 and unauthenticated `/mcp` for 401.
+
+```sh
+plist="$HOME/Library/LaunchAgents/dev.sweetheart.secondphone-mac.plist"
+chmod 600 "$plist"
+plutil -lint "$plist"
+launchctl bootstrap "gui/$(id -u)" "$plist"
+launchctl print "gui/$(id -u)/dev.sweetheart.secondphone-mac"
+```
+
+## Pair and test
+
+1. Add a custom MCP server in the client's plugin directory with the HTTPS URL ending in `/mcp`. Choose OAuth with dynamic client registration. The server supports S256 PKCE.
+2. Check the client and return host on **Connect to this Mac**. Enter the six digits from the Mac dialog within ten minutes. Leave **Read only** unchecked to use `send`. The dialog appears once per code. Ignore unexpected requests.
+3. Ask the client to call `send("muse", "테스트입니다. 받았음 이라고만 답해 주세요")` once. Call `read_reply(id)` with the returned ID every two seconds while it says `pending`. Expect `받았음`.
+
+## Operation
+
+- Each delivery opens a new Muse chat. The adapter sends the client label and text via stdin, watches that tab until the answer stops growing and generation ends, then closes the tab. ChatGPT appears as Dot. Other destinations return `not_supported_yet`.
+- Each approved client may send three times per minute and 30 times per hour, up to 4,000 characters each. Two chats can run at once. Limits and replies are in memory. Only the originating client can read the result for up to one hour. Replies are filtered for credential patterns and capped at 16,000 bytes.
+- The agent log includes timestamps, delivery IDs, sender, recipient, character count and outcome. Muse retains the chat in the signed-in account. Device keys, certificates and OAuth state stay under the private application directory. Losing `device.key` changes the address.
+- The Mac must be awake. The relay closes disconnected tunnels before HTTP. It cannot serve an offline message under the device name without terminating TLS. The tool descriptions ask clients to say "기기 오프라인" on connection failure. A client may show a connection error instead. There is no offline queue or automatic resend. If the result is uncertain, check Muse before repeating an action.
+- Stop the job with `launchctl bootout "gui/$(id -u)/dev.sweetheart.secondphone-mac"`. To revoke all clients or recover from a pairing lockout, stop the job, move `oauth.json` to a private backup outside the state directory, then bootstrap again and re-pair. Leave `device.key` and `certs/` in place.
+
+The earlier test draft for a file inbox is preserved in `testdata/inbox_test.go`. This build exposes only the two Muse tools.
