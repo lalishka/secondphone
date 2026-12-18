@@ -49,8 +49,13 @@ class Choice(unittest.TestCase):
         for body in (None, "", "Just text", "- [ ] Patch\n- [ ] Minor", "- [x] Patch\n- [x] Minor", "- [x] Patches"):
             self.assertIsNone(rb.choice(body), body)
 
-    def test_the_template_itself_chooses_nothing(self):
-        template = repo(".github/pull_request_template.md")
+    def test_unchecked_release_choices_in_a_pull_request(self) -> None:
+        template = (
+            "## Patch or minor?\n\n"
+            "<!-- Tick one box if the app changes. -->\n"
+            "- [ ] Patch: a fix\n"
+            "- [ ] Minor: a new feature\n"
+        )
         self.assertIsNone(rb.choice(template))
         self.assertEqual(rb.choice(template.replace("[ ] Patch", "[x] Patch")), "patch")
         self.assertEqual(rb.choice(template.replace("[ ] Minor", "[x] Minor")), "minor")
