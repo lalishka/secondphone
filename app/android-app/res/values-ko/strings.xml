@@ -120,10 +120,13 @@
     <!-- Home Connect Card -->
     <string name="pairing_code_label">페어링 코드</string>
     <string name="action_copy">복사</string>
-    <string name="action_new">새로 발급</string>
+    <string name="action_new">새 AI 연결</string>
     <string name="action_share">공유</string>
     <string name="action_unlock">잠금 해제</string>
-    <string name="pairing_code_hint">이 코드는 연결 승인 화면에만 입력하세요.</string>
+    <string name="pairing_reset_required">코드를 10번 틀려 연결이 잠겼어요. 여기서 잠금을 풀어 주세요.</string>
+    <string name="client_approved_title">새 AI 연결을 승인했어요</string>
+    <string name="client_approved_body">세컨폰에서 연결된 AI를 확인하세요. 직접 승인하지 않은 연결은 바로 해제하세요.</string>
+    <string name="pairing_code_hint">AI를 연결하거나 스크립트 승인에 로그인할 때 10분간 쓸 코드를 발급해요. 승인 화면에만 입력하세요.</string>
     <string name="pairing_lock_less_than_minute">잘못된 코드 입력으로 페어링이 1분 미만 동안 잠겼습니다. 본인이 입력하지 않았다면 다른 사람이 추측을 시도 중일 수 있습니다.</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="other">잘못된 코드 입력으로 페어링이 %1$d분 동안 잠겼습니다. 본인이 입력하지 않았다면 다른 사람이 추측을 시도 중일 수 있습니다.</item>
@@ -289,7 +292,7 @@
     <string name="toast_client_revoked">%1$s 연결을 해제했습니다.</string>
     <string name="toast_client_already_revoked">%1$s은(는) 이미 해제되었습니다.</string>
     <string name="toast_revoke_unreachable">서버에 연결할 수 없습니다. 해제되지 않았으니 잠시 후 다시 시도하세요.</string>
-    <string name="toast_pairing_unlocked">페어링 잠금이 해제되었습니다. 승인 페이지에서 코드를 다시 입력하세요.</string>
+    <string name="toast_pairing_unlocked">잠금을 풀었어요. 새 AI 연결을 눌러 코드를 받으세요.</string>
     <string name="toast_pairing_unlock_unreachable">서버에 연결할 수 없습니다. 페어링이 여전히 잠겨 있으니 잠시 후 다시 시도하세요.</string>
     <plurals name="toast_revoked_all">
         <item quantity="other">클라이언트 %1$d개를 해제했습니다.</item>

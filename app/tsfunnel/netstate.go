@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/http"
@@ -12,8 +10,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"tailscale.com/client/local"
-	"tailscale.com/ipn/localapi"
 	"tailscale.com/net/netmon"
 )
 
@@ -21,55 +17,6 @@ const (
 	localRebindPath = "droidpod-rebind"
 	rebindCooldown  = 2 * time.Second
 )
-
-func init() {
-	// Register a localapi hook so tsfunnel can ask its own tsnet LocalBackend
-	// to poll netmon and rebind magicsock sockets when Android reports a
-	// network change or the watchdog detects a stuck connection.
-	localapi.Register(localRebindPath, func(h *localapi.Handler, w http.ResponseWriter, r *http.Request) {
-		if !h.PermitWrite {
-			http.Error(w, "rebind denied", http.StatusForbidden)
-			return
-		}
-		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		lb := h.LocalBackend()
-		if lb == nil {
-			http.Error(w, "backend unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		if nm := lb.NetMon(); nm != nil {
-			nm.InjectEvent()
-		}
-		if lb.MagicConn() != nil {
-			if err := lb.DebugRebind(); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-		}
-		w.WriteHeader(http.StatusOK)
-	})
-}
-
-// triggerLocalRebind calls the in-process localapi rebind hook on lc.
-func triggerLocalRebind(ctx context.Context, lc *local.Client) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://local-tailscaled.sock/localapi/v0/"+localRebindPath, nil)
-	if err != nil {
-		return err
-	}
-	resp, err := lc.DoLocalRequest(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("localapi rebind status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
-	}
-	return nil
-}
 
 // androidIfaces holds the interface snapshot reported by Android's
 // ConnectivityManager so netmon.RegisterInterfaceGetter sees real interface

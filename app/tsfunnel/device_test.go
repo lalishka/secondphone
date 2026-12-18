@@ -186,12 +186,12 @@ func TestDeviceCapacityAndPruning(t *testing.T) {
 	deviceRequest(t, s, url.Values{"client_id": {legacy}}, 400)
 	c := deviceClient(t, s, "none")
 	f := url.Values{"client_id": {c.ClientID}}
-	for i := 0; i < maxDeviceGrants; i++ {
+	for i := 0; i < maxDeviceGrantsPerClient; i++ {
 		deviceRequest(t, s, f, 200)
 	}
 	deviceRequest(t, s, f, 429)
 	clock.t = clock.t.Add(deviceInterval)
-	for i := 0; i <= maxUnlinkedClients; i++ {
+	for i := 0; i < maxUnlinkedClients-1; i++ {
 		registerClient(t, s, testRedirect)
 	}
 	if _, ok := a.state.Clients[c.ClientID]; !ok {

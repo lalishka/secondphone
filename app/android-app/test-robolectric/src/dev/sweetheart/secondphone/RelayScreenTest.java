@@ -10,6 +10,17 @@ import org.robolectric.RobolectricTestRunner;
 
 @RunWith(RobolectricTestRunner.class)
 public class RelayScreenTest {
+    @Test public void oldNetworkPreferenceCannotReopenLegacySettingsOrPublishAPrivateServer() {
+        TestApp.reset();
+        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
+        DroidPodApplication.initializePreferences(TestApp.prefs());
+        assertEquals(Prefs.MODE_RELAY, Prefs.networkMode(TestApp.app()));
+        assertTrue(Prefs.isPaused(TestApp.app()));
+        Screen s = Screen.launch(new Transcript()).tap("Settings");
+        assertFalse(s.canTap("Public Funnel"));
+        assertFalse(s.canTap("Tailnet Only"));
+    }
+
     @Test
     public void defaultRelaySettingsAndAddress() {
         TestApp.reset();

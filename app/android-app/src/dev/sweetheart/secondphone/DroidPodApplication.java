@@ -6,11 +6,25 @@ import android.util.Log;
 import java.util.Arrays;
 
 public final class DroidPodApplication extends Application {
+    // Only Prefs accesses the window, under its lock. Never restore it from disk.
+    String pairingCode = "";
+    long pairingExpiresAt;
+
     @Override
     public void onCreate() {
         super.onCreate();
         // Run before any service, even when Android starts us without an activity.
-        initializeGuard(getSharedPreferences(Prefs.PREFS, MODE_PRIVATE));
+        initializePreferences(getSharedPreferences(Prefs.PREFS, MODE_PRIVATE));
+    }
+
+    static void initializePreferences(SharedPreferences prefs) {
+        initializeGuard(prefs);
+        SharedPreferences.Editor update = prefs.edit().remove(Prefs.KEY_PAIRING_CODE);
+        if (prefs.getBoolean(Prefs.KEY_LEGACY_NETWORK, false)) {
+            // Retiring a private transport must not publish its server without owner action.
+            update.remove(Prefs.KEY_LEGACY_NETWORK).putBoolean(Prefs.KEY_PAUSED, true);
+        }
+        update.apply();
     }
 
     static void initializeGuard(SharedPreferences prefs) {

@@ -3,7 +3,7 @@
   "name": "io.github.sweetheart-dev/secondphone",
   "title": "SecondPhone",
   "description": "Turn a spare Android phone into a remote MCP server. Read screens, operate apps, reply to alerts.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "websiteUrl": "https://github.com/sweetheart-dev/secondphone",
   "icons": [
     {
@@ -21,19 +21,13 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://{hostname}.{tailnet}.ts.net/mcp",
+      "url": "https://{phoneId}.sp.log8.kr/mcp",
       "variables": {
-        "hostname": {
-          "description": "Device hostname shown in the SecondPhone Android app",
+        "phoneId": {
+          "description": "Phone ID from the MCP URL in SecondPhone",
           "format": "string",
           "isRequired": true,
-          "placeholder": "secondphone"
-        },
-        "tailnet": {
-          "description": "Your Tailscale tailnet DNS suffix (without .ts.net)",
-          "format": "string",
-          "isRequired": true,
-          "placeholder": "tail12345"
+          "placeholder": "phone-id"
         }
       }
     }

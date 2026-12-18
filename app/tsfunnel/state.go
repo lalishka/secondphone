@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 )
 
 // PersistedState is everything that survives a restart. There is no static
@@ -43,13 +44,14 @@ type OAuthClient struct {
 	// SecretRequired is set for clients registered since the token endpoint
 	// started checking client_secret. Older confidential clients were never
 	// asked for theirs, so for them it is checked only when it is sent.
-	SecretRequired          bool     `json:"secret_required,omitempty"`
-	ClientName              string   `json:"client_name"`
-	RedirectURIs            []string `json:"redirect_uris"`
-	GrantTypes              []string `json:"grant_types"`
-	ResponseTypes           []string `json:"response_types"`
-	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
-	CreatedAt               int64    `json:"created_at"`
+	SecretRequired          bool      `json:"secret_required,omitempty"`
+	ClientName              string    `json:"client_name"`
+	RedirectURIs            []string  `json:"redirect_uris"`
+	GrantTypes              []string  `json:"grant_types"`
+	ResponseTypes           []string  `json:"response_types"`
+	TokenEndpointAuthMethod string    `json:"token_endpoint_auth_method"`
+	CreatedAt               int64     `json:"created_at"`
+	consentUntil            time.Time // preserve an open consent page during registration churn
 }
 
 // TokenRecord is one access token and the refresh token issued with it.
@@ -134,7 +136,7 @@ func (a *App) readStateLocked() {
 // pruneUnlinkedLocked keeps at most maxUnlinkedClients registrations that
 // hold neither a token nor a pending authorization code, dropping the oldest
 // first. A paired client is never touched, and keep (the registration being
-// answered right now) is spared as well, so a new client can always register.
+// answered right now) is shed instead if the oldest candidates are still live.
 // The caller holds a.mu.
 func (a *App) pruneUnlinkedLocked(keep string) int {
 	linked := a.connectedLocked()
@@ -142,7 +144,12 @@ func (a *App) pruneUnlinkedLocked(keep string) int {
 	for _, g := range a.devices {
 		linked[g.clientID] = true
 	}
-	for _, rec := range a.authCodes {
+	now := a.now()
+	for key, rec := range a.authCodes {
+		if now.UnixMilli() >= rec.ExpiresAt {
+			delete(a.authCodes, key)
+			continue
+		}
 		linked[rec.ClientID] = true
 	}
 	var unlinked []OAuthClient
@@ -164,10 +171,18 @@ func (a *App) pruneUnlinkedLocked(keep string) int {
 		}
 		return unlinked[i].ClientID < unlinked[j].ClientID
 	})
-	for _, c := range unlinked[:excess] {
+	removed := 0
+	for _, c := range unlinked {
+		if keep != "" && c.ClientID != keep && (now.Before(time.Unix(c.CreatedAt, 0).Add(deviceTTL)) || now.Before(c.consentUntil)) {
+			continue
+		}
 		delete(a.state.Clients, c.ClientID)
+		removed++
+		if removed == excess {
+			break
+		}
 	}
-	return excess
+	return removed
 }
 
 // errStateReadOnly is returned while an unusable state file is still in

@@ -473,10 +473,12 @@ final class MainUi {
 
         // Home Connect & Access cards
         String code = in.pairingCode;
-        ui.codeText = code.substring(0, 3) + " " + code.substring(3);
+        ui.codeText = code == null || code.length() != 6 ? "" : code.substring(0, 3) + " " + code.substring(3);
         long lockMs = st.pairingLockedUntilElapsed <= 0L ? 0L
                 : Math.max(0L, st.pairingLockedUntilElapsed - in.elapsedNow);
-        if (lockMs > 0) {
+        if (st.pairingLockedUntilElapsed == Long.MAX_VALUE) {
+            ui.pairingLockText = s.get(UiStrings.Key.PAIRING_RESET_REQUIRED);
+        } else if (lockMs > 0) {
             if (lockMs < 60_000L) {
                 ui.pairingLockText = s.get(UiStrings.Key.PAIRING_LOCK_LESS_THAN_MINUTE);
             } else {

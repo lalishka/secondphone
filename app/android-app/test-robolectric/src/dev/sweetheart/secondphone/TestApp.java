@@ -31,8 +31,17 @@ import org.robolectric.util.ReflectionHelpers;
 final class TestApp {
     private TestApp() {}
 
-    /** The pairing code every test starts with; a real install draws a random one. */
+    /** Fixed synthetic value for redaction and clipboard fixtures only. */
     static final String PAIRING_CODE = "123456";
+
+    static String openPairingFixture() {
+        DroidPodApplication app = (DroidPodApplication) app();
+        app.pairingCode = PAIRING_CODE;
+        app.pairingExpiresAt = android.os.SystemClock.elapsedRealtime() + 600_000L;
+        ReflectionHelpers.callStaticMethod(Prefs.class, "rememberForRedaction",
+                ReflectionHelpers.ClassParameter.from(String.class, PAIRING_CODE));
+        return PAIRING_CODE;
+    }
 
     static Application app() {
         return RuntimeEnvironment.getApplication();
@@ -47,7 +56,8 @@ final class TestApp {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         Locale.setDefault(Locale.US);
         settle();
-        prefs().edit().clear().putString(Prefs.KEY_PAIRING_CODE, PAIRING_CODE)
+        Prefs.closePairing(app());
+        prefs().edit().clear()
                 .putBoolean(Prefs.KEY_LEGACY_NETWORK, true).commit();
         BridgeState.update(e -> {
             e.funnelReady = false;

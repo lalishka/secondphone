@@ -19,10 +19,8 @@ ScrollView
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
             Text "Pairing code" color=#FF162235 size=19
-            Text "Copy" color=#FF145BDE size=14 desc="Pairing code · Copy" bg=#00000000 pad=10,8,10,8 tappable
-            Text "New" color=#FF145BDE size=14 desc="Pairing code · New" bg=#00000000 pad=10,8,2,8 tappable
-          Text "123 456" color=#FF162235 size=28 top=2
-          Text "Enter this code only on the approval page." color=#FF506076 size=14 top=6
+          Text "Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page." color=#FF506076 size=14 top=6
+          Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
           View bg=#FFE7EBF1 top=16
           LinearLayout top=10
             Text "MCP URL" color=#FF162235 size=17
@@ -95,6 +93,13 @@ ScrollView
 > confirm the dialog ("Revoke")
   sent to tsfunnel: POST /control/revoke {"client_id":"client-claude-0123456789"}
 == while the revoke is on its way (changes)
+              Text "Pairing code" color=#FF162235 size=19
++             Text "Copy" color=#FF145BDE size=14 desc="Pairing code · Copy" bg=#00000000 pad=10,8,10,8 tappable
++           Text "123 456" color=#FF162235 size=28 top=2
+  ...
+            Text "Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page." color=#FF506076 size=14 top=6
+-           Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
+  ...
                   Text "Paired Dec 12, 00:40 · client-claude-…" color=#FF506076 size=14 top=2
 -               Text "Revoke" color=#FFB33241 size=14 desc="Revoke Claude" bg=#00000000 pad=10,8,2,8 tappable
 +               Text "Revoking…" color=#FFB33241 size=14 desc="Revoke Claude" bg=#00000000 pad=10,8,2,8 disabled alpha=0.4 tappable
@@ -188,7 +193,11 @@ ScrollView
   state pairingLockedUntilElapsed: 0 -> now+30000ms
   state pairingFailures: 0 -> 5
 == locked, under a minute (changes)
-            Text "Enter this code only on the approval page." color=#FF506076 size=14 top=6
+              Text "Pairing code" color=#FF162235 size=19
+-             Text "Copy" color=#FF145BDE size=14 desc="Pairing code · Copy" bg=#00000000 pad=10,8,10,8 tappable
+-           Text "123 456" color=#FF162235 size=28 top=2
+  ...
+            Text "Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page." color=#FF506076 size=14 top=6
 +           LinearLayout top=6
 +             Text "Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing." color=#FF8B4705 size=14
 +             Text "Unlock" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
@@ -213,14 +222,15 @@ ScrollView
 > tap "Unlock"
   state pairingLockedUntilElapsed: now+300001ms -> 0
   state pairingFailures: 5 -> 0
-  toast: "Pairing unlocked. Enter the code again on the consent page."
+  toast: "Pairing unlocked. Tap Connect a new AI to get a fresh code."
   sent to tsfunnel: POST /control/pairing_unlock {}
   sent to tsfunnel: GET /control/status
 == unlocked (changes)
-            Text "Enter this code only on the approval page." color=#FF506076 size=14 top=6
+            Text "Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page." color=#FF506076 size=14 top=6
 -           LinearLayout top=6
 -             Text "Pairing is locked for 6 minutes after wrong codes. If that was not you, someone else is guessing." color=#FF8B4705 size=14
 -             Text "Unlock" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
++           Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
   ...
             Text "https://droidpod.tail1234.ts.net/mcp" color=#FF162235 size=14 top=2
 +           LinearLayout

@@ -105,6 +105,7 @@ final class AndroidStrings implements UiStrings {
             case STATUS_STARTING: return R.string.status_starting;
             case WARNING_SETUP_INCOMPLETE: return R.string.warning_setup_incomplete;
             case WARNING_KEY_EXPIRES_24H: return R.string.warning_key_expires_24h;
+            case PAIRING_RESET_REQUIRED: return R.string.pairing_reset_required;
             case PAIRING_LOCK_LESS_THAN_MINUTE: return R.string.pairing_lock_less_than_minute;
             case MCP_URL_PLACEHOLDER: return R.string.mcp_url_placeholder;
             case CONNECTION_NAMES_FORMAT: return R.string.connection_names_format;

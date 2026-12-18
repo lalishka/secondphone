@@ -1,3 +1,5 @@
+> **Historical upstream documentation.** For the current SecondPhone relay, pairing and security instructions, see the [SecondPhone README](../../README.md).
+
 [DroidPod](../README.md) / [Documentation](../README.md#documentation)
 
 # Security and privacy

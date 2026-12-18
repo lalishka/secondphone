@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner;
 @RunWith(RobolectricTestRunner.class)
 public class IncomingIntentTest {
     // Made up; only its shape matters.
-    private static final String KEY = "tskey-auth-kTESTtest1CNTRL-0123456789abcdef";
+    private static final String KEY = "tskey-test-fixture";
 
     @Before
     public void freshInstall() {

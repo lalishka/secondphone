@@ -13,7 +13,9 @@ class BrandingTest(unittest.TestCase):
     def test_manifest_uses_own_package_and_version(self) -> None:
         manifest = ET.parse(ANDROID / "AndroidManifest.xml").getroot()
         self.assertEqual(manifest.attrib["package"], "dev.sweetheart.secondphone")
-        self.assertEqual(manifest.attrib[NS + "versionName"], "0.1.0")
+        self.assertEqual(manifest.attrib[NS + "versionName"], "0.2.0")
+        self.assertEqual(manifest.attrib[NS + "versionCode"], "2")
+        self.assertNotIn("Tailscale", (ANDROID / "AndroidManifest.xml").read_text())
         self.assertEqual(manifest.attrib[NS + "allowBackup"] if NS + "allowBackup" in manifest.attrib else
                          manifest.find("application").attrib[NS + "allowBackup"], "false")
 
@@ -21,7 +23,7 @@ class BrandingTest(unittest.TestCase):
         default = ET.parse(ANDROID / "res/values/strings.xml").getroot()
         self.assertEqual(default.find("string[@name='app_name']").text, "SecondPhone")
         korean = ET.parse(ANDROID / "res/values-ko/strings.xml").getroot()
-        self.assertEqual(korean.find("string[@name='app_name']").text, "세컨폰 SecondPhone")
+        self.assertEqual(korean.find("string[@name='app_name']").text, "세컨폰")
 
     def test_updater_defaults_off_and_our_release_origin(self) -> None:
         prefs = ANDROID / "src/dev/sweetheart/secondphone/Prefs.java"

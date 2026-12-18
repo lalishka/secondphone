@@ -11,10 +11,11 @@ import (
 )
 
 const (
-	deviceGrantType = "urn:ietf:params:oauth:grant-type:device_code"
-	deviceTTL       = 10 * time.Minute
-	deviceInterval  = 5 * time.Second
-	maxDeviceGrants = 128
+	deviceGrantType          = "urn:ietf:params:oauth:grant-type:device_code"
+	deviceTTL                = 10 * time.Minute
+	deviceInterval           = 5 * time.Second
+	maxDeviceGrants          = 128
+	maxDeviceGrantsPerClient = 4
 )
 
 // RFC 8628. Only the client sees the device code. The browser can
@@ -80,7 +81,13 @@ func (a *App) handleDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	now := a.now()
 	a.expireDevicesLocked(now)
-	if len(a.devices) >= maxDeviceGrants {
+	pending := 0
+	for _, g := range a.devices {
+		if g.clientID == id {
+			pending++
+		}
+	}
+	if len(a.devices) >= maxDeviceGrants || pending >= maxDeviceGrantsPerClient {
 		a.mu.Unlock()
 		oauthError(w, 429, "temporarily_unavailable", "Too many pending requests.")
 		return

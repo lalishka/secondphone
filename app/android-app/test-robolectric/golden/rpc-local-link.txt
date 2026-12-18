@@ -1,6 +1,6 @@
 == the RPC port, as tsfunnel calls it over the sealed link
 > POST /rpc {"action":"pairing_code"}
-  answers: 200 {"ok":true,"result":{"code":"123456"}}
+  answers: 200 {"ok":true,"result":{"code":""}}
 > POST /rpc {"action":"click","params":{"text":"Send"},"caller_id":"c1","caller_name":"Claude","deadline_ms":5000,"lease_ttl_ms":30000}
   answers: 200 {"ok":true,"result":{"outcome":"not_sent","error_code":"accessibility_disabled","error":"The SecondPhone accessibility service is not enabled on the phone."}}
 > POST /rpc {"action":"get_notifications","params":{"limit":5}}

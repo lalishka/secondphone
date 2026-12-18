@@ -11,8 +11,8 @@ final class SetupExtrasTest {
         for (int i = 0; i < 200; i++) longName.append('a');
         Check.eq(SetupExtras.MAX_HOSTNAME, SetupExtras.cleanHostname(longName.toString()).length(), "hostname is one DNS label");
 
-        Check.that(SetupExtras.isAuthKey("tskey-auth-kABCdef12CNTRL-abcdefghijklmnop"), "an auth key");
-        Check.that(SetupExtras.isAuthKey("tskey-client-kABCdef12CNTRL-abcdef?ephemeral=false&preauthorized=true"), "an OAuth client key with options");
+        Check.that(SetupExtras.isAuthKey("tskey-test-fixture"), "an auth key");
+        Check.that(SetupExtras.isAuthKey("tskey-test-fixture?ephemeral=false&preauthorized=true"), "an OAuth client key with options");
         Check.that(!SetupExtras.isAuthKey(null), "null");
         Check.that(!SetupExtras.isAuthKey(""), "empty");
         Check.that(!SetupExtras.isAuthKey("tskey-"), "prefix alone");

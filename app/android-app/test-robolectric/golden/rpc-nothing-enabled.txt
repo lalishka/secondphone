@@ -1,6 +1,6 @@
 == no accessibility service, no notification access
 > pairing_code {}
-  answers: {"code":"123456"}
+  answers: {"code":""}
 > get_tree {}
   answers: {"error_code":"accessibility_disabled","error":"The SecondPhone accessibility service is not enabled on the phone."}
 > screenshot {}

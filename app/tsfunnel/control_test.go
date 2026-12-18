@@ -503,10 +503,10 @@ func TestPairingLockIsReportedAndCanBeLifted(t *testing.T) {
 		t.Fatalf("right code after unlock: status %d %s", resp.StatusCode, body)
 	}
 
-	// A count old enough to be reset on the next attempt is not shown.
+	// Failures remain visible until the owner clears them.
 	postAuthorize(t, srv, authorizeForm(clientID, "000000"))
-	clock.t = clock.t.Add(pairingFailureDecay + time.Minute)
-	if p := pairing(); p["failures"] != float64(0) {
-		t.Fatalf("a decayed count is still reported: %v", p)
+	clock.t = clock.t.Add(2 * time.Hour)
+	if p := pairing(); p["failures"] != float64(2) {
+		t.Fatalf("cumulative count changed: %v", p)
 	}
 }

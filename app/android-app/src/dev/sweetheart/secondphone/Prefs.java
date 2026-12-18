@@ -3,6 +3,7 @@ package dev.sweetheart.secondphone;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.util.Log;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -64,29 +65,34 @@ final class Prefs {
     /** The saved webhook URL and signing secret, blanked out of SecondPhone's own screen like the code. */
     private static volatile String[] webhookRedactions = new String[0];
 
-    /** The 6-digit code a client must enter on the OAuth consent page. Created on first use. */
-    public static String getPairingCode(Context ctx) {
-        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        synchronized (Prefs.class) {
-            String code = sp.getString(KEY_PAIRING_CODE, "");
-            if (code.length() != 6) {
-                code = newPairingCode();
-                sp.edit().putString(KEY_PAIRING_CODE, code).apply();
-            }
-            rememberForRedaction(code);
-            return code;
-        }
+    /** The window belongs to this process. No read, including an RPC, can open it. */
+    public static synchronized String getPairingCode(Context ctx) {
+        DroidPodApplication app = (DroidPodApplication) ctx.getApplicationContext();
+        SharedPreferences sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (sp.contains(KEY_PAIRING_CODE)) sp.edit().remove(KEY_PAIRING_CODE).apply();
+        if (SystemClock.elapsedRealtime() >= app.pairingExpiresAt) app.pairingCode = "";
+        return app.pairingCode;
     }
 
-    /** Replaces the pairing code. tsfunnel reads it per approval, so this needs no restart. */
-    public static String rotatePairingCode(Context ctx) {
-        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        synchronized (Prefs.class) {
-            String code = newPairingCode();
-            sp.edit().putString(KEY_PAIRING_CODE, code).apply();
-            rememberForRedaction(code);
-            return code;
-        }
+    /** Called only by the owner's Connect a new AI button. */
+    public static synchronized String rotatePairingCode(Context ctx) {
+        DroidPodApplication app = (DroidPodApplication) ctx.getApplicationContext();
+        String old = getPairingCode(ctx);
+        String code;
+        do {
+            code = newPairingCode();
+        } while (code.equals(old));
+        rememberForRedaction(code);
+        app.pairingCode = code;
+        app.pairingExpiresAt = SystemClock.elapsedRealtime() + 10 * 60_000L;
+        return code;
+    }
+
+    static synchronized void closePairing(Context ctx) {
+        DroidPodApplication app = (DroidPodApplication) ctx.getApplicationContext();
+        app.pairingCode = "";
+        app.pairingExpiresAt = 0;
+        // Keep redacting the last value while a stale view or clip may still contain it.
     }
 
     private static String newPairingCode() {

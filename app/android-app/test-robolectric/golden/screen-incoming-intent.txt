@@ -1,10 +1,10 @@
 == a hostname and an auth key, confirmed
-> open the app with .MainActivity ts_authkey="  tskey-auth-kTESTtest1CNTRL-0123456789abcdef " ts_hostname=" Pixel 7_Pro "
+> open the app with .MainActivity ts_authkey="  tskey-test-fixture " ts_hostname=" Pixel 7_Pro "
   starts service: .BridgeService
   dialog: "Apply Tailscale settings?" / "Something outside the app (adb, or another app on this phone) asked to change SecondPhone's Tailscale settings:\n\n• Hostname: pixel7pro\n• A Tailscale auth key. This phone will join the tailnet the key belongs to.\n\nApply only if you started this yourself. The server restarts." [Ignore | Apply]
   extras left on the intent: .MainActivity
 > confirm the dialog ("Apply")
-  starts service: .BridgeService ts_authkey="tskey-auth-kTESTtest1CNTRL-0123456789abcdef" ts_hostname="pixel7pro"
+  starts service: .BridgeService ts_authkey="tskey-test-fixture" ts_hostname="pixel7pro"
 > tap "Settings"
 == the hostname field shows what was applied
 ScrollView
@@ -126,7 +126,7 @@ ScrollView
                   Text "Connecting to Tailscale…" color=#FF506076 size=14
         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
 == the same settings, ignored
-> open the app with .MainActivity ts_authkey="tskey-auth-kTESTtest1CNTRL-0123456789abcdef" ts_hostname="pixel7pro"
+> open the app with .MainActivity ts_authkey="tskey-test-fixture" ts_hostname="pixel7pro"
   starts service: .BridgeService
   dialog: "Apply Tailscale settings?" / "Something outside the app (adb, or another app on this phone) asked to change SecondPhone's Tailscale settings:\n\n• Hostname: pixel7pro\n• A Tailscale auth key. This phone will join the tailnet the key belongs to.\n\nApply only if you started this yourself. The server restarts." [Ignore | Apply]
 > dismiss the dialog ("Ignore")
@@ -137,11 +137,11 @@ ScrollView
 > confirm the dialog ("Apply")
   starts service: .BridgeService ts_hostname="pixel7pro"
 == only an auth key
-> open the app with .MainActivity ts_authkey="tskey-auth-kTESTtest1CNTRL-0123456789abcdef"
+> open the app with .MainActivity ts_authkey="tskey-test-fixture"
   starts service: .BridgeService
   dialog: "Apply Tailscale settings?" / "Something outside the app (adb, or another app on this phone) asked to change SecondPhone's Tailscale settings:\n\n• A Tailscale auth key. This phone will join the tailnet the key belongs to.\n\nApply only if you started this yourself. The server restarts." [Ignore | Apply]
 > confirm the dialog ("Apply")
-  starts service: .BridgeService ts_authkey="tskey-auth-kTESTtest1CNTRL-0123456789abcdef"
+  starts service: .BridgeService ts_authkey="tskey-test-fixture"
 == the hostname that is already set, and nothing else
 > open the app with .MainActivity ts_hostname="secondphone"
   starts service: .BridgeService
@@ -162,10 +162,10 @@ ScrollView
 > open the app with .MainActivity ts_hostname="first"
   starts service: .BridgeService
   dialog: "Apply Tailscale settings?" / "Something outside the app (adb, or another app on this phone) asked to change SecondPhone's Tailscale settings:\n\n• Hostname: first\n\nApply only if you started this yourself. The server restarts." [Ignore | Apply]
-> the app is opened again with .MainActivity ts_authkey="tskey-auth-kTESTtest1CNTRL-0123456789abcdef" ts_hostname="second"
+> the app is opened again with .MainActivity ts_authkey="tskey-test-fixture" ts_hostname="second"
   dialog: "Apply Tailscale settings?" / "Something outside the app (adb, or another app on this phone) asked to change SecondPhone's Tailscale settings:\n\n• Hostname: second\n• A Tailscale auth key. This phone will join the tailnet the key belongs to.\n\nApply only if you started this yourself. The server restarts." [Ignore | Apply]
 > confirm the dialog ("Apply")
-  starts service: .BridgeService ts_authkey="tskey-auth-kTESTtest1CNTRL-0123456789abcdef" ts_hostname="second"
+  starts service: .BridgeService ts_authkey="tskey-test-fixture" ts_hostname="second"
 == an ordinary launch
 > open the app with .MainActivity
   starts service: .BridgeService

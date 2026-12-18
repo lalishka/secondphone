@@ -408,11 +408,12 @@ func (a *App) consumeApproval(id string, req approvalRequest) bool {
 // ---------------------------------------------------------------- owner sessions
 
 const (
-	ownerCookieName    = "droidpod_owner"
-	ownerSessionTTL    = 30 * 24 * time.Hour
-	maxOwnerSessions   = 10
-	ownerCSRFTTL       = 2 * time.Hour
-	ownerSessionPrefix = "os_"
+	ownerCookieName       = "secondphone_owner"
+	legacyOwnerCookieName = "droidpod_owner"
+	ownerSessionTTL       = 30 * 24 * time.Hour
+	maxOwnerSessions      = 10
+	ownerCSRFTTL          = 2 * time.Hour
+	ownerSessionPrefix    = "os_"
 )
 
 // OwnerSessionRecord is one browser the owner signed in with: by entering
@@ -518,6 +519,10 @@ func (a *App) issueOwnerSession(w http.ResponseWriter, r *http.Request, label st
 // changes nothing.
 func (a *App) ownerSession(r *http.Request) string {
 	c, err := r.Cookie(ownerCookieName)
+	if err == http.ErrNoCookie {
+		// Only previously issued, unexpired sessions can match this cookie.
+		c, err = r.Cookie(legacyOwnerCookieName)
+	}
 	if err != nil || !strings.HasPrefix(c.Value, ownerSessionPrefix) || len(c.Value) > 128 {
 		return ""
 	}
@@ -567,10 +572,12 @@ func (a *App) asOwner(session string, fn func() error) error {
 }
 
 func (a *App) clearOwnerCookie(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{
-		Name: ownerCookieName, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: a.requestIsHTTPS(r), SameSite: http.SameSiteStrictMode,
-	})
+	for _, name := range []string{ownerCookieName, legacyOwnerCookieName} {
+		http.SetCookie(w, &http.Cookie{
+			Name: name, Value: "", Path: "/", MaxAge: -1,
+			HttpOnly: true, Secure: a.requestIsHTTPS(r), SameSite: http.SameSiteStrictMode,
+		})
+	}
 }
 
 // endOwnerSessions signs out one session (key) or, with key "", all of them.

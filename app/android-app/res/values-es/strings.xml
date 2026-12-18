@@ -122,10 +122,13 @@
     <!-- Home Connect Card -->
     <string name="pairing_code_label">Código de emparejamiento</string>
     <string name="action_copy">Copiar</string>
-    <string name="action_new">Nuevo</string>
+    <string name="action_new">Conectar una nueva IA</string>
     <string name="action_share">Compartir</string>
     <string name="action_unlock">Desbloquear</string>
-    <string name="pairing_code_hint">Ingresa este código en la página de consentimiento del navegador cuando conectes un cliente nuevo.</string>
+    <string name="pairing_reset_required">Vinculación bloqueada tras 10 errores. Desbloquéala aquí para volver a intentarlo.</string>
+    <string name="client_approved_title">Nueva conexión de IA aprobada</string>
+    <string name="client_approved_body">Revisa los clientes en SecondPhone y revoca las conexiones que no hayas aprobado.</string>
+    <string name="pairing_code_hint">Genera un código válido durante 10 minutos para conectar una IA o iniciar sesión y aprobar scripts. Introdúcelo solo en la página de aprobación.</string>
     <string name="pairing_lock_less_than_minute">El emparejamiento queda bloqueado durante menos de un minuto después de códigos incorrectos. Si no fuiste tú, alguien más está adivinando.</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="one">El emparejamiento queda bloqueado durante %1$d minuto después de códigos incorrectos. Si no fuiste tú, alguien más está adivinando.</item>
@@ -256,7 +259,7 @@
     <string name="toast_client_revoked">Se revocó %1$s.</string>
     <string name="toast_client_already_revoked">%1$s ya estaba revocado.</string>
     <string name="toast_revoke_unreachable">No se pudo contactar al servidor. No se revocó nada; inténtalo de nuevo en un momento.</string>
-    <string name="toast_pairing_unlocked">Emparejamiento desbloqueado. Ingresa el código otra vez en la página de consentimiento.</string>
+    <string name="toast_pairing_unlocked">Vinculación desbloqueada. Pulsa Conectar una nueva IA para obtener un código.</string>
     <string name="toast_pairing_unlock_unreachable">No se pudo contactar al servidor. El emparejamiento sigue bloqueado; inténtalo de nuevo en un momento.</string>
     <plurals name="toast_revoked_all">
         <item quantity="one">Se revocó %1$d cliente.</item>

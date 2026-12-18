@@ -112,7 +112,7 @@ public class ClipboardTest {
                 .putString(Prefs.KEY_WEBHOOK_SECRET, "webhook-secret").commit();
         ReflectionHelpers.setStaticField(NotificationBridgeService.class, "protectedTexts",
                 Collections.singleton("private message"));
-        for (String text : new String[]{"code " + Prefs.getPairingCode(TestApp.app()), "sensitive",
+        for (String text : new String[]{"code " + TestApp.openPairingFixture(), "sensitive",
                 "config tskey-auth-example", "prefix saved-key", "webhook-secret", "private message"}) {
             ClipData clip = ClipData.newPlainText("", text);
             if (text.equals("sensitive")) {

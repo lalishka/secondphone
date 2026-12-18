@@ -8,7 +8,7 @@ const mcpInstructions = "SecondPhone drives a real Android phone. " +
 	"Selectors use `{text,desc,hint,text_regex,res_id,class,within,index}` (nested under `target` in `phone_type`); unknown/conflicting args fail with `invalid_args`. " +
 	"Prefer `phone_wait` over polling, `phone_read_list` for lists, `phone_reply_notification` with a unique `operation_id`, and `phone_script`/`phone_run_script` for multi-step flows (on `approval_url`, share link and retry with `approval_id`). " +
 	"Once done with the screen, call `phone_release`. " +
-	"For workflows and full script API, load the `droidpod` skill (if available) or read MCP resources `droidpod://guide` and `droidpod://script-api`."
+	"For workflows and full script API, load the `secondphone` skill (if available) or read MCP resources `droidpod://guide` and `droidpod://script-api`."
 
 type toolSpec struct {
 	action   string

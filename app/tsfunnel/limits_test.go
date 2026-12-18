@@ -34,6 +34,9 @@ func TestOversizedBodiesAreRefused(t *testing.T) {
 		return resp.StatusCode
 	}
 
+	if got := post("/oauth/register", "application/json", "", maxRegisterBody+1); got != http.StatusRequestEntityTooLarge {
+		t.Errorf("oversized registration: status %d, want 413", got)
+	}
 	if got := post("/oauth/token", "application/x-www-form-urlencoded", "", maxTokenBody+1); got != http.StatusRequestEntityTooLarge {
 		t.Errorf("/oauth/token with an oversized body: status %d, want 413", got)
 	}
@@ -83,26 +86,28 @@ func TestSlowBodyIsCutOffButSlowToolCallIsNot(t *testing.T) {
 	access, _ := issueToken(t, srv, clientID)
 
 	// Slow body: the headers promise 100 bytes, one arrives.
-	conn, err := net.Dial("tcp", strings.TrimPrefix(srv.URL, "http://"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	fmt.Fprintf(conn, "POST /mcp HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer %s\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{", access)
-	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
-	start := time.Now()
-	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
-	if err != nil {
-		t.Fatalf("no answer to a stalled body: %v", err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusRequestTimeout {
-		t.Errorf("stalled body: status %d, want 408", resp.StatusCode)
-	}
-	if waited := time.Since(start); waited > 5*time.Second {
-		t.Errorf("stalled body was held for %s", waited)
-	}
+	for _, path := range []string{"/mcp", "/oauth/register"} {
+		conn, err := net.Dial("tcp", strings.TrimPrefix(srv.URL, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer %s\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{", path, access)
+		_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+		start := time.Now()
+		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err != nil {
+			t.Fatalf("no answer to a stalled body: %v", err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusRequestTimeout {
+			t.Errorf("stalled body: status %d, want 408", resp.StatusCode)
+		}
+		if waited := time.Since(start); waited > 5*time.Second {
+			t.Errorf("stalled body was held for %s", waited)
+		}
 
+	}
 	// Slow tool call: the body arrives at once, the phone takes its time.
 	req, _ := http.NewRequest("POST", srv.URL+"/mcp", strings.NewReader(
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"phone_status","arguments":{}}}`))
@@ -274,7 +279,7 @@ func TestPairingLockoutSurvivesRestart(t *testing.T) {
 		t.Fatalf("right code during a restored lockout: status %d, want 429", resp.StatusCode)
 	}
 
-	// A correct code once the lock has passed clears the stored count.
+	// A correct code once the lock has passed does not clear the cumulative count.
 	app.mu.Lock()
 	app.pairLockedUntil = time.Time{}
 	app.mu.Unlock()
@@ -282,8 +287,8 @@ func TestPairingLockoutSurvivesRestart(t *testing.T) {
 		t.Fatalf("right code after the lock: status %d %s", resp.StatusCode, body)
 	}
 	srv.Close()
-	if app, _ = start(); app.pairFailures != 0 || app.state.Pairing != nil {
-		t.Fatalf("a successful pairing left count %d, stored %+v", app.pairFailures, app.state.Pairing)
+	if app, _ = start(); app.pairFailures != pairingFreeAttempts || app.state.Pairing == nil {
+		t.Fatalf("a successful pairing changed count %d, stored %+v", app.pairFailures, app.state.Pairing)
 	}
 }
 

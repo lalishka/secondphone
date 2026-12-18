@@ -216,6 +216,9 @@ func TestMCPResourcesListIsAsRecorded(t *testing.T) {
 }
 
 func TestEmbeddedGuideMatchesSkill(t *testing.T) {
+	if strings.Contains(guideResourceText, "HyunSeob/droidpod") || !strings.Contains(guideResourceText, "sweetheart-dev/secondphone") {
+		t.Fatal("built-in setup help must point to SecondPhone")
+	}
 	raw, err := os.ReadFile(filepath.Join("..", "SKILL.md"))
 	if err != nil {
 		t.Fatalf("read SKILL.md: %v", err)

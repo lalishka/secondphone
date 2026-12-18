@@ -455,7 +455,7 @@ public class BridgeControlTest {
         }
 
         out.append("== what is blanked out of SecondPhone's own screen (code 123456, webhook saved)\n");
-        Prefs.getPairingCode(TestApp.app());
+        TestApp.openPairingFixture();
         Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod?token=t0k3n", "s3cr3t-s3cr3t", "");
         for (String text : new String[] {"123456", "Pairing code: 123456.", "123 456", "1 2 3 4 5 6", "123-456", "123.456",
             "123_456", "123 456", "123–456", "12 34 56 and 123456", "1234567", "0123456", "12345", "123/456",

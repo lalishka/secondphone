@@ -219,7 +219,7 @@ public class ScreenTreeTest {
     public void whatIsLeftOut() throws Exception {
         Transcript log = new Transcript();
         A11y a = new A11y();
-        Prefs.getPairingCode(TestApp.app());
+        TestApp.openPairingFixture();
 
         log.title("nothing on screen");
         log.text(a.capture("{}"));

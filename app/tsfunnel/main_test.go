@@ -230,9 +230,9 @@ func TestAuthorizeRateLimit(t *testing.T) {
 	clock.t = clock.t.Add(pairingBaseLockout)
 	approve(t, srv, clientID)
 
-	// A success clears the failure count.
-	if resp, _ := postAuthorize(t, srv, authorizeForm(clientID, "000000")); resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("first failure after success: status %d, want 401", resp.StatusCode)
+	// Success does not reset the cumulative limit.
+	if resp, _ := postAuthorize(t, srv, authorizeForm(clientID, "000000")); resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("first failure after success: status %d, want 429", resp.StatusCode)
 	}
 }
 
@@ -570,6 +570,15 @@ func TestRegisterPrunesOldestUnlinkedClients(t *testing.T) {
 	for i := 0; i < maxUnlinkedClients+15; i++ {
 		clock.t = clock.t.Add(time.Second)
 		id := registerClient(t, srv, testRedirect)
+		// Only stale registrations are replaceable. Age these independently
+		// of the authorization code that still needs to be redeemed.
+		if i < 15 {
+			app.mu.Lock()
+			rec := app.state.Clients[id]
+			rec.CreatedAt -= int64(deviceTTL / time.Second)
+			app.state.Clients[id] = rec
+			app.mu.Unlock()
+		}
 		flood = append(flood, id)
 		if !hasClient(app, id) {
 			t.Fatalf("registration %d was pruned as soon as it was made", i)
@@ -613,7 +622,7 @@ func TestRegisterPrunesOldestUnlinkedClients(t *testing.T) {
 func TestRegisterCapHoldsWithinOneSecond(t *testing.T) {
 	// The clock does not move: every registration has the same created_at.
 	app, _, srv := newTestApp(t)
-	for i := 0; i < maxUnlinkedClients*2; i++ {
+	for i := 0; i < maxUnlinkedClients; i++ {
 		if id := registerClient(t, srv, testRedirect); !hasClient(app, id) {
 			t.Fatalf("registration %d was pruned as soon as it was made", i)
 		}
@@ -660,8 +669,8 @@ func TestRegisterRejectsOversizedBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if total, _ := countClients(app); resp.StatusCode != http.StatusBadRequest || total != 0 {
-		t.Errorf("oversized registration: status %d, %d clients stored; want 400 and none", resp.StatusCode, total)
+	if total, _ := countClients(app); resp.StatusCode != http.StatusRequestEntityTooLarge || total != 0 {
+		t.Errorf("oversized registration: status %d, %d clients stored; want 413 and none", resp.StatusCode, total)
 	}
 }
 
@@ -841,7 +850,7 @@ func TestConsentPagesAreEnglish(t *testing.T) {
 		"mismatch":      "does not match",
 		"unknownClient": "not registered",
 		"badRedirect":   "did not register",
-		"unavailable":   "did not provide its pairing code",
+		"unavailable":   "No active code",
 		"locked":        "Too many incorrect codes",
 		"paused":        "SecondPhone is currently paused on the phone.",
 		"noChallenge":   "did not send a PKCE code challenge",

@@ -122,10 +122,13 @@
     <!-- Home Connect Card -->
     <string name="pairing_code_label">Pairing code</string>
     <string name="action_copy">Copy</string>
-    <string name="action_new">New</string>
+    <string name="action_new">Connect a new AI</string>
     <string name="action_share">Share</string>
     <string name="action_unlock">Unlock</string>
-    <string name="pairing_code_hint">Enter this code only on the approval page.</string>
+    <string name="pairing_reset_required">Pairing locked after 10 incorrect codes. Unlock here to start again.</string>
+    <string name="client_approved_title">New AI connection approved</string>
+    <string name="client_approved_body">Review connected clients in SecondPhone. Revoke any connection you did not approve.</string>
+    <string name="pairing_code_hint">Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page.</string>
     <string name="pairing_lock_less_than_minute">Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing.</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="one">Pairing is locked for %1$d minute after wrong codes. If that was not you, someone else is guessing.</item>
@@ -296,7 +299,7 @@
     <string name="toast_client_revoked">Revoked %1$s.</string>
     <string name="toast_client_already_revoked">%1$s was already revoked.</string>
     <string name="toast_revoke_unreachable">Could not reach the server. Nothing was revoked; try again in a moment.</string>
-    <string name="toast_pairing_unlocked">Pairing unlocked. Enter the code again on the consent page.</string>
+    <string name="toast_pairing_unlocked">Pairing unlocked. Tap Connect a new AI to get a fresh code.</string>
     <string name="toast_pairing_unlock_unreachable">Could not reach the server. Pairing is still locked; try again in a moment.</string>
     <plurals name="toast_revoked_all">
         <item quantity="one">Revoked %1$d client.</item>

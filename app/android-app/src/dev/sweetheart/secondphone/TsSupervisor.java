@@ -92,8 +92,9 @@ final class TsSupervisor {
                     env.put("TS_MODE", mode);
                     env.put("RELAY_ADDR", Prefs.relayAddress(svc));
                     // The kill switch has to hold across every restart of the child.
-                    if (Prefs.isPaused(svc)) env.put("DROIDPOD_PAUSED", "1");
-                    else env.remove("DROIDPOD_PAUSED");
+                    env.remove("DROIDPOD_PAUSED");
+                    if (Prefs.isPaused(svc)) env.put("SECONDPHONE_PAUSED", "1");
+                    else env.remove("SECONDPHONE_PAUSED");
                     env.put("HOME", svc.getFilesDir().getAbsolutePath());
                     env.put("TMPDIR", svc.getCacheDir().getAbsolutePath());
                     NetworkSnapshot netSnap = snapshotActiveNetwork(svc);
@@ -121,6 +122,7 @@ final class TsSupervisor {
                     svc.updateStatus(Prefs.MODE_RELAY.equals(mode) ? svc.getString(R.string.relay_connecting)
                             : svc.getString(R.string.status_starting_hostname, hostname));
                     Log.i(TAG, "Launching " + bin.getAbsolutePath() + " hostname=" + hostname + " mode=" + mode);
+                    Prefs.closePairing(svc);
                     Process proc = pb.start();
                     boolean abortForReset;
                     synchronized (tsProcessLock) {

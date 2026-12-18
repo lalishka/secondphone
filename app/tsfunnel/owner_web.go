@@ -6,13 +6,12 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 )
 
 // The owner approval page: /approve/<id> shows one script request and lets
-// the owner decide it. It needs an owner session (the droidpod_owner cookie),
+// the owner decide it. It needs an owner session (the secondphone_owner cookie),
 // which the browser gets by entering the pairing code: on a consent page
 // (when "Remember this browser" is ticked), or on the sign-in form this page
 // shows without one. A GET never changes anything, so a chat app's link
@@ -98,8 +97,7 @@ func (a *App) ownerLogin(w http.ResponseWriter, r *http.Request, cat *catalog, c
 		log.Printf("[Owner] signed in on an owner page")
 		return 0, ""
 	case pairingLocked:
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
-		return http.StatusTooManyRequests, cat.Tf("err_pairing_locked", formatWaitWith(cat, wait))
+		return http.StatusTooManyRequests, pairingLockMessage(w, cat, wait)
 	case pairingUnavailable:
 		return http.StatusServiceUnavailable, cat.T("err_pairing_unavailable")
 	default:
@@ -304,7 +302,9 @@ func (a *App) handleApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if session == "" {
-		if _, err := r.Cookie(ownerCookieName); err == nil {
+		_, current := r.Cookie(ownerCookieName)
+		_, legacy := r.Cookie(legacyOwnerCookieName)
+		if current == nil || legacy == nil {
 			a.clearOwnerCookie(w, r)
 		}
 		writeOwnerPage(w, http.StatusUnauthorized, cat, cat.T("owner_login_heading"), loginForm(cat, self, ""))

@@ -17,15 +17,13 @@ import (
 	"time"
 )
 
-// Pairing-code attempt limits. A 6-digit code has only 10^6 values, so the
-// guess rate is what protects it: once the free attempts are used up, each
-// further failure doubles the lockout until it reaches pairingMaxLockout
-// (about 96 guesses a day at the cap).
+// Attempts count across code rotations, successful logins and restarts.
+// The tenth failure has no time-based bypass. Only local owner reset clears it.
 const (
 	pairingFreeAttempts = 5
 	pairingBaseLockout  = 30 * time.Second
 	pairingMaxLockout   = 15 * time.Minute
-	pairingFailureDecay = time.Hour
+	pairingHardLimit    = 10
 )
 
 type pairingResult int
@@ -96,6 +94,9 @@ func (a *App) tryPairingCode(input string) (result pairingResult, wait time.Dura
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
+	if a.pairFailures >= pairingHardLimit {
+		return pairingLocked, 0, ""
+	}
 	if now.Before(a.pairLockedUntil) {
 		return pairingLocked, a.pairLockedUntil.Sub(now), ""
 	}
@@ -103,19 +104,21 @@ func (a *App) tryPairingCode(input string) (result pairingResult, wait time.Dura
 		// Fail closed: without the phone's code nothing can be approved.
 		return pairingUnavailable, 0, ""
 	}
-	if a.pairFailures > 0 && now.Sub(a.pairLastFailure) > pairingFailureDecay {
-		a.pairFailures = 0
+	if !isSixDigits(got) {
+		// Malformed input cannot match and must not spend the owner's attempts.
+		return pairingMismatch, 0, ""
 	}
 	if subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1 {
-		if a.pairFailures != 0 {
-			a.pairFailures = 0
-			a.savePairingLocked()
-		}
 		return pairingOK, 0, ""
 	}
 
 	a.pairFailures++
 	a.pairLastFailure = now
+	if a.pairFailures >= pairingHardLimit {
+		a.pairLockedUntil = time.Time{}
+		a.savePairingLocked()
+		return pairingLocked, 0, activityPairingLocked
+	}
 	if a.pairFailures < pairingFreeAttempts {
 		a.savePairingLocked()
 		return pairingMismatch, 0, activityPairingFailed
@@ -129,15 +132,10 @@ func (a *App) tryPairingCode(input string) (result pairingResult, wait time.Dura
 	return pairingLocked, lock, activityPairingLocked
 }
 
-// pairingStatusLocked reports the limiter for the app. The count is shown as
-// zero once it is old enough that the next attempt would reset it. The caller
-// holds a.mu.
+// The caller holds a.mu. A hard lock has no retry time.
 func (a *App) pairingStatusLocked() controlPairing {
 	now := a.now()
-	var p controlPairing
-	if a.pairFailures > 0 && now.Sub(a.pairLastFailure) <= pairingFailureDecay {
-		p.Failures = a.pairFailures
-	}
+	p := controlPairing{Failures: a.pairFailures, OwnerResetRequired: a.pairFailures >= pairingHardLimit}
 	if left := a.pairLockedUntil.Sub(now); left > 0 {
 		p.LockedForMS = left.Milliseconds()
 	}
@@ -189,7 +187,7 @@ func (a *App) savePairingLocked() {
 // restorePairingLocked brings the limiter back after a restart. Times that
 // cannot be right, which a changed clock or a damaged file can produce, are
 // pulled back to what the limiter could have set itself, so a bad value can
-// neither lock pairing for longer than the cap nor keep the count forever.
+// extend a temporary lock. The cumulative limit is independent of time.
 // The caller holds a.mu.
 func (a *App) restorePairingLocked() {
 	p := a.state.Pairing
@@ -198,7 +196,7 @@ func (a *App) restorePairingLocked() {
 		return
 	}
 	now := a.now()
-	a.pairFailures = p.Failures
+	a.pairFailures = min(p.Failures, pairingHardLimit)
 	a.pairLastFailure = time.UnixMilli(p.LastFailureMS)
 	if a.pairLastFailure.After(now) {
 		a.pairLastFailure = now
@@ -211,20 +209,21 @@ func (a *App) restorePairingLocked() {
 	}
 }
 
-// validRedirectURI rejects redirect targets that can never be a legitimate
-// OAuth callback. Custom app schemes (cursor://, vscode://, ...) are allowed.
+// Check the current policy even when the registration predates this version.
 func validRedirectURI(raw string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme == "" || u.Fragment != "" {
+	if err != nil || u.User != nil || u.Opaque != "" || strings.ContainsAny(raw, "#\\") || u.Hostname() == "" {
 		return false
 	}
-	switch strings.ToLower(u.Scheme) {
-	case "javascript", "data", "vbscript", "file", "blob", "about":
-		return false
-	case "http", "https":
-		return u.Host != ""
+	switch u.Scheme {
+	case "https":
+		return true
+	case "http":
+		return isLoopbackHost(u.Hostname())
+	case "cursor", "vscode", "vscode-insiders", "claude":
+		return true
 	}
-	return true
+	return false
 }
 
 func isLoopbackHost(h string) bool {
@@ -236,7 +235,7 @@ func isLoopbackHost(h string) bool {
 // clients pick an ephemeral port per login.
 func redirectAllowed(c OAuthClient, redirectURI string) bool {
 	got, err := url.Parse(redirectURI)
-	if err != nil {
+	if err != nil || !validRedirectURI(redirectURI) {
 		return false
 	}
 	for _, reg := range c.RedirectURIs {
@@ -247,7 +246,7 @@ func redirectAllowed(c OAuthClient, redirectURI string) bool {
 		if err != nil {
 			continue
 		}
-		if want.Scheme == "http" && got.Scheme == "http" &&
+		if want.Scheme == "http" && got.Scheme == "http" && validRedirectURI(reg) &&
 			isLoopbackHost(want.Hostname()) && want.Hostname() == got.Hostname() &&
 			want.Path == got.Path && want.RawQuery == got.RawQuery {
 			return true
@@ -463,6 +462,8 @@ func pairingField(cat *catalog, message string, focus bool) string {
 `
 }
 
+const consentCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self' https: http://127.0.0.1:* http://localhost:* http://[::1]:* cursor: vscode: vscode-insiders: claude:; frame-ancestors 'none'; base-uri 'none'"
+
 func writeConsentPage(w http.ResponseWriter, status int, cat *catalog, page string, device bool) {
 	if cat == nil {
 		cat = defaultCatalog
@@ -479,6 +480,10 @@ func writeConsentPage(w http.ResponseWriter, status int, cat *catalog, page stri
 	h.Set("Vary", "Accept-Language")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Content-Type-Options", "nosniff")
+	// OAuth POST redirects to an approved external callback. Restrict the
+	// submission to this origin and its validated callback, not arbitrary URLs.
+	h.Set("Content-Security-Policy", consentCSP)
 	w.WriteHeader(status)
 	_, _ = io.WriteString(w, page+tail)
 }
@@ -619,6 +624,13 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
+		// Protect an open browser form even if the registration is older.
+		a.mu.Lock()
+		if current, ok := a.state.Clients[d.ClientID]; ok {
+			current.consentUntil = a.now().Add(deviceTTL)
+			a.state.Clients[d.ClientID] = current
+		}
+		a.mu.Unlock()
 		renderConsent(w, http.StatusOK, cat, d)
 		return
 	}
@@ -672,14 +684,20 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, u.String(), http.StatusFound)
 }
 
+func pairingLockMessage(w http.ResponseWriter, cat *catalog, wait time.Duration) string {
+	if wait <= 0 {
+		return cat.T("err_pairing_reset")
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+	return cat.Tf("err_pairing_locked", formatWaitWith(cat, wait))
+}
+
 func (a *App) approvePairing(w http.ResponseWriter, cat *catalog, d consentData, input string) bool {
 	switch res, wait := a.checkPairingCode(input); res {
 	case pairingOK:
 		return true
 	case pairingLocked:
-		log.Printf("[OAuth] Pairing locked out for %s (client=%s)", wait.Round(time.Second), d.ClientID)
-		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
-		d.Error = cat.Tf("err_pairing_locked", formatWaitWith(cat, wait))
+		d.Error = pairingLockMessage(w, cat, wait)
 		renderConsent(w, http.StatusTooManyRequests, cat, d)
 		return false
 	case pairingUnavailable:

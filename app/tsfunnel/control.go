@@ -61,6 +61,7 @@ type controlStatus struct {
 }
 
 type controlPairing struct {
+	OwnerResetRequired bool `json:"owner_reset_required"`
 	// Failures is the number of wrong codes counted at the moment.
 	Failures int `json:"failures"`
 	// LockedForMS is how much longer pairing stays locked; 0 when it is open.

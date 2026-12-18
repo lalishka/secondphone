@@ -591,6 +591,8 @@ func (a *App) recordEvent(kind, clientID, clientName, script, detail string) {
 
 // recordPaired adds the approval of a client with the scope it was given.
 func (a *App) recordPaired(clientID, clientName, scope string) {
+	// Fixed tagged event only. Client-supplied names and credentials stay off the pipe.
+	emit("CLIENT_APPROVED")
 	detail := "read"
 	if scopeAllowsControl(scope) {
 		detail = "control"

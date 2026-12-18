@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const serverVersion = "0.1.0"
+const serverVersion = "0.2.0"
 
 func textResult(id any, text string, isError bool) map[string]any {
 	result := map[string]any{

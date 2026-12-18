@@ -103,7 +103,8 @@ final class ControlClient {
                 bs.clientCount = st.optInt("client_count", list.size());
                 bs.ownerSessionCount = st.optInt("owner_session_count", 0);
                 bs.pairingFailures = pairing == null ? 0 : pairing.optInt("failures", 0);
-                bs.pairingLockedUntilElapsed = lockedForMs > 0 ? SystemClock.elapsedRealtime() + lockedForMs : 0L;
+                bs.pairingLockedUntilElapsed = pairing != null && pairing.optBoolean("owner_reset_required")
+                        ? Long.MAX_VALUE : lockedForMs > 0 ? SystemClock.elapsedRealtime() + lockedForMs : 0L;
                 bs.scriptPolicy = st.optString("script_policy", "");
                 bs.effectiveScriptPolicy = st.optString("effective_script_policy", bs.scriptPolicy);
                 bs.tempPolicyUntil = st.optLong("temp_policy_until", 0L);

@@ -36,7 +36,7 @@
 > reboot {}
   answers: {"outcome":"not_sent","error_code":"paused","error":"SecondPhone is paused on the phone."}
 > pairing_code {}
-  answers: {"code":"123456"}
+  answers: {"code":""}
   pref paused: true -> false
 == another input is still running
 > click {}

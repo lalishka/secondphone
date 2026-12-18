@@ -120,10 +120,13 @@
     <!-- Home Connect Card -->
     <string name="pairing_code_label">配对码</string>
     <string name="action_copy">复制</string>
-    <string name="action_new">新建</string>
+    <string name="action_new">连接新 AI</string>
     <string name="action_share">分享</string>
     <string name="action_unlock">解锁</string>
-    <string name="pairing_code_hint">连接新客户端时，在浏览器授权页面输入此代码。</string>
+    <string name="pairing_reset_required">已输错 10 次，配对已锁定。请在此解锁后重试。</string>
+    <string name="client_approved_title">已批准新 AI 连接</string>
+    <string name="client_approved_body">请在 SecondPhone 中检查已连接的客户端，撤销未经你批准的连接。</string>
+    <string name="pairing_code_hint">连接 AI 或登录以审批脚本时，请生成一个有效期为 10 分钟的配对码。仅在审批页面输入。</string>
     <string name="pairing_lock_less_than_minute">因输入错误代码，配对已锁定不到一分钟。如果这不是你本人操作，说明有人在猜测配对码。</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="other">因输入错误代码，配对已锁定 %1$d 分钟。如果这不是你本人操作，说明有人在猜测配对码。</item>
@@ -290,7 +293,7 @@
     <string name="toast_client_revoked">已撤销 %1$s。</string>
     <string name="toast_client_already_revoked">%1$s 此前已被撤销。</string>
     <string name="toast_revoke_unreachable">无法连接到服务器，未撤销任何客户端；请稍后重试。</string>
-    <string name="toast_pairing_unlocked">配对已解锁。请在授权页面重新输入配对码。</string>
+    <string name="toast_pairing_unlocked">配对已解锁。请点按“连接新 AI”获取新配对码。</string>
     <string name="toast_pairing_unlock_unreachable">无法连接到服务器。配对仍处于锁定状态；请稍后重试。</string>
     <plurals name="toast_revoked_all">
         <item quantity="other">已撤销 %1$d 个客户端。</item>

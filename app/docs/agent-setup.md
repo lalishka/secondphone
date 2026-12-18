@@ -1,3 +1,5 @@
+> **Historical upstream documentation.** For the current SecondPhone relay, pairing and security instructions, see the [SecondPhone README](../../README.md).
+
 # Connect an Android phone to DroidPod
 
 Guide the user one step at a time. Ask which client they are using and where they stopped only if unclear. Skip completed steps. If `phone_status` is available, call it first. A successful response means the phone is already connected, even if the browser showed a blocked callback.

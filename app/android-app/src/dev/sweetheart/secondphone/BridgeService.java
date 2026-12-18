@@ -44,6 +44,7 @@ public class BridgeService extends Service {
     public static final String CHANNEL_ID = "droidpod_channel";
     public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
     private static final int ALERT_NOTIFICATION_ID = 2;
+    private static final int PAIRING_NOTIFICATION_ID = 4;
     static final int LOCAL_RPC_PORT = 19787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
     static final int LOCAL_CONTROL_PORT = 19788;
@@ -497,6 +498,21 @@ public class BridgeService extends Service {
      * the state, and the status and the alert follow from that.
      */
     void handleTsEvent(String event) {
+        if ("CLIENT_APPROVED".equals(event)) {
+            try {
+                Notification notice = new Notification.Builder(this, ALERT_CHANNEL_ID)
+                        .setContentTitle(getString(R.string.client_approved_title))
+                        .setContentText(getString(R.string.client_approved_body))
+                        .setSmallIcon(R.drawable.ic_stat_secondphone)
+                        .setContentIntent(launchMainIntent(this))
+                        .setVisibility(Notification.VISIBILITY_PRIVATE)
+                        .setAutoCancel(true).build();
+                getSystemService(NotificationManager.class).notify(PAIRING_NOTIFICATION_ID, notice);
+            } catch (SecurityException e) {
+                Log.w(TAG, "Client approval notification permission unavailable");
+            }
+            return;
+        }
         boolean tailnetOnly = Prefs.MODE_TAILNET.equals(Prefs.networkMode(this));
         long elapsedNow = SystemClock.elapsedRealtime();
         TsEvents.Outcome[] out = new TsEvents.Outcome[1];
@@ -647,6 +663,7 @@ public class BridgeService extends Service {
 
     @Override
     public void onDestroy() {
+        Prefs.closePairing(this);
         running = false;
         if (instance == this) instance = null;
         BridgeState.update(bs -> {

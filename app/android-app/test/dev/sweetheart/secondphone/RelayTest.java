@@ -28,7 +28,7 @@ final class RelayTest {
         in.st = BridgeState.get();
         in.relayMode = true;
         in.pairingCode = "123456";
-        in.appVersion = "0.1.0";
+        in.appVersion = "0.2.0";
         MainUi ui = MainUi.of(in);
         Check.eq("Relay connection", ui.tsTitle, "relay setup step");
         Check.eq("Connected", ui.statusTitle, "live banner confirms connection");

@@ -580,15 +580,19 @@ public class MainActivity extends Activity {
         codeHeader.setGravity(Gravity.CENTER_VERTICAL);
         codeHeader.addView(heading(R.string.pairing_code_label, 19), weighted());
         copyCodeLink = fieldAction(R.string.pairing_code_label, R.string.action_copy, false);
-        copyCodeLink.setOnClickListener(v -> copy(getString(R.string.pairing_code_label), Prefs.getPairingCode(this), true));
+        copyCodeLink.setOnClickListener(v -> {
+            String code = Prefs.getPairingCode(this);
+            if (!code.isEmpty()) copy(getString(R.string.pairing_code_label), code, true);
+            else updateUi();
+        });
         regenCodeLink = fieldAction(R.string.pairing_code_label, R.string.action_new, true);
+        regenCodeLink.setFilterTouchesWhenObscured(true);
         regenCodeLink.setOnClickListener(v -> {
             Prefs.rotatePairingCode(this);
             updateUi();
             Toast.makeText(this, R.string.toast_code_rotated, Toast.LENGTH_SHORT).show();
         });
         codeHeader.addView(copyCodeLink, wrap());
-        codeHeader.addView(regenCodeLink, wrap());
         connectCard.addView(codeHeader);
 
         codeText = text("", 28, ink, false);
@@ -603,6 +607,9 @@ public class MainActivity extends Activity {
                 14, secondary, false);
         codeHint.setLineSpacing(dp(2), 1f);
         connectCard.addView(codeHint, topMargin(6));
+        regenCodeLink.setBackground(ripple(controlColor, 14));
+        regenCodeLink.setPadding(dp(10), dp(8), dp(10), dp(8));
+        connectCard.addView(regenCodeLink, topMargin(10));
 
         // Shown only while wrong codes have locked pairing. Anyone who can
         // reach the consent page can cause the lock; only this button lifts it.
@@ -612,6 +619,7 @@ public class MainActivity extends Activity {
         pairingLockText.setLineSpacing(dp(2), 1f);
         pairingLockBox.addView(pairingLockText, weighted());
         pairingUnlockLink = inlineAction(getString(R.string.action_unlock), accent, true);
+        pairingUnlockLink.setFilterTouchesWhenObscured(true);
         pairingUnlockLink.setOnClickListener(v -> unlockPairing());
         pairingLockBox.addView(pairingUnlockLink, wrap());
         pairingLockBox.setVisibility(View.GONE);
@@ -1102,7 +1110,12 @@ public class MainActivity extends Activity {
         }
 
         // Home Connect & Access cards
-        setText(codeText, ui.codeText);
+        boolean canOpen = ui.pairingLockText == null;
+        boolean hasCode = canOpen && !ui.codeText.isEmpty();
+        setText(codeText, hasCode ? ui.codeText : "");
+        codeText.setVisibility(hasCode ? View.VISIBLE : View.GONE);
+        copyCodeLink.setVisibility(hasCode ? View.VISIBLE : View.GONE);
+        regenCodeLink.setVisibility(canOpen && !hasCode ? View.VISIBLE : View.GONE);
         if (ui.pairingLockText != null) {
             setText(pairingLockText, ui.pairingLockText);
             pairingLockBox.setVisibility(View.VISIBLE);
@@ -2216,6 +2229,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String message;
             try {
+                Prefs.closePairing(this);
                 ControlClient.unlockPairing();
                 message = getString(R.string.toast_pairing_unlocked);
             } catch (Exception e) {

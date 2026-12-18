@@ -436,7 +436,7 @@ public class VisibilityTest {
     @Test
     public void droidPodsOwnSecretsStayOutOfAHolderToo() throws Exception {
         String own = BridgeService.PACKAGE;
-        String code = Prefs.getPairingCode(TestApp.app());
+        String code = TestApp.openPairingFixture();
         A11y a = new A11y();
         a.app("SecondPhone", Node.of(own, "android.widget.FrameLayout", 0, 0, 320, 470).add(
                 Node.of(own, HOLDERS[0], 0, 0, 320, 470).invisible().add(

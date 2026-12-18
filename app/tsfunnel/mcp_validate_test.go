@@ -358,7 +358,7 @@ func TestMCPResourcesListReadAndErrors(t *testing.T) {
 		t.Fatalf("initialize missing resources capability: %v", caps)
 	}
 	inst := initRes["instructions"].(string)
-	for _, want := range []string{"droidpod` skill", "droidpod://guide", "droidpod://script-api"} {
+	for _, want := range []string{"secondphone` skill", "droidpod://guide", "droidpod://script-api"} {
 		if !strings.Contains(inst, want) {
 			t.Errorf("instructions missing %q: %s", want, inst)
 		}

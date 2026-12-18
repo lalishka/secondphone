@@ -210,6 +210,8 @@ public class HomeScreenTest {
             Screen s = Screen.launch(log);
             s.showAll("live with two clients");
 
+            TestApp.openPairingFixture();
+            s.refresh();
             s.tap("Copy", 0);
             s.tap("Copy", 1);
             s.tap("Copy setup prompt");

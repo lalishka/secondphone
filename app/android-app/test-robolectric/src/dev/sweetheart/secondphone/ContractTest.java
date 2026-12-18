@@ -93,8 +93,11 @@ public class ContractTest {
                 e.certError = "an earlier cert error";
             });
         }
+        android.app.NotificationManager nm = service.getSystemService(android.app.NotificationManager.class);
+        nm.cancel(4);
         String before = StateDump.all(BridgeState.get());
         ReflectionHelpers.callInstanceMethod(service, "handleTsEvent", ClassParameter.from(String.class, event));
-        return !before.equals(StateDump.all(BridgeState.get()));
+        return !before.equals(StateDump.all(BridgeState.get()))
+                || org.robolectric.Shadows.shadowOf(nm).getNotification(4) != null;
     }
 }

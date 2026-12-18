@@ -104,10 +104,15 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method_not_allowed"})
 		return
 	}
+	raw, err := readBody(w, r, maxRegisterBody, a.bodyTimeout)
+	if err != nil {
+		oauthError(w, bodyErrorStatus(err), "invalid_client_metadata", "Invalid registration body.")
+		return
+	}
 	var body map[string]any
-	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRegisterBody)).Decode(&body)
-	if body == nil {
-		body = map[string]any{}
+	if json.Unmarshal(raw, &body) != nil || body == nil {
+		oauthError(w, 400, "invalid_client_metadata", "Invalid registration body.")
+		return
 	}
 	clientID := "client_" + randomB64(12)
 	authMethod, _ := body["token_endpoint_auth_method"].(string)
@@ -186,6 +191,12 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	a.state.Clients[clientID] = rec
 	pruned := a.pruneUnlinkedLocked(clientID)
+	if _, ok := a.state.Clients[clientID]; !ok {
+		a.mu.Unlock()
+		w.Header().Set("Retry-After", "60")
+		oauthError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many pending registrations. Try again later.")
+		return
+	}
 	saveErr := a.saveStateLocked()
 	a.mu.Unlock()
 	// The answer is the only place the secret itself appears.
