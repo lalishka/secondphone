@@ -24,6 +24,8 @@ import (
 
 type config struct {
 	domain, account, aside, dir string
+	orca, workspace             string
+	bridge                      bool
 }
 
 func parseConfig(args []string) (config, error) {
@@ -36,9 +38,26 @@ func parseConfig(args []string) (config, error) {
 	f.StringVar(&c.domain, "domain", "", "relay parent domain")
 	f.StringVar(&c.account, "account", "", "Aside account:profile")
 	f.StringVar(&c.aside, "aside", "", "absolute path to Aside CLI")
+	f.StringVar(&c.orca, "orca", "", "absolute path to Orca CLI (optional)")
+	f.StringVar(&c.workspace, "orca-workspace", "", "absolute path to an existing Orca workspace")
+	f.BoolVar(&c.bridge, "orca-bridge", false, "run the local send bridge inside Orca")
 	f.StringVar(&c.dir, "state", filepath.Join(home, "Library", "Application Support", "SecondPhoneMac"), "private state directory")
 	if err := f.Parse(args); err != nil {
 		return c, err
+	}
+	if c.bridge || c.orca != "" || c.workspace != "" {
+		if f.NArg() != 0 || !filepath.IsAbs(c.orca) || !filepath.IsAbs(c.dir) || strings.ContainsAny(c.orca+c.dir, "\r\n") {
+			return c, errors.New("invalid Orca options")
+		}
+		if _, err := exec.LookPath(c.orca); err != nil {
+			return c, err
+		}
+		if c.bridge {
+			return c, nil
+		}
+		if st, err := os.Stat(c.workspace); !filepath.IsAbs(c.workspace) || err != nil || !st.IsDir() {
+			return c, errors.New("invalid Orca workspace")
+		}
 	}
 	if f.NArg() != 0 || !regexp.MustCompile(`^([a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$`).MatchString(c.domain) ||
 		!regexp.MustCompile(`^u[0-9]+:[a-zA-Z0-9-]+$`).MatchString(c.account) || !filepath.IsAbs(c.dir) || !filepath.IsAbs(c.aside) {
@@ -120,6 +139,10 @@ func run(c config) error {
 	if !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return errors.New("state must be a private directory (0700)")
 	}
+	orca := &orcaBridge{cli: c.orca, state: c.dir, workspace: c.workspace}
+	if c.bridge {
+		return orca.serve()
+	}
 	lock, err := os.Open(c.dir)
 	if err != nil {
 		return err
@@ -145,6 +168,9 @@ func run(c config) error {
 	s.media = &mediaStore{dir: filepath.Join(home, "Downloads", "secondphone"), base: s.base, key: signingKey[:]}
 	s.notify = notifyOwner
 	s.useMuse(asideChat(c.aside, c.account))
+	if c.orca != "" {
+		s.enableOruna(orca.send, orca.read)
+	}
 	if err := s.muse.resume(filepath.Join(c.dir, "threads.json"), asideRead(c.aside, c.account), time.Now()); err != nil {
 		return err
 	}

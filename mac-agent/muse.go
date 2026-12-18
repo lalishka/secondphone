@@ -33,14 +33,15 @@ type delivery struct {
 }
 
 type museBridge struct {
-	chat    museChat
-	read    museChat
-	path    string
-	media   *mediaStore
-	mu      sync.Mutex
-	jobs    map[string]*delivery
-	active  int
-	limiter rateLimiter
+	chat                 museChat
+	read                 museChat
+	orunaSend, orunaRead museChat
+	path                 string
+	media                *mediaStore
+	mu                   sync.Mutex
+	jobs                 map[string]*delivery
+	active               int
+	limiter              rateLimiter
 }
 
 // The installed agent exposes only these two built-ins. The owner cannot
@@ -80,32 +81,40 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 			delete(m.jobs, id)
 		}
 	}
-	if tool.Name == "send" && v["to"] != "muse" {
+	to := strings.ToLower(v["to"])
+	if to == "" && tool.Name == "read_reply" {
+		to = "muse"
+	}
+	if to != "muse" && (to != "오루나" || m.orunaRead == nil) {
 		return "", errors.New("not_supported_yet")
 	}
-	if !m.limiter.allow(client+"/"+tool.Name, tool.perMinute, tool.perHour, now) {
+	if !m.limiter.allow(client+"/"+tool.Name+"/"+to, tool.perMinute, tool.perHour, now) {
 		return "", errors.New("this tool was called too often; try again later")
 	}
 	if tool.Name == "read_reply" {
-		if v["to"] != "" && !strings.EqualFold(v["to"], "muse") {
-			return "", errors.New("not_supported_yet")
-		}
 		id := v["id"]
 		if id == "" {
 			for key, candidate := range m.jobs {
-				if candidate.Owner == client && (id == "" || candidate.Expires.After(m.jobs[id].Expires)) {
+				if candidate.Owner == client && candidate.destination() == to && (id == "" || candidate.Expires.After(m.jobs[id].Expires)) {
 					id = key
 				}
 			}
 		}
 		j := m.jobs[id]
-		if j == nil || j.Owner != client {
+		if j == nil || j.Owner != client || (v["to"] != "" && j.destination() != to) {
 			return "", errors.New("unknown or expired delivery")
 		}
-		if !j.done {
-			if !j.busy && m.active < maxConcurrentRuns && m.read != nil && j.URL != "" && !now.Before(j.nextRead) {
-				m.startRead(id, j)
+		read := m.read
+		if j.destination() == "오루나" {
+			read = m.orunaRead
+			if read == nil {
+				return "", errors.New("not_supported_yet")
 			}
+		}
+		if (!j.done || j.destination() == "오루나") && !j.busy && m.active < maxConcurrentRuns && read != nil && j.URL != "" && !now.Before(j.nextRead) {
+			m.startRead(id, j, read)
+		}
+		if !j.done {
 			logf("read_reply delivery=%s result=pending", id)
 			return "pending", nil
 		}
@@ -116,22 +125,29 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 		return "", errors.New("busy: message was not sent")
 	}
 	id := randomToken("msg_")[:26]
-	j := &delivery{threadRef: threadRef{Owner: client, Expires: now.Add(time.Hour), Sender: sender, Length: utf8.RuneCountInString(v["text"])}}
+	send := m.chat
+	if to == "오루나" {
+		send = m.orunaSend
+	}
+	if send == nil {
+		return "", errors.New("not_supported_yet")
+	}
+	j := &delivery{threadRef: threadRef{To: to, Owner: client, Expires: now.Add(time.Hour), Sender: sender, Length: utf8.RuneCountInString(v["text"])}}
 	j.audit(id, "pending")
 	// Wait only for the new thread URL. Release the lock so other requests
 	// can still return pending while Aside opens the tab.
 	m.active++
 	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
-	receipt, err := m.chat(ctx, "["+sender+" 이 전한 말] "+v["text"])
+	receipt, err := send(ctx, "["+sender+" 이 전한 말] "+v["text"])
 	cancel()
 	m.mu.Lock()
 	m.active--
-	if err != nil || !threadURL.MatchString(receipt.URL) {
-		j.audit(id, "delivery_failed")
-		return "", errors.New("delivery_failed: check Muse before retrying; the message may already have been sent")
-	}
 	j.URL = receipt.URL
+	if err != nil || !j.validRef() {
+		j.audit(id, "delivery_failed")
+		return "", errors.New("delivery_failed: check " + to + " before retrying; the message may already have been sent")
+	}
 	m.jobs[id] = j
 	m.saveLocked()
 	j.audit(id, "delivered")
@@ -141,6 +157,7 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 // Only the link and its ownership survive restart. No message body, response,
 // credential or replayable send is ever written to the index.
 type threadRef struct {
+	To       string `json:"to,omitempty"`
 	Owner    string
 	Expires  time.Time
 	Sender   string
@@ -149,8 +166,25 @@ type threadRef struct {
 	BusyHash string `json:"busyHash,omitempty"`
 }
 
+func (r threadRef) destination() string {
+	if r.To == "" {
+		return "muse"
+	} // pre-Orca index
+	return r.To
+}
+
+func (r threadRef) validRef() bool {
+	switch r.destination() {
+	case "muse":
+		return threadURL.MatchString(r.URL)
+	case "오루나":
+		return orcaRef.MatchString(r.URL)
+	}
+	return false
+}
+
 func (j *delivery) audit(id, status string) {
-	logf("delivery=%s from=%q to=muse chars=%d result=%s", id, j.Sender, j.Length, status)
+	logf("delivery=%s from=%q to=%s chars=%d result=%s", id, j.Sender, j.destination(), j.Length, status)
 }
 
 func (m *museBridge) resume(path string, read museChat, now time.Time) error {
@@ -167,7 +201,7 @@ func (m *museBridge) resume(path string, read museChat, now time.Time) error {
 		return err
 	}
 	for id, r := range refs {
-		if !threadURL.MatchString(r.URL) || r.Owner == "" || !strings.HasPrefix(id, "msg_") {
+		if !r.validRef() || r.Owner == "" || !strings.HasPrefix(id, "msg_") {
 			return errors.New("invalid Muse thread index")
 		}
 		if now.Before(r.Expires) {
@@ -195,13 +229,13 @@ func (m *museBridge) saveLocked() {
 
 // Called with m.mu held. Never block an MCP poll on the browser. A follow-up
 // can only read the URL captured by the initial send, never submit text.
-func (m *museBridge) startRead(id string, j *delivery) {
+func (m *museBridge) startRead(id string, j *delivery, read museChat) {
 	j.busy = true
 	m.active++
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		reply, err := m.read(ctx, j.URL)
+		reply, err := read(ctx, j.URL)
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.active--
@@ -256,6 +290,7 @@ func (m *museBridge) startRead(id string, j *delivery) {
 		}
 		j.reply = reply
 		j.done = true
+		j.nextRead = time.Now().Add(3 * time.Second)
 		j.audit(id, "answered")
 	}()
 }

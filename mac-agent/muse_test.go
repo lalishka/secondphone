@@ -227,7 +227,7 @@ func TestResumeDoesNotReturnTheLastBusyBubble(t *testing.T) {
 		t.Helper()
 		m.mu.Lock()
 		m.read = func(context.Context, string) (museReply, error) { return reply, nil }
-		m.startRead("msg_status", j)
+		m.startRead("msg_status", j, m.read)
 		m.mu.Unlock()
 		for range 100 {
 			m.mu.Lock()
