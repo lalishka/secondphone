@@ -77,7 +77,7 @@ Options:
 | `--apk FILE` | `setup` | Installs a local APK instead of downloading. A `SHA256SUMS.txt` next to it is checked if present |
 | `--fix` | `setup` | Stops a known automation helper (mobile-mcp, `uiautomator`) that keeps accessibility from binding |
 | `--fast` | `setup` | Sets the three Android animation scales to 0 |
-| `--serial SERIAL` | both | Picks a phone when several are connected. Not used with `--wifi` |
+| `--serial SERIAL` | both | Picks a phone when several are connected. With `--wifi`, give the phone's hardware serial: setup then accepts the QR scan from that phone only |
 | `--url URL` | both | Supplies the MCP address when it can no longer be read from the phone's log |
 | `--json` | both | Prints machine-readable output |
 
@@ -94,10 +94,10 @@ This needs **Android 11 or newer**, and the phone and the computer on the same W
 
 3. A QR code appears in the terminal. On the phone, tap **Wireless debugging** → **Pair device with QR code** and scan it.
 
-Setup then continues exactly as in Option A, over Wi-Fi. Every other option works with `--wifi` except `--serial`.
+Setup then continues exactly as in Option A, over Wi-Fi. Every other option works with `--wifi`.
 
 - The QR code holds a one-time random name and password. They are made fresh on each run and are never printed as text.
-- Setup pairs only with the phone that scanned this QR code, and connects only to that phone. Other phones on the network and devices already connected to `adb` are left alone.
+- Setup pairs only with the phone that scanned this QR code, and connects only to that phone. Other phones on the network and devices already connected to `adb` are left alone. Pairing adds this computer to the phone's paired devices; to undo it, choose **Forget** under Wireless debugging.
 - Setup does not turn on Developer options, Wireless debugging or Wi-Fi for you. Those stay your choice.
 - If no phone is found within two minutes, check that both devices are on the same network. Guest and office networks often block device discovery (mDNS); use USB there.
 

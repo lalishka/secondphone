@@ -149,3 +149,61 @@ test('wrong password, missing mdns support, a paired device that never appears a
   const pending=pairOverWifi({adb:base(a=>a==='mdns services'?'':null),progress:()=>{},showQr:()=>controller.abort(),signal:controller.signal,timeoutMs:5000,pollMs:5,connectTimeoutMs:50});
   await assert.rejects(pending,/cancelled/);
 });
+
+test('a paired phone that is advertised and accepts connect but never comes online still hits the deadline', async () => {
+  let service='';
+  const {adb,log}=mockAdb(args=>{
+    const a=args.join(' ');
+    if(a==='mdns check') return 'ok';
+    if(a==='mdns services') return service+'\t_adb-tls-pairing._tcp\t192.168.0.7:37001\n'+GUID+'\t_adb-tls-connect._tcp\t192.168.0.7:41001\n';
+    if(a.startsWith('pair ')) return 'Successfully paired to 192.168.0.7:37001 [guid='+GUID+']';
+    if(a.startsWith('connect ')) return 'failed to connect to '+GUID;
+    if(a==='devices') return 'List of devices attached\n'+GUID+'._adb-tls-connect._tcp\toffline\n';
+    return undefined;
+  });
+  const started=Date.now();
+  await assert.rejects(pairOverWifi({adb,progress:()=>{},showQr:p=>{service=p.match(/S:([^;]+);/)[1];},timeoutMs:120,pollMs:5,connectTimeoutMs:60}),/did not come online/);
+  assert.ok(Date.now()-started<2000);
+  assert.ok(log.filter(l=>l.args[0]==='connect').length>=1);
+});
+
+test('cancelling says what really happened at each stage', async () => {
+  let service='';
+  const before=new AbortController();
+  await assert.rejects(pairOverWifi({adb:mockAdb(args=>args.join(' ')==='mdns check'?'ok':args[0]==='mdns'?'':undefined).adb,progress:()=>{},
+    showQr:()=>before.abort(),signal:before.signal,timeoutMs:5000,pollMs:5}),/cancelled before pairing\. Nothing was changed/);
+  const after=new AbortController();
+  const {adb}=mockAdb(args=>{
+    const a=args.join(' ');
+    if(a==='mdns check') return 'ok';
+    if(a==='mdns services') return service+'\t_adb-tls-pairing._tcp\t192.168.0.7:37001\n';
+    if(a.startsWith('pair ')){after.abort(); return 'Successfully paired to 192.168.0.7:37001 [guid='+GUID+']';}
+    if(a==='devices') return 'List of devices attached\n';
+    return undefined;
+  });
+  await assert.rejects(pairOverWifi({adb,progress:()=>{},showQr:p=>{service=p.match(/S:([^;]+);/)[1];},signal:after.signal,timeoutMs:5000,pollMs:5,connectTimeoutMs:5000}),
+    /cancelled after pairing\. This computer is now in the phone's paired devices.*Forget/s);
+});
+
+test('with an expected hardware serial, a QR scanned by another phone is refused before pairing', async () => {
+  let service='';
+  const services=pairingIp=>()=>service+'\t_adb-tls-pairing._tcp\t'+pairingIp+':37001\n'+
+    'adb-R5TEST123-AbCdEf\t_adb-tls-connect._tcp\t192.168.0.7:41001\nadb-OTHERPHONE-zzzzzz\t_adb-tls-connect._tcp\t192.168.0.99:40000\n';
+  const make=(list,guid)=>mockAdb(args=>{
+    const a=args.join(' ');
+    if(a==='mdns check') return 'ok';
+    if(a==='mdns services') return list();
+    if(a.startsWith('pair ')) return 'Successfully paired to x [guid='+guid+']';
+    if(a==='devices') return 'List of devices attached\n'+guid+'._adb-tls-connect._tcp\tdevice\n';
+    if(a.includes('getprop ro.serialno')) return guid.split('-')[1];
+    return undefined;
+  });
+  const showQr=p=>{service=p.match(/S:([^;]+);/)[1];};
+  const wrong=make(services('192.168.0.99'),'adb-OTHERPHONE-zzzzzz');
+  await assert.rejects(pairOverWifi({adb:wrong.adb,progress:()=>{},showQr,expectSerial:'R5TEST123',...quick}),/another phone.*R5TEST123.*Nothing was paired/s);
+  assert.equal(wrong.log.some(l=>l.args[0]==='pair'),false);
+  const right=make(services('192.168.0.7'),GUID);
+  assert.equal(await pairOverWifi({adb:right.adb,progress:()=>{},showQr,expectSerial:'R5TEST123',...quick}),GUID+'._adb-tls-connect._tcp');
+  const lying=make(services('192.168.0.7'),'adb-OTHERPHONE-zzzzzz');
+  await assert.rejects(pairOverWifi({adb:lying.adb,progress:()=>{},showQr,expectSerial:'R5TEST123',...quick}),/does not match/);
+});

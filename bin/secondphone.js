@@ -7,7 +7,7 @@ import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
 function help(){
   console.log(`secondphone ${VERSION}
   secondphone doctor [--serial SERIAL] [--url https://device.sp.log8.kr/mcp]
-  secondphone setup [--wifi | --serial SERIAL] [--url URL] [--apk FILE] [--fix] [--fast] [--no-claude] [--dry-run]
+  secondphone setup [--wifi] [--serial SERIAL] [--url URL] [--apk FILE] [--fix] [--fast] [--no-claude] [--dry-run]
   secondphone recipes install
   Common options: --json, --dry-run, --serial
   --wifi: pair over Wi-Fi by scanning a QR code with Android 11+ wireless debugging (no USB cable)
@@ -52,7 +52,7 @@ try{
           const cancel=new AbortController();
           process.once('SIGINT',()=>cancel.abort());
           // The QR code goes to stderr so that --json output on stdout stays parseable.
-          serial=await pairOverWifi({adb:adbRun,progress,showQr:payload=>process.stderr.write('\n'+renderQr(payload)+'\n'),signal:cancel.signal});
+          serial=await pairOverWifi({adb:adbRun,progress,showQr:payload=>process.stderr.write('\n'+renderQr(payload)+'\n'),signal:cancel.signal,expectSerial:options.serial});
         }
         result=await setup(connectDevice(serial),options,progress);
         if(options.wifi)result.actions.unshift('Paired and connected over Wi-Fi');

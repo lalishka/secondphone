@@ -85,10 +85,11 @@ test('existing Claude MCP URL is parsed without credential contents and recipe h
   for (const n of ['kakao_send','kakao_read','open_url_in_app','phone_scripts','phone_run_script']) assert.match(recipePrompt(),new RegExp(n));
 });
 
-test('--wifi is a setup-only flag that cannot be combined with --serial', () => {
+test('--wifi is a setup-only flag ; with it --serial names the expected phone', () => {
   assert.deepEqual(parseArgs(['setup','--wifi','--dry-run']).options,{wifi:true,dryRun:true});
   assert.throws(()=>parseArgs(['doctor','--wifi']),/setup/);
-  assert.throws(()=>parseArgs(['setup','--wifi','--serial','abc']),/--serial/);
+  assert.deepEqual(parseArgs(['setup','--wifi','--serial','R5TEST123']).options,{wifi:true,serial:'R5TEST123'});
+  assert.throws(()=>parseArgs(['setup','--wifi','--serial','192.168.0.7:5555']),/hardware serial/);
 });
 
 test('one phone visible over USB and wireless debugging is one device; wireless serials are selectable', () => {
