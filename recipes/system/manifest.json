@@ -16,9 +16,17 @@
           "description": "How many notifications to look at, 1 to 50 (default 50)"
         }
       },
-      "verified": false,
-      "tested_with": null,
-      "timing_ms": null
+      "verified": true,
+      "tested_with": {
+        "app_version": "SecondPhone 0.1.0",
+        "android": "17",
+        "device": "SM-S926N",
+        "date": "2026-12-18"
+      },
+      "timing_ms": {
+        "median": 47,
+        "n": 5
+      }
     }
   ]
 }

@@ -1,6 +1,6 @@
 # KakaoTalk recipes
 
-> **Status: not ready to use.** Both scripts ship with `verified: false` and return `recipe_unverified` without touching the phone. The KakaoTalk selectors in the `UI` block (Chats tab, room title, message field, send button) have not been checked on a real phone yet, and there is no measured timing. The room-matching logic is covered by mock tests in `test/recipes.test.js`.
+> **Status: checked on one phone.** KakaoTalk 26.11.0 with the Korean interface, on a Galaxy S24+ (SM-S926N) with Android 17, on 2026-12-18. The scripts find the screen by KakaoTalk's Korean labels and internal ids, so another language or a KakaoTalk update can break them; they then stop with a status such as `search_unavailable` instead of guessing. Timing and its limits are in [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 | Saved name | File | Arguments | What it does |
 |---|---|---|---|

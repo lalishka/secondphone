@@ -9,7 +9,7 @@
 var UI = {
   // False means the selectors below were not checked on a real phone; the script then does nothing.
   // manifest.json carries the same flag together with the app version and device it was checked on.
-  verified: false,
+  verified: true,
   pkg: 'com.kakao.talk',
   mainTitle: {res_id: 'toolbar_main_title_text'},
   search: '검색',

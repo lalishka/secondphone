@@ -21,9 +21,17 @@
           "description": "true: accept only the chat with yourself that has this name"
         }
       },
-      "verified": false,
-      "tested_with": null,
-      "timing_ms": null
+      "verified": true,
+      "tested_with": {
+        "app_version": "KakaoTalk 26.11.0",
+        "android": "17",
+        "device": "SM-S926N",
+        "date": "2026-12-18"
+      },
+      "timing_ms": {
+        "median": 5000,
+        "n": 5
+      }
     },
     {
       "name": "kakao_read",
@@ -46,9 +54,17 @@
           "description": "true: accept only the chat with yourself that has this name"
         }
       },
-      "verified": false,
-      "tested_with": null,
-      "timing_ms": null
+      "verified": true,
+      "tested_with": {
+        "app_version": "KakaoTalk 26.11.0",
+        "android": "17",
+        "device": "SM-S926N",
+        "date": "2026-12-18"
+      },
+      "timing_ms": {
+        "median": 2607,
+        "n": 5
+      }
     }
   ]
 }

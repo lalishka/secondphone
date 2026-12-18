@@ -168,3 +168,51 @@ The "before" column is from the first run. The two DroidPod columns are from thi
 - One run with 20 or 30 samples per cell, on Wi-Fi only. The `fresh` policy and TLS establishment were not repeated.
 - SecondPhone's `phone_status` response was 1404 or 1405 bytes here and 2072 or 2073 bytes in the first run. Response contents are not recorded, so the reason is not known. DroidPod's was 2122 or 2123 bytes in both runs.
 - Screenshot responses were about 64 kB on all three paths, against about 70 kB in the first run.
+
+## 2026-12-18: Saved recipes (`kakao_send`, `kakao_read`, `notification_summary`)
+
+One phone: Galaxy S24+ (SM-S926N), Android 17, SecondPhone 0.1.0, KakaoTalk 26.11.0 with the Korean interface, Wi-Fi, through the public relay. Every message went to the owner's chat with themselves (`self: true`).
+
+### Summary
+
+- The script part is short: about 5 s to send, 2.6 s to read the chat with yourself, 0.05 s for the notification summary.
+- A request typed into Meta Muse took 47 to 74 s until the message was in the chat, and 2 of 7 requests sent nothing. **The 5-second goal is not met end to end.** Almost all of that time passes before and between Muse's requests to the phone, not in the script.
+
+### Script time on the phone
+
+`duration_ms` as reported by the phone for one `phone_run_script` call of the saved script.
+
+| Recipe | Path | Runs | Median | Range |
+|---|---|---:|---:|---|
+| `kakao_send` | chat with yourself, opened from the chat list | 5 | about 5 s | 4.6 s (one direct run) and four Muse runs read from the app log at one-second resolution, 5 s each |
+| `kakao_read` | chat with yourself, opened from the chat list | 5 | 2,607 ms | 2,570 to 2,797 ms |
+| `kakao_read` | any room, found through chat search | 3 | 5,757 ms | 5,536 to 5,985 ms |
+| `notification_summary` | reads held notifications only | 5 | 47 ms | 23 to 52 ms |
+
+Seen from the calling computer, each call took 50 to 100 ms more than the phone reported.
+
+### From a request in Meta Muse to the message in the chat
+
+Each trial was one typed request to Muse to run the saved `kakao_send` with a different short text. The time runs from sending that request until the new message was seen in the chat on the phone's screen. Request times and the on-screen check were recorded by hand by the person running the trial; the phone columns come from the app's own log (one-second resolution).
+
+| Trial | Result | Request to message on screen | First request reaches the phone | `tools/call` reaches the phone | Script finished |
+|---:|---|---:|---:|---:|---:|
+| 1 | sent | 111.7 s | not kept | not kept | not kept |
+| 2 | nothing sent (`search_unavailable`) | | | | |
+| 3 | sent | 74.4 s | +41 s | +68 s | +73 s |
+| 4 | sent | 46.8 s | +15 s | +39 s | +44 s |
+| 5 | sent | between 46.6 and 79.3 s | +13 s | +41 s | +46 s |
+| 6 | nothing sent (Muse never called the script) | | | | |
+| 7 | sent | 57.5 s | +24 s | +50 s | +55 s |
+
+- Trials 1 and 2 ran an earlier version of the script. Trial 2 failed because that version typed the room name into a hidden field of KakaoTalk's search screen; this was fixed before trial 3.
+- Trial 5 was first checked while the text was still in the input field and next checked 33 s later, so only an interval is known. The script reported `confirmed: false` because it then waited only 2 s for the message to appear; it now waits up to 5 s.
+- In trial 6 the phone received one MCP request and no `tools/call`. Nothing was typed or sent.
+- In trials 3, 4, 5 and 7 the phone received exactly three MCP requests, 12 to 14 s apart, the third being the `tools/call`. During every trial Muse also asked its user to approve six "connect" prompts. Why Muse needs them, and whether it can remember the approval, was not established.
+
+### Limits
+
+- One phone, one network, one day, one KakaoTalk version, Korean interface only.
+- Five sends and seven Muse trials are too few for percentiles. The Muse times depend on how fast a person tapped its approval prompts.
+- The chat-search path was timed for reading only. No message was sent through it to any room other than the chat with yourself.
+- With `self: true` the script opens the marked row on the chat list. If that row is scrolled off the first screen it falls back to search, which is the slower path above.

@@ -19,4 +19,4 @@ Counts the notifications the phone is holding, grouped by app and conversation t
 
 - Read-only. It opens no app, taps nothing and sends nothing, so nothing is marked as read.
 - It never returns message text or reply keys. To read or answer a notification, use `phone_notifications` and `phone_reply_notification` directly.
-- Status: run against a mock only. It has not been run on a real phone yet, so the manifest says `verified: false`.
+- Status: run on one phone (Galaxy S24+ SM-S926N, Android 17, SecondPhone 0.1.0) on 2026-12-18; it took about 50 ms.

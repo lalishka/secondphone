@@ -227,7 +227,7 @@ Documents under `app/` come from DroidPod and still describe its Tailscale trans
 
 ## Roadmap
 
-- One-shot recipes for popular apps. Drafts are in [`recipes/`](recipes/README.md): `kakao_send` and `kakao_read` in `recipes/kakaotalk/`, `notification_summary` in `recipes/system/`. They are **not verified on a real phone yet**, and the KakaoTalk ones do nothing until they are. `secondphone recipes install` lists them and how to save one; it installs nothing. Opening a link in an app is still planned. Saved scripts (`phone_scripts`, `phone_run_script`) work today
+- One-shot recipes for popular apps. The first ones are in [`recipes/`](recipes/README.md): `kakao_send` and `kakao_read` in `recipes/kakaotalk/`, `notification_summary` in `recipes/system/`. They were checked on one phone (Galaxy S24+, Android 17, KakaoTalk 26.11.0 with the Korean interface); timings are in [`docs/benchmarks.md`](docs/benchmarks.md). `secondphone recipes install` lists them and how to save one; it installs nothing. Opening a link in an app is still planned. Saved scripts (`phone_scripts`, `phone_run_script`) work today
 - Volume-key emergency stop
 - Approve new connections with a button on the phone (no code to type)
 - Faster screen reading and an optional Shizuku mode
