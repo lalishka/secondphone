@@ -1,0 +1,435 @@
+[DroidPod](../README.md) / [Documentation](../README.md#documentation)
+
+# MCP tools
+
+23 tools and 2 on-demand MCP resources (`droidpod://guide` and `droidpod://script-api`, available via `resources/list` and `resources/read` over `/mcp` for both `phone:read` and `phone:control` tokens). Results are compact text: a one-line JSON verdict, then (for anything that shows the screen) one
+line per node.
+
+| Tool | What it does |
+| --- | --- |
+| `phone_status` | Screen / lock / keyboard state (`credential_required` while only the user can unlock), `screen_size`, `foreground_package`, top windows, service health (`battery_optimization_ignored`, `post_notifications_granted`, `notification_listener_enabled` for a connected listener, `notification_listener_granted: true` only when access is granted but Android has not connected it, `issues[]` when setup needs attention), `network_mode`, `sensitive_app_active`, `screenshot_consent` (`granted`/`not_granted`, Android 10 and older only), `last_actions` (the 5 most recent inputs with their outcome), `update` (see [updating DroidPod](#updating-droidpod)) and `scripts` (`policy`, `effective_policy`, `temp_policy_until`, `saved_count`) |
+| `phone_get_tree` | The current screen as a compact tree (`format: "json"` for one object per node). `only_interactive`, `max_nodes` |
+| `phone_screenshot` | Visual fallback for canvases, WebViews and images: a JPEG with optional `grid`, `grid_step`, `zoom` and `crop`. See [image coordinates](#image-coordinates). On Android 10 and older the user has to enable it first, as described below |
+| `phone_wait` | Wait up to 10 s for `text`, `text_gone` (optional `exact: true`), `package` and/or a node matching [selector](#selectors) keys (`desc`, `hint`, `text_regex`, `res_id`, `class`, `within`), then return the screen. Use instead of polling |
+| `phone_click` | Click by `node_id`, a [selector](#selectors), or `x`/`y` (`coord_space: "screenshot"` for image pixels); `long_click`, `double_click` and `return_screenshot`. Never delivered twice |
+| `phone_clipboard` | `{"action":"read"}` returns the first clipboard item's text. `{"action":"write","text":"hello"}` replaces the clipboard without pasting. Both require control access and an unlocked screen. Both are refused while DroidPod or a protected app is visible. |
+| `phone_type` | Set the text of the focused field, of `node_id`, or of the field a `target` [selector](#selectors) names (any Unicode); `append`, `submit` (the field's IME action) |
+| `phone_scroll` | Scroll by `direction`, keep going `until_text` is visible (optional `exact: true`), or swipe between screen or [image coordinates](#image-coordinates) |
+| `phone_drag` | Press, optionally hold (`hold_ms`, default 500 ms for long-press drags; `0` for immediate slider/canvas drags), and drag between nodes, selectors, or screen/[image coordinates](#image-coordinates); `return_screenshot` |
+| `phone_pinch` | Two-finger pinch zoom (`scale > 1` zooms in, `scale < 1` zooms out) centered on `node_id`, `center_x`/`center_y` or usable screen center; `return_screenshot` |
+| `phone_key` | Send a special key (Android 13+): editor keys (`enter`, `backspace`, `delete`, `tab`, `escape`, `move_home`, `move_end`, `page_up`, `page_down`, `select_all`) or D-pad navigation (`dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `dpad_center`); `repeat` |
+| `phone_global_action` | `back`, `home`, `recents`, `notifications`, `quick_settings`, `dismiss_notifications` (Android 12+), `wake`, `lock`. See [the lock screen](#the-lock-screen) |
+| `phone_list_apps` | Installed launchable apps, optionally filtered by `query` |
+| `phone_open_app` | Launch by package or display name and wait for it, up to `timeout_ms` (default 8 s, max 10 s); `launched` reports whether it reached the foreground |
+| `phone_open_url` | Open an `http(s)` URL (app schemes need `allow_deep_link: true`; `intent:`, `file:`, `content:` are refused). `wait_package` names the app the link should end in. See [Opening apps and links](#opening-apps-and-links) |
+| `phone_release` | Give up the screen when the task is done. See [One client at a time](#one-client-at-a-time) |
+| `phone_notifications` | Notifications captured in real time, screen on or off; replyable ones carry a `reply_key` |
+| `phone_reply_notification` | Answer through a notification's inline reply without opening the app; `operation_id`, `allow_duplicate` |
+| `phone_read_list` | Collect the rows of a scrolling list in one call: read, scroll, merge, repeat. See [Reading a list](#reading-a-list) |
+| `phone_update` | Update the DroidPod app itself to its latest release. Takes no arguments. See [updating DroidPod](#updating-droidpod) |
+| `phone_script` | Run a short synchronous JavaScript on the phone in one call. See [Scripts](#scripts) |
+| `phone_run_script` | Run a saved script by `name`, with `args` |
+| `phone_scripts` | `list`, `get`, `save` or `delete` saved scripts |
+
+On Android 10 and older, `phone_screenshot` uses the MediaProjection fallback the user enables in the
+DroidPod app (see `screenshot_consent` in `phone_status`); Android 11+ uses the accessibility screenshot.
+
+## The outcome contract
+
+Every tool that changes something on the phone returns one of three outcomes:
+
+| `outcome` | Meaning | What the agent should do |
+| --- | --- | --- |
+| `sent` | Delivered exactly once | Continue; the settled screen is attached |
+| `not_sent` | Rejected before anything reached the phone; comes with `error_code` and `hint` | Fix the cause, then retry safely |
+| `unknown` | May have been delivered (cancelled gesture, slow app, lost connection) | Inspect the screen or `phone_status.last_actions` first. Never resend blindly |
+
+Only one input runs at a time; a concurrent one gets `not_sent` / `busy` at once instead of queueing behind it.
+
+## Opening apps and links
+
+`phone_open_app` and `phone_open_url` return the screen they led to, so neither `phone_wait` nor
+`phone_get_tree` is needed after them.
+
+A link to an app often opens the browser first, which then hands over to the app. `phone_open_url` cannot
+know that, and returns on the first screen that settles. Name the app the link should end in and the call
+waits for it instead: `{"url": "https://open.kakao.com/o/…", "wait_package": "com.kakao.talk"}`. `launched`
+then says whether that app came to the front within `timeout_ms` (default 8 s, max 10 s) and stayed there
+while the screen settled. The wait ends as soon as it has. If `launched` is `false`, the attached screen shows
+what came up instead.
+
+- The app has to be one that `phone_list_apps` lists; any other package is refused with `app_not_found`.
+- If the app is in front already and the link opens in another app first, the call waits for that app to take
+  over. `launched` is `false` when it never does.
+- Near the end of a script less time is left than that, and the wait is shorter.
+
+## One client at a time
+
+A client that uses the screen keeps it for 30 seconds after its last call (10 seconds if it only read the
+screen), so that it can think between steps. Until then another client's screen tools answer `busy` with
+`retry_after_ms`. Notifications, `phone_status` and `phone_list_apps` stay available to everyone.
+
+`phone_release` gives the screen up at once: call it after the last step of a task, not between steps. It
+also takes down the control indicator and lets the display sleep again. It answers `released: true`, or
+`released: false` with a `reason`: `not_held` (nothing to give up) or `in_flight` (another call of the same
+client is still running, or an input on the phone, which goes on when its client hangs up). If the phone does
+not answer, the call fails and the screen is free when the 30 seconds are over.
+
+## The screen tree
+
+```
+screen: package=com.android.settings screen_on=true is_locked=false ime_visible=false truncated=false nodes=12
+windows: system com.android.systemui [0,0,1080,91] | app com.android.settings "Settings" [0,0,1080,2400] active
+[7001] LinearLayout "Search settings" #search_action_bar click [41,112,1039,297]
+[7002] ScrollView #main_content_scrollable_container scroll [0,318,1080,2318]
+[7004] LinearLayout "Network & internet | Mobile, Wi-Fi, hotspot" click [0,568,1080,766]
+```
+
+- One line per node: `[node_id] Class "text" desc="…" hint="…" #res_id flags [left,top,right,bottom]`.
+  Labels inside a clickable row are folded into the row (`a | b`).
+- `phone_click`, `phone_type`, `phone_scroll`, `phone_drag`, `phone_pinch`, `phone_key`, `phone_open_app`, `phone_open_url` and `phone_global_action`
+  wait for the screen to settle and return the new tree with `window_changed` / `app_changed`
+  (`return_tree:false` skips both unless a click requests a screenshot or an explicit `settle` is given), so there is no need to call `phone_get_tree` after them.
+- Screen tools (`phone_get_tree`, `phone_wait`, `phone_click`, `phone_type`, `phone_scroll`, `phone_global_action`,
+  `phone_open_app`, `phone_open_url`, `phone_read_list`) accept `settle`: `"normal"` (default — settles on quiet
+  or once structural layout stabilizes during continuous content-only updates such as timers or spinners),
+  `"fast"` (shorter settle, skips blocking cursor glide, ignores content-only churn), or `"none"` (no settle wait).
+  Combining `return_tree:false` with an explicit `settle:"fast"` settles intermediate transitions without
+  building or returning a tree.
+- A `node_id` embeds the generation of the tree it came from and is valid only for the latest tree. An older
+  id, a node that left the active window, or a recycled list row fails with `not_sent` / `stale_node` plus a
+  fresh tree. A script's read-only `find()` on an unchanged screen (same window, no input since) adds to the
+  latest tree instead of replacing it, so ids from an earlier `read()` or `find()` stay valid.
+- `format: "json"` gives one object per node: `{node_id, class, text, desc, hint, res_id, flags…, bounds}`; `node_id` and `class`
+  match what `find()`, `candidates[]`, and `match` report (merged `phone_read_list` items report `class` without `node_id`, since rows come from multiple scrolled screens). The tree's (and `read()`'s) `text` of a
+  row is its folded labels (`a | b`); `find()` reports each node's own `text` and `desc`, unfolded, so compare
+  a `find()` match against a single label, not the whole row.
+- Hint text is reported as `hint`, never as content.
+- If an allowed input lands in a protected app (a tap on its launcher icon, a link), the input is still
+  `sent`, but the screen comes back empty with `error=blocked_app`.
+
+## Image coordinates
+
+For a target missing from the tree, call `phone_screenshot` with `{"grid":true}`. The lines are drawn
+only on the returned JPEG. Read X along the top and Y along the left, starting at zero. The response
+includes `grid_step` in image pixels. For example, a target at (150, 400) in the JPEG takes
+`phone_click` with `{"x":150,"y":400,"coord_space":"screenshot"}`. Use the labels even if your viewer
+resizes the image. A plain screenshot (the default) also accepts image coordinates.
+
+Each image has a new `screenshot_id`. Pass it alongside `coord_space:"screenshot"` in `phone_click`,
+in `phone_scroll` for both swipe endpoints, in `phone_drag` and `phone_pinch`, at the top level for a centered zoom, or inside the next `crop`. This rejects an older image
+with `stale_screenshot` even if the new image has the same dimensions. Omitting the ID uses this
+client's latest mapping. Omitting both fields uses physical screen pixels.
+
+### Zoom around a point
+
+For a small target near (150, 400) in the latest image, call `phone_screenshot` with
+`{"center_x":150,"center_y":400,"zoom":3,"coord_space":"screenshot","screenshot_id":"source-id","grid":true}`.
+Replace `source-id` with the ID of the image you inspected. The three fields `center_x`, `center_y`
+and `zoom` go together. The factor (1–16, including fractions) divides the source region's width
+and height. The default source is the full screen in physical pixels. With `coord_space:"screenshot"`
+the source is the last JPEG, even if it was already zoomed. Near edges the region shifts to fit.
+Check the actual target position in the new JPEG before clicking. Its `crop` reports screen pixels.
+
+### Capture after a click, drag or pinch
+
+On Android 11+, add `return_screenshot:true` to `phone_click`, `phone_drag` or `phone_pinch` to get a fresh, unmarked full-screen
+JPEG at the default width after a delivered input. By default the tree also returns. For visual-only
+navigation use, for example,
+`{"x":150,"y":400,"coord_space":"screenshot","screenshot_id":"source-id","return_screenshot":true,"return_tree":false}`.
+The action waits for settling, but a game or map may still be animating. The response includes the image
+and a `screenshot` object with dimensions and a fresh `screenshot_id`. Use that new ID for the next
+image action. Send actions sequentially. Scripts cannot request images.
+
+The optional capture uses the same screen lease and protections as `phone_screenshot`. With
+`not_sent` or `unknown` no follow-up capture runs. If a delivered input is followed by a blocked
+or failed capture, the input retains `outcome:"sent"` and returns `screenshot_error` without an
+image. An unsupported Android version also follows this rule. Never repeat the input to recover
+a missing image.
+
+### Zoom into a rectangle
+
+Use `crop` without the center or zoom fields. In this example, replace `full-id` with the ID of a
+540 × 1200 screenshot and `zoom-id` with the ID returned by step 1.
+
+1. Call `phone_screenshot` with
+   `{"crop":{"x":300,"y":520,"width":80,"height":80,"coord_space":"screenshot","screenshot_id":"full-id"},"max_width":600,"grid_step":10}`.
+   On a 1080 × 2400 phone this captures a fresh 160 × 160 region starting at screen (600, 1040).
+2. Inspect the new 600 × 600 image. If the target is at its center, call
+   `phone_click` with `{"x":300,"y":300,"coord_space":"screenshot","screenshot_id":"zoom-id"}`. The phone taps (680, 1120).
+   Do not add the crop offset yourself.
+
+`grid_step` accepts integers from 10 to 200 in returned image pixels and enables the grid.
+Combining it with `grid:false` is invalid. With `grid:true` alone the spacing is automatic.
+Dense grids label only major lines.
+
+`crop` takes a top-left corner and positive dimensions inside the screen. Its `coord_space` defaults
+to `screen`. Use `screenshot` to select part of the previous JPEG, including a previous crop.
+The response always describes the actual crop in screen pixels. Each crop scales proportionally to
+`max_width` (default 720, clamped to 240–1080), with a height limit of 2400 pixels. Omit `crop`
+to return to the full screen.
+
+Each client keeps its own latest screenshot geometry (never pixels); a capture by another client does
+not overwrite it. A change in screen size, orientation (including 180° flips), foreground app, or
+active window causes `stale_screenshot`, and protected screens clear cached captures. Retake the
+screenshot after visual changes within the same window.
+
+## Editors missing from the tree
+
+On Android 13+, tap the intended field and check the visible keyboard and app. If the tree exposes
+no editable field, try `phone_type` with `{"text":"你好","ime_fallback":true}`. This also works as
+`type("你好", {ime_fallback:true})` in scripts. Explicit targets never fall through. A visible editable
+candidate, an ambiguous window or a missing session keeps the usual `no_focused_field` result.
+
+- `method: "ime_direct"` requires one active, input-focused app window matching the keyboard's editor.
+  Another app window, such as the other half of a split screen, is allowed only when its app can be
+  read, differs from the editor's and is not protected, and the window is neither active nor focused.
+  It accepts ordinary text editors only. It rejects passwords and requires a text argument.
+  To submit an existing draft without editing, inspect the draft and tap the app's action button.
+- The editor must report its text and confirm the selection. An editor that does not say where its
+  text starts, such as a Jetpack Compose field, must confirm that Select all covers the whole text.
+  If it reports no text, this check runs after the text is written. If the field was hiding text, the
+  new text can then be in the middle of it, and the result is `unknown`. An empty `text` is refused
+  with `ime_text_incomplete`.
+- In such an editor DroidPod waits about 150 ms after every step before it checks, because the editor
+  can answer before the app has accepted the step. A change the app makes later is not noticed.
+- The original and resulting text must each be shorter than 4096 UTF-16 code units. `append:true`
+  moves to the verified end. The result reports `value_matches` and omits `value` and `value_before`.
+  Successful edits return the tree unless `return_tree:false`. An unverified edit can return without
+  a tree.
+- `submit:true` requires an exact match and an enabled single-line Search, Go, Send or Done action.
+  `submit_sent` reports dispatch only. Even with `submit_effect:"none_observed"`, a dispatched
+  action may have succeeded. On `unknown`, inspect the field with `phone_screenshot` before any
+  retry. Repeating an append can duplicate text.
+- Scripts support `ime_fallback` on `type` and image coordinates on `click` and `scroll`.
+  Take screenshots outside the script. An unverified direct edit stops the script and preserves
+  `value_matches` and `submit_sent` when supplied by the editor bridge.
+
+## Selectors
+
+`phone_click`, the `target` of `phone_type`, `phone_wait`, `within` and `group_selector` of `phone_read_list`,
+and `find()` / `click()` / `wait()` in scripts name a node by what it shows. Every key given must match:
+
+| Key | Matches |
+| --- | --- |
+| `text` | Text or description, case-insensitive; an exact match ranks above a substring match |
+| `desc` | Description only, exact or substring |
+| `hint` | An input field's hint, exact or substring |
+| `text_regex` | A Java regular expression searched in the text, then the description. A bad pattern is `not_sent` / `invalid_regex`; a pattern that runs too long is cut off the same way |
+| `res_id` | The resource id, short (`send`) or full (`com.app:id/send`) |
+| `class` | The class name, full, short as the tree shows it (`EditText`, `Outer$Inner`), or the inner class alone (`Inner`) |
+| `within` | Only inside a container: a string matched against the container's text or description (`"#id"` for a resource id), or an object with the keys above. When the node it names holds no match (a list row's label is usually a sibling of the row's buttons), the row or card around that node is searched instead, never a neighbouring row of the same section; when no single row is clear, the result is `no_match` |
+| `index` | 0-based position among the matches in reading order (top to bottom, then left to right) |
+
+`text`, `desc` and `hint` compare Unicode spaces (no-break, thin, hair, narrow, ideographic) as one plain
+space, so `"7:45 AM"` matches a clock that writes a narrow no-break space; `text_regex` sees the text as it is.
+A key that shows nothing (only spaces or zero-width characters) is left out; with no other key, the call is
+`invalid_args`. The same goes for `phone_wait`'s `text` / `text_gone`, `phone_scroll`'s `until_text`,
+`phone_read_list`'s `stop_on_text`, and a string `within`.
+Several distinct targets and no `index` give `not_sent` / `ambiguous_selector` with `candidates[]`; nothing
+is clicked. A label inside a clickable row resolves to the row; for `phone_type` only input fields count, and selector
+keys must be nested under `target: {...}` (top-level selector keys on `phone_type`, unknown arguments on any tool, or
+conflicting target modes such as `node_id` + selector or `node_id` + `x`/`y` are rejected immediately with
+`not_sent` / `invalid_args`).
+In `phone_wait`, plain `text` never matches inside an input field; with `hint`, `res_id` or `class` given,
+fields count too.
+Text of a protected app's notification never matches.
+
+## Reading a list
+
+`phone_read_list` reads the visible rows of the list (the largest scrollable container, the one `within`
+names, or every node with `item_res_id`), scrolls, and merges the new screen with the previous one. The
+rows come from the list itself: when the container holds a vertical scrolling list that covers most of it
+(an app bar and a frame around a `RecyclerView`), its rows are read, and wrappers on the way down are
+opened (an only child holding the rest, such as a WebView document or a `ScrollView`'s `LinearLayout`, or a
+child much taller than the visible list). The
+rows still visible after a scroll are lined up by position, so a row is returned once while a short text
+that repeats further down (`OK`, a date, an amount) is kept. A row's `text` is its labels joined with
+` | `.
+
+- Parameters: `direction` (`down` / `up`), `max_scrolls` (default 10, 0–30), `max_items` (default 100,
+  1–500), `within`, `item_res_id`, `stop_on_text` + `exact`, `stop_regex`, `group_selector`, `return_tree`
+  (default `false`).
+- It stops when the list ends (`reached_end: true`), at `max_scrolls` or `max_items` (`truncated: true`),
+  after the screen where a row matches `stop_on_text` / `stop_regex`, when its 45 s budget runs low
+  (`stopped_by: "budget"`), or when the foreground app changes (`stopped_by: "app_changed"`): it never
+  reads or scrolls another app.
+- The end of the list (`stopped_by: "end"`, `reached_end: true`) is either a list that refuses to scroll
+  further, or one that shows nothing new after a scroll, after a short wait and a second look (a chat still
+  loading older messages), and after one more scroll when `max_scrolls` and the budget leave room for it.
+  Rows that arrive meanwhile are kept and the list goes on. A list that shows no readable rows after the
+  second look stops with `stopped_by: "no_progress"`; neither that nor `budget` sets `reached_end`.
+- Before every scroll it checks again that DroidPod is not paused, the same app is in front, and no
+  protected app or DroidPod's own screen is showing; whatever it finds stops the list there.
+- Rows matching `group_selector` are section headers such as dates: they are not returned, and the rows
+  after one carry its text as `group`. This works with `item_res_id` too: headers between the items are
+  collected along with them.
+- Result: `{outcome, items: [{text, desc, res_id, class, bounds, group?}], count, scrolls, reached_end,
+  stopped_by, truncated, package, screen?, screen_skipped?}`. `outcome` is `sent` once it scrolled,
+  `not_sent` if one screen was enough. Pausing DroidPod mid-list returns no items and `error_code: "paused"`.
+  A stop by a protection (`blocked_app`, `protected_ui`, `device_locked`) is also the call's `error_code`,
+  with the rows read before it. With `return_tree`, no tree is captured after `app_changed` or such a stop
+  (`screen_skipped` says why).
+- `phone_scroll` with `until_text` works the same way: a later scroll stopped by a protection reports it
+  as `stopped_by` and `error_code`, and a scroll whose delivery is unknown makes the whole call `unknown`
+  (with the number of scrolls before it), never `sent`.
+
+## Scripts
+
+`phone_script` runs synchronous JavaScript (ES5.1 and most of ES6, no `async`) in a sandbox inside
+DroidPod: no network, files, timers or modules, only the phone functions below. A script turns a dozen
+round trips into one call, and `return` gives its result.
+
+```js
+openApp("Shop");
+wait({text: "Cart"});
+click({text: "Cart"});
+var total = readField({res_id: "total"}, {regex: "([0-9,]+) won"});
+var items = readList({item_res_id: "row", max_scrolls: 5}).items;
+return {total: total, count: items.length};
+```
+
+| Function | Does |
+| --- | --- |
+| `status()`, `read(opts)` | `phone_status` (including `screen_lease`, `scripts`, `resources`); unwrapped JSON screen (`phone_get_tree` defaulting to `format: "json"`, with `nodes[].node_id`) |
+| `find(selector, opts)` | Read-only: `{package, count, matches: [{node_id, text, desc, hint, res_id, class, bounds, clickable, editable, enabled}]}`; optional `opts` adds `within`, `index`, `max` (1–200, default 50), `settle`. On an unchanged screen earlier ids stay valid |
+| `readField(selector, {take, regex, flags, index})` | One match's text (or the `take` field: `text`, `desc`, `hint`, `res_id` or `class`); with `regex`, its first group. Throws `no_match` if unmatched and `invalid_args` on unknown options or bad `take` |
+| `click(target, opts)`, `type(text or opts, opts)`, `scroll(direction or opts, opts)` | The input tools; for `click`, a string target is `text` and an integer is `node_id` (`long_click` and `double_click`, not both). `type` accepts either `type("hi", opts)` or `type({text: "hi", target: {...}})` (put selector keys inside `target`, never top-level). Each waits for and returns the settled tree; pass `{return_tree: false}` for a tap that changes no screen, `{return_tree: false, settle: "fast"}` to settle without a tree, or `{settle: "fast" \| "none"}` for faster steps |
+| `drag(opts)`, `pinch(scale or opts, opts)`, `key(name, opts)` | Compound gestures and special keys, as the tools of the same name (`pinch(2.0)` zooms in; `key("backspace", {repeat: 3})` repeats; no `return_screenshot` in scripts) |
+| `wait(text or selector, opts)` | `phone_wait`; `wait("Done")` is `wait({text: "Done"})`, an object may hold selector keys, and `opts` adds `timeout_ms` / `settle`. Defaults to `return_tree: false` (unlike `phone_wait`'s `true`) and throws `wait_timeout` when the condition did not hold |
+| `globalAction(name, opts)`, `openApp(app, opts)`, `openUrl(url, opts)`, `apps(query)` | As the tools of the same name (`opts` accepts e.g. `{return_tree: false, settle: "fast"}`) |
+| `notifications(opts)`, `replyNotification(opts)`, `readList(opts)` | As the tools of the same name |
+| `sleep(ms)` | At most 5000 ms at a time |
+| `log(...)`, `console.log(...)`, `output(key, value)` | Collected into `logs` (200 lines) and `outputs` (100 keys) |
+| `args` | The call's `args`, frozen |
+
+- **Errors.** A step that fails without touching anything (`no_match`, `ambiguous_selector`, `wait_timeout`,
+  `not_editable`…) throws an `Error` with `code`, `outcome`, `hint` and `result`; `try` / `catch` handles
+  optional dialogs. The script stops for good, whatever it catches, on its timeout (default 30 s, max 60 s),
+  on pause, at the input cap (30 inputs; an input answered `not_sent` reached nothing and does not count,
+  but at most 120 inputs may be tried in all), on an `unknown` outcome, and on `blocked_app`, `protected_ui`,
+  `paused`, `server_paused`, `device_locked` or `insufficient_scope`.
+- **Result.** `{ok, outcome, result, outputs, logs, calls, mutating_calls, duration_ms, error_code?, error?,
+  failed_call?, screen_summary?}`. `outcome` keeps the three values of the [outcome contract](#the-outcome-contract)
+  and speaks of inputs only: `sent` if any input went out, `unknown` if one may have, `not_sent` otherwise,
+  which is also what a successful read-only script answers (read `ok` for success). After `unknown`, inspect
+  the screen before running anything again. `outputs` written before a failure are kept. A script that ends
+  on a failing step or its own error carries `screen_summary`, the screen it ended on as compact text (the
+  failing step's own screen, or one read taken right after); a stop by pause, revoke, a protection or the
+  time limit has none.
+- **Scope and the screen.** With `phone:read` only, input functions fail with `insufficient_scope` and
+  nothing reaches the phone. A running script holds the screen lease, so no other client's input lands in
+  the middle of it.
+- **Saved scripts.** `phone_scripts` saves a script under a name (`^[a-z0-9][a-z0-9_-]{0,63}$`, up to
+  32 KiB of code, 100 scripts) and `phone_run_script` runs it with `args`. A saved script runs only while it
+  is enabled, and only once the owner approved it (unless the policy is `full`).
+- **The owner's policy.** The phone's owner decides what runs without asking in the DroidPod app
+  (Settings → Scripts), or from an approval page when a request is reviewed:
+
+  | Policy | One-off `phone_script` | Saved scripts | Save / delete |
+  | --- | --- | --- | --- |
+  | `off` | Refused, no approval possible | Refused, no approval possible | Refused, no approval possible |
+  | `saved_only` | Needs approval each time | Approved and enabled ones run | Needs approval |
+  | `run_approve_save` (default) | Runs | Approved and enabled ones run | Needs approval |
+  | `full` | Runs | Enabled ones run | Allowed |
+
+  When approval is needed the answer is `not_sent` / `script_policy_blocked` (or `script_not_approved`)
+  with `approval_url` and `approval_id`. Give the link to the user; once they approve on that page, call
+  again with the same code or name, the same `args` and `approval_id`. The page offers *allow once*,
+  *approve and save*, *full access for 15 or 60 minutes*, a policy change, or *deny*. A request expires
+  after 5 minutes, and an *allow once* approval covers that exact code with those exact `args` from that
+  client, once; a `busy` answer does not use it up. Every owner decision applies to the version of the
+  script the owner read: if it was saved again meanwhile, the decision fails with `script_changed`.
+
+  `off` is strict: every run, save and delete answers `script_policy_blocked` with no `approval_url`,
+  an earlier *allow once* approval does not apply, and no temporary full access lifts it
+  (switching to `off` ends one that is running). Only `phone_scripts` `list` and `get` still work, so an
+  agent can see what is saved. Only the user can change the policy in the DroidPod app.
+- **Revoke.** Revoke All, or Revoke on one client in the app, stops that client's running scripts and the
+  rest of its JSON-RPC batch at once: the script ends with `revoked` and the remaining batch items answer
+  JSON-RPC error `-32001`.
+
+## The lock screen
+
+DroidPod never enters a PIN, pattern or password, and stores none. It opens a lock screen only when Android
+asks for no credential: the screen lock is set to Swipe, Extend Unlock is holding the phone open, or the
+owner's face or fingerprint has just unlocked it and the lock screen is still showing.
+
+- `phone_global_action` `wake`, `phone_open_app` and `phone_open_url` turn the screen on and open such a lock
+  screen. Other inputs do not: they answer `not_sent` / `device_locked`.
+- `phone_status`, `wake`, `lock` and the `device_locked` error say which case it is. `is_locked` means that a
+  lock screen is showing, and `credential_required` that only the user can open it.
+- `phone_global_action` `lock` turns the screen off and locks the phone. It returns `screen_on`, `is_locked`
+  and `credential_required` as they are afterwards. With the screen lock set to None, the screen only turns
+  off. An agent cannot undo a lock that needs a credential, so it should lock only on request.
+
+## Updating DroidPod
+
+DroidPod looks for a new release on GitHub once a day, unless the owner switched that off. While there is one
+that a client may install, the first successful result each client gets ends with a short note about it, at
+most once a day per client and version. `phone_status` and `phone_update` do not carry the note.
+
+`phone_status.update` holds:
+
+| Field | Meaning |
+| --- | --- |
+| `current` | The installed version |
+| `available`, `latest` | Whether a newer release is known, and which |
+| `state` | `idle`, `downloading` (with `progress_percent`), `installing` or `waiting_for_confirmation` |
+| `blocked_by` | Why `phone_update` would be refused now, as one of the codes below |
+| `error_code` | How the last update ended, if it did not install |
+| `checked_at` | When GitHub was last asked, in Unix milliseconds; `auto_check: false` while the daily check is off |
+
+`phone_update` asks GitHub again, then starts the download and answers at once: `sent` with `from` and `to`,
+or `not_sent` with `up_to_date: true`. It needs `phone:control`, and answers `busy` while another client is
+using the phone. Nothing in the call says which version or file to install: it is always the latest official
+release, and DroidPod checks it before Android installs it
+(see [updates](security.md#updates)). Other inputs are refused with `update_running` during the installation.
+On Android 10 and older, `screenshot_consent` is `not_granted` afterwards until the owner enables screenshots
+again.
+
+DroidPod then restarts, so the connection drops for about a minute. Read `phone_status.update` afterwards:
+`current` is the new version, or `error_code` says what went wrong.
+
+- **Android 12 and newer** normally install the update without asking.
+- **Android 9 to 11** always ask on the phone's screen first: `state` is `waiting_for_confirmation`. The agent
+  can confirm there with `phone_click`, or leave it to the owner. The call that confirms often gets no answer,
+  because the app is replaced while it runs: check `phone_status` instead of repeating it. Calling
+  `phone_update` again brings the question back if it was left.
+
+| Code | Meaning |
+| --- | --- |
+| `update_agents_off` | The owner keeps updates to themselves (**Settings → Updates**) |
+| `update_permission_missing` | Android does not let DroidPod install its updates yet. The owner allows it once under **Settings → Updates** |
+| `update_not_official` | This copy is not signed with the release key, so no release can be installed over it |
+| `update_running` | An update is already in progress |
+| `update_check_failed` | GitHub did not answer |
+| `update_download_failed`, `update_no_apk`, `update_storage_full` | The file could not be fetched, the release has none for this phone, or there is no room for it |
+| `update_verify_failed` | The file is damaged, or not a newer DroidPod from the same signer. It was not installed |
+| `update_declined`, `update_cancelled`, `update_install_failed` | Someone declined Android's question, the client's access ended (pause, revoke, switch), or Android refused the file |
+
+The codes from `update_download_failed` on appear in `phone_status.update.error_code`. `update_cancelled` is also
+the answer of a `phone_update` whose access ended while it asked GitHub.
+
+## Safety behaviors
+
+- **Click:** several distinct targets for one `text` → `ambiguous_selector` with `candidates[]` instead of
+  a guess. A coordinate tap under a heads-up notification, the status bar or another overlay → `obscured`.
+  Locked phone → `device_locked` (see [the lock screen](#the-lock-screen)).
+- **Type:** by default, use a focused field, `node_id` or `target`. Otherwise expect `no_focused_field`
+  with candidates. See [editors missing from the tree](#editors-missing-from-the-tree) for the optional
+  fallback. Node edits replace text and report previous nonblank text as `value_before` except for passwords.
+  Password nodes omit both values. Their `value_matches` checks only the displayed character count.
+  A matching count permits an explicitly requested `submit` but cannot verify the password.
+  `submit` runs only a real IME action. A
+  multiline chat box answers `submit_sent: false`, `submit_reason: "no_ime_action"` rather than inserting a
+  newline, so the agent clicks the app's send button instead.
+- **Notification reply:** the `reply_key` is bound to the conversation and re-checked against the live
+  notification before sending (`notification_changed` / `notification_gone`). The same message to the same
+  conversation within 60 s is refused (`duplicate_suspected`) unless `allow_duplicate`; `operation_id`
+  makes retries idempotent, belongs to the client that chose it and stands for one message (another
+  message under the same id is refused with `operation_id_conflict`); `app_acknowledged` says whether the app updated its notification within 2 s.
+- **Protections:** `blocked_app` and `blocked_notification` (Sensitive App Guard), `protected_ui` (DroidPod's own screen) and, over
+  HTTP, `503 server_paused` are refusals by design. `phone_open_url` (and a script's `openUrl`) to
+  DroidPod's own address is `protected_ui` too: an agent cannot open the owner pages on the phone. Each `hint` says how to move on; none of them can be
+  switched off through MCP.

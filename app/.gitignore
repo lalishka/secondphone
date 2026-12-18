@@ -1,0 +1,24 @@
+# Build outputs
+android-app/build/
+android-app/debug.keystore
+tsfunnel/libtsfunnel.so
+
+# Local state & secrets
+*.state
+*state.json
+.env
+.env.*
+
+# OS / IDE / Python cache
+.DS_Store
+.idea/
+*.iml
+__pycache__/
+*.pyc
+
+# Host build of tsfunnel (go build without -o)
+tsfunnel/tsfunnel
+
+# Impeccable
+.impeccable/
+

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Install DroidPod on Android</title>
+<link rel="icon" href="assets/droidpod-icon.png">
+<style>
+@font-face{font-family:Sans;src:url(assets/fonts/google-sans-flex-latin.woff2);font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#141619;color:#f1f3f5;font:16px/1.5 Sans,"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Hiragino Sans","Noto Sans JP","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+html[lang="ko"] body{word-break:keep-all;overflow-wrap:break-word}
+main{max-width:560px;margin:auto;padding:32px 22px 56px}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600;font-size:19px}
+.brand{display:inline-flex;gap:10px;align-items:center;color:inherit;text-decoration:none}
+.lang-select{appearance:none;-webkit-appearance:none;font-family:inherit;font-size:13.5px;font-weight:500;line-height:1.2;color:#b4beca;background:#1c2026 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%238B96A3' d='M3 4.5 6 8l3-3.5z'/%3E%3C/svg%3E") no-repeat right 9px center/11px 11px;border:1px solid #353d47;border-radius:8px;height:34px;padding:0 26px 0 10px;cursor:pointer}
+.lang-select:hover{color:#f1f3f5;border-color:#4a5562}
+.lang-select option{background:#1c2026;color:#f1f3f5}
+h1{font-size:clamp(30px,7vw,40px);line-height:1.12;letter-spacing:-.035em;margin:28px 0 10px}
+html[data-cjk="true"] h1{line-height:1.25;letter-spacing:-.02em}
+p{color:#b4beca;margin:6px 0 16px}
+a{color:#8ec5ff;text-underline-offset:3px}
+#download,button{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:#1f7a31;color:white;font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+button{background:#262c34;border:1px solid #353d47}
+#info{font-size:14px;text-align:center;margin:10px 0 24px}
+ol{padding:0;list-style:none;counter-reset:step}
+li{position:relative;padding:16px 0 2px 44px;border-top:1px solid #2a3038;counter-increment:step}
+li:before{content:counter(step);position:absolute;left:0;top:16px;background:#16281e;color:#56d364;border:1px solid #274835;border-radius:50%;width:28px;line-height:28px;text-align:center}
+strong{font-size:18px}
+aside{display:flex;align-items:center;gap:20px;margin:24px 0;padding:16px;background:#1c2026;border-radius:16px}
+aside p{margin:4px 0}
+@media(max-width:600px),(pointer:coarse){aside{display:none}}
+details{padding:8px 0 20px}summary{cursor:pointer;color:#8ec5ff}
+#prompt{overflow-wrap:anywhere;font-size:15px}
+.columns{display:grid;gap:22px}
+section{min-width:0}
+#connect{align-self:start;padding:22px;background:#1c2026;border:1px solid #353d47;border-radius:18px}
+h2{font-size:23px;margin:0 0 6px}
+.fields,.actions{display:grid;gap:12px}
+input,output{display:block;width:100%;border-radius:9px;font:16px/1.5 monospace;padding:12px;background:#101316;color:#f1f3f5}
+input{margin-top:6px;border:1px solid #48525f}
+input:focus{outline:2px solid #8ec5ff}
+label{min-width:0;font-size:14px;font-weight:600}
+output{margin:18px 0 12px;overflow-wrap:anywhere;font-size:14px;color:#b4beca}
+output.ready{color:#70df86}
+.actions button:first-child{background:#1f7a31;border-color:transparent}
+button:disabled{opacity:.48;cursor:default}
+#message{font-size:14px;margin:10px 0}
+#generated{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;user-select:all}
+#connect details{padding-bottom:4px}
+@media(min-width:480px){.fields{grid-template-columns:1fr 1fr}.actions{grid-template-columns:1.65fr 1fr}}
+@media(min-width:960px){
+ main{max-width:1100px;padding-top:48px}
+ .columns{grid-template-columns:1fr 1.1fr;gap:48px;margin-top:30px}
+ aside{margin-top:0}
+ #connect{padding:28px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a class="brand" href="index.html" data-keep-lang><img width="40" height="40" src="assets/droidpod-icon.png" alt="">DroidPod</a>
+  <select id="lang-select" class="lang-select" aria-label="Language" data-i18n-label="lang_label">
+    <option value="en" lang="en">English</option>
+  </select>
+</header>
+<h1 data-i18n="install_h1">Give your agent a phone.</h1>
+<p data-i18n="install_lead">Use a spare Android 9+ ARM phone and a Tailscale account.</p>
+<div class="columns">
+<section>
+<aside><img src="assets/install-qr.png" width="144" height="144" alt="QR code for this install page" data-i18n-alt="install_qr_alt"><div><strong data-i18n="install_qr_title">Scan on Android</strong><p data-i18n="install_qr_body">Install on the phone your agent will use. Keep this page open on your computer.</p></div></aside>
+<p id="version-note" data-i18n="install_version_note">Choose v0.7.0 or later for Device Flow. Avoid v0.5.0, which is missing security fixes.</p>
+<a id="download" href="https://github.com/HyunSeob/droidpod/releases/latest" data-i18n="install_download_fallback">View release on GitHub</a>
+<p id="info"><span id="info-prefix" data-i18n="install_info_fallback">Choose the .apk file under Assets. </span><a href="https://github.com/HyunSeob/droidpod/releases/latest" data-i18n="install_release_notes">Release notes &amp; checksums</a></p>
+<ol>
+<li><strong data-i18n="install_step1_title">Open the APK</strong><p data-i18n="install_step1_body">Allow installs from your browser if prompted. Tap Install, then open DroidPod.</p>
+<details id="arm32-help"><summary data-i18n="install_arm32_summary">App won’t install? (32-bit phone)</summary><p id="arm32-body">Older 32-bit ARM phones need the <code>armeabi-v7a</code> APK from <a href="https://github.com/HyunSeob/droidpod/releases/latest">GitHub Releases</a>.</p></details></li>
+<li><strong data-i18n="install_step2_title">Finish the five checks</strong><p data-i18n="install_step2_body">Grant access in the app and sign in to Tailscale. Keep Public Funnel for cloud agents like Muse or Grok Bot. Wait for Live.</p>
+<details><summary data-i18n="install_restricted_summary">Android blocked a setting?</summary><p data-i18n="install_restricted_body">Try enabling Accessibility once. Go back to App info → ⋮ → Allow restricted settings, then retry the blocked step.</p></details></li>
+</ol>
+</section>
+<section id="connect">
+<h2 data-i18n="install_connect_title">Connect your agent</h2>
+<p id="connect-intro">Once DroidPod shows Live, copy the first two parts of the MCP hostname. For <code>droidpod.tail12345.ts.net</code>, enter <b>droidpod</b> and <b>tail12345</b>. Include any suffix like -1.</p>
+<div class="fields">
+<label><span data-i18n="install_label_device">Device</span><input id="device" value="droidpod" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label><span data-i18n="install_label_tailnet">Tailnet</span><input id="tailnet" placeholder="tail12345" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+</div>
+<output id="address" for="device tailnet" data-i18n="install_address_empty">Enter both names to preview the MCP URL.</output>
+<div class="actions">
+<button id="setup" type="button" disabled data-i18n="install_btn_setup">Copy setup prompt</button>
+<button id="url" type="button" disabled data-i18n="install_btn_url">Copy URL</button>
+</div>
+<p id="message" role="status"></p>
+<details id="review" hidden><summary data-i18n="install_review_prompt">Review setup prompt</summary><p id="generated"></p></details>
+<p data-i18n="install_connect_note">Paste the prompt into your agent or add the URL in its connector settings. Check the address against your phone before approving.</p>
+<details><summary data-i18n="install_device_flow_summary">Missing connector, Client ID prompt or blocked callback?</summary>
+<p data-i18n="install_device_flow_body">Ask your agent to try phone_status first. A Client ID comes from OAuth registration. If the connector cannot register, ask the agent to check whether it can use Device Flow over HTTPS. On the verification page, check the phone’s hostname, match the request code with your agent and review permissions before approving. Return to the agent to confirm the connection.</p></details>
+<p data-i18n="install_pairing_warn">Enter the six-digit pairing code only on the DroidPod consent page. Never paste it into chat.</p>
+<details><summary data-i18n="install_paired_summary">Already paired?</summary><p data-i18n="install_paired_body">Unlock the phone and ask your agent to open Calculator and show you the result of 123 × 456.</p></details>
+<noscript>Copy the full MCP URL from DroidPod. The two-name helper requires JavaScript.</noscript>
+</section>
+</div>
+<button id="copy" type="button" data-i18n="install_btn_guided">Copy guided setup prompt</button>
+<p id="prompt" data-i18n="install_guided_prompt">Read https://hyunseob.github.io/droidpod/agent-setup.md and guide me through DroidPod setup one step at a time. If the connector is missing or fails, check direct HTTPS access and use OAuth Device Flow if you can store tokens privately and call MCP. I’ll enter the pairing code only on the DroidPod consent page. Verify with phone_status. If phone_status succeeds and you support skills, offer to install the optional DroidPod skill (https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md) once. Install it only with my explicit consent. If blocked, tell me which step failed and what to try next.</p>
+<a href="https://github.com/HyunSeob/droidpod/blob/main/docs/setup.md" data-i18n="install_full_guide">Full setup guide</a>
+</main>
+<script src="i18n/i18n.js"></script>
+<script>
+const I18n = window.DroidPodI18n || {
+  init: () => Promise.resolve(),
+  t: () => '',
+  formatNodes: () => {}
+};
+const byId = id => document.getElementById(id);
+const device = byId('device'), tailnet = byId('tailnet'), address = byId('address');
+const setup = byId('setup'), urlButton = byId('url'), generated = byId('generated');
+const message = byId('message'), review = byId('review');
+const download = byId('download'), infoPrefix = byId('info-prefix'), arm32Body = byId('arm32-body'), connectIntro = byId('connect-intro');
+let releaseInfo = null;
+
+function makeEl(tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+}
+
+function renderConnectIntro() {
+  if (!I18n.t('install_connect_intro')) return;
+  I18n.formatNodes(connectIntro, 'install_connect_intro', {
+    host: () => makeEl('code', 'droidpod.tail12345.ts.net'),
+    device: () => makeEl('b', 'droidpod'),
+    tailnet: () => makeEl('b', 'tail12345')
+  });
+}
+
+function renderArm32() {
+  if (releaseInfo && releaseInfo.arm32) {
+    const linkText = I18n.t('install_arm32_link', { size: releaseInfo.arm32.sizeMb })
+      || ('Download armeabi-v7a (' + releaseInfo.arm32.sizeMb + ' MB)');
+    const makeLink = () => {
+      const a = makeEl('a', linkText);
+      a.href = releaseInfo.arm32.url;
+      return a;
+    };
+    if (I18n.t('install_arm32_direct')) {
+      I18n.formatNodes(arm32Body, 'install_arm32_direct', {
+        abi: () => makeEl('code', 'armeabi-v7a'),
+        link: makeLink
+      });
+    } else {
+      arm32Body.replaceChildren(
+        document.createTextNode('Older 32-bit ARM phones need the '),
+        makeEl('code', 'armeabi-v7a'),
+        document.createTextNode(' build: '),
+        makeLink(),
+        document.createTextNode('.')
+      );
+    }
+    return;
+  }
+  if (releaseInfo) {
+    const sourceText = I18n.t('install_arm32_source_link') || 'build it from source';
+    const makeSourceLink = () => {
+      const a = makeEl('a', sourceText);
+      a.href = 'https://github.com/HyunSeob/droidpod/blob/main/docs/development.md#build-from-source';
+      return a;
+    };
+    if (I18n.t('install_arm32_unavailable')) {
+      I18n.formatNodes(arm32Body, 'install_arm32_unavailable', {
+        version: releaseInfo.tag,
+        abi: () => makeEl('code', 'armeabi-v7a'),
+        link: makeSourceLink
+      });
+    } else {
+      arm32Body.replaceChildren(
+        document.createTextNode(releaseInfo.tag + ' does not include an '),
+        makeEl('code', 'armeabi-v7a'),
+        document.createTextNode(' APK yet. You can '),
+        makeSourceLink(),
+        document.createTextNode('.')
+      );
+    }
+    return;
+  }
+  if (!I18n.t('install_arm32_fallback')) return;
+  I18n.formatNodes(arm32Body, 'install_arm32_fallback', {
+    abi: () => makeEl('code', 'armeabi-v7a'),
+    link: () => {
+      const a = makeEl('a', 'GitHub Releases');
+      a.href = 'https://github.com/HyunSeob/droidpod/releases/latest';
+      return a;
+    }
+  });
+}
+
+function renderDownload() {
+  renderArm32();
+  if (!releaseInfo) return;
+  download.href = releaseInfo.url;
+  download.textContent = I18n.t('install_download_version', { version: releaseInfo.tag })
+    || ('Download APK · ' + releaseInfo.tag);
+  infoPrefix.textContent = I18n.t('install_info_size', { size: releaseInfo.sizeMb })
+    || (releaseInfo.sizeMb + ' MB · ');
+}
+
+function updateAddress() {
+  const names = [device, tailnet].map(field => field.value.trim().toLowerCase());
+  const valid = names.every(name => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name));
+  const looksLikeCode = names.some(name => /^\d{3}\s?\d{3}$/.test(name));
+  const ready = valid && !looksLikeCode;
+  setup.disabled = urlButton.disabled = review.hidden = !ready;
+  message.textContent = '';
+  address.classList.toggle('ready', ready);
+  generated.textContent = '';
+  if (!ready) {
+    address.textContent = looksLikeCode ? (I18n.t('install_address_code_warn') || 'Keep the pairing code on your phone. Use the names under MCP URL.')
+      : names.includes('') ? (I18n.t('install_address_empty') || 'Enter both names to preview the MCP URL.')
+      : (I18n.t('install_address_invalid') || 'Use a single name per field, without dots, spaces or a URL.');
+    return;
+  }
+  const url = 'https://' + names.join('.') + '.ts.net/mcp';
+  address.textContent = url;
+  generated.textContent = I18n.t('install_generated_prompt', { url })
+    || ('Read https://hyunseob.github.io/droidpod/agent-setup.md and connect my phone at ' + url
+      + ' using Streamable HTTP and OAuth. If the connector is missing or fails, check direct HTTPS access and use OAuth Device Flow if you can store tokens privately and call MCP. I’ll enter the pairing code only on the DroidPod consent page. Verify with phone_status. If phone_status succeeds and you support skills, offer to install the optional DroidPod skill (https://raw.githubusercontent.com/HyunSeob/droidpod/main/SKILL.md) once. Install it only with my explicit consent. If blocked, tell me which step failed and what to try next.');
+}
+device.oninput = tailnet.oninput = updateAddress;
+window.addEventListener('pageshow', updateAddress);
+updateAddress();
+
+async function copyText(source, status, successKey, fallbackSuccess) {
+  const text = source.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (source.textContent === text) status.textContent = I18n.t(successKey) || fallbackSuccess;
+  } catch {
+    if (source.textContent !== text) return;
+    if (source === generated) review.open = true;
+    window.getSelection().selectAllChildren(source);
+    status.textContent = I18n.t('install_msg_copy_manual') || 'Copy the selected text manually.';
+  }
+}
+setup.onclick = () => copyText(generated, message, 'install_msg_setup_copied', 'Setup prompt copied.');
+urlButton.onclick = () => copyText(address, message, 'install_msg_url_copied', 'MCP URL copied.');
+byId('copy').onclick = () => copyText(byId('prompt'), byId('copy'), 'install_msg_copied', 'Copied');
+
+I18n.init({
+  titleKey: 'install_page_title',
+  selectEl: byId('lang-select'),
+  baseStrings: {
+    install_connect_intro: 'Once DroidPod shows Live, copy the first two parts of the MCP hostname. For {host}, enter {device} and {tailnet}. Include any suffix like -1.',
+    install_download_version: 'Download APK · {version}',
+    install_info_size: '{size} MB · ',
+    install_arm32_fallback: 'Older 32-bit ARM phones need the {abi} APK from {link}.',
+    install_arm32_direct: 'Older 32-bit ARM phones need the {abi} build: {link}.',
+    install_arm32_link: 'Download armeabi-v7a ({size} MB)',
+    install_arm32_unavailable: '{version} does not include an {abi} APK yet. You can {link}.',
+    install_arm32_source_link: 'build it from source'
+  },
+  onChange: () => {
+    renderConnectIntro();
+    renderDownload();
+    updateAddress();
+  }
+});
+
+// Keep the release page usable without JavaScript or when GitHub rate limits requests.
+const RELEASE_DOWNLOAD_PREFIX = 'https://github.com/HyunSeob/droidpod/releases/download/';
+if (download.href.startsWith('https://github.com/')) {
+  fetch('https://api.github.com/repos/HyunSeob/droidpod/releases/latest')
+    .then(response => response.json())
+    .then(release => {
+      if (!release || !Array.isArray(release.assets) || release.tag_name === 'v0.5.0') return;
+      const isTrustedUrl = asset => asset && typeof asset.browser_download_url === 'string'
+        && asset.browser_download_url.startsWith(RELEASE_DOWNLOAD_PREFIX);
+      const apk = release.assets.find(asset => /^droidpod-v[0-9.]+\.apk$/.test(asset.name));
+      if (!isTrustedUrl(apk)) return;
+      const arm32 = release.assets.find(asset => /^droidpod-v[0-9.]+-armeabi-v7a\.apk$/.test(asset.name));
+      byId('version-note').hidden = true;
+      releaseInfo = {
+        tag: release.tag_name,
+        url: apk.browser_download_url,
+        sizeMb: (apk.size / 1048576).toFixed(1),
+        arm32: isTrustedUrl(arm32) ? {
+          url: arm32.browser_download_url,
+          sizeMb: (arm32.size / 1048576).toFixed(1)
+        } : null
+      };
+      renderDownload();
+    }).catch(() => {});
+}
+</script>
+</body>
+</html>

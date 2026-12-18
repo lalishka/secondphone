@@ -1,0 +1,159 @@
+[DroidPod](../README.md) / [Documentation](../README.md#documentation)
+
+# Developing DroidPod
+
+## Architecture
+
+```
+MCP client (Claude / ChatGPT / Meta Muse / ...)
+  │  HTTPS · Streamable HTTP MCP · OAuth 2.0 (PKCE S256 or Device Flow, dynamic client registration)
+  ▼
+Tailscale Funnel edge (:443)          relays the encrypted TCP stream; TLS ends on the phone
+  │  WireGuard / DERP                 (Tailnet Only mode skips the edge: tailnet devices connect directly)
+  ▼
+Android phone ── one APK (dev.sweetheart.secondphone)
+  ├─ libtsfunnel.so          Go: tsnet + Funnel + ACME, OAuth server, MCP server, webhook sender
+  │     ├─ 127.0.0.1:18787   → RPC to the app
+  │     └─ 127.0.0.1:18788   ← control from the app: clients, revoke, pause, webhook deliveries
+  │        (both sealed with a per-launch secret that never travels: other apps on the phone
+  │         can neither call them nor pose as either end)
+  └─ BridgeService           foreground service, supervises libtsfunnel.so
+        ├─ PhoneAccessibilityService   screen tree, click / type / scroll / wait, screenshot
+        └─ NotificationBridgeService   live notifications, inline (RemoteInput) replies, webhook push
+```
+
+## Android tests
+
+From the repository root, run `./android-app/test.sh` for JVM and local link tests.
+Run `./android-app/test-robolectric.sh` for the activity and service tests. The second
+command also requires Maven and the Android build prerequisites below.
+
+## Build from source
+
+Requirements: Go (the version in [`tsfunnel/go.mod`](../tsfunnel/go.mod); older toolchains download it
+automatically), JDK 17, and the Android SDK with `platforms;android-36` and `build-tools;36.0.0` (any
+installed version from 34 up is picked automatically). No Gradle.
+
+```bash
+# 1. Test, then cross-compile the embedded server. CGO must stay off.
+cd tsfunnel
+go vet ./... && go test -race ./...
+CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags="-s -w" -o libtsfunnel.so .
+
+# 2. Build and sign the APK → android-app/build/droidpod.apk
+cd ../android-app
+./build.sh
+
+# 3. Install (keeps the Tailscale login and all settings on updates)
+adb install -r build/droidpod.apk
+```
+
+`build.sh` finds the SDK through `ANDROID_HOME` / `ANDROID_SDK_ROOT` (falling back to
+`~/Library/Android/sdk` on macOS and `~/Android/Sdk` on Linux) and the JDK through `JAVA_HOME` (falling
+back to Homebrew's `openjdk@17` on macOS and the `javac` on your `PATH` elsewhere).
+
+**32-bit ARM (`armeabi-v7a`) devices.** For spare phones running a 32-bit Android build, cross-compile
+`tsfunnel` with an Android NDK clang (`android/arm` requires CGO external linking) and pass
+`TARGET_ABI=armeabi-v7a` to `build.sh` (which checks that `libtsfunnel.so` matches `TARGET_ABI`):
+
+```bash
+cd tsfunnel
+CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 \
+  CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi28-clang \
+  go build -ldflags="-s -w" -o libtsfunnel.so .
+
+cd ../android-app
+TARGET_ABI=armeabi-v7a ./build.sh
+```
+
+**Signing.** Without further configuration the APK is signed with a debug key that `build.sh` creates in
+`android-app/debug.keystore`. Android only installs an update over an app signed with the same key, so keep
+that file. To sign with your own key:
+
+```bash
+KEYSTORE_PATH=/path/to/release.keystore KEYSTORE_PASS=... KEY_ALIAS=... KEY_PASS=... ./build.sh
+```
+
+## Sensitive App Guard
+
+The phone owner decides which apps to protect. We do not accept requests or pull requests to add
+individual apps, package prefixes or regional catalogs. Apps launch, change packages and disappear.
+Tracking those changes worldwide is outside the scope of DroidPod.
+
+Contributions to the picker, rule matching and enforcement are welcome. Test with explicit rules.
+The historical list in `DroidPodApplication` exists solely to preserve protection during upgrades.
+Keep that snapshot frozen. Fresh installs must start with an empty list.
+
+## Versions and releases
+
+DroidPod uses `MAJOR.MINOR.PATCH`. While the major version is 0, the minor number tells people to look before
+they update, and the patch number tells them they need not.
+
+**Patch or minor.** Whoever opens a pull request that changes the app decides, by ticking a box in its
+description. Ask three questions. One yes makes it minor:
+
+1. **New?** Can people do something they could not do before: a tool, an option, a setting, a screen, a script
+   function?
+2. **Breaking?** Could an agent, a saved script or a webhook receiver that works today stop working: a name or a
+   meaning changes, something is removed, something accepted is now refused? This covers tool names and arguments,
+   result fields, error codes, the script API, the OAuth endpoints and the webhook payload.
+3. **Different by default?** Does a default, a permission, or what DroidPod protects or allows change?
+
+| Change | Choice | Why |
+| --- | --- | --- |
+| Certificates could not be issued over mobile data (#27) | Patch | It now does what the docs say |
+| Custom editors are accepted in `ime_fallback` (#41) | Patch | A case that should have worked |
+| Spanish translation (#28) | Patch | More of what is there |
+| A result gets one more field, or an error gets its own code | Patch | Nobody has to change anything |
+| The owner can choose the protected apps (#40) | Minor | New (1) |
+| A tool gets an option (#34) | Minor | New (1) |
+| `id` becomes `node_id`, unknown arguments are refused (#37) | Minor | Breaking (2) |
+| `wake` opens a lock screen that needs no PIN (#45) | Minor | Different by default (3) |
+
+When a pull request does both, or you are not sure, it is minor: a number that is too high does no harm. Docs,
+tests and CI alone need no choice. `1.0.0` is never picked automatically. It comes when the names in question 2
+are stable enough to promise, and after testing on more than a few devices.
+
+The `release-choice` check ([`release-choice.yml`](../.github/workflows/release-choice.yml)) fails until one box
+is ticked, and `main` takes no commit without it. It also fails a patch that changes the recorded tools, MCP
+resources or capabilities, Android permissions or SDK levels
+([`scripts/release-bump.py`](../scripts/release-bump.py)). It cannot tell whether the answer is right otherwise,
+so review the choice like the code.
+
+**Releasing.** Once a day, at 00:23 UTC (09:23 in Korea), [`release.yml`](../.github/workflows/release.yml)
+releases what was merged since the last release, and does nothing when the app has not changed. It is a patch
+release when every pull request in it is a patch, and a minor release otherwise. To see what comes next, or to
+release now:
+
+```bash
+git fetch origin --tags && python3 scripts/release-bump.py next --head origin/main
+gh workflow run release.yml                 # the same decision, right away
+gh workflow run release.yml -f bump=minor   # or patch, or major: your decision
+```
+
+The workflow sets the version in every file that holds it ([`scripts/bump-version.py`](../scripts/bump-version.py)),
+raises `versionCode`, tests, builds, and publishes to GitHub Releases and the MCP Registry. Do not change versions
+in a pull request. If a run fails halfway, the next one finishes that version first. The notes list the titles of
+merged pull requests, so write titles that a user can understand. Phones look for a new release once a day and
+offer it to the owner and to paired agents, so a release starts spreading at once.
+
+Fixes go into the next release only; older versions get no updates of their own.
+
+**What installed apps rely on.** `Updater` and `UpdateRules` in the app read releases without asking an API, so
+these must stay as they are, or phones already out there stop finding updates:
+
+- The newest full release is at `releases/latest` and its tag is `vX.Y.Z`.
+- It holds `droidpod-<tag>.apk`, `droidpod-<tag>-armeabi-v7a.apk` and `SHA256SUMS.txt`, which lists both.
+- `versionName` is the tag without `v`, and `versionCode` is higher than in every earlier release.
+- It is signed with the same key, whose certificate is `UpdateRules.RELEASE_CERT`. Android installs an update
+  only over the same signature, so without that key no installed copy can be updated: keep a backup of it.
+
+A copy signed with any other key, such as your own build, shows that it cannot update itself.
+
+**CI and signing.** [`ci.yml`](../.github/workflows/ci.yml) vets, tests and builds both `arm64-v8a` and
+`armeabi-v7a` APKs on every push and pull request to `main`. [`release.yml`](../.github/workflows/release.yml)
+publishes both APKs with `SHA256SUMS.txt`. With the repository secrets `ANDROID_KEYSTORE_B64` (the keystore,
+base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` it ships
+`droidpod-<tag>.apk` (`arm64-v8a`) and `droidpod-<tag>-armeabi-v7a.apk` (`armeabi-v7a`) signed with that key;
+without them it ships `droidpod-<tag>-debug.apk` and `droidpod-<tag>-armeabi-v7a-debug.apk`, signed with a
+throwaway key that cannot be updated in place.
