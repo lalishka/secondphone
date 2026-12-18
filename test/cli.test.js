@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {VERSION} from '../lib/core.js';
 import {createHash} from 'node:crypto';
 import {makeSigner, makeZip, signApk} from './helpers.js';
 import assert from 'node:assert/strict';
@@ -153,8 +154,12 @@ test('every README section that the CLI and the docs link to exists in both lang
   const en=readFileSync('README.md','utf8'), ko=readFileSync('README.ko.md','utf8');
   for(const heading of ['## Which phone?','## Know the risks','### What setup does'])assert.ok(en.includes('\n'+heading),heading);
   for(const heading of ['## 어떤 폰을 쓰나','## 위험 알아 두기','### setup이 하는 일'])assert.ok(ko.includes('\n'+heading),heading);
+  const {version}=JSON.parse(readFileSync('package.json','utf8'));
+  assert.equal(VERSION,version);
   for(const text of [en,ko,readFileSync('SKILL.md','utf8')]){
-    assert.match(text,/npx github:sweetheart-dev\/secondphone#v0\.2\.0 setup/);
+    assert.ok(text.includes('npx github:sweetheart-dev/secondphone#v'+version+' setup'));
+    assert.match(text,/phone_resume/);
+    assert.match(text,/secondphone resume/);
     assert.match(text,/--no-claude/);
     assert.doesNotMatch(text,/--no-register/);
   }
