@@ -294,11 +294,12 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
-	auth := r.Header.Get("Authorization")
-	if !strings.HasPrefix(auth, "Bearer ") {
+	// HTTP authentication schemes are case-insensitive. The token is not.
+	scheme, credentials, found := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !found || !strings.EqualFold(scheme, "Bearer") {
 		return rpcCaller{}, false
 	}
-	tok := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
+	tok := strings.TrimSpace(credentials)
 	if tok == "" {
 		return rpcCaller{}, false
 	}

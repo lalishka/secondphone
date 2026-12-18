@@ -26,6 +26,37 @@ func mcpStatus(t *testing.T, srv *httptest.Server, token string) int {
 	return status
 }
 
+func TestMCPBearerSchemeAfterRestart(t *testing.T) {
+	app, clock, srv := newTestApp(t)
+	clock.t = time.Now()
+	access, _ := issueToken(t, srv, registerClient(t, srv, testRedirect))
+	srv.Close()
+
+	restarted := newApp(filepath.Dir(app.statePath), app.localRPCURL, "new local secret")
+	for _, tc := range []struct {
+		name, auth string
+		want       int
+	}{
+		{"original", "Bearer " + access, http.StatusOK},
+		{"lowercase", "bearer " + access, http.StatusOK},
+		{"mixed case", "BeArEr " + access, http.StatusOK},
+		{"changed token case", "bearer " + strings.ToUpper(access), http.StatusUnauthorized},
+		{"wrong scheme", "Basic " + access, http.StatusUnauthorized},
+		{"no separator", "Bearer" + access, http.StatusUnauthorized},
+		{"no credential", "Bearer ", http.StatusUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+			req.Header.Set("Authorization", tc.auth)
+			w := httptest.NewRecorder()
+			restarted.ServeHTTP(w, req)
+			if w.Code != tc.want {
+				t.Fatalf("POST /mcp status %d, want %d", w.Code, tc.want)
+			}
+		})
+	}
+}
+
 func TestRefreshTokenRotates(t *testing.T) {
 	app, clock, srv := newTestApp(t)
 	clientID := registerClient(t, srv, testRedirect)
