@@ -87,6 +87,7 @@ interface UiStrings {
         RELAY_CONNECTED("relay_connected"),
         RELAY_OFFLINE("relay_offline"),
         RELAY_SERVING("relay_serving"),
+        STANDALONE_READY("standalone_ready"),
         RELAY_SETUP_PROMPT("relay_setup_prompt"),
         STATUS_STARTING("status_starting"),
         WARNING_SETUP_INCOMPLETE("warning_setup_incomplete"),

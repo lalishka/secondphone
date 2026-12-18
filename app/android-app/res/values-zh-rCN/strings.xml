@@ -315,7 +315,7 @@
 
     <!-- Foreground Service, Channels & Runtime Status -->
     <string name="channel_alerts_name">SecondPhone 提醒</string>
-    <string name="channel_alerts_desc">连接、电池限制和 Tailscale 密钥过期警告</string>
+    <string name="channel_alerts_desc">新 AI 连接批准、连接状态和电池限制提醒</string>
     <string name="status_starting">正在启动…</string>
     <string name="status_standalone_starting">SecondPhone 独立模式正在启动…</string>
     <string name="status_paused">已暂停。在你继续之前，远程访问已关闭。</string>
@@ -470,4 +470,5 @@
     <string name="update_confirm_title">确认更新 SecondPhone</string>
     <string name="update_confirm_body">由智能体启动，Android 需要你确认。请打开 SecondPhone 并点按「继续」。</string>
     <string name="activity_tool_update">更新 SecondPhone</string>
+    <string name="standalone_ready">现在可以拔下 USB 并关闭无线调试。请保持手机开机并联网，重启后解锁一次。</string>
 </resources>

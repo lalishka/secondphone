@@ -282,7 +282,7 @@
 
     <!-- Foreground Service, Channels & Runtime Status -->
     <string name="channel_alerts_name">Alertas de SecondPhone</string>
-    <string name="channel_alerts_desc">Avisos de conectividad, restricción de batería y vencimiento de la clave de Tailscale</string>
+    <string name="channel_alerts_desc">Aprobaciones de nuevas conexiones de IA, conectividad y restricciones de batería</string>
     <string name="status_starting">Iniciando…</string>
     <string name="status_standalone_starting">Iniciando SecondPhone independiente…</string>
     <string name="status_paused">En pausa. El acceso remoto está apagado hasta que reanudes.</string>
@@ -477,4 +477,5 @@
     <string name="update_confirm_title">Confirma la actualización de SecondPhone</string>
     <string name="update_confirm_body">La inició un agente y Android espera tu confirmación. Abre SecondPhone y toca Continuar.</string>
     <string name="activity_tool_update">Actualizó SecondPhone</string>
+    <string name="standalone_ready">Puedes desconectar el USB y desactivar la depuración inalámbrica. Mantén el teléfono encendido y conectado a Internet. Desbloquéalo después de reiniciar.</string>
 </resources>

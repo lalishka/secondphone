@@ -374,6 +374,9 @@ final class MainUi {
                     : (clients == 0 ? s.get(UiStrings.Key.BANNER_CLIENTS_NONE)
                             : s.plural(UiStrings.PluralKey.BANNER_CLIENTS_COUNT, clients, clients));
             ui.statusDetail = s.get(UiStrings.Key.BANNER_LIVE_DETAIL, modeLabel, clientSummary);
+            if (relayMode && done == flags.length) {
+                ui.statusDetail += "\n" + s.get(UiStrings.Key.STANDALONE_READY);
+            }
             ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
         } else if (needsLogin) {
             ui.status = Status.ATTENTION;

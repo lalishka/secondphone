@@ -101,6 +101,7 @@ final class AndroidStrings implements UiStrings {
             case RELAY_CONNECTED: return R.string.relay_connected;
             case RELAY_OFFLINE: return R.string.relay_offline;
             case RELAY_SERVING: return R.string.relay_serving;
+            case STANDALONE_READY: return R.string.standalone_ready;
             case RELAY_SETUP_PROMPT: return R.string.relay_setup_prompt;
             case STATUS_STARTING: return R.string.status_starting;
             case WARNING_SETUP_INCOMPLETE: return R.string.warning_setup_incomplete;

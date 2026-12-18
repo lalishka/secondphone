@@ -314,7 +314,7 @@
 
     <!-- Foreground Service, Channels & Runtime Status -->
     <string name="channel_alerts_name">세컨폰 경고</string>
-    <string name="channel_alerts_desc">연결 상태, 배터리 제한, Tailscale 키 만료 경고</string>
+    <string name="channel_alerts_desc">새 AI 연결 승인, 연결 상태와 배터리 제한 알림</string>
     <string name="status_starting">시작 중…</string>
     <string name="status_standalone_starting">세컨폰 시작 중...</string>
     <string name="status_paused">일시정지됨. 재개할 때까지 원격 접근이 꺼집니다.</string>
@@ -490,4 +490,5 @@
     <string name="relay_address_label">중계 주소 (호스트:포트)</string>
     <string name="relay_invalid_address">올바른 DNS 호스트명과 포트를 입력하세요.</string>
     <string name="relay_settings_footer">세컨폰 v%1$s · OAuth 2.0 (PKCE S256) · 중계</string>
+    <string name="standalone_ready">USB를 뽑고 무선 디버깅을 꺼도 돼요. 전원과 인터넷 연결을 유지하고, 재부팅 후에는 잠금을 한 번 풀어 주세요.</string>
 </resources>

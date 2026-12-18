@@ -322,7 +322,7 @@
 
     <!-- Foreground Service, Channels & Runtime Status -->
     <string name="channel_alerts_name">SecondPhone Alerts</string>
-    <string name="channel_alerts_desc">Connectivity, battery restriction, and Tailscale key expiry warnings</string>
+    <string name="channel_alerts_desc">New AI connection approvals, connectivity and battery restrictions</string>
     <string name="status_starting">Starting…</string>
     <string name="status_standalone_starting">SecondPhone standalone starting...</string>
     <string name="status_paused">Paused. Remote access is off until you resume.</string>
@@ -502,4 +502,5 @@
     <string name="relay_address_label">Relay address (host:port)</string>
     <string name="relay_invalid_address">Enter a DNS hostname and valid port.</string>
     <string name="relay_settings_footer">SecondPhone v%1$s · OAuth 2.0 (PKCE S256) · Relay</string>
+    <string name="standalone_ready">You can unplug USB and turn off wireless debugging. Keep the phone powered and online. Unlock once after restarting.</string>
 </resources>

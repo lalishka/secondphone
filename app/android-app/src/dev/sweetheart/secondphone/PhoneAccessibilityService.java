@@ -126,8 +126,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
         super.onServiceConnected();
         instance = this;
         overlay = new AgentOverlay(this);
-        // Loads the pairing code so it is redacted from the first tree on.
-        Prefs.getPairingCode(this);
         // The system rebinds this service after boot, app updates and process
         // death, which makes it the most dependable place to bring the bridge back.
         if (!BridgeState.get().serviceRunning) {
