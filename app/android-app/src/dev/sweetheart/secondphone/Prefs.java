@@ -22,7 +22,7 @@ final class Prefs {
     public static final String KEY_HOSTNAME = "ts_hostname";
     public static final String KEY_AUTHKEY = "ts_authkey";
     public static final String KEY_PAIRING_CODE = "pairing_code";
-    /** Kill switch: while true, nothing remote reaches the phone. Survives restarts. */
+    /** Persistent pause. A control grant can resume, never change protection or restore a grant. */
     public static final String KEY_PAUSED = "paused";
     /** Sensitive App Guard, on unless the user turns it off. */
     public static final String KEY_SENSITIVE_GUARD = "sensitive_guard";

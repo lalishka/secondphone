@@ -42,7 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Shows that a remote agent holds the screen, in a TYPE_ACCESSIBILITY_OVERLAY
  * window that never takes touch or focus. Only the separate pause button
- * window accepts taps.
+ * window accepts a long press.
  *   1. Edge glow. A coral line on the real display outline (per-corner radii)
  *      with a halo falling off inward. A brighter segment travels clockwise
  *      around the whole outline at an even speed, measured along the true arc
@@ -306,7 +306,7 @@ public final class AgentOverlay {
      * The action name is part of the caller's contract; nothing is drawn from it.
      */
     public void onActionStart(String callerName, String action) {
-        final String owner = sanitizeOwner(callerName);
+        final String owner = sanitizeOwner(service, callerName);
         shownHint = Prefs.showOverlayEnabled(service);
         main.post(() -> {
             if (Prefs.isPaused(service)) return;
@@ -660,10 +660,11 @@ public final class AgentOverlay {
         int dotSize = Math.round(dp(LABEL_DOT_DP));
         activityDot.setBounds(0, 0, dotSize, dotSize);
         label.setCompoundDrawables(mark, null, activityDot, null);
-        label.setOnClickListener(v -> {
+        label.setOnLongClickListener(v -> {
             if (visible && !suppressed && v.isShown() && !Prefs.isPaused(service)) {
                 BridgeService.setPaused(service, true);
             }
+            return true;
         });
         return label;
     }
@@ -683,7 +684,7 @@ public final class AgentOverlay {
         pauseLabel.setVisibility(View.VISIBLE);
     }
 
-    private String sanitizeOwner(String name) {
+    static String sanitizeOwner(android.content.Context service, String name) {
         if (name == null) return service.getString(R.string.overlay_default_agent);
         String s = name.replaceAll("[\\p{Cc}\\p{Cf}\\s]+", " ").trim();
         if (s.isEmpty()) return service.getString(R.string.overlay_default_agent);

@@ -87,7 +87,7 @@
     <string name="action_dismiss">Descartar</string>
 
     <string name="banner_paused_title">En pausa</string>
-    <string name="banner_paused_detail">El acceso remoto y los webhooks están apagados hasta que reanudes.</string>
+    <string name="banner_paused_detail">Una IA con control puede reanudar el acceso. Revócalo para desconectarla.</string>
     <string name="banner_reconnecting_title">Sin conexión</string>
     <string name="banner_reconnecting_detail">Se interrumpió la conexión con Tailscale. Reconectando automáticamente.</string>
     <string name="banner_live_title">Conectado</string>
@@ -182,7 +182,8 @@
     <string name="keep_screen_on_detail">Mantiene encendida una pantalla desbloqueada hasta 30 segundos después de cada acción de control. Leer no lo extiende. Pausar la libera de inmediato.</string>
     <string name="overlay_title">Indicador de control</string>
     <string name="notification_pause">Pausar</string>
-    <string name="overlay_desc">Muestra un borde luminoso en la pantalla, una etiqueta de estado y un cursor que se desliza hasta cada toque y deslizamiento mientras un agente tiene el control. La entrada espera al cursor hasta 0,3 s.</string>
+    <string name="remote_resume">%1$s ha reactivado SecondPhone.</string>
+    <string name="overlay_desc">Muestra un borde y un cursor durante el control. Mantén pulsada la etiqueta para pausar. Las pulsaciones y los deslizamientos esperan al cursor hasta 0,3 s.</string>
     <string name="overlay_controlling">%1$s tiene el control</string>
     <string name="overlay_default_agent">Agente</string>
 
@@ -285,7 +286,7 @@
     <string name="channel_alerts_desc">Aprobaciones de nuevas conexiones de IA, conectividad y restricciones de batería</string>
     <string name="status_starting">Iniciando…</string>
     <string name="status_standalone_starting">Iniciando SecondPhone independiente…</string>
-    <string name="status_paused">En pausa. El acceso remoto está apagado hasta que reanudes.</string>
+    <string name="status_paused">En pausa. Una IA con control puede reanudar el acceso.</string>
     <string name="status_switching_tailnet">Cambiando a Solo Tailnet…</string>
     <string name="status_switching_funnel">Cambiando a Funnel público…</string>
     <string name="status_resetting_tailscale">Restableciendo el nodo de Tailscale…</string>

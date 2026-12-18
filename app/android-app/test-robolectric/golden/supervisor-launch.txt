@@ -34,7 +34,7 @@
   pref paused: null -> true
   pref ts_authkey: tskey-auth-example -> null
   pref ts_hostname: pixel -> pixel-two
-  status notification: "Paused. Remote access is off until you resume."
+  status notification: "Paused. Remote access can resume from a connected AI with control."
   given: TS_HOSTNAME=pixel-two
   given: TS_AUTHKEY is not set
   given: TS_MODE=tailnet

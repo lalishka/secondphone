@@ -38,7 +38,7 @@ ScrollView
           LinearLayout
             Image
             Text "Paused" color=#FF8B4705 size=30
-          Text "Remote access and webhooks are off." color=#FF506076 size=14 top=4
+          Text "An AI with control can resume. Revoke its access to disconnect it." color=#FF506076 size=14 top=4
           Button "Resume" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=14 tappable
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
@@ -75,7 +75,7 @@ ScrollView
           LinearLayout top=14
             LinearLayout
               Text "Control indicator" color=#FF162235 size=16
-              Text "Show a border and cursor during control. Tap the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
+              Text "Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
             Switch "" color=#FF000000 size=14 on desc="Control indicator"
           View bg=#FFE7EBF1 top=14
           LinearLayout top=14

@@ -11,6 +11,7 @@
 #         column is the lease it takes for a control token (a read-only
 #         token takes a read lease).
 phone_status | status | no | none
+phone_resume | resume | yes | none
 phone_get_tree | get_tree | no | read
 phone_screenshot | screenshot | no | read
 phone_wait | wait | no | read

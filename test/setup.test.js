@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {setup, plan} from '../lib/device.js';
+import {setup, plan, doctor} from '../lib/device.js';
 import {PKG, ACCESS, LISTENER, VERSION} from '../lib/core.js';
 
 const URL_MCP='https://device.sp.log8.kr/mcp';
@@ -108,4 +108,12 @@ test('the dry-run plan lists Claude Code registration, or says it is skipped wit
   const skipped=plan({noClaude:true});
   assert.ok(skipped.includes('Skip Claude Code registration (--no-claude)'));
   assert.equal(skipped.filter(a=>/Claude Code/.test(a)).length,1);
+});
+
+test('doctor shows the resume command when paused', async () => {
+  const phone=readyPhone([]);
+  const result=await doctor({...phone,shell:args=>phone.shell(args).replace('Serving MCP through the relay.', '일시정지됨.')},{});
+  const relay=result.checks.find(row=>row.name==='Relay / LIVE');
+  assert.equal(relay.ok,false);
+  assert.match(relay.detail,/Paused.*secondphone resume/);
 });

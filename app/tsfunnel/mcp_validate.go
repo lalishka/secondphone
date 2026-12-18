@@ -17,6 +17,7 @@ var (
 
 	actionAllowedKeys = map[string]map[string]bool{
 		"status":             keySet(),
+		"resume":             keySet(),
 		"update":             keySet(),
 		"get_tree":           keySet("format", "only_interactive", "max_nodes", "settle"),
 		"screenshot":         keySet("max_width", "quality", "grid", "grid_step", "center_x", "center_y", "zoom", "coord_space", "screenshot_id", "crop"),
@@ -409,7 +410,7 @@ func checkActionArgs(action, ctx string, m map[string]any) string {
 	}
 
 	switch action {
-	case "status", "update":
+	case "status", "update", "resume":
 		return ""
 
 	case "get_tree":

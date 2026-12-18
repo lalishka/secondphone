@@ -40,9 +40,10 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
 - **Revoke All.** One button (with confirmation) deletes every client registration, access token, refresh
   token and pending approval, and signs every browser out of the owner pages. Tokens stop working on the
   next request.
-- **Pause.** A kill switch in the top card: while paused, `/mcp` answers `503 server_paused`, no new client
-  can be approved, no token is issued or refreshed, and the app refuses local commands as a second layer.
-  It stays paused across restarts and reboots until you tap **Resume**.
+- **Pause** persists across restarts. Only minimal `phone_status` and `phone_resume` remain callable.
+  Pairing and token issuance or refresh stay blocked. A connected AI with `phone:control` can resume
+  all existing connections. The owner can also tap **Resume** or use `secondphone resume` over adb
+  (shell UID 2000 only). To prevent remote recovery, use **Revoke All** on the phone.
 - **Recent activity.** **Home → Access & Protection → Recent activity** lists which client called which tool
   when and how it ended, plus pairing, wrong codes, revokes, pauses and script decisions. It never holds an
   argument, screen content, typed text, a notification, an app name, a URL or script code: only a client's

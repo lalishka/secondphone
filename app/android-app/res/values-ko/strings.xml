@@ -87,7 +87,7 @@
     <string name="action_dismiss">닫기</string>
 
     <string name="banner_paused_title">일시정지</string>
-    <string name="banner_paused_detail">원격 접근과 웹훅을 멈췄어요.</string>
+    <string name="banner_paused_detail">제어 권한이 있는 AI는 다시 켤 수 있어요. 완전히 막으려면 연결을 해제하세요.</string>
     <string name="banner_reconnecting_title">오프라인</string>
     <string name="banner_reconnecting_detail">Tailscale 연결이 끊겼습니다. 자동으로 다시 연결하고 있습니다.</string>
     <string name="banner_live_title">연결됨</string>
@@ -176,7 +176,8 @@
     <string name="guard_apps_refused">보호할 수 없음: 모든 화면에 나오는 앱(%1$s)</string>
     <string name="overlay_title">제어 표시기</string>
     <string name="notification_pause">멈추기</string>
-    <string name="overlay_desc">AI가 제어할 때 테두리와 커서를 표시해요. 이름을 누르면 바로 멈춰요. 탭과 스와이프는 커서가 움직일 때까지 최대 0.3초 기다려요.</string>
+    <string name="remote_resume">%1$s이(가) 세컨폰을 다시 켰어요</string>
+    <string name="overlay_desc">AI가 제어할 때 테두리와 커서를 표시해요. 이름을 길게 누르면 멈춰요. 탭과 스와이프는 커서가 움직일 때까지 최대 0.3초 기다려요.</string>
     <string name="overlay_controlling">%1$s 제어 중</string>
     <string name="overlay_default_agent">에이전트</string>
 
@@ -318,7 +319,7 @@
     <string name="channel_alerts_desc">새 AI 연결 승인, 연결 상태와 배터리 제한 알림</string>
     <string name="status_starting">시작 중…</string>
     <string name="status_standalone_starting">세컨폰 시작 중...</string>
-    <string name="status_paused">일시정지됨. 재개할 때까지 원격 접근이 꺼집니다.</string>
+    <string name="status_paused">일시정지됨. 제어 권한이 있는 AI는 다시 켤 수 있어요.</string>
     <string name="status_switching_tailnet">Tailnet 전용으로 전환 중…</string>
     <string name="status_switching_funnel">Public Funnel로 전환 중…</string>
     <string name="status_resetting_tailscale">Tailscale 노드 초기화 중…</string>

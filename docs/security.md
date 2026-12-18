@@ -47,9 +47,9 @@ If you do not want to extend that trust to the public relay, run your own relay 
 
 ## Controls on the phone
 
-All of these are in the app and cannot be changed by a remote client.
+Only the owner can revoke clients or change protected apps on the phone.
 
-- **Pause** (Home). Remote access and webhooks are off until you tap **Resume**.
+- **Pause** (Home). While paused, webhooks stop and only minimal `phone_status` and `phone_resume` remain available. A connected AI with control can resume all existing connections. You can also tap **Resume** or use `secondphone resume` over adb. Revoke a client to block it completely.
 - **Revoke** and **Revoke All** (Home → Access & Protection → Connected clients). The client loses access at once and must pair again with the code.
 - **Protected apps** (Home → Access & Protection). Switch on **Protect sensitive apps** and choose the apps. A protected app is not launched, its screen is not read, captured or touched, and its notifications are neither listed nor answered. **Nothing is protected until you select it.**
 - **Recent activity** (Home → Access & Protection). Which client did what. It is kept on the phone only and does not record screen content, typed text, notifications, app names or links.

@@ -45,12 +45,27 @@
         "name": "phone_recipe_run"
       },
       {
-        "description": "Phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/available recipes/last_actions). Check last_actions after `unknown` before retrying.",
+        "description": "While paused, returns only paused and a recovery hint. Otherwise, phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/available recipes/last_actions). Check last_actions after `unknown` before retrying.",
         "inputSchema": {
           "properties": {},
           "type": "object"
         },
         "name": "phone_status"
+      },
+      {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        },
+        "description": "Resume a paused SecondPhone only at the owner's request. Requires phone:control. Notifies the phone on a change. Does not restore revoked connections or change protected apps.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "phone_resume"
       },
       {
         "description": "Current screen tree (passwords hidden; JSON returns nodes[].node_id). Rarely needed right after an input tool.",

@@ -84,6 +84,7 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 		"phone_reply_notification": {"key": "k", "text": "ok"},
 		"phone_read_list":          {"direction": "down"},
 		"phone_update":             {},
+		"phone_resume":             {},
 	}
 	for name, spec := range toolActions {
 		if !spec.mutating {

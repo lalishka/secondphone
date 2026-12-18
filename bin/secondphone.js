@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {parseArgs,agentPrompt,recipePrompt,VERSION, afterSetup, RISKS_URL} from '../lib/core.js';
-import {connectDevice,doctor,setup,plan,useAdb,adbRun} from '../lib/device.js';
+import {connectDevice,doctor,resume,setup,plan,useAdb,adbRun} from '../lib/device.js';
 import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
 import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
 import {loadRecipes} from '../lib/recipes.js';
@@ -8,6 +8,7 @@ import {loadRecipes} from '../lib/recipes.js';
 function help(){
   console.log(`secondphone ${VERSION}
   secondphone doctor [--serial SERIAL] [--url https://device.sp.log8.kr/mcp]
+  secondphone resume [--serial SERIAL]   (resume control over adb)
   secondphone setup [--wifi] [--serial SERIAL] [--url URL] [--apk FILE] [--fix] [--fast] [--no-claude] [--dry-run]
   secondphone recipes install   (lists the shipped recipes and how to save one; installs nothing)
   Common options: --json, --dry-run, --serial
@@ -37,15 +38,24 @@ try{
     const progress=s=>console.error(s);
     const adb=await ensureAdb({dryRun:Boolean(options.dryRun),download:command==='setup',progress});
     if(adb.path)useAdb(adb.path);
-    if(command==='doctor'){
+    if(command==='resume' && options.dryRun){
+      const action='Ask SecondPhone to resume over adb';
+      console.log(json?JSON.stringify({dryRun:true,actions:[action]}):'DRY RUN: '+action);
+    }else if(command==='doctor'||command==='resume'){
       if(!adb.path)throw new Error('adb was not found on PATH or in ~/.secondphone. Run secondphone setup to download the official Android Platform-Tools from dl.google.com (checked against the SHA-1 digest Google publishes), or install adb yourself.');
-      const result=await doctor(connectDevice(options.serial),options,adb);
-      if(json)console.log(JSON.stringify(result,null,2));
-      else{
-        for(const row of result.checks)console.log((row.ok?'✓':'✗')+' '+row.name+' | '+row.detail);
-        if(result.mcpUrl)console.log('MCP URL: '+result.mcpUrl);
+      const device=connectDevice(options.serial);
+      if(command==='resume'){
+        const result=resume(device);
+        console.log(json?JSON.stringify(result):'SecondPhone is active on '+result.serial+'.');
+      }else{
+        const result=await doctor(device,options,adb);
+        if(json)console.log(JSON.stringify(result,null,2));
+        else{
+          for(const row of result.checks)console.log((row.ok?'✓':'✗')+' '+row.name+' | '+row.detail);
+          if(result.mcpUrl)console.log('MCP URL: '+result.mcpUrl);
+        }
+        if(!result.ok)process.exitCode=1;
       }
-      if(!result.ok)process.exitCode=1;
     }else{
       let result;
       if(options.dryRun&&(options.wifi||!adb.path)){

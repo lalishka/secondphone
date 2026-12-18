@@ -237,13 +237,6 @@ func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) bool {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 		return true
 	}
-	if a.isPaused() {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-			"error":   "server_paused",
-			"message": pausedMessage,
-		})
-		return true
-	}
 	if r.Method == http.MethodDelete {
 		setCORS(w)
 		w.WriteHeader(http.StatusOK)
@@ -287,6 +280,19 @@ func (a *App) serveMCPStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// An existing connection needs the handshake and discovery to reach recovery.
+// Keep the normal tool list: clients may cache it across resume.
+func allowedDuringPause(msg map[string]any) bool {
+	switch msg["method"] {
+	case "initialize", "notifications/initialized", "ping", "tools/list":
+		return true
+	case "tools/call":
+		params, _ := msg["params"].(map[string]any)
+		return params["name"] == "phone_status" || params["name"] == "phone_resume"
+	}
+	return false
+}
+
 // serveMCPPost answers one JSON-RPC message or a batch of them.
 func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCaller) {
 	raw, err := readBody(w, r, maxMCPBody, a.bodyTimeout)
@@ -318,12 +324,20 @@ func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCal
 			return
 		}
 		var resps []map[string]any
+		pausedAtStart := a.isPaused()
 		for _, item := range batch {
 			// The token is checked again before every item: one checked
 			// before the loop would let a long batch outlive Revoke.
 			if ctx.Err() != nil || a.callerRevoked(caller) {
 				if !isNotification(item) {
 					resps = append(resps, revokedRPCError(item["id"]))
+				}
+				continue
+			}
+			// A resume in a batch cannot authorize other tools in that batch.
+			if (pausedAtStart || a.isPaused()) && !allowedDuringPause(item) {
+				if !isNotification(item) {
+					resps = append(resps, errorResult(item["id"], true, &phoneError{outcomeNotSent, "paused", pausedMessage}))
 				}
 				continue
 			}
@@ -342,6 +356,10 @@ func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCal
 	var single map[string]any
 	if err := json.Unmarshal(trimmed, &single); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
+		return
+	}
+	if a.isPaused() && !allowedDuringPause(single) {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "server_paused", "message": pausedMessage})
 		return
 	}
 	resp := a.handleRPC(ctx, single)

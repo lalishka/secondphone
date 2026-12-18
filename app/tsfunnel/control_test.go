@@ -372,7 +372,9 @@ func TestPauseBlocksAccessUntilResumed(t *testing.T) {
 	}
 
 	bridgeCalls = 0
-	status, body := postMCP(t, srv, access)
+	status, raw := postMCPBody(t, srv, access, scriptCall(1, "return 1"))
+	var body map[string]any
+	_ = json.Unmarshal(raw, &body)
 	if status != http.StatusServiceUnavailable || body["error"] != "server_paused" || body["message"] != "SecondPhone is paused on the device." {
 		t.Errorf("/mcp while paused: status %d body %v, want 503 server_paused", status, body)
 	}
@@ -508,5 +510,89 @@ func TestPairingLockIsReportedAndCanBeLifted(t *testing.T) {
 	clock.t = clock.t.Add(2 * time.Hour)
 	if p := pairing(); p["failures"] != float64(2) {
 		t.Fatalf("cumulative count changed: %v", p)
+	}
+}
+
+func TestPausedRecoveryOnly(t *testing.T) {
+	var app *App
+	app = newBridgeApp(t, func(req bridgeRequest) any {
+		if req.Action != "resume" || req.CallerID != "driver" || req.CallerName != "Muse" || len(req.Params) != 0 {
+			t.Errorf("unexpected bridge request: %+v", req)
+		}
+		// Android syncs its persistent pause preference over the control link.
+		app.setPaused(false)
+		return map[string]any{"ok": true, "paused": false, "outcome": "sent"}
+	})
+	srv := httptest.NewServer(app)
+	defer srv.Close()
+	driver := tokenFor(app, "driver")
+	app.state.Clients["driver"] = OAuthClient{ClientID: "driver", ClientName: "Muse"}
+	reader, _ := app.issueTokensLocked("reader", scopeRead, app.now())
+	app.setPaused(true)
+	tool := func(name string, args map[string]any) map[string]any {
+		return map[string]any{"method": "tools/call", "id": 2, "params": map[string]any{"name": name, "arguments": args}}
+	}
+	resume := tool("phone_resume", nil)
+	if code, _ := postMCPBody(t, srv, "invalid", resume); code != 401 {
+		t.Fatalf("unauthenticated resume: %d", code)
+	}
+	if code, _ := postMCPBody(t, srv, driver, map[string]any{"method": "initialize", "id": 1}); code != 200 {
+		t.Errorf("initialize: %d", code)
+	}
+	for _, tok := range []string{reader, driver} {
+		code, list := postMCP(t, srv, tok)
+		raw, _ := json.Marshal(list)
+		if code != 200 || !strings.Contains(string(raw), "phone_status") || strings.Contains(string(raw), "phone_resume") != (tok == driver) {
+			t.Errorf("paused discovery failed: %d", code)
+		}
+	}
+	batch := []any{statusCall(1), tool("phone_get_tree", nil), tool("phone_recipes", nil), scriptCall(4, "return 1"), resume}
+	code, body := postMCPBody(t, srv, reader, batch)
+	var replies []map[string]any
+	if code != 200 || json.Unmarshal(body, &replies) != nil || len(replies) != len(batch) {
+		t.Fatalf("paused batch: %d %s", code, body)
+	}
+	status := resultText(t, replies[0])
+	if status["paused"] != true || !strings.Contains(optString(status, "hint"), "phone_resume") || len(status) != 2 {
+		t.Errorf("paused status: %v", status)
+	}
+	for i := 1; i <= 3; i++ {
+		if resultText(t, replies[i])["error_code"] != "paused" {
+			t.Errorf("paused tool ran: %v", replies[i])
+		}
+	}
+	if resultText(t, replies[4])["error_code"] != "insufficient_scope" || !app.isPaused() {
+		t.Fatal("reader resumed")
+	}
+	if _, out := postMCPBody(t, srv, driver, tool("phone_resume", map[string]any{"caller_name": "forged"})); !strings.Contains(string(out), "invalid_args") || !app.isPaused() {
+		t.Fatal("resume accepted arguments")
+	}
+	if code, out := postMCPBody(t, srv, driver, resume); code != 200 || app.isPaused() || strings.Contains(string(out), "isError") {
+		t.Fatalf("resume: %d %s", code, out)
+	}
+	if entry := app.activity.list()[0]; entry.Tool != "phone_resume" || entry.ClientName != "Muse" {
+		t.Errorf("resume activity: %+v", entry)
+	}
+	app.setPaused(true)
+	app.revokeAll()
+	if code, _ := postMCPBody(t, srv, driver, resume); code != 401 || !app.isPaused() {
+		t.Fatal("revoked caller resumed")
+	}
+}
+
+// Resume is new. Legacy tokens that never explicitly included control cannot
+// gain this permission through the historical default for unknown scopes.
+func TestResumeRequiresControlGrant(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		t.Errorf("unexpected resume for missing grant")
+		return map[string]any{"ok": true}
+	})
+	app.setPaused(true)
+	for _, scope := range []string{"", "other", "phone:control-extra"} {
+		ctx := withCaller(context.Background(), rpcCaller{ClientID: "legacy", Scope: scope})
+		text, failed := callTool(t, app, ctx, "phone_resume", nil)
+		if !failed || !strings.Contains(text, "insufficient_scope") {
+			t.Errorf("missing control grant: %v", text)
+		}
 	}
 }

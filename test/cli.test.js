@@ -159,3 +159,36 @@ test('every README section that the CLI and the docs link to exists in both lang
     assert.doesNotMatch(text,/--no-register/);
   }
 });
+
+test('resume targets only the selected user and requires a positive shell response', () => {
+  const s=isolated('secondphone-resume-');
+  try {
+    const marker=join(s.dir,'calls');
+    writeFileSync(join(s.bin,'adb'),`#!/bin/sh
+echo "$@" >> "${marker}"
+case "$*" in
+  version) echo 'Android Debug Bridge version 1.0.41';;
+  'devices -l') printf 'first device\\nsecond device\\n';;
+  '-s second shell '*get-current-user*) echo 10;;
+  '-s second shell '*content*call*--user*10*--uri*content://dev.sweetheart.secondphone.resume*--method*resume*) echo "$RESPONSE";;
+  *) exit 2;;
+esac
+`,{mode:0o755});
+    const run=(args,response='Result: Bundle[{ok=true}]')=>spawnSync(process.execPath,['bin/secondphone.js','resume','--json',...args],
+      {encoding:'utf8',env:{...s.env,RESPONSE:response}});
+    const selected=['--serial','second'];
+    assert.match(JSON.parse(run([]).stdout).error,/Multiple devices/);
+    assert.equal(run(['--serial','missing']).status,1);
+    assert.equal(run(['--serial']).status,1);
+    assert.equal(run([...selected,'--fix']).status,1);
+    assert.equal(run([...selected,'--dry-run']).status,0);
+    assert.doesNotMatch(readFileSync(marker,'utf8'),/content/);
+    const result=run(selected);
+    assert.equal(result.status,0,result.stdout);
+    assert.equal(JSON.parse(result.stdout).ok,true);
+    for(const reply of ['Result: Bundle[{ok=false}]','Error: provider unavailable','']){
+      assert.equal(run(selected,reply).status,1);
+    }
+    assert.doesNotMatch(readFileSync(marker,'utf8'),/-s first|install|settings/);
+  } finally {rmSync(s.dir,{recursive:true,force:true});}
+});

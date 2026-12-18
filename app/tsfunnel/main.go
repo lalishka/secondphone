@@ -98,8 +98,8 @@ type App struct {
 	// bodyTimeout is how long a request body may take to arrive.
 	bodyTimeout time.Duration
 
-	// paused is the kill switch set from the Android app: while it is on,
-	// /mcp, new authorizations and token requests are all refused.
+	// Android persists pause. Only recovery and minimal status remain
+	// available to existing MCP clients while it is on.
 	paused atomic.Bool
 
 	webhooks *webhookSender

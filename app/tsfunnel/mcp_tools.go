@@ -24,6 +24,7 @@ var toolActions = map[string]toolSpec{
 	"kakao_send":               {"", true, screenControl, true},
 	"kakao_read":               {"", true, screenControl, true},
 	"phone_status":             {"status", false, screenNone, false},
+	"phone_resume":             {"resume", true, screenNone, false},
 	"phone_get_tree":           {"get_tree", false, screenRead, false},
 	"phone_screenshot":         {"screenshot", false, screenRead, false},
 	"phone_wait":               {"wait", false, screenRead, false},
@@ -129,8 +130,14 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_status",
-		"description": "Phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/available recipes/last_actions). Check last_actions after `unknown` before retrying.",
+		"description": "While paused, returns only paused and a recovery hint. Otherwise, phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/available recipes/last_actions). Check last_actions after `unknown` before retrying.",
 		"inputSchema": schema(nil, map[string]any{}),
+	},
+	{
+		"name":        "phone_resume",
+		"description": "Resume a paused SecondPhone only at the owner's request. Requires phone:control. Notifies the phone on a change. Does not restore revoked connections or change protected apps.",
+		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
+		"annotations": map[string]any{"readOnlyHint": false, "idempotentHint": true, "destructiveHint": false, "openWorldHint": false},
 	},
 	{
 		"name":        "phone_get_tree",

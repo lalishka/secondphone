@@ -6,11 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"slices"
 	"strings"
 	"time"
 )
 
-const serverVersion = "0.2.0"
+const serverVersion = "0.2.1"
 
 func textResult(id any, text string, isError bool) map[string]any {
 	result := map[string]any{
@@ -168,6 +169,16 @@ func isNotification(msg map[string]any) bool {
 	return id == nil && strings.HasPrefix(method, "notifications/")
 }
 
+// Legacy grants can fall back to full access for old tools. This new
+// permission requires a recorded control grant.
+func canResume(caller rpcCaller) bool {
+	return caller.ClientID != "" && slices.Contains(strings.Fields(caller.Scope), scopeControl)
+}
+
+func pausedStatus(id any) map[string]any {
+	return textResult(id, marshalResult(map[string]any{"paused": true, "hint": errorHints["paused"]}), false)
+}
+
 func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[string]any) {
 	if resp := invalidRPC(msg); resp != nil {
 		return resp
@@ -241,6 +252,9 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		tools := mcpTools
 		if caller, ok := callerFromContext(ctx); ok {
 			tools = a.toolsForCaller(caller)
+			if !canResume(caller) {
+				tools = slices.DeleteFunc(slices.Clone(tools), func(t map[string]any) bool { return t["name"] == "phone_resume" })
+			}
 		}
 		return map[string]any{
 			"jsonrpc": "2.0",
@@ -269,10 +283,10 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		log.Printf("[MCP] tools/call %s", name)
 		// A token approved for reading only never reaches a tool that changes
 		// something, whatever the client lists or calls.
-		if hasCaller && spec.mutating && !scopeAllowsControl(caller.Scope) {
+		if (name == "phone_resume" && !canResume(caller)) || (hasCaller && spec.mutating && !scopeAllowsControl(caller.Scope)) {
 			log.Printf("[MCP] tools/call %s rejected: read-only scope", name)
 			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope",
-				"this connection was approved for " + scopeRead + " only, so it cannot use " + name})
+				"this connection needs " + scopeControl + " to use " + name})
 		}
 		if hasArgs && rawArgs != nil && !okArgs {
 			return errorResult(id, spec.mutating, &phoneError{outcomeNotSent, "invalid_args", "arguments must be an object."})
@@ -285,6 +299,9 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		}
 		if pe := validateToolArgs(name, args); pe != nil {
 			return errorResult(id, spec.mutating, pe)
+		}
+		if name == "phone_status" && a.isPaused() {
+			return pausedStatus(id)
 		}
 		if name == "phone_release" {
 			return a.handleRelease(ctx, id, caller)
@@ -308,6 +325,13 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			noteScreenError(ctx, res)
 		}
 		if name == "phone_status" {
+			// Android can pause before the next control sync reaches Go.
+			var state struct {
+				ErrorCode string `json:"error_code"`
+			}
+			if a.isPaused() || (json.Unmarshal(res, &state) == nil && state.ErrorCode == "paused") {
+				return pausedStatus(id)
+			}
 			if a.lease != nil {
 				if snap := a.lease.snapshot(caller.ClientID); snap != nil {
 					res = injectScreenLease(res, snap)

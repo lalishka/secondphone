@@ -45,6 +45,7 @@ public class BridgeService extends Service {
     public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
     private static final int ALERT_NOTIFICATION_ID = 2;
     private static final int PAIRING_NOTIFICATION_ID = 4;
+    private static final int RESUME_NOTIFICATION_ID = 5;
     static final int LOCAL_RPC_PORT = 19787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
     static final int LOCAL_CONTROL_PORT = 19788;
@@ -222,11 +223,11 @@ public class BridgeService extends Service {
     }
 
     /**
-     * Flips the kill switch. The preference is the source of truth: it gates
+     * Changes pause state. The preference is the source of truth: it gates
      * the local RPC at once, is pushed to the running tsfunnel, and is handed
      * to every tsfunnel started later.
      */
-    public static void setPaused(Context ctx, boolean paused) {
+    public static synchronized void setPaused(Context ctx, boolean paused) {
         Context app = ctx.getApplicationContext();
         app.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit().putBoolean(Prefs.KEY_PAUSED, paused).commit();
         Log.i(TAG, "paused=" + paused);
@@ -243,6 +244,24 @@ public class BridgeService extends Service {
             svc.postStatus();
         }
         ControlClient.controlPool.execute(() -> ControlClient.syncControl(app));
+    }
+
+    /** Only a state change posts a notice, even if adb and an MCP client race. */
+    static synchronized void resume(Context ctx, String name) {
+        if (!Prefs.isPaused(ctx)) return;
+        setPaused(ctx, false);
+        try {
+            Notification notice = new Notification.Builder(ctx, ALERT_CHANNEL_ID)
+                    .setContentTitle(ctx.getString(R.string.app_name))
+                    .setContentText(ctx.getString(R.string.remote_resume, AgentOverlay.sanitizeOwner(ctx, name)))
+                    .setSmallIcon(R.drawable.ic_stat_secondphone)
+                    .setContentIntent(launchMainIntent(ctx))
+                    .setVisibility(Notification.VISIBILITY_PRIVATE)
+                    .setAutoCancel(true).build();
+            ctx.getSystemService(NotificationManager.class).notify(RESUME_NOTIFICATION_ID, notice);
+        } catch (SecurityException e) {
+            Log.w(TAG, "Resume notification permission unavailable");
+        }
     }
 
     /** Whole days remaining before the Tailscale node key expires, or -1 if expiry is disabled. */

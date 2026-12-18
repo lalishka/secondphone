@@ -36,7 +36,7 @@ final class RpcDispatcher {
     static final String PARAM_CALLER_ID = "_caller_id";
     private static final Set<String> MUTATING = new HashSet<>(Arrays.asList(
             "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action", "open_app", "open_url",
-            "reply_notification", "read_list", "update"));
+            "reply_notification", "read_list", "update", "resume"));
     private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
             "get_tree", "screenshot", "wait", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
             "open_app", "open_url", "read_list", "update"));
@@ -106,10 +106,9 @@ final class RpcDispatcher {
                 ? null : ax.screenHold;
         // Capture before checking pause so a quick pause/resume also invalidates this request.
         long ticket = hold == null ? 0 : hold.generation();
-        // tsfunnel already refuses everything while paused; this holds even if
-        // the two ever disagree. Only the consent page's code lookup passes,
-        // and tsfunnel does not approve anything while paused either.
-        if (Prefs.isPaused(ctx) && !"pairing_code".equals(action)) {
+        // Go answers paused status without reading the phone. Keep that data
+        // sealed even when this preference changes before Go sees the pause.
+        if (Prefs.isPaused(ctx) && !"pairing_code".equals(action) && !"resume".equals(action)) {
             PhoneAccessibilityService.clearScreenshotsNow();
             return BridgeException.guarded("paused", "SecondPhone is paused on the phone.").toJson(true);
         }
@@ -151,7 +150,14 @@ final class RpcDispatcher {
             overlayStarted = startOverlay(ax, callerName, callerId, action);
             if (hold != null && overlayStarted) provisional = hold.begin(ticket, leaseTtlMs);
             try {
-                result = dispatchInner(action, p, deadline);
+                if ("resume".equals(action)) {
+                    PhoneAccessibilityService.rejectUnknownKeys(p, NO_KEYS, true, "phone_resume", null);
+                    if (callerId.isEmpty()) throw BridgeException.notSent("insufficient_scope", "Missing caller.");
+                    BridgeService.resume(ctx, callerName(callerName, callerId));
+                    result = new JSONObject().put("ok", true).put("paused", false).put("outcome", BridgeException.SENT);
+                } else {
+                    result = dispatchInner(action, p, deadline);
+                }
             } catch (BridgeException e) {
                 result = failure(e, p, true);
             } catch (Throwable t) {
@@ -191,6 +197,11 @@ final class RpcDispatcher {
             ax.hideOverlay();
             return false;
         }
+        ax.overlayActionStart(callerName(callerName, callerId), action);
+        return true;
+    }
+
+    private static String callerName(String callerName, String callerId) {
         // The trusted local RPC envelope supplies the caller. Never infer an
         // owner from the first paired client or from a tool argument.
         String name = callerName == null ? "" : callerName.trim();
@@ -203,8 +214,7 @@ final class RpcDispatcher {
                 }
             }
         }
-        ax.overlayActionStart(name, action);
-        return true;
+        return name;
     }
 
     private void finishOverlay(PhoneAccessibilityService ax, JSONObject result, long leaseTtlMs) {

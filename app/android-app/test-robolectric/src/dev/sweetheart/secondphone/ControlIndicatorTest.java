@@ -55,6 +55,42 @@ public class ControlIndicatorTest {
         rpc = new RpcDispatcher(service);
     }
 
+    @Test public void remoteResumeIsAttributedAndIdempotent() throws Exception {
+        BridgeService.setPaused(service, true);
+        JSONObject params = new JSONObject().put(RpcDispatcher.PARAM_CALLER_ID, "owner-id");
+        assertEquals("invalid_args", rpc.dispatch("resume", new JSONObject(params.toString()).put("caller_name", "fake"),
+                SystemClock.uptimeMillis() + 3000, "Muse", 0).optString("error_code"));
+        assertTrue(Prefs.isPaused(service));
+        JSONObject result = rpc.dispatch("resume", params, SystemClock.uptimeMillis() + 3000, "Muse", 0);
+        assertTrue(result.getBoolean("ok"));
+        assertFalse(Prefs.isPaused(service));
+        NotificationManager nm = service.getSystemService(NotificationManager.class);
+        Notification notice = shadowOf(nm).getNotification(5);
+        assertTrue(notice.extras.getString(Notification.EXTRA_TEXT).contains("Muse"));
+        nm.cancel(5);
+        assertTrue(rpc.dispatch("resume", params, SystemClock.uptimeMillis() + 3000, "Muse", 0).getBoolean("ok"));
+        assertNull(shadowOf(nm).getNotification(5));
+    }
+
+    @Test public void onlyShellCanResumeThroughContentProvider() {
+        BridgeService.setPaused(service, true);
+        android.net.Uri uri = android.net.Uri.parse("content://dev.sweetheart.secondphone.resume");
+        android.content.ContentResolver resolver = service.getContentResolver();
+        try {
+            org.robolectric.shadows.ShadowBinder.setCallingUid(10123);
+            assertThrows(SecurityException.class, () -> resolver.call(uri, "resume", null, null));
+            assertTrue(Prefs.isPaused(service));
+            org.robolectric.shadows.ShadowBinder.setCallingUid(2000);
+            assertThrows(IllegalArgumentException.class, () -> resolver.call(uri, "revoke", null, null));
+            assertTrue(Prefs.isPaused(service));
+            assertTrue(resolver.call(uri, "resume", null, null).getBoolean("ok"));
+            assertFalse(Prefs.isPaused(service));
+            assertTrue(resolver.call(uri, "resume", null, null).getBoolean("ok"));
+        } finally {
+            org.robolectric.shadows.ShadowBinder.setCallingUid(android.os.Process.myUid());
+        }
+    }
+
     @After public void disconnect() {
         service.onDestroy();
         TestApp.settle();
@@ -201,7 +237,9 @@ public class ControlIndicatorTest {
         assertEquals(expanded, hit.width);
         drawAfter(3000);
         assertTrue(hit.width < expanded);
-        assertTrue(label.performClick());
+        label.performClick();
+        assertFalse(Prefs.isPaused(service));
+        assertTrue(label.performLongClick());
         assertTrue(Prefs.isPaused(service));
         shadowOf(Looper.getMainLooper()).idle();
         assertFalse(label.isAttachedToWindow());
@@ -295,7 +333,9 @@ public class ControlIndicatorTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60));
         glow.draw(new Canvas());
         assertEquals(View.VISIBLE, label.getVisibility());
-        assertTrue(label.performClick());
+        label.performClick();
+        assertFalse(Prefs.isPaused(service));
+        assertTrue(label.performLongClick());
         assertTrue(Prefs.isPaused(service));
         shadowOf(Looper.getMainLooper()).idle();
         assertFalse(glow.isAttachedToWindow());

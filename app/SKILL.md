@@ -1,6 +1,6 @@
 ---
 name: secondphone
-description: Use SecondPhone MCP tools on a connected Android phone to navigate apps, search screens, enter text, read notifications, send inline replies and verify results.
+description: Use when the user wants to control or resume a connected Android phone over SecondPhone MCP, navigate apps, enter text, or read and reply to notifications.
 ---
 
 # Use a connected Android phone
@@ -8,6 +8,8 @@ description: Use SecondPhone MCP tools on a connected Android phone to navigate 
 This is the phone the user chose and authorized you to use. A dedicated phone is recommended but not required; work with the phone you were given and only in the scope you were approved for.
 
 Android permission prompts, the lock screen, pairing codes, Protected apps and Pause are the user’s decisions: tell the user when one stops you, and never work around it or hide what you did.
+
+While paused, only `phone_status` and `phone_resume` work. Resume on the phone or, at the owner’s request, with `phone_resume` (requires `phone:control`) or `secondphone resume` over adb. To block an AI completely, revoke its connection in the app.
 
 If phone_status or a tool error shows that another automation tool is operating the phone, say so and follow the user’s choice. Risks and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks
 

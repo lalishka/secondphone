@@ -87,7 +87,7 @@
     <string name="action_dismiss">关闭</string>
 
     <string name="banner_paused_title">已暂停</string>
-    <string name="banner_paused_detail">在你继续之前，远程访问和 Webhook 均已关闭。</string>
+    <string name="banner_paused_detail">有控制权限的 AI 可以恢复访问。如需彻底断开，请撤销授权。</string>
     <string name="banner_reconnecting_title">离线</string>
     <string name="banner_reconnecting_detail">Tailscale 连接已中断，正在自动重连。</string>
     <string name="banner_live_title">已连接</string>
@@ -177,7 +177,8 @@
     <string name="guard_apps_refused">无法保护：%1$s 会出现在所有屏幕上</string>
     <string name="overlay_title">操控指示器</string>
     <string name="notification_pause">暂停</string>
-    <string name="overlay_desc">智能体操控期间显示发光的屏幕边框、状态标签，以及滑向每次点按和滑动位置的光标。输入会等待光标最多 0.3 秒。</string>
+    <string name="remote_resume">%1$s 已重新开启 SecondPhone。</string>
+    <string name="overlay_desc">控制时显示边框和光标。长按标签可暂停。点按和滑动会等待光标最多 0.3 秒。</string>
     <string name="overlay_controlling">%1$s 正在操控</string>
     <string name="overlay_default_agent">智能体</string>
 
@@ -319,7 +320,7 @@
     <string name="channel_alerts_desc">新 AI 连接批准、连接状态和电池限制提醒</string>
     <string name="status_starting">正在启动…</string>
     <string name="status_standalone_starting">SecondPhone 独立模式正在启动…</string>
-    <string name="status_paused">已暂停。在你继续之前，远程访问已关闭。</string>
+    <string name="status_paused">已暂停。有控制权限的 AI 可以恢复访问。</string>
     <string name="status_switching_tailnet">正在切换到仅 Tailnet…</string>
     <string name="status_switching_funnel">正在切换到 Public Funnel…</string>
     <string name="status_resetting_tailscale">正在重置 Tailscale 节点…</string>

@@ -2,7 +2,7 @@
 > tsfunnel says: MCP_URL=https://pixel.tail1234.ts.net/mcp
   state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
   state lastStatus: "Starting…" -> "Joined the tailnet. Opening Funnel…"
-  status notification: "Paused. Remote access is off until you resume."
+  status notification: "Paused. Remote access can resume from a connected AI with control."
 > tsfunnel says: READY Funnel listening on https://pixel.tail1234.ts.net/mcp
   state funnelReady: false -> true
   state lastStatus: "Joined the tailnet. Opening Funnel…" -> "Serving MCP over Tailscale Funnel."

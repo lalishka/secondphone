@@ -3,7 +3,7 @@
   "name": "io.github.sweetheart-dev/secondphone",
   "title": "SecondPhone",
   "description": "Turn a spare Android phone into a remote MCP server. Read screens, operate apps, reply to alerts.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "websiteUrl": "https://github.com/sweetheart-dev/secondphone",
   "icons": [
     {

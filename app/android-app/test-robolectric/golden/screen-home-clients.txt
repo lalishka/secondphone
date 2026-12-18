@@ -67,7 +67,7 @@ ScrollView
           LinearLayout top=14
             LinearLayout
               Text "Control indicator" color=#FF162235 size=16
-              Text "Show a border and cursor during control. Tap the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
+              Text "Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
             Switch "" color=#FF000000 size=14 on desc="Control indicator"
           View bg=#FFE7EBF1 top=14
           LinearLayout top=14
@@ -255,13 +255,13 @@ ScrollView
   pref show_overlay: null -> false
   toast: "Control indicator hidden."
 == indicator off (changes)
-                Text "Show a border and cursor during control. Tap the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
+                Text "Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
 -             Switch "" color=#FF000000 size=14 on desc="Control indicator"
 +             Switch "" color=#FF000000 size=14 off desc="Control indicator"
 > tap "Control indicator"
   pref show_overlay: false -> true
   toast: "Control indicator enabled."
 == indicator on (changes)
-                Text "Show a border and cursor during control. Tap the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
+                Text "Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
 -             Switch "" color=#FF000000 size=14 off desc="Control indicator"
 +             Switch "" color=#FF000000 size=14 on desc="Control indicator"

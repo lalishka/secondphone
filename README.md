@@ -56,7 +56,7 @@ Any **arm64 Android phone running Android 9 or newer** that you own or are autho
 On a Mac or Linux computer you need [Node.js](https://nodejs.org) 20 or newer. Plug the phone in with USB debugging on, then run:
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.2.0 setup
+npx github:sweetheart-dev/secondphone#v0.2.1 setup
 ```
 
 That one command:
@@ -71,7 +71,7 @@ That one command:
 
 When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay charged and connected to the internet. After the phone restarts, unlock it once: Android starts apps such as SecondPhone again only after the first unlock following a reboot. How long it then takes to come back has not been measured yet.
 
-[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx github:sweetheart-dev/secondphone#v0.2.0 doctor` at any time to see what is working. It only reads; it changes nothing.
+[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx github:sweetheart-dev/secondphone#v0.2.1 doctor` at any time to see what is working. It only reads; it changes nothing.
 
 > **Turn on USB debugging:** open Settings → About phone → Software information and tap **Build number** 7 times. Then go to Settings → Developer options and turn on **USB debugging**. When the phone asks, tap **Allow**.
 
@@ -85,9 +85,9 @@ Options:
 | `--apk FILE` | `setup` | Installs a local APK instead of downloading. A `SHA256SUMS.txt` next to it is checked if present. The file must be signed with the SecondPhone release certificate; an APK you built and signed yourself is refused, so install that one with `adb install` |
 | `--fix` | `setup` | If accessibility does not bind, stops a known automation helper (mobile-mcp, `uiautomator`) that is holding it back. See [Know the risks](#know-the-risks) |
 | `--fast` | `setup` | Sets the three Android animation scales to 0 |
-| `--serial SERIAL` | both | Picks a phone when several are connected. With `--wifi`, give the phone's hardware serial: setup then accepts the QR scan from that phone only |
+| `--serial SERIAL` | `setup`, `doctor`, `resume` | Picks a phone when several are connected. With `--wifi`, give the phone's hardware serial: setup then accepts the QR scan from that phone only |
 | `--url URL` | both | Supplies the MCP address when it can no longer be read from the phone's log |
-| `--json` | both | Prints machine-readable output |
+| `--json` | `setup`, `doctor`, `resume` | Prints machine-readable output |
 
 ### Option B: Wi-Fi, scan a QR code (no cable)
 
@@ -97,7 +97,7 @@ This needs **Android 11 or newer**, and the phone and the computer on the same W
 2. On the computer, run:
 
    ```sh
-   npx github:sweetheart-dev/secondphone#v0.2.0 setup --wifi
+   npx github:sweetheart-dev/secondphone#v0.2.1 setup --wifi
    ```
 
 3. A QR code appears in the terminal. On the phone, tap **Wireless debugging** → **Pair device with QR code** and scan it.
@@ -124,7 +124,7 @@ If it is not, `setup` downloads the official [Android Platform-Tools](https://de
 
 | Step | What happens | Skip or undo |
 |---|---|---|
-| Running `npx github:sweetheart-dev/secondphone#v0.2.0` | npm fetches this repository at the tag `v0.2.0` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of `v0.2.0` pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
+| Running `npx github:sweetheart-dev/secondphone#v0.2.1` | npm fetches this repository at the tag `v0.2.1` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of `v0.2.1` pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
 | `adb` | An `adb` on your `PATH` is used as it is. If there is none, the official Android Platform-Tools are downloaded from `dl.google.com` into `~/.secondphone/` after a size and SHA-1 check. See [About adb](#about-adb) | Install `adb` yourself. Delete `~/.secondphone` |
 | The app | Setup asks GitHub for the latest release, downloads the APK and `SHA256SUMS.txt`, and installs only if the SHA-256 matches **and** the APK is signed with the SecondPhone release certificate (SHA-256 `e87b2d11…2290c923`, in full in [docs/security.md](docs/security.md)). An installed copy that is already current is kept | `--apk FILE` for a file you downloaded. Uninstall the app |
 | Reading the phone | Android version, CPU type, the app's package state, the accessibility and notification settings, the process list, the notification list (only SecondPhone's own entry is used) and SecondPhone's own log lines. Apart from the MCP address (below), none of it is stored or sent | — |
@@ -176,7 +176,7 @@ Read this once before you connect an assistant.
 - **Account restriction observed.** On 2026-12-18, a development account received an Open Chat usage restriction after repeated KakaoTalk testing (up to 83 read attempts in about 40 minutes and 20 confirmed self-chat sends during the day). The cause has not been established. KakaoTalk recipes are disabled by default, require the owner to enable them, limit all recipe attempts (reading, opening and sending) to one per 60 seconds and five per ten minutes, and accept only a visibly marked self-chat without search. The revised safeguards were tested with mocks only.
 - **Other automation tools.** Android cannot run SecondPhone's accessibility service while another tool holds UiAutomation, as a mobile-mcp helper or `uiautomator` does while it runs. Tools that do not hold it are unaffected. `doctor` shows whether one is holding it; you decide which tool to stop.
 - **The relay.** The relay cannot read requests, screens, messages, tokens or pairing codes. Its operator can see IP addresses, the phone's hostname and the timing and size of traffic, can drop connections, and controls the domain the phone's name lives under. [docs/security.md](docs/security.md) states exactly where that trust ends; to avoid it, [self-host the relay](#self-host-the-relay).
-- **How to stop.** **Pause** stops all remote access at once. **Revoke** disconnects one assistant or all of them. Uninstalling SecondPhone removes its permissions and its key, which ends all access. All of these are on the phone; see [Stay in control](#stay-in-control).
+- **How to stop.** An assistant with control access can resume after **Pause**. To block it completely, use **Revoke** in the app. **Revoke All** disconnects every assistant. For details, see [Stay in control](#stay-in-control).
 
 ## Stay in control
 
@@ -184,7 +184,7 @@ Everything here is on the phone, in the SecondPhone app.
 
 | You want to | Where |
 |---|---|
-| Stop all remote access now | Home → **Pause**. The banner turns to **Paused** until you tap **Resume** |
+| Pause control and webhooks | Tap **Pause** on Home or press and hold the control indicator at the top of the screen. A single tap on the indicator does nothing |
 | Disconnect one assistant | Home → **Access & Protection** → **Connected clients** → **Revoke** next to it |
 | Disconnect everything | Home → **Access & Protection** → **Connected clients** → **Revoke All** |
 | Keep the AI out of an app | Home → **Access & Protection** → switch on **Protect sensitive apps**, then **Protected apps** → **Change** and pick the apps |
@@ -195,6 +195,8 @@ Everything here is on the phone, in the SecondPhone app.
 | Update the app | Settings → **Updates** |
 
 Protected apps are only the ones you select; nothing is protected until you pick it. A protected app is not opened, read, captured or touched, and its notifications are neither listed nor answered.
+
+Resume on the phone, with `phone_resume` from an assistant with control access, or with `secondphone resume [--serial SERIAL]` over adb. Resuming restores access for all connected assistants. The phone shows a notification and records the activity.
 
 While paused, `setup` stops and asks you to resume first, and `doctor` reports **Paused**.
 

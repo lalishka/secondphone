@@ -87,7 +87,7 @@
     <string name="action_dismiss">Dismiss</string>
 
     <string name="banner_paused_title">Paused</string>
-    <string name="banner_paused_detail">Remote access and webhooks are off.</string>
+    <string name="banner_paused_detail">An AI with control can resume. Revoke its access to disconnect it.</string>
     <string name="banner_reconnecting_title">Offline</string>
     <string name="banner_reconnecting_detail">Tailscale connection interrupted. Reconnecting automatically.</string>
     <string name="banner_live_title">Connected</string>
@@ -183,7 +183,8 @@
     <string name="keep_screen_on_detail">Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it.</string>
     <string name="overlay_title">Control indicator</string>
     <string name="notification_pause">Pause</string>
-    <string name="overlay_desc">Show a border and cursor during control. Tap the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor.</string>
+    <string name="remote_resume">%1$s turned SecondPhone back on.</string>
+    <string name="overlay_desc">Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor.</string>
     <string name="overlay_controlling">%1$s is controlling</string>
     <string name="overlay_default_agent">Agent</string>
 
@@ -326,7 +327,7 @@
     <string name="channel_alerts_desc">New AI connection approvals, connectivity and battery restrictions</string>
     <string name="status_starting">Starting…</string>
     <string name="status_standalone_starting">SecondPhone standalone starting...</string>
-    <string name="status_paused">Paused. Remote access is off until you resume.</string>
+    <string name="status_paused">Paused. Remote access can resume from a connected AI with control.</string>
     <string name="status_switching_tailnet">Switching to Tailnet Only…</string>
     <string name="status_switching_funnel">Switching to Public Funnel…</string>
     <string name="status_resetting_tailscale">Resetting Tailscale node…</string>
