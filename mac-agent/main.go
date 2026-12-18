@@ -169,12 +169,15 @@ func run(c config) error {
 	s.notify = notifyOwner
 	s.useMuse(asideChat(c.aside, c.account))
 	s.muse.cont = asideContinue(c.aside, c.account)
+	s.muse.activePath = filepath.Join(home, ".local", "state", "orca-tools", "phone-desk", "muse-active.json")
+	s.muse.inspect = asideReadMode(c.aside, c.account, true)
 	if c.orca != "" {
 		s.enableOruna(orca.send, orca.read)
 	}
 	if err := s.muse.resume(filepath.Join(c.dir, "threads.json"), asideRead(c.aside, c.account), time.Now()); err != nil {
 		return err
 	}
+	go s.muse.monitorActiveMuse()
 	logf("connector %s/mcp", s.base)
 	return serveRelay(c, key, s)
 }

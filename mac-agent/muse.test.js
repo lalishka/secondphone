@@ -8,7 +8,7 @@ const thread = 'https://muse.ai/thread/aaaaaaaa-1111-4000-8000-bbbbbbbbbbbb'
 
 // Exercise the actual REPL script without a browser, real credentials or wall-clock sleeps.
 function fakeAside({ mediaCount = 0, before = '', switchAt = Infinity, switchTo = thread.replace('aaaa', 'cccc'), running = false, stopUntil = 3000,
-  resumeURL = '', continueURL, seen, answers, box = 1 } = {}) {
+  resumeURL = '', continueURL, seen, answers, box = 1, checkOnly = false } = {}) {
   let now = 0, sent = ''
   let url = 'https://muse.ai/'
   const events = []
@@ -48,7 +48,7 @@ function fakeAside({ mediaCount = 0, before = '', switchAt = Infinity, switchTo 
     },
   }
   const run = () => runInNewContext('(async () => {\n' + source + '\n})()', {
-    Buffer, resumeURL, continueURL, seen,
+    Buffer, resumeURL, continueURL, seen, checkOnly,
     fs: { readFile: path => { assert.equal(path, '/test/saved'); return Buffer.from('photo') } },
     Date: { now: () => now },
     sleep(ms) {
@@ -158,4 +158,14 @@ test('a continued thread reports only answers and media newer than the delivery'
   assert.equal(result.Text, 'c')
   assert.equal(result.Files.length, 1)
   assert.ok(fresh.events.includes(2) && !fresh.events.includes(0))
+})
+
+test('expiry inspection waits for a stable reply without downloading attachments', async () => {
+  const { run, events } = fakeAside({ resumeURL: thread, mediaCount: 5, checkOnly: true })
+  await run()
+  assert.deepEqual(events, [[5000, { URL: thread, Text: '받았음' }], 'closed'])
+  const busy = fakeAside({ resumeURL: thread, running: true, checkOnly: true })
+  await busy.run()
+  assert.equal(busy.events[0][1].Pending, true)
+  assert.equal(busy.events[1], 'closed')
 })

@@ -103,7 +103,7 @@ if (tab) try {
     if (!thread || tab.url() !== thread) throw Error('Thread unavailable')
     // Use Muse's Save action for attachments in this conversation only. Never
     // follow a link in the model's text or use a filename provided by the site.
-    if (result) {
+    if (result && !(typeof checkOnly === "boolean" && checkOnly)) {
       const count = await media.count() - base.Media
       let size = 0
       for (let i = 0; i < Math.min(count, 4); i++) {

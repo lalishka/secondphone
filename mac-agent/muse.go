@@ -96,6 +96,8 @@ type museBridge struct {
 	tasks                map[string]*task
 	orunaSend, orunaRead museChat
 	path                 string
+	activePath           string
+	inspect              museRead
 	media                *mediaStore
 	mu                   sync.Mutex
 	jobs                 map[string]*delivery
@@ -207,6 +209,7 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 		}
 	}
 	var digest string
+	var recentlyBusy bool
 	if t != nil {
 		digest = hashOf(result.Task + "\x00" + v["text"])
 		last := m.jobs[t.LastDelivery]
@@ -219,9 +222,10 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 		}
 		// A recent poll saw Muse generating: answer without opening a tab. An
 		// older sighting is not trusted; the browser checks the stop button.
-		if t.sending || (last != nil && !last.done && now.Sub(last.sawBusy) < 30*time.Second) {
+		if t.sending {
 			return "", refusal("busy")
 		}
+		recentlyBusy = last != nil && !last.done && now.Sub(last.sawBusy) < 30*time.Second
 		if m.cont == nil {
 			return "", errors.New("not_supported_yet")
 		}
@@ -243,19 +247,40 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	ctx = context.WithValue(ctx, museDeliveryKey{}, id)
-	receipt, err := send(ctx, "["+sender+" 이 전한 말] "+v["text"])
-	cancel()
+	defer cancel()
+	var entries []museActiveEntry
+	var release func()
+	var receipt museReply
+	if to == "muse" {
+		address := ""
+		if t != nil {
+			address = t.Thread
+		}
+		ctx, entries, release, err = m.beginMuseOperation(ctx, id, address)
+		if err == nil {
+			defer release()
+		}
+	}
+	if err == nil && recentlyBusy {
+		err = refusal("busy")
+	}
+	if err == nil {
+		receipt, err = send(ctx, "["+sender+" 이 전한 말] "+v["text"])
+	}
 	m.mu.Lock()
 	m.active--
 	if t != nil {
 		t.sending = false
 	}
-	if errors.Is(err, errMuseLockBusy) {
+	if errors.Is(err, errMuseLockBusy) || errors.Is(err, errMuseThreadBusy) || (to == "muse" && release == nil) {
 		j.audit(id, "busy")
-		return "", errMuseLockBusy
+		return "", err
 	}
 	var refused refusal
 	if errors.As(err, &refused) && t != nil {
+		if refused == refusal("busy") && to == "muse" {
+			_ = m.markActive(entries, t.Thread, result.Task, t.LastDelivery, true)
+		}
 		j.audit(id, string(refused))
 		return "", refused
 	}
@@ -279,6 +304,12 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 	}
 	m.jobs[id] = j
 	m.saveLocked()
+	if to == "muse" {
+		if err := m.markActive(entries, j.URL, result.Task, id, false); err != nil {
+			j.audit(id, "registry_failed")
+			return "", errors.New("delivery_failed: Muse received the message but the active registry could not be saved; check Muse before retrying")
+		}
+	}
 	j.audit(id, "delivered")
 	if to != "muse" {
 		return id, nil
@@ -446,7 +477,19 @@ func (m *museBridge) startRead(id string, j *delivery, read museChat) {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		ctx = context.WithValue(ctx, museDeliveryKey{}, id)
-		reply, err := read(ctx, j.URL)
+		var entries []museActiveEntry
+		var release func()
+		var reply museReply
+		var err error
+		if j.destination() == "muse" {
+			ctx, entries, release, err = m.beginMuseOperation(ctx, id, j.URL)
+			if err == nil {
+				defer release()
+			}
+		}
+		if err == nil {
+			reply, err = read(ctx, j.URL)
+		}
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.active--
@@ -466,6 +509,14 @@ func (m *museBridge) startRead(id string, j *delivery, read museChat) {
 		previous := j.BusyHash
 		hash := hashOf(reply.Text)
 		if reply.Pending {
+			if j.destination() == "muse" {
+				for taskID, t := range m.tasks {
+					if t.Thread == j.URL && t.LastDelivery == id {
+						_ = m.markActive(entries, j.URL, taskID, id, true)
+						break
+					}
+				}
+			}
 			j.sawBusy = time.Now()
 			j.idleSince = time.Time{}
 			if reply.Text != "" {
@@ -507,6 +558,9 @@ func (m *museBridge) startRead(id string, j *delivery, read museChat) {
 		}
 		j.reply = reply
 		j.done = true
+		if j.destination() == "muse" {
+			m.clearActive(entries, j.URL, id)
+		}
 		j.nextRead = time.Now().Add(3 * time.Second)
 		j.audit(id, "answered")
 	}()

@@ -25,13 +25,18 @@ func asideChat(bin, account string) museChat {
 }
 
 func asideRead(bin, account string) museRead {
+	return asideReadMode(bin, account, false)
+}
+
+func asideReadMode(bin, account string, inspect bool) museRead {
 	return func(ctx context.Context, address string, seen seenCounts) (museReply, error) {
 		if !threadURL.MatchString(address) {
 			return museReply{}, errors.New("invalid thread")
 		}
 		encoded, _ := json.Marshal(address)
 		counts, _ := json.Marshal(seen)
-		return runAside(ctx, bin, account, "const resumeURL = "+string(encoded)+", seen = "+string(counts)+";\n"+museScript, "--file", "-")
+		checkOnly, _ := json.Marshal(inspect)
+		return runAside(ctx, bin, account, "const resumeURL = "+string(encoded)+", seen = "+string(counts)+", checkOnly = "+string(checkOnly)+";\n"+museScript, "--file", "-")
 	}
 }
 
@@ -48,19 +53,21 @@ func asideContinue(bin, account string) museContinue {
 }
 
 func runAside(ctx context.Context, bin, account, input string, options ...string) (museReply, error) {
-	release, err := acquireSharedMuseLock(ctx)
-	if err != nil {
-		return museReply{}, err
-	}
-	defer func() {
-		// A killed REPL may not have finished closing its browser tab.
-		// Leave recovery to the coordinator in that uncertain case.
-		if ctx.Err() != nil {
-			logf("Muse operation interrupted; leaving shared lock for manual recovery")
-			return
+	if ctx.Value(museLockHeldKey{}) != true {
+		release, err := acquireSharedMuseLock(ctx)
+		if err != nil {
+			return museReply{}, err
 		}
-		release()
-	}()
+		defer func() {
+			// A killed REPL may not have finished closing its browser tab.
+			// Leave recovery to the coordinator in that uncertain case.
+			if ctx.Err() != nil {
+				logf("Muse operation interrupted; leaving shared lock for manual recovery")
+				return
+			}
+			release()
+		}()
+	}
 	args := []string{"repl", "--host", "local", "--account", account, "--agent", "chatgpt", "--title", "Mac agent to Muse", "--json"}
 	cmd := exec.CommandContext(ctx, bin, append(args, options...)...)
 	cmd.Env = cleanEnv()
