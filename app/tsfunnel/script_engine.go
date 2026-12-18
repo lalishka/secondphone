@@ -109,6 +109,7 @@ func scriptLogCode(code string) string {
 }
 
 type scriptOptions struct {
+	Recipe      string
 	Code        string
 	Args        map[string]any
 	Timeout     time.Duration
@@ -819,6 +820,11 @@ func (s *scriptRun) install() error {
 	}
 	set := func(name string, fn func(goja.FunctionCall) goja.Value) error {
 		return vm.Set(name, fn)
+	}
+	if isKakaoRecipe(s.opts.Recipe) {
+		if err := set("recipeCheckpoint", s.recipeCheckpoint); err != nil {
+			return err
+		}
 	}
 	phone := func(name, action string, mutating bool, build func(goja.FunctionCall) map[string]any, post func(map[string]any) goja.Value) func(goja.FunctionCall) goja.Value {
 		return func(call goja.FunctionCall) goja.Value {

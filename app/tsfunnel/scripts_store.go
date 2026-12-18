@@ -17,7 +17,8 @@ import (
 
 // Saved scripts live in <stateDir>/scripts.json, next to the OAuth state and
 // inside the app's private storage, which is never backed up. The file holds
-// script code only: no token, secret or argument a script was run with.
+// scripts, owner decisions and usage timestamps. Never store credentials
+// or script arguments here.
 const (
 	maxSavedScripts       = 100
 	maxScriptCodeBytes    = 32 << 10
@@ -41,6 +42,7 @@ type SavedScript struct {
 	RunCount    int64  `json:"run_count"`
 	Approved    bool   `json:"approved"`
 	Enabled     bool   `json:"enabled"`
+	KakaoOptIn  bool   `json:"kakao_opt_in,omitempty"`
 }
 
 // scriptSummary is a saved script without its code, for lists.
@@ -70,18 +72,20 @@ func (s *SavedScript) summary() scriptSummary {
 }
 
 type scriptFile struct {
-	Version int            `json:"version"`
-	Scripts []*SavedScript `json:"scripts"`
+	Version       int            `json:"version"`
+	Scripts       []*SavedScript `json:"scripts"`
+	KakaoAttempts []int64        `json:"kakao_attempts_ms,omitempty"`
 }
 
 // scriptStore keeps the saved scripts in memory and writes every change
 // through to disk.
 type scriptStore struct {
-	mu       sync.Mutex
-	path     string
-	now      func() time.Time
-	scripts  map[string]*SavedScript
-	readOnly bool
+	mu            sync.Mutex
+	path          string
+	now           func() time.Time
+	scripts       map[string]*SavedScript
+	readOnly      bool
+	kakaoAttempts []int64
 }
 
 var (
@@ -117,6 +121,7 @@ func (st *scriptStore) load() {
 			loaded, vErr := validScriptFile(f)
 			if vErr == nil {
 				st.scripts = loaded
+				st.kakaoAttempts = f.KakaoAttempts
 				return
 			}
 			err = vErr
@@ -154,6 +159,9 @@ func validScriptFile(f scriptFile) (map[string]*SavedScript, error) {
 		}
 		s.Description = clipRunes(s.Description, maxScriptDescRunes)
 		s.CreatedBy = clipRunes(s.CreatedBy, maxScriptCreatorRunes)
+		if isKakaoRecipe(s.Name) && !s.KakaoOptIn {
+			s.Enabled = false
+		}
 		out[s.Name] = s
 	}
 	return out, nil
@@ -164,7 +172,7 @@ func (st *scriptStore) saveLocked() error {
 	if st.readOnly {
 		return errScriptReadOnly
 	}
-	f := scriptFile{Version: scriptStoreVersion, Scripts: st.sortedLocked()}
+	f := scriptFile{Version: scriptStoreVersion, Scripts: st.sortedLocked(), KakaoAttempts: st.kakaoAttempts}
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
@@ -262,8 +270,8 @@ func (st *scriptStore) get(name string) (*SavedScript, bool) {
 }
 
 // put creates or replaces a script. A replaced script keeps its creation
-// time and run history; approved and enabled are set as given, so changed
-// code is never run on an earlier approval.
+// time and run history. Kakao recipes always start disabled, including
+// replacements, and need a new decision on the phone.
 func (st *scriptStore) put(name, desc, code, createdBy string, approved, enabled bool) (*SavedScript, error) {
 	return st.saveIfHash(name, desc, code, createdBy, approved, enabled, false, "")
 }
@@ -302,7 +310,7 @@ func (st *scriptStore) saveIfHash(name, desc, code, createdBy string, approved, 
 		CreatedAt:   now,
 		UpdatedAt:   now,
 		Approved:    approved,
-		Enabled:     enabled,
+		Enabled:     enabled && !isKakaoRecipe(name),
 	}
 	if exists {
 		s.CreatedAt = prev.CreatedAt
@@ -368,6 +376,9 @@ func (st *scriptStore) setFlagsIfHash(name, expectedHash string, approved, enabl
 	}
 	if enabled != nil {
 		next.Enabled = *enabled
+		if isKakaoRecipe(name) {
+			next.KakaoOptIn = *enabled
+		}
 	}
 	next.UpdatedAt = st.now().UnixMilli()
 	st.scripts[name] = &next
@@ -389,16 +400,50 @@ func (st *scriptStore) recordRun(name string) {
 
 // Check the exact approved code and record its run under the same lock, once
 // the screen is ours. A stale list cannot authorize a replacement or deletion.
-func (st *scriptStore) recordApprovedRun(saved *SavedScript) bool {
+func (st *scriptStore) recordApprovedRun(saved *SavedScript) error {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	current := st.scripts[saved.Name]
 	if current == nil || current.Code != saved.Code || !current.Approved || !current.Enabled {
-		return false
+		return errScriptChanged
 	}
-	st.recordRunLocked(current)
-	return true
+	if !isKakaoRecipe(current.Name) {
+		st.recordRunLocked(current)
+		return nil
+	}
+	if !current.KakaoOptIn {
+		return errScriptChanged
+	}
+	// One shared history across both recipes and every client. Persist the
+	// reservation before any UI action, even if the subsequent run fails.
+	now := st.now().UnixMilli()
+	recent := make([]int64, 0, 5)
+	for _, at := range st.kakaoAttempts {
+		if at > now-time.Minute.Milliseconds() {
+			return errRecipeRateLimited
+		}
+		if at > now-(10*time.Minute).Milliseconds() {
+			recent = append(recent, at)
+		}
+	}
+	if len(recent) >= 5 {
+		return errRecipeRateLimited
+	}
+	prev := st.kakaoAttempts
+	st.kakaoAttempts = append(recent, now)
+	next := *current
+	next.RunCount++
+	next.LastRunAt = now
+	st.scripts[current.Name] = &next
+	if err := st.saveLocked(); err != nil {
+		st.scripts[current.Name] = current
+		st.kakaoAttempts = prev
+		return err
+	}
+	return nil
 }
+
+var errRecipeRateLimited = errors.New("recipe attempt limit reached")
 
 func (st *scriptStore) recordRunLocked(s *SavedScript) {
 	name := s.Name

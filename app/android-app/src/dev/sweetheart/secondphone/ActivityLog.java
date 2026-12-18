@@ -133,7 +133,11 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_tool_update);
             case "phone_script":
             case "phone_run_script":
+            case "phone_recipe_run":
+            case "kakao_send":
+            case "kakao_read":
                 return ctx.getString(R.string.activity_tool_run_script);
+            case "phone_recipes":
             case "phone_scripts":
                 if ("save".equals(e.detail)) return ctx.getString(R.string.activity_tool_save_script);
                 if ("delete".equals(e.detail)) return ctx.getString(R.string.activity_tool_delete_script);

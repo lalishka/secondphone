@@ -440,7 +440,12 @@ func (a *App) applyApproval(req *approvalRequest) error {
 		return nil
 	case approvalRunScript:
 		on := true
-		_, err := a.scripts.setFlagsIfHash(req.ScriptName, req.CodeHash, &on, &on)
+		enabled := &on
+		if isKakaoRecipe(req.ScriptName) {
+			// Web approval alone cannot accept the on-phone account risk warning.
+			enabled = nil
+		}
+		_, err := a.scripts.setFlagsIfHash(req.ScriptName, req.CodeHash, &on, enabled)
 		return err
 	}
 	return errApprovalAction

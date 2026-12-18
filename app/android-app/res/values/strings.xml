@@ -253,6 +253,7 @@
     <string name="action_disable">Disable</string>
     <string name="action_delete">Delete</string>
     <string name="dialog_delete_script_title">Delete %1$s?</string>
+    <string name="kakao_risk_message">On 2026-12-18, KakaoTalk restricted Open Chat during repeated tests. Automation may put your account at risk.\n\nThis revision was tested only in simulations. It supports only your chat with yourself. This phone allows one attempt per minute and five per 10 minutes across both recipes.</string>
     <string name="dialog_delete_script_message">Clients will no longer be able to run it.</string>
     <string name="toast_script_policy_set">Script policy: %1$s</string>
     <string name="toast_script_temp_ended">Temporary full access ended.</string>

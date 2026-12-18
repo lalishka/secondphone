@@ -247,6 +247,7 @@
     <string name="action_disable">停用</string>
     <string name="action_delete">删除</string>
     <string name="dialog_delete_script_title">删除 %1$s？</string>
+    <string name="kakao_risk_message">2026 年 12 月 18 日，反复测试期间 KakaoTalk 限制了开放聊天功能。自动操作可能导致账号受限。\n\n此版本仅经过模拟测试。仅支持与自己聊天。此手机的读取和发送合计每分钟可尝试 1 次，每 10 分钟最多 5 次。</string>
     <string name="dialog_delete_script_message">客户端将无法再运行它。</string>
     <string name="toast_script_policy_set">脚本策略：%1$s</string>
     <string name="toast_script_temp_ended">临时完全允许已结束。</string>

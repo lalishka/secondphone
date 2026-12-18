@@ -1,0 +1,105 @@
+[
+  {
+    "args": {
+      "additionalProperties": false,
+      "properties": {
+        "room": {
+          "description": "Exact title of your visibly marked chat with yourself",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "self": {
+          "const": true,
+          "description": "Must be true; only the marked chat with yourself is supported",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "Message text, 1 to 2000 characters",
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "room",
+        "text",
+        "self"
+      ],
+      "type": "object"
+    },
+    "default_enabled": false,
+    "description": "Send one message to the exact, visibly marked KakaoTalk chat with yourself. No search or other chat.",
+    "mock_only": true,
+    "name": "kakao_send",
+    "sha256": "a95b5f5247644ec864fa7f0f5e8255b5aada26592786390c2a513a3706d1b8bb",
+    "verification_note": "The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements.",
+    "verified": true,
+    "version": 2
+  },
+  {
+    "args": {
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "description": "How many messages, 1 to 50",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "room": {
+          "description": "Exact title of your visibly marked chat with yourself",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "self": {
+          "const": true,
+          "description": "Must be true; only the marked chat with yourself is supported",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "room",
+        "n",
+        "self"
+      ],
+      "type": "object"
+    },
+    "default_enabled": false,
+    "description": "Read the last messages in the exact, visibly marked KakaoTalk chat with yourself. No search or other chat; opening marks it as read.",
+    "mock_only": true,
+    "name": "kakao_read",
+    "sha256": "8a0faea855fc7a134dd8bb8ea76439ebb6d1e55ca9e784e48d5166fb23ee3f3b",
+    "verification_note": "The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements.",
+    "verified": true,
+    "version": 2
+  },
+  {
+    "args": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "How many notifications to look at, 1 to 50 (default 50)",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "package": {
+          "description": "Only this app's package, for example com.kakao.talk",
+          "maxLength": 255,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "default_enabled": true,
+    "description": "Count held notifications by app and conversation title. Read-only; returns no message text.",
+    "mock_only": false,
+    "name": "notification_summary",
+    "sha256": "c67bf7ef0d751a1e4329a05436bcba0fc53238a966b79d5c50c0bc821d5f606e",
+    "verified": true,
+    "version": 1
+  }
+]

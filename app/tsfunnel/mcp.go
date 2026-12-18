@@ -197,6 +197,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 	case "ping":
 		return map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{}}
 	case "initialize":
+		caller, hasCaller := callerFromContext(ctx)
 		proto, _ := params["protocolVersion"].(string)
 		if proto == "" {
 			proto = "2025-03-26"
@@ -218,7 +219,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 					"websiteUrl":  serverWebsiteURL,
 					"icons":       a.serverIcons(ctx),
 				},
-				"instructions": mcpInstructions,
+				"instructions": a.instructions(caller, hasCaller),
 			},
 		}
 	case "resources/list":
@@ -313,6 +314,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 				}
 			}
 			res = injectField(res, "scripts", a.scriptsStatus())
+			res = injectField(res, "recipes", a.recipeList(caller, hasCaller, true))
 			res = injectField(res, "resources", mcpResourceURIs())
 		}
 		if name == "phone_screenshot" {

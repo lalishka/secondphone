@@ -246,6 +246,7 @@
     <string name="action_disable">끄기</string>
     <string name="action_delete">삭제</string>
     <string name="dialog_delete_script_title">%1$s 스크립트를 삭제할까요?</string>
+    <string name="kakao_risk_message">2026년 12월 18일 반복 시험 중 카카오톡 오픈채팅 이용이 제한됐어요. 자동화로 계정 이용이 제한될 수 있어요.\n\n이 버전은 모의 시험만 거쳤어요. 나와의 채팅만 지원해요. 이 휴대폰에서 읽기와 보내기를 합쳐 1분에 1회, 10분에 5회까지 시도할 수 있어요.</string>
     <string name="dialog_delete_script_message">클라이언트가 더 이상 이 스크립트를 실행할 수 없습니다.</string>
     <string name="toast_script_policy_set">스크립트 정책: %1$s</string>
     <string name="toast_script_temp_ended">임시 전체 허용을 종료했습니다.</string>

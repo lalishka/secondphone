@@ -40,6 +40,8 @@ var (
 	}
 
 	localToolAllowedKeys = map[string]map[string]bool{
+		"phone_recipes":    keySet(),
+		"phone_recipe_run": keySet("name", "args"),
 		"kakao_send":       keySet("room", "text", "self"),
 		"kakao_read":       keySet("room", "n", "self"),
 		"phone_script":     keySet("code", "args", "timeout_ms", "approval_id"),
@@ -300,6 +302,13 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 		return msg
 	}
 	switch toolName {
+	case "phone_recipe_run":
+		recipeArgs, ok := args["args"].(map[string]any)
+		if !ok || recipeArgs == nil {
+			return "args must be an object."
+		}
+		name, _ := args["name"].(string)
+		return validateRecipeInput(name, recipeArgs)
 	case "kakao_send", "kakao_read":
 		return validateKakaoArgs(toolName, args)
 	case "phone_script":

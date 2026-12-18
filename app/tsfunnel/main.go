@@ -106,6 +106,7 @@ type App struct {
 	lease    *screenLease
 	// scripts are the saved scripts (scripts.json next to the state file).
 	scripts *scriptStore
+	recipes []recipeSpec
 	// activity is the owner's record of tool calls and access changes
 	// (mcp-activity.jsonl next to the state file).
 	activity *activityLog
@@ -199,6 +200,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	}
 	a.authGen.Store(1)
 	_, _ = rand.Read(a.csrfKey)
+	a.recipes = loadRecipeCatalog()
 	a.scripts = newScriptStore(filepath.Join(stateDir, scriptsFileName), func() time.Time { return a.now() })
 	a.activity = newActivityLog(filepath.Join(stateDir, activityFileName), func() time.Time { return a.now() })
 	a.pairingCode = a.fetchPairingCode

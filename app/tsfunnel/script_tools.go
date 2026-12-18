@@ -91,7 +91,7 @@ func scriptArgs(args map[string]any) (map[string]any, bool) {
 	return m, ok
 }
 
-// handleScriptTool answers phone_script, phone_run_script and phone_scripts.
+// handleScriptTool handles scripts, recipe discovery and recipe execution.
 func (a *App) handleScriptTool(ctx context.Context, id any, name string, args map[string]any, caller rpcCaller, hasCaller bool) map[string]any {
 	if args == nil {
 		args = map[string]any{}
@@ -119,7 +119,9 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 		return a.toolScript(ctx, id, args, caller, hasCaller, control)
 	case "phone_run_script":
 		return a.toolRunScript(ctx, id, args, caller, hasCaller, control, false)
-	case "kakao_send", "kakao_read":
+	case "phone_recipes":
+		return scriptToolResult(id, map[string]any{"recipes": a.recipeList(caller, hasCaller, false)})
+	case "phone_recipe_run", "kakao_send", "kakao_read":
 		if !hasCaller || !control {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope", "Named recipes require phone:control."})
 		}
@@ -129,7 +131,10 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 		if a.callerRevoked(caller) {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "revoked", errAccessRevoked.Error()})
 		}
-		return a.toolRunScript(ctx, id, map[string]any{"name": name, "args": args}, caller, hasCaller, control, true)
+		if name != "phone_recipe_run" {
+			args = map[string]any{"name": name, "args": args}
+		}
+		return a.toolRunScript(ctx, id, args, caller, hasCaller, control, true)
 	case "phone_scripts":
 		return a.toolScripts(ctx, id, args, caller, control)
 	}
@@ -202,6 +207,9 @@ func (a *App) approvalDecided(approvalID string, req approvalRequest, statuses .
 
 func (a *App) toolScript(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control bool) map[string]any {
 	code, _ := args["code"].(string)
+	if a.knownKakaoCode(code) {
+		return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "Kakao recipes must run through their verified saved entry."})
+	}
 	if err := validateScriptCode(code); err != nil {
 		return scriptArgError(id, err.Error())
 	}
@@ -250,6 +258,18 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 		return scriptToolResult(id, map[string]any{"outcome": outcomeNotSent, "error_code": "script_not_found",
 			"error": "no saved script is named " + name})
 	}
+	// The cached phone_run_script route is subject to the same gate.
+	if isKakaoRecipe(name) {
+		named = true
+		if !hasCaller || !control {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope", "Recipes require phone:control."})
+		}
+		if problem := validateRecipeInput(name, sargs); problem != "" {
+			return scriptArgError(id, problem)
+		}
+	} else if a.knownKakaoCode(saved.Code) {
+		return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "Cannot run a Kakao recipe under another name."})
+	}
 	noteFrom(ctx).script = saved.Name
 	approvalID := optString(args, "approval_id")
 	pol := a.scriptPolicy().EffectivePolicy
@@ -262,14 +282,23 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 		ArgsHash: argsHash, ArgsJSON: argsJSON}
 	code, msg, required := "", "", ""
 	switch {
-	case !saved.Enabled:
+	case !saved.Enabled || (isKakaoRecipe(name) && !saved.KakaoOptIn):
 		code, msg, required = "script_disabled", "the saved script "+name+" is switched off", "the owner switching the script on, or a one-time approval"
 	case !saved.Approved && (named || pol != scriptPolicyFull):
 		code, msg, required = "script_not_approved", "the saved script "+name+" has not been approved by the owner", "the owner approving the script, or a one-time approval"
 	}
 	// Stale discovery cannot open an approval page or use a one-time grant.
+	if named {
+		spec, ok := a.recipe(name)
+		if !ok || !spec.matches(saved) {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "This installed script does not match a verified recipe version."})
+		}
+	}
 	if named && code != "" {
-		return errorResult(id, true, &phoneError{outcomeNotSent, code, msg})
+		return scriptToolResult(id, map[string]any{
+			"outcome": outcomeNotSent, "error_code": code, "error": msg,
+			"hint": "Nothing ran. The owner must approve and enable this recipe on the phone. Do not retry automatically.",
+		})
 	}
 	req.Reason = code
 	if code != "" && !(hasCaller && a.approvalUsable(approvalID, req)) {
@@ -288,7 +317,13 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 			if a.scriptPolicy().EffectivePolicy == scriptPolicyOff {
 				return a.scriptsOffResult(id)
 			}
-			if !a.scripts.recordApprovedRun(saved) {
+			if err := a.scripts.recordApprovedRun(saved); err != nil {
+				if errors.Is(err, errRecipeRateLimited) {
+					return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_rate_limited", "Kakao attempts are limited to one per 60 seconds and five per 10 minutes across this phone. Do not retry automatically."})
+				}
+				if !errors.Is(err, errScriptChanged) {
+					return errorResult(id, true, &phoneError{outcomeNotSent, "script_save_failed", "Could not persist the attempt. Nothing ran."})
+				}
 				return errorResult(id, true, &phoneError{outcomeNotSent, "script_changed", "The recipe changed or is no longer enabled and approved."})
 			}
 		} else {
@@ -334,8 +369,14 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 			return refused
 		}
 	}
+	// Only this path has admitted a hash-matched, opted-in saved recipe.
+	recipe := ""
+	if isKakaoRecipe(name) {
+		recipe = name
+	}
 	res := a.runScript(ctx, scriptOptions{
-		Code: code, Args: sargs, Timeout: timeout, Caller: caller,
+		Recipe: recipe,
+		Code:   code, Args: sargs, Timeout: timeout, Caller: caller,
 		Control: control, LeaseTTLMs: leaseTTLMs,
 	})
 	code2, _ := res["error_code"].(string)
@@ -356,6 +397,7 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 		pol := a.scriptPolicy()
 		return scriptToolResult(id, map[string]any{
 			"scripts":          a.scripts.list(),
+			"recipes":          a.recipeList(caller, caller.ClientID != "", false),
 			"policy":           pol.Policy,
 			"effective_policy": pol.EffectivePolicy,
 		})
@@ -398,6 +440,9 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 
 	if action == "save" {
 		code, _ := args["code"].(string)
+		if a.knownKakaoCode(code) {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "Kakao recipes must run through their verified saved entry."})
+		}
 		if err := validateScriptCode(code); err != nil {
 			return scriptArgError(id, err.Error())
 		}

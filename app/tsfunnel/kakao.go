@@ -5,17 +5,43 @@ import (
 	"unicode/utf16"
 )
 
+func isKakaoRecipe(name string) bool { return name == "kakao_send" || name == "kakao_read" }
+
+// These previously published versions can open global search. Even a saved
+// copy under another name cannot inherit trust from the self-only catalog.
+func retiredKakaoDigest(hash string) bool {
+	switch hash {
+	case "7b4c5b3f0961bfb645d47a9b99f8eeaeeaf46ea8b09033be0098aa15f7a77599",
+		"466e2af79aea0b56b130fa8087c88f3dc81c8048514a6c1c7c4b7114021273fd":
+		return true
+	}
+	return false
+}
+
+func (a *App) knownKakaoCode(code string) bool {
+	hash := codeHash(code)
+	if retiredKakaoDigest(hash) {
+		return true
+	}
+	for _, spec := range a.recipes {
+		if isKakaoRecipe(spec.Name) && spec.SHA256 == hash {
+			return true
+		}
+	}
+	return false
+}
+
 // These are aliases for two owner-approved saved scripts, never script sources.
 // Both navigate the phone. Even opening a room may send a read receipt.
 var kakaoTools = []map[string]any{
-	kakaoTool("kakao_send", "Run the approved kakao_send recipe. Opens the exact KakaoTalk room and sends a message. Verify delivery before retrying.", "text", map[string]any{"type": "string", "minLength": 1, "maxLength": 2000, "description": "Message to send, up to 2000 UTF-16 units."}),
-	kakaoTool("kakao_read", "Run the approved kakao_read recipe. Opens the exact KakaoTalk room, marks messages as read and returns recent visible messages.", "n", map[string]any{"type": "integer", "minimum": 1, "maximum": 50, "description": "Number of recent messages to read."}),
+	kakaoTool("kakao_send", "Run the approved kakao_send recipe. Opens only the marked chat with yourself and sends a message. Never retry automatically.", "text", map[string]any{"type": "string", "minLength": 1, "maxLength": 2000, "description": "Message to send, up to 2000 UTF-16 units."}),
+	kakaoTool("kakao_read", "Run the approved kakao_read recipe. Opens only the marked chat with yourself, marks messages as read and returns recent visible messages.", "n", map[string]any{"type": "integer", "minimum": 1, "maximum": 50, "description": "Number of recent messages to read."}),
 }
 
 func kakaoTool(name, description, value string, field map[string]any) map[string]any {
-	input := schema([]string{"room", value}, map[string]any{
+	input := schema([]string{"room", value, "self"}, map[string]any{
 		"room": map[string]any{"type": "string", "minLength": 1, "maxLength": 100, "description": "Exact, unique chat room name, up to 100 UTF-16 units."},
-		"self": prop("boolean", "If true, require the chat with yourself."),
+		"self": map[string]any{"type": "boolean", "const": true, "description": "Required. Only the marked chat with yourself is supported."},
 		value:  field,
 	})
 	input["additionalProperties"] = false
@@ -28,12 +54,13 @@ func (a *App) toolsForCaller(c rpcCaller) []map[string]any {
 	if !scopeAllowsControl(c.Scope) {
 		return readOnlyTools()
 	}
-	if a.isPaused() || a.callerRevoked(c) || a.scriptPolicy().EffectivePolicy == scriptPolicyOff {
+	if !a.canRunRecipes(c, true) {
 		return mcpTools
 	}
 	tools := mcpTools[:len(mcpTools):len(mcpTools)]
 	for _, tool := range kakaoTools {
-		if s, ok := a.scripts.get(tool["name"].(string)); ok && s.Approved && s.Enabled {
+		spec, known := a.recipe(tool["name"].(string))
+		if s, ok := a.scripts.get(spec.Name); known && ok && s.Approved && s.Enabled && s.KakaoOptIn && spec.matches(s) {
 			tools = append(tools, tool)
 		}
 	}
@@ -51,16 +78,14 @@ func fitsRecipeString(s string, maxUnits int) bool {
 }
 
 // The saved recipes use JS String.length (UTF-16 units). No normalizing room
-// names or message text, and no implicit type conversions for optional fields.
+// names or message text, and no implicit type conversions.
 func validateKakaoArgs(name string, args map[string]any) string {
 	room, ok := args["room"].(string)
 	if !ok || room == "" || strings.TrimSpace(room) != room || !fitsRecipeString(room, 100) {
 		return "room must be an exact room name of 1 to 100 characters without surrounding whitespace."
 	}
-	if self, has := args["self"]; has {
-		if _, ok := self.(bool); !ok {
-			return "self must be a boolean."
-		}
+	if self, ok := args["self"].(bool); !ok || !self {
+		return "self must be explicitly true. Only the chat with yourself is supported."
 	}
 	if name == "kakao_read" {
 		n, ok := asInt64(args["n"])

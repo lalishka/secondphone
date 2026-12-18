@@ -2142,17 +2142,26 @@ public class MainActivity extends Activity {
         box.addView(code);
         // The hash of the code on screen; until it loads, the one in the list.
         final String[] shownHash = {sc.codeHash};
+        boolean confirmRisk = !sc.enabled && ("kakao_send".equals(sc.name) || "kakao_read".equals(sc.name));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(sc.name)
                 .setView(box)
                 .setPositiveButton(sc.approved ? R.string.action_withdraw_approval : R.string.action_approve,
                         (d, w) -> updateScript(sc, shownHash[0], !sc.approved, null))
                 .setNeutralButton(sc.enabled ? R.string.action_disable : R.string.action_enable,
-                        (d, w) -> updateScript(sc, shownHash[0], null, !sc.enabled))
+                        (d, w) -> {
+                            if (confirmRisk) confirmKakaoEnable(sc, shownHash[0]);
+                            else updateScript(sc, shownHash[0], null, !sc.enabled);
+                        })
                 .setNegativeButton(R.string.action_delete, (d, w) -> confirmDeleteScript(sc, shownHash[0]))
                 .show();
         android.widget.Button approve = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         if (!sc.approved && approve != null) approve.setEnabled(false);
+        Button enable = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+        if (confirmRisk) {
+            enable.setEnabled(false);
+            enable.setFilterTouchesWhenObscured(true);
+        }
         new Thread(() -> {
             String text;
             String hash = "";
@@ -2171,9 +2180,19 @@ public class MainActivity extends Activity {
                 if (!loadedHash.isEmpty()) {
                     shownHash[0] = loadedHash;
                     if (approve != null) approve.setEnabled(true);
+                    if (confirmRisk) enable.setEnabled(true);
                 }
             });
         }, "droidpod-script-code").start();
+    }
+
+    private void confirmKakaoEnable(BridgeState.SavedScript sc, String codeHash) {
+        AlertDialog warning = askDanger(new AlertDialog.Builder(this)
+                .setTitle(sc.name)
+                .setMessage(R.string.kakao_risk_message)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_enable, (d, w) -> updateScript(sc, codeHash, null, true)));
+        warning.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
     }
 
     private void updateScript(BridgeState.SavedScript sc, String codeHash, Boolean approved, Boolean enabled) {

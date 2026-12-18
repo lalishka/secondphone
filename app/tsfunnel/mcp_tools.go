@@ -1,14 +1,12 @@
 package main
 
 // mcpInstructions is sent once at initialize; keep it within 150 words.
-const mcpInstructions = "SecondPhone drives a real Android phone. " +
-	"Inputs return `outcome`: `sent` (once), `not_sent` (fix `error_code`/`hint`, retry) or `unknown` (check screen or `phone_status.last_actions`, never blindly resend). " +
-	"Trees list `[node_id] Class \"text\" #res_id flags [l,t,r,b]`; inputs already return the settled tree (`return_tree:false` skips it; `settle:\"fast\"|\"none\"` speeds up rapid steps). " +
-	"`node_id` is valid only for the latest tree (`stale_node` otherwise). " +
-	"Selectors use `{text,desc,hint,text_regex,res_id,class,within,index}` (nested under `target` in `phone_type`); unknown/conflicting args fail with `invalid_args`. " +
-	"Prefer `phone_wait` over polling, `phone_read_list` for lists, `phone_reply_notification` with a unique `operation_id`, and `phone_script`/`phone_run_script` for multi-step flows (on `approval_url`, share link and retry with `approval_id`). " +
-	"Once done with the screen, call `phone_release`. " +
-	"For workflows and full script API, load the `secondphone` skill (if available) or read MCP resources `droidpod://guide` and `droidpod://script-api`."
+const mcpInstructions = "SecondPhone " + serverVersion + " controls a real Android phone. " +
+	"Inputs report `sent` (once), `not_sent` (fix the error first) or `unknown` (check phone_status.last_actions before retrying). " +
+	"Use the latest node_id only (stale_node otherwise). Inputs return a settled tree unless return_tree is false. " +
+	"Use phone_wait, phone_read_list, and phone_reply_notification with a unique operation_id. Call phone_release when done. " +
+	"Use phone_recipes and phone_recipe_run for approved recipes. Check mock_only before use. With cached tools, check phone_scripts list or phone_status before phone_run_script. Respect Pause, protected apps and approvals. " +
+	"See the `secondphone` skill, droidpod://guide and droidpod://script-api."
 
 type toolSpec struct {
 	action   string
@@ -21,6 +19,8 @@ type toolSpec struct {
 }
 
 var toolActions = map[string]toolSpec{
+	"phone_recipes":            {"", false, screenNone, true},
+	"phone_recipe_run":         {"", true, screenControl, true},
 	"kakao_send":               {"", true, screenControl, true},
 	"kakao_read":               {"", true, screenControl, true},
 	"phone_status":             {"status", false, screenNone, false},
@@ -116,8 +116,20 @@ var scriptArgsProp = map[string]any{"type": "object", "description": "Frozen glo
 
 var mcpTools = []map[string]any{
 	{
+		"name":        "phone_recipes",
+		"description": "List the built-in recipe catalog with version, verification, mock_only status, argument schema, and availability for this connection. Installs nothing.",
+		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
+		"annotations": map[string]any{"readOnlyHint": true, "openWorldHint": false},
+	},
+	{
+		"name":        "phone_recipe_run",
+		"description": "Run a matching catalog recipe already installed, enabled and approved by the owner. Requires control. Check phone_recipes for arguments and effects. May open apps, mark messages read or send a message.",
+		"inputSchema": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"name", "args"}, "properties": map[string]any{"name": prop("string", "Recipe name from phone_recipes."), "args": prop("object", "Exact arguments from the recipe schema.")}},
+		"annotations": map[string]any{"readOnlyHint": false, "idempotentHint": false, "destructiveHint": true, "openWorldHint": true},
+	},
+	{
 		"name":        "phone_status",
-		"description": "Phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/last_actions). Check last_actions after `unknown` before retrying.",
+		"description": "Phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/available recipes/last_actions). Check last_actions after `unknown` before retrying.",
 		"inputSchema": schema(nil, map[string]any{}),
 	},
 	{
@@ -385,7 +397,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_run_script",
-		"description": "Run saved script by name (same API/result as phone_script). Unapproved/disabled scripts return approval_url; retry with approval_id.",
+		"description": "Run a saved script by name (same API/result as phone_script). If given approval_url, retry after approval with approval_id. Kakao recipes require explicit approval and enabling on the phone, self:true and a matching version. Never retry automatically.",
 		"inputSchema": schema([]string{"name"}, map[string]any{
 			"name":        prop("string", ""),
 			"args":        scriptArgsProp,
@@ -395,7 +407,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_scripts",
-		"description": "Manage saved scripts (list, get, save, delete). save/delete need phone:control and owner approval unless policy is full. Name: ^[a-z0-9][a-z0-9_-]{0,63}$.",
+		"description": "Manage saved scripts (list, get, save, delete). list includes recipe versions, schemas and availability. save/delete need phone:control and owner approval unless policy is full. Name: ^[a-z0-9][a-z0-9_-]{0,63}$.",
 		"inputSchema": schema([]string{"action"}, map[string]any{
 			"action":      enumProp("", "list", "get", "save", "delete"),
 			"name":        prop("string", ""),

@@ -4,7 +4,48 @@
   "result": {
     "tools": [
       {
-        "description": "Phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/last_actions). Check last_actions after `unknown` before retrying.",
+        "annotations": {
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "List the built-in recipe catalog with version, verification, mock_only status, argument schema, and availability for this connection. Installs nothing.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "phone_recipes"
+      },
+      {
+        "annotations": {
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true,
+          "readOnlyHint": false
+        },
+        "description": "Run a matching catalog recipe already installed, enabled and approved by the owner. Requires control. Check phone_recipes for arguments and effects. May open apps, mark messages read or send a message.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "description": "Exact arguments from the recipe schema.",
+              "type": "object"
+            },
+            "name": {
+              "description": "Recipe name from phone_recipes.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "args"
+          ],
+          "type": "object"
+        },
+        "name": "phone_recipe_run"
+      },
+      {
+        "description": "Phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/available recipes/last_actions). Check last_actions after `unknown` before retrying.",
         "inputSchema": {
           "properties": {},
           "type": "object"
@@ -970,7 +1011,7 @@
         "name": "phone_script"
       },
       {
-        "description": "Run saved script by name (same API/result as phone_script). Unapproved/disabled scripts return approval_url; retry with approval_id.",
+        "description": "Run a saved script by name (same API/result as phone_script). If given approval_url, retry after approval with approval_id. Kakao recipes require explicit approval and enabling on the phone, self:true and a matching version. Never retry automatically.",
         "inputSchema": {
           "properties": {
             "approval_id": {
@@ -996,7 +1037,7 @@
         "name": "phone_run_script"
       },
       {
-        "description": "Manage saved scripts (list, get, save, delete). save/delete need phone:control and owner approval unless policy is full. Name: ^[a-z0-9][a-z0-9_-]{0,63}$.",
+        "description": "Manage saved scripts (list, get, save, delete). list includes recipe versions, schemas and availability. save/delete need phone:control and owner approval unless policy is full. Name: ^[a-z0-9][a-z0-9_-]{0,63}$.",
         "inputSchema": {
           "properties": {
             "action": {

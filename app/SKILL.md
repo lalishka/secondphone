@@ -48,11 +48,15 @@ On an unfamiliar screen, explore one input at a time: read the verdict and the s
 
 - To collect a whole list (transactions, chats, search results), call `phone_read_list` once instead of scrolling and reading by hand. Use `item_res_id` or `within` when the screen has more than one list, `stop_on_text` / `stop_regex` to stop at a known row, and `group_selector` for section/date headers. Check `stopped_by` and `truncated` before saying you saw everything.
 
-### Approved KakaoTalk recipes
+### Saved recipes
 
-With control access, use `kakao_send(room, text, self?)` only for an authorized message. Use `kakao_read(room, n, self?)` for 1–50 visible messages. Opening a room marks messages as read. Use the exact room name and set `self: true` to require your own chat. Check the result before retrying a send.
+Call `phone_recipes` for names, descriptions, argument schemas, versions and availability. Only run an available recipe with `phone_recipe_run(name, args)` and control access. The server checks the installed code against the catalog and requires owner approval and enabling. Discovery never installs or updates scripts. Check `mock_only` and `verification_note` before relying on a revision. A verified selector may come from an earlier version.
 
-These tools run only the matching saved, approved and enabled recipes. Refresh the tool list or reconnect after a change. Clients that cache discovery do not receive a list-change notification.
+If a client caches tools, `phone_scripts` with `action: "list"` includes the same catalog. `phone_status` and initialization summarize available versions for your connection. Refresh or reconnect to see new aliases. The server advertises `listChanged: false` and sends no tool-change notifications.
+
+KakaoTalk restricted Open Chat during repeated tests on 2026-12-18. The cause is unknown. Both KakaoTalk recipes start disabled, including on upgrade. The owner must accept the risk warning on the phone for each script. Version 2 has only been tested with mock screens. Never use a real account to test it.
+
+Only a visibly marked chat with yourself is supported. The exact title and `self: true` are required for both `kakao_send` and `kakao_read`. Opening the chat marks messages as read. Never search for a missing chat, try other rooms, automate a retry or work around a refusal. All entry points, including `phone_run_script`, share a limit of one attempt per 60 seconds and five per 10 minutes on the phone. An attempt counts even when no matching row is found.
 
 ### Scripts (`phone_script`)
 
