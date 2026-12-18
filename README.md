@@ -122,14 +122,14 @@ Don't uninstall SecondPhone or clear its data unless you mean to start over. The
 
 ## Speed
 
-We timed the same task, sending a KakaoTalk message to a self-chat, on a Galaxy S24+:
+These numbers are an earlier baseline measured with DroidPod, the app SecondPhone is built on, before the relay transport. They are **not a SecondPhone benchmark**. The task was sending a KakaoTalk message to a self-chat on a Galaxy S24+:
 
 | Assistant | Time | Why |
 |---|---|---|
-| Meta Muse | **~27 s** | sent one script with 18 steps |
-| Pickle | **~121 s** | 13 separate tool calls |
+| Meta Muse | **27.7 s** | sent one script with 18 steps |
+| Pickle | **121.3 s** | 13 separate tool calls |
 
-Most of the time goes to the AI thinking between steps, not the phone. Batching steps into one `phone_script` call makes a big difference.
+Most of the time went to the AI thinking between steps, not the phone. The same MCP tools are in SecondPhone, so batching steps into one `phone_script` call should matter just as much, but we have not published SecondPhone timings yet.
 
 ## Security
 
