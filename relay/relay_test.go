@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"strings"
 	"testing"
 	"time"
@@ -239,5 +240,39 @@ func TestControlHostInfoPage(t *testing.T) {
 	}
 	if !strings.Contains(body, "SecondPhone relay") {
 		t.Fatalf("info page = %q", body)
+	}
+}
+
+func TestKeepAliveConnectionIsReused(t *testing.T) {
+	h := startRelay(t)
+	host, _ := h.startPhone(t, newKey(t), "ok")
+	tr := &http.Transport{
+		TLSClientConfig: &tls.Config{RootCAs: h.ca.pool},
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", h.relayAddr)
+		},
+	}
+	defer tr.CloseIdleConnections()
+	c := &http.Client{Transport: tr, Timeout: 5 * time.Second}
+	reused := 0
+	for i := 0; i < 3; i++ {
+		req, _ := http.NewRequest("GET", "https://"+host+"/health", nil)
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{
+			GotConn: func(info httptrace.GotConnInfo) {
+				if info.Reused {
+					reused++
+				}
+			},
+		}))
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		time.Sleep(50 * time.Millisecond)
+	}
+	if reused != 2 {
+		t.Fatalf("reused %d of 2 follow-up requests", reused)
 	}
 }

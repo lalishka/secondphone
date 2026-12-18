@@ -195,7 +195,7 @@ func (l *Listener) session(online func(host string)) error {
 			return err
 		}
 		select {
-		case l.conns <- st:
+		case l.conns <- streamConn{st}:
 		case <-l.ctx.Done():
 			st.Close()
 			return nil
