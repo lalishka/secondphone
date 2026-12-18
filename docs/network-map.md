@@ -1,49 +1,63 @@
 # SecondPhone network map
 
-The Android app and embedded Go server are derived from DroidPod main, commit `67491aa1870cb50b9162a8364e072033bf85ef3d`. This build retains its Tailscale transport. The following identifies the replacement points for the outbound relay and the security boundaries to preserve.
+The Android app and its embedded Go server are derived from DroidPod main, commit `67491aa1870cb50b9162a8364e072033bf85ef3d`. SecondPhone v0.1.0 replaces DroidPod's Tailscale transport with an outbound relay. This page maps the request path and names the code on each side of every boundary.
 
-## Existing request path
+## Request path
 
 ```mermaid
 flowchart LR
-    A[MCP client] --> B[Tailscale Funnel or Tailnet TLS]
-    B --> C[Go HTTP server]
+    A[MCP client] -->|TLS, SNI = phone host| B[Relay :443]
+    B -->|raw TLS bytes over the phone's tunnel| C[Go server on the phone]
     C --> D[OAuth and MCP handlers]
     D --> E[Sealed local RPC]
     E --> F[Android accessibility and notification services]
-    F --> G[Sealed local control API]
-    G --> C
+    P[Phone] -.->|outbound tunnel, ed25519 proof| B
 ```
 
-## Transport replacement points
+TLS from the MCP client ends at C, on the phone. The relay sees the server name and encrypted bytes.
 
-| Location | Current behavior | Outbound relay integration |
-| --- | --- | --- |
-| `app/tsfunnel/main.go`, `main()` | Creates `tsnet.Server`, calls `srv.Up()`, sets `app.publicBase` from `Self.DNSName` | Connect the phone outbound and set the assigned public HTTPS origin |
-| `main.go`, `listenFunnel()` and `listenTailnet()` | Creates `net.Listener` through `srv.ListenFunnel("tcp", ":443")` or `srv.ListenTLS("tcp", ":443")` | Implement a listener or equivalent stream adapter over the relay |
-| `main.go`, `init()` and `warmCert()` | Registers Android ACME certificate handler and waits until the certificate is ready | Implement certificates and connection protection for the relay |
-| `main.go`, `newPublicServer(app).Serve(limitListener(ln, maxPublicConns))` | Runs an HTTP server with the existing handler and a connection limit | Preserve the HTTP handler boundary when replacing the transport |
-| `app/tsfunnel/limits.go` | Enforces connection, header and request limits and preserves connection TLS state | Retain limits and verified TLS information; reject untrusted claims from client headers |
-| `app/tsfunnel/routes.go` | Health, OAuth metadata, registration and authorization endpoints | Derive issuer and endpoints from the assigned public origin |
-| `main.go`, `App.ServeHTTP`, `mcp.go`, `device.go` | OAuth PKCE/Device Flow, MCP JSON-RPC, SSE | Retain token and permission checks on the phone |
-| `app/tsfunnel/watchdog.go`, `netstate.go` | Tailscale connectivity, network transitions and reconnection | Monitor relay connection state and recover after network changes |
-| `main.go`, `setupAndroidNetworkEnv()`, `netmon.RegisterInterfaceGetter` | Supplies Android DNS/CA paths and network interface information | Keep the DNS and CA requirements for outbound HTTPS; assess removal of Tailscale-specific interface handling |
-| `app/tsfunnel/webhook.go`, `setTailnet()` | Provides separate Tailnet dialing and peer discovery for webhooks | Preserve general HTTPS webhook policy and SSRF protection if webhooks are retained |
+## Relay (`relay/`)
+
+| Code | Role |
+| --- | --- |
+| `cmd/secondphone-relay` | The relay binary. Flags: `-domain` (parent zone for phone names), `-control` (default `relay.<domain>`), `-listen` (default `:443`), `-cache`, `-email`, `-max-streams` (default 64 public connections per phone) |
+| `server/server.go` | Peeks the ClientHello and routes by SNI. Control host: terminates TLS with its own certificate; the tunnel ALPN opens a phone tunnel, anything else gets a short info page over HTTP/1.1. `<id>.<domain>`: pipes the raw bytes into that phone's yamux session. Anything else is closed |
+| `internal/proto` | Hello, challenge and proof messages. `DeviceID` is the first 26 base32 characters of the SHA-256 of the phone's ed25519 public key |
+| `client/client.go` | Phone side. Dials the relay, proves the key, and returns a `net.Listener` that yields one connection per public connection. Reconnects until closed. The newest tunnel for a key replaces the older one |
+| `client/cert.go` | Phone side. CertMagic obtains and renews the certificate for the phone's own name with TLS-ALPN-01 through the tunnel: Let's Encrypt first, then ZeroSSL. No HTTP challenge |
+| `cmd/fakephone` | Stands in for a phone to check a relay deployment end to end. Flags: `-relay`, `-domain`, `-state`, `-staging` |
+
+## Phone (`app/`)
+
+| Code | Role |
+| --- | --- |
+| `tsfunnel/main.go`, `parseMode()` | `TS_MODE` empty or `relay` selects the relay. The Tailscale modes remain in the code but the app does not offer them |
+| `tsfunnel/relay_transport.go`, `serveRelay()` | Loads or creates `relay-device.key` exactly once, connects, checks that the relay assigned the hostname derived from that key, sets the public base URL, and serves HTTPS on the tunnel listener. Reports ready only when the tunnel is online and a certificate exists |
+| `tsfunnel/limits.go` | Limits public connections (256), headers and request sizes |
+| `tsfunnel/routes.go` | `/health`, OAuth metadata, registration and authorization. Issuer and endpoints come from the assigned public origin |
+| `tsfunnel/authorize.go`, `mcp*.go`, `scope.go`, `script_policy.go` | Pairing code, PKCE and Device Flow, tokens, scopes, MCP tools, script policy. All checks run on the phone |
+| `android-app/.../TsSupervisor.java` | Starts the Go binary and passes `RELAY_ADDR`, the state directory, the local secret and the pause state |
+| `android-app/.../RelayAddress.java`, `Prefs.java` | The relay address, default `relay.sp.log8.kr:443`, changed under Settings → Network |
+| `android-app/.../TsEvents.java`, `MainUi.java` | Turn the Go server's events into what the app shows |
+
+The Go server writes these events to logcat under the tag `SecondPhone`, prefixed `[tsfunnel]`. The setup CLI reads them: `RELAY_CONNECTING`, `RELAY_ONLINE`, `RELAY_OFFLINE`, `RELAY_READY`, `PUBLIC_BASE=<origin>`, `MCP_URL=<url>`, `CERT_PROVISIONING=relay`, `CERT_READY=relay`, `CERT_ERROR=<text>`.
 
 ## Android and Go process boundary
 
-`app/android-app/src/dev/sweetheart/secondphone/TsSupervisor.java` launches the embedded Go binary and passes `TS_HOSTNAME`, `TS_MODE`, `TS_STATE_DIR`, `LOCAL_RPC_URL`, `LOCAL_CONTROL_ADDR`, `LOCAL_SECRET`, the persisted pause state and Android network data. `TsEvents.java` applies lifecycle events to `BridgeState`; `MainUi.java` displays them. The relay must supply a trusted public origin, a ready indication, disconnected state, and any required pairing or sign-in events.
+- `BridgeService.java` serves Android RPC on `127.0.0.1:18787`. `tsfunnel/control.go` serves Go-side control on `127.0.0.1:18788`. Both are loopback-only, and the relay tunnel carries only connections for the public HTTPS listener, so the relay cannot reach either.
+- `LocalLink.java` and `tsfunnel/locallink.go` protect that link with a per-launch secret, AES-256-GCM and request/response binding.
+- DroidPod and SecondPhone have different package IDs and data directories but the same fixed loopback ports. Don't run both on one phone.
+- Owner approval, scopes, pause, protected apps and lock-screen checks live in `App.authenticateBearer()`, `scope.go`, `script_policy.go` and Android `RpcDispatcher.java`.
 
-- `BridgeService.java` uses 127.0.0.1:18787 for Android RPC. `tsfunnel/control.go` uses 127.0.0.1:18788 for Go-side control. Both are loopback-only.
-- Preserve the per-launch secret, AES-256-GCM encryption and request/response binding in `LocalLink.java` and `tsfunnel/locallink.go`. Keep the local control API inaccessible from the relay.
-- DroidPod and SecondPhone use distinct package IDs and app data directories but currently use the same fixed loopback ports. Assign separate ports or serialize service runs before enabling both on one phone. The installation verification does not start SecondPhone or enable its permissions.
-- Preserve owner approval, scopes, pause, protected apps and lock-screen checks in `App.authenticateBearer()`, `scope.go`, `script_policy.go` and Android `RpcDispatcher.java`.
-- The relay needs a design for authenticated endpoint ownership, protected public HTTPS, connection bounds and cancellation/retry/duplicate handling. Long-lived access tokens and phone pairing codes should remain private.
+## Setup CLI (`bin/`, `lib/`)
 
-## Verification at the replacement boundary
+`secondphone doctor` and `secondphone setup` talk to the phone over `adb` only. They read the package state, secure settings, `dumpsys accessibility`, `dumpsys notification` and the log events above, and call `GET /health` on the phone's public address. `setup` also grants permissions, launches the app, caches the MCP URL under `~/.config/secondphone/devices/` and registers Claude Code. Neither holds a token or calls MCP.
+
+## Checks at the boundary
 
 1. Unauthenticated `/health` returns only `{"ok":true,"service":"secondphone"}`.
 2. OAuth metadata issuer and endpoints share the assigned public HTTPS origin.
-3. Unauthenticated MCP is rejected. Device Flow or PKCE S256 pairing grants only the approved scopes, and an authenticated `phone_status` succeeds.
-4. Reconnection preserves phone-local token state, and pause/revoke remain effective across reconnects.
-5. The relay cannot reach local control ports or other apps' loopback services.
+3. Unauthenticated MCP is rejected with 401. Pairing grants only the approved scopes, and an authenticated `phone_status` succeeds.
+4. The certificate served for the phone's host is issued to that host and its key is on the phone.
+5. Reconnecting to the relay keeps the same hostname, tokens and pause state.
+6. The relay cannot reach local control ports or other apps' loopback services.

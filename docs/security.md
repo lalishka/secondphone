@@ -1,0 +1,74 @@
+# SecondPhone security model
+
+SecondPhone lets whoever holds an approved token operate a real phone. This page says what stands between the internet and that phone in v0.1.0, and where the limits are.
+
+`app/docs/security.md` is the more detailed document inherited from DroidPod. Its sections on pairing, scripts, protected apps and updates still apply, but it describes the Tailscale transport. For the transport, this page is the one to read.
+
+## What is exposed
+
+The phone has a public HTTPS address, `https://<phone-id>.sp.log8.kr`.
+
+- `<phone-id>` is 26 base32 characters derived from the SHA-256 of the phone's ed25519 public key. It is not guessable, but it is not a secret either: the phone's certificate puts the name in public Certificate Transparency logs.
+- `GET /health` answers without authentication, with only `{"ok":true,"service":"secondphone"}`.
+- The OAuth metadata, registration and consent endpoints are public, as OAuth requires.
+- Everything else, including every MCP call, needs a token. A request without one gets `401`.
+
+Knowing the address is therefore not enough to use the phone.
+
+## Pairing
+
+- A new client is approved on a consent page in a browser, with the **6-digit pairing code** shown on the app's Home tab.
+- The consent page lets you approve a client with control (`phone:read phone:control`) or as read-only (`phone:read`).
+- Wrong codes lock pairing, for up to 15 minutes at a time. **Unlock** in the app lifts the lock; **New** issues a fresh code. Neither disconnects existing clients.
+- Tokens stay on the phone as hashes and with the client. The relay never sees them.
+
+## What the relay can and cannot do
+
+The relay accepts TCP on port 443 and looks only at the server name (SNI) in the TLS ClientHello.
+
+- For `<phone-id>.<domain>`, it copies the raw TLS bytes into that phone's tunnel. It does not terminate TLS and does not have the phone's certificate key.
+- For the control host (`relay.<domain>`), it terminates TLS itself. This is where phones connect. A phone proves it owns its key by signing a fresh challenge, and gets the name derived from that key. Nobody else can claim a phone's name.
+- The phone obtains its own certificate with the TLS-ALPN-01 challenge through the tunnel: Let's Encrypt first, ZeroSSL as a fallback.
+
+So the relay operator **cannot** read requests, screens, messages, tokens or pairing codes.
+
+The relay operator **can**:
+
+- see the phone's IP address, each client's IP address, the phone's hostname, and the timing and size of traffic;
+- drop or delay connections;
+- in principle obtain a certificate for a phone's name, because whoever runs the relay controls that domain's DNS and its port 443. A relay that did this could impersonate a phone to a client. Such a certificate would appear in Certificate Transparency logs.
+
+If you do not want to extend that trust to the public relay, run your own relay on your own domain. See "Self-host the relay" in the README.
+
+## Controls on the phone
+
+All of these are in the app and cannot be changed by a remote client.
+
+- **Pause** (Home). Remote access and webhooks are off until you tap **Resume**.
+- **Revoke** and **Revoke All** (Home → Access & Protection → Connected clients). The client loses access at once and must pair again with the code.
+- **Protected apps** (Home → Access & Protection). Switch on **Protect sensitive apps** and choose the apps. A protected app is not launched, its screen is not read, captured or touched, and its notifications are neither listed nor answered. **Nothing is protected until you select it.**
+- **Recent activity** (Home → Access & Protection). Which client did what. It is kept on the phone only and does not record screen content, typed text, notifications, app names or links.
+- **Control indicator** (Home → Access & Protection). A border, label and cursor on screen while an agent is in control.
+- **Scripts policy** (Settings → Scripts). The default, **Run freely, approve saves**, lets a client with control run one-off scripts and asks you before a script is saved or deleted. **Off** and **Saved scripts only** are stricter; **Full access** is looser.
+
+## The phone's identity
+
+The phone's address comes from a key in the app's private storage. Uninstalling SecondPhone or clearing its data deletes the key. The phone then gets a new address, and every client has to be paired again. The setup command never does either.
+
+## Updates and the setup command
+
+- `secondphone setup` downloads the APK and `SHA256SUMS.txt` from this repository's GitHub release, and installs the APK only if its SHA-256 matches. With `--apk`, it checks a `SHA256SUMS.txt` next to the local file if there is one.
+- The app checks GitHub once a day for a newer release (Settings → Updates → **Look for new versions**). GitHub sees the phone's IP address. An update is installed only if it matches the release checksums and is signed with the same certificate as the installed app.
+- **Let agents update SecondPhone** (Settings → Updates) decides whether a client with control may start an update. It can only install the latest official release.
+
+## What SecondPhone does not protect against
+
+- **A client you approved.** An approved client with control can do what you could do by hand in any app that is not protected. Use a dedicated phone and sign in only to accounts you would hand to that assistant.
+- **Prompt injection.** Text on the phone's screen or in a notification can try to instruct the assistant that reads it.
+- **Terms of service.** Automating apps such as Instagram or KakaoTalk may break their terms.
+
+## Reporting a vulnerability
+
+Do not open a public issue. Open a [private security advisory](https://github.com/sweetheart-dev/secondphone/security/advisories/new) on GitHub.
+
+Include the SecondPhone version (Settings, at the bottom), the Android version and device model, steps to reproduce, and what an attacker can read or do and what access they need first. Before attaching logs or screenshots, remove pairing codes, tokens, your phone's hostname, webhook URLs and private notification content.
