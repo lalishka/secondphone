@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/brand/secondphone-logo-rounded.png" width="140" alt="SecondPhone logo: a smiling phone whose face spells 2nd">
+
 # SecondPhone
 
 **Give your AI a second phone.**

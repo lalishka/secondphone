@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/brand/secondphone-logo-rounded.png" width="140" alt="SecondPhone logo: a smiling phone whose face spells 2nd">
+
 # SecondPhone 세컨폰
 
 **AI에게 두 번째 폰을.**
