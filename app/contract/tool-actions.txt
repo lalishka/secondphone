@@ -33,3 +33,5 @@ phone_update | update | yes | control
 phone_script | - | no | control
 phone_run_script | - | no | control
 phone_scripts | - | no | none
+kakao_send | - | yes | control
+kakao_read | - | yes | control

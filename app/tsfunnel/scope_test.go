@@ -45,6 +45,7 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 		sent.Add(1)
 		return map[string]any{"action": req.Action}
 	})
+	installKakaoFixtures(t, app)
 	reader := withCaller(context.Background(), rpcCaller{ClientID: "client_r", ClientName: "Reader", Scope: scopeRead})
 	driver := withCaller(context.Background(), rpcCaller{ClientID: "client_d", ClientName: "Driver", Scope: scopeFull})
 
@@ -67,6 +68,8 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 	}
 
 	args := map[string]map[string]any{
+		"kakao_send":               {"room": "Sample", "text": "Hello"},
+		"kakao_read":               {"room": "Sample", "n": 1},
 		"phone_click":              {"node_id": "n1"},
 		"phone_clipboard":          {"action": "read"},
 		"phone_type":               {"text": "hello"},

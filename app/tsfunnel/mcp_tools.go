@@ -15,12 +15,14 @@ type toolSpec struct {
 	mutating bool
 	screen   screenUse
 	// local tools run in tsfunnel (the script tools) instead of being one
-	// phone action. Their steps are checked one by one, so they are listed
-	// for read-only tokens too.
+	// phone action. Their steps are checked one by one, so only generic script tools can be
+	// offered to read-only tokens. Named recipes always require control.
 	local bool
 }
 
 var toolActions = map[string]toolSpec{
+	"kakao_send":               {"", true, screenControl, true},
+	"kakao_read":               {"", true, screenControl, true},
 	"phone_status":             {"status", false, screenNone, false},
 	"phone_get_tree":           {"get_tree", false, screenRead, false},
 	"phone_screenshot":         {"screenshot", false, screenRead, false},

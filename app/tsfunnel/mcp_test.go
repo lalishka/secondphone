@@ -90,7 +90,8 @@ func decode(t *testing.T, text string) map[string]any {
 
 func TestToolsListCoversAllTools(t *testing.T) {
 	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
-	resp := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	installKakaoFixtures(t, app)
+	resp := app.handleRPC(withCaller(context.Background(), fullCaller), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
 
 	listed := map[string]bool{}

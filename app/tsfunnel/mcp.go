@@ -172,6 +172,15 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 	if resp := invalidRPC(msg); resp != nil {
 		return resp
 	}
+	// Count JSON-RPC messages, including batch items, independently of HTTP
+	// requests. Never log a caller-supplied method, ID or parameters verbatim.
+	method, _ := msg["method"].(string)
+	switch method {
+	case "initialize", "notifications/initialized", "tools/list", "tools/call", "ping", "resources/list", "resources/read":
+		log.Printf("[MCP] method=%s", method)
+	default:
+		log.Print("[MCP] method=other")
+	}
 	// A notification gets no answer, whatever its method. Nothing is run
 	// for it either, so a tools/call sent without an id never reaches the
 	// phone.
@@ -179,7 +188,6 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		return nil
 	}
 	id := msg["id"]
-	method, _ := msg["method"].(string)
 	params, _ := msg["params"].(map[string]any)
 	if params == nil {
 		params = map[string]any{}
@@ -230,8 +238,8 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		return readMCPResource(id, params, caller, hasCaller)
 	case "tools/list":
 		tools := mcpTools
-		if caller, ok := callerFromContext(ctx); ok && !scopeAllowsControl(caller.Scope) {
-			tools = readOnlyTools()
+		if caller, ok := callerFromContext(ctx); ok {
+			tools = a.toolsForCaller(caller)
 		}
 		return map[string]any{
 			"jsonrpc": "2.0",
@@ -257,15 +265,11 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			}
 		}
 		caller, hasCaller := callerFromContext(ctx)
-		if hasCaller {
-			log.Printf("[MCP] tools/call %s (client=%s)", name, caller.ClientID)
-		} else {
-			log.Printf("[MCP] tools/call %s", name)
-		}
+		log.Printf("[MCP] tools/call %s", name)
 		// A token approved for reading only never reaches a tool that changes
 		// something, whatever the client lists or calls.
 		if hasCaller && spec.mutating && !scopeAllowsControl(caller.Scope) {
-			log.Printf("[MCP] tools/call %s rejected: read-only scope (client=%s)", name, caller.ClientID)
+			log.Printf("[MCP] tools/call %s rejected: read-only scope", name)
 			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope",
 				"this connection was approved for " + scopeRead + " only, so it cannot use " + name})
 		}
@@ -288,7 +292,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		if a.lease != nil && hasCaller && spec.screen != screenNone {
 			release, ttl, conflict := a.lease.acquire(caller, name, spec.screen)
 			if conflict != nil {
-				log.Printf("[MCP] tools/call %s rejected: busy (client=%s, owner=%s)", name, caller.ClientID, conflict.OwnerID)
+				log.Printf("[MCP] tools/call %s rejected: busy", name)
 				return leaseBusyResult(id, spec.mutating, conflict)
 			}
 			leaseTTLMs = ttl.Milliseconds()

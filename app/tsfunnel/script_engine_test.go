@@ -217,6 +217,34 @@ func TestScriptTimeoutInterruptsLoopsAndSleep(t *testing.T) {
 	}
 }
 
+// Drive a single step without the concurrent watchdog so the HTTP return
+// unambiguously wins the race to observe the owner's cancellation.
+func TestRevocationDuringStepBeatsTransportError(t *testing.T) {
+	for _, tc := range []struct {
+		cause error
+		code  string
+	}{
+		{errAccessRevoked, "revoked"}, {errScriptsOff, "script_policy_blocked"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			parent, revoke := context.WithCancelCause(context.Background())
+			defer revoke(nil)
+			app, bridge := newScriptApp(t, func(req bridgeRequest) any { revoke(tc.cause); return nil })
+			ctx, cancel := context.WithCancel(parent)
+			defer cancel()
+			s := &scriptRun{a: app, parent: parent, ctx: ctx, cancel: cancel, end: time.Now().Add(time.Minute),
+				opts: scriptOptions{Caller: fullCaller, Control: true, MaxMutating: 2}}
+			s.call("click", "click", true, map[string]any{"text": "target"})
+			if ab := s.aborted(); ab == nil || ab.Code != tc.code {
+				t.Fatalf("lost cancellation cause, want %s", tc.code)
+			}
+			if !s.uncertain || bridge.count("click") != 1 {
+				t.Fatal("input sent during cancellation must remain uncertain")
+			}
+		})
+	}
+}
+
 func TestScriptStopsWhenPaused(t *testing.T) {
 	app, _ := newScriptApp(t, nil)
 	go func() {

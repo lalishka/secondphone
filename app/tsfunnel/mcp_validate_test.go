@@ -22,7 +22,7 @@ func TestSchemaMatchesValidator(t *testing.T) {
 			}
 		}
 	}
-	for _, tool := range mcpTools {
+	for _, tool := range append(append([]map[string]any{}, mcpTools...), kakaoTools...) {
 		name := tool["name"].(string)
 		spec := toolActions[name]
 		var allowed map[string]bool

@@ -382,10 +382,26 @@ func (st *scriptStore) setFlagsIfHash(name, expectedHash string, approved, enabl
 func (st *scriptStore) recordRun(name string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	s, ok := st.scripts[name]
-	if !ok {
-		return
+	if s := st.scripts[name]; s != nil {
+		st.recordRunLocked(s)
 	}
+}
+
+// Check the exact approved code and record its run under the same lock, once
+// the screen is ours. A stale list cannot authorize a replacement or deletion.
+func (st *scriptStore) recordApprovedRun(saved *SavedScript) bool {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	current := st.scripts[saved.Name]
+	if current == nil || current.Code != saved.Code || !current.Approved || !current.Enabled {
+		return false
+	}
+	st.recordRunLocked(current)
+	return true
+}
+
+func (st *scriptStore) recordRunLocked(s *SavedScript) {
+	name := s.Name
 	next := *s
 	next.LastRunAt = st.now().UnixMilli()
 	next.RunCount++

@@ -118,7 +118,18 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 	case "phone_script":
 		return a.toolScript(ctx, id, args, caller, hasCaller, control)
 	case "phone_run_script":
-		return a.toolRunScript(ctx, id, args, caller, hasCaller, control)
+		return a.toolRunScript(ctx, id, args, caller, hasCaller, control, false)
+	case "kakao_send", "kakao_read":
+		if !hasCaller || !control {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope", "Named recipes require phone:control."})
+		}
+		if a.isPaused() {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
+		}
+		if a.callerRevoked(caller) {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "revoked", errAccessRevoked.Error()})
+		}
+		return a.toolRunScript(ctx, id, map[string]any{"name": name, "args": args}, caller, hasCaller, control, true)
 	case "phone_scripts":
 		return a.toolScripts(ctx, id, args, caller, control)
 	}
@@ -225,7 +236,7 @@ func (a *App) toolScript(ctx context.Context, id any, args map[string]any, calle
 	})
 }
 
-func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control bool) map[string]any {
+func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control, named bool) map[string]any {
 	name := optString(args, "name")
 	if err := validateScriptName(name); err != nil {
 		return scriptArgError(id, err.Error())
@@ -253,8 +264,12 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 	switch {
 	case !saved.Enabled:
 		code, msg, required = "script_disabled", "the saved script "+name+" is switched off", "the owner switching the script on, or a one-time approval"
-	case !saved.Approved && pol != scriptPolicyFull:
+	case !saved.Approved && (named || pol != scriptPolicyFull):
 		code, msg, required = "script_not_approved", "the saved script "+name+" has not been approved by the owner", "the owner approving the script, or a one-time approval"
+	}
+	// Stale discovery cannot open an approval page or use a one-time grant.
+	if named && code != "" {
+		return errorResult(id, true, &phoneError{outcomeNotSent, code, msg})
 	}
 	req.Reason = code
 	if code != "" && !(hasCaller && a.approvalUsable(approvalID, req)) {
@@ -266,7 +281,19 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 		if code != "" && !a.consumeApproval(approvalID, req) {
 			return a.blockedScript(id, code, msg, required, req, approvalID)
 		}
-		a.scripts.recordRun(name)
+		if named {
+			if a.isPaused() {
+				return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
+			}
+			if a.scriptPolicy().EffectivePolicy == scriptPolicyOff {
+				return a.scriptsOffResult(id)
+			}
+			if !a.scripts.recordApprovedRun(saved) {
+				return errorResult(id, true, &phoneError{outcomeNotSent, "script_changed", "The recipe changed or is no longer enabled and approved."})
+			}
+		} else {
+			a.scripts.recordRun(name)
+		}
 		return nil
 	})
 }
@@ -314,8 +341,8 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 	code2, _ := res["error_code"].(string)
 	// The log names the script and the outcome, never its code, its
 	// arguments or a code the script chose for an error it threw.
-	log.Printf("[Script] %s client=%s ok=%v outcome=%v calls=%v error_code=%s",
-		label, caller.ClientID, res["ok"], res["outcome"], res["calls"], scriptLogCode(code2))
+	log.Printf("[Script] %s ok=%v outcome=%v calls=%v error_code=%s",
+		label, res["ok"], res["outcome"], res["calls"], scriptLogCode(code2))
 	if name != "" {
 		res["name"] = name
 	}

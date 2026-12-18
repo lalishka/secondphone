@@ -76,14 +76,15 @@ func TestToolActionsMatchTheContract(t *testing.T) {
 			t.Errorf("%s is a tool in tsfunnel but not in the contract", tool)
 		}
 	}
-	for _, tool := range mcpTools {
+	all := append(append([]map[string]any{}, mcpTools...), kakaoTools...)
+	for _, tool := range all {
 		name, _ := tool["name"].(string)
 		if !listed[name] {
 			t.Errorf("%s is offered to clients but not in the contract", name)
 		}
 	}
-	if len(mcpTools) != len(listed) {
-		t.Errorf("tsfunnel offers %d tools, the contract lists %d", len(mcpTools), len(listed))
+	if len(all) != len(listed) {
+		t.Errorf("tsfunnel offers %d tools, the contract lists %d", len(all), len(listed))
 	}
 }
 

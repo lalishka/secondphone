@@ -42,6 +42,12 @@ On an unfamiliar screen, explore one input at a time: read the verdict and the s
 
 - To collect a whole list (transactions, chats, search results), call `phone_read_list` once instead of scrolling and reading by hand. Use `item_res_id` or `within` when the screen has more than one list, `stop_on_text` / `stop_regex` to stop at a known row, and `group_selector` for section/date headers. Check `stopped_by` and `truncated` before saying you saw everything.
 
+### Approved KakaoTalk recipes
+
+With control access, use `kakao_send(room, text, self?)` only for an authorized message. Use `kakao_read(room, n, self?)` for 1–50 visible messages. Opening a room marks messages as read. Use the exact room name and set `self: true` to require your own chat. Check the result before retrying a send.
+
+These tools run only the matching saved, approved and enabled recipes. Refresh the tool list or reconnect after a change. Clients that cache discovery do not receive a list-change notification.
+
 ### Scripts (`phone_script`)
 
 `phone_script` runs synchronous JavaScript (ES5.1+, no `async`, max 32 KiB, 30s default / 60s max, 30 delivered inputs max) in one call; `return` sets `result`. Under the default `run_approve_save` policy, ad-hoc scripts run immediately.

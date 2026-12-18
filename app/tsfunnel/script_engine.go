@@ -1244,6 +1244,11 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 	}
 	s.lastCall = name
 	res, err := s.a.callPhoneRPCBudget(s.ctx, action, params, s.opts.Caller, s.opts.LeaseTTLMs, left.Milliseconds())
+	// HTTP cancellation can return before the watchdog wakes. Report the
+	// owner's decision and preserve uncertainty for an input already in flight.
+	if s.ctx.Err() != nil {
+		s.stopForContext(name)
+	}
 	if ab := s.aborted(); ab != nil {
 		// Stopped while the step was out: if it was an input, nobody knows
 		// whether it landed.
