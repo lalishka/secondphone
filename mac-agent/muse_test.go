@@ -488,3 +488,48 @@ func TestTasksSurviveRestartAndExpireAfterSevenDays(t *testing.T) {
 		t.Fatal("accepted a task that is not a Muse thread")
 	}
 }
+
+func TestSharedMuseBusyIsDefiniteRefusalForNewAndContinuedSend(t *testing.T) {
+	h := newHarness(t)
+	f := &fakeMuse{}
+	f.install(h)
+	token, _ := h.login(nil)
+	if _, _, fail := sendMuse(t, h, token, map[string]any{"text": "first", "thread": "new"}); fail != "" {
+		t.Fatal(fail)
+	}
+	h.s.muse.chat = func(context.Context, string) (museReply, error) { return museReply{}, errMuseLockBusy }
+	for _, mode := range []string{"new", "continue"} {
+		f.contErr = errMuseLockBusy
+		h.now = h.now.Add(time.Minute)
+		if _, _, fail := sendMuse(t, h, token, map[string]any{"text": "second", "thread": mode}); !strings.Contains(fail, "busy") || !strings.Contains(fail, "다른 창구가 Muse 사용 중") || strings.Contains(fail, "delivery_failed") {
+			t.Fatal(fail)
+		}
+	}
+}
+
+func TestReadReplyReportsSharedMuseBusyAndCanRetry(t *testing.T) {
+	h := newHarness(t)
+	h.s.useMuse(func(context.Context, string) (museReply, error) {
+		return museReply{URL: fakeThread, Pending: true}, nil
+	})
+	h.s.muse.read = func(context.Context, string, seenCounts) (museReply, error) { return museReply{}, errMuseLockBusy }
+	token, _ := h.login(nil)
+	r, _, fail := sendMuse(t, h, token, map[string]any{"text": "first", "thread": "new"})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	args := map[string]any{"id": r.Delivery}
+	if got, failed := callMCP(t, h, token, "read_reply", args); failed || got != "pending" {
+		t.Fatal(got)
+	}
+	for range 100 {
+		if got, failed := callMCP(t, h, token, "read_reply", args); failed {
+			if !strings.Contains(got, "busy") || !strings.Contains(got, "다른 창구가 Muse 사용 중") {
+				t.Fatal(got)
+			}
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("no busy response")
+}

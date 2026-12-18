@@ -48,6 +48,19 @@ func asideContinue(bin, account string) museContinue {
 }
 
 func runAside(ctx context.Context, bin, account, input string, options ...string) (museReply, error) {
+	release, err := acquireSharedMuseLock(ctx)
+	if err != nil {
+		return museReply{}, err
+	}
+	defer func() {
+		// A killed REPL may not have finished closing its browser tab.
+		// Leave recovery to the coordinator in that uncertain case.
+		if ctx.Err() != nil {
+			logf("Muse operation interrupted; leaving shared lock for manual recovery")
+			return
+		}
+		release()
+	}()
 	args := []string{"repl", "--host", "local", "--account", account, "--agent", "chatgpt", "--title", "Mac agent to Muse", "--json"}
 	cmd := exec.CommandContext(ctx, bin, append(args, options...)...)
 	cmd.Env = cleanEnv()

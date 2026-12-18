@@ -81,6 +81,7 @@ func (r sendResult) String() string {
 type delivery struct {
 	threadRef
 	busy      bool
+	readBusy  bool
 	nextRead  time.Time
 	idleSince time.Time
 	sawBusy   time.Time // last read that found Muse still generating
@@ -176,6 +177,10 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 			seen := j.Seen
 			read = func(ctx context.Context, thread string) (museReply, error) { return m.read(ctx, thread, seen) }
 		}
+		if j.readBusy {
+			j.readBusy = false
+			return "", errMuseLockBusy
+		}
 		if (!j.done || j.destination() == "오루나") && !j.busy && m.active < maxConcurrentRuns && read != nil && j.URL != "" && !now.Before(j.nextRead) {
 			m.startRead(id, j, read)
 		}
@@ -237,12 +242,17 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 	}
 	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	ctx = context.WithValue(ctx, museDeliveryKey{}, id)
 	receipt, err := send(ctx, "["+sender+" 이 전한 말] "+v["text"])
 	cancel()
 	m.mu.Lock()
 	m.active--
 	if t != nil {
 		t.sending = false
+	}
+	if errors.Is(err, errMuseLockBusy) {
+		j.audit(id, "busy")
+		return "", errMuseLockBusy
 	}
 	var refused refusal
 	if errors.As(err, &refused) && t != nil {
@@ -435,11 +445,17 @@ func (m *museBridge) startRead(id string, j *delivery, read museChat) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
+		ctx = context.WithValue(ctx, museDeliveryKey{}, id)
 		reply, err := read(ctx, j.URL)
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.active--
 		j.busy = false
+		if errors.Is(err, errMuseLockBusy) {
+			j.readBusy = true
+			j.audit(id, "busy")
+			return
+		}
 		if err != nil || reply.URL != j.URL {
 			j.nextRead = time.Now().Add(5 * time.Second)
 			j.audit(id, "read_unavailable")
