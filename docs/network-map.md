@@ -44,9 +44,9 @@ The Go server writes these events to logcat under the tag `SecondPhone`, prefixe
 
 ## Android and Go process boundary
 
-- `BridgeService.java` serves Android RPC on `127.0.0.1:18787`. `tsfunnel/control.go` serves Go-side control on `127.0.0.1:18788`. Both are loopback-only, and the relay tunnel carries only connections for the public HTTPS listener, so the relay cannot reach either.
+- `BridgeService.java` serves Android RPC on `127.0.0.1:19787`. `tsfunnel/control.go` serves Go-side control on `127.0.0.1:19788`. Both are loopback-only, and the relay tunnel carries only connections for the public HTTPS listener, so the relay cannot reach either.
 - `LocalLink.java` and `tsfunnel/locallink.go` protect that link with a per-launch secret, AES-256-GCM and request/response binding.
-- DroidPod and SecondPhone have different package IDs and data directories but the same fixed loopback ports. Don't run both on one phone.
+- DroidPod and SecondPhone have different package IDs, private data directories, and loopback ports. Both accessibility services were bound on the same Galaxy S24+ during verification. Run phone-control tasks one client at a time to avoid competing inputs.
 - Owner approval, scopes, pause, protected apps and lock-screen checks live in `App.authenticateBearer()`, `scope.go`, `script_policy.go` and Android `RpcDispatcher.java`.
 
 ## Setup CLI (`bin/`, `lib/`)

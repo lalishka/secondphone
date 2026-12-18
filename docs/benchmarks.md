@@ -104,7 +104,7 @@ The cause was not investigated here. The public HTTP server code is shared with 
 - One run on one network, with 20 or 30 samples per cell. A p95 over 20 samples is the second-highest value. Small differences, such as 574 against 590 ms, are within the noise.
 - Wi-Fi only. No LTE or hotspot run was made, so nothing here describes mobile networks.
 - The phone was on Wi-Fi, possibly the same network as the Mac. That favours the direct tailnet path.
-- Both apps ran at once on one phone. [`network-map.md`](network-map.md) says not to do that because they use the same loopback ports. Every call succeeded on both, but each app may behave differently when it runs alone.
+- Both apps ran at once on one phone with separate loopback ports (see [network-map.md](network-map.md)). Every call succeeded on both, but each app may behave differently when it runs alone.
 - DroidPod 0.8.1 and SecondPhone 0.1.0 are different builds. SecondPhone is derived from DroidPod's main branch, not from 0.8.1, so app-side differences are mixed in with transport differences.
 - The Funnel address was pinned to one of the name's two public addresses, so DNS time on that path was not measured. On the other two paths the lookup was probably answered from the system cache.
 - Requests ran one at a time. Nothing here covers concurrent calls, the long-lived `GET /mcp` stream, tools that control the phone, or a phone that is locked or has its screen off.
