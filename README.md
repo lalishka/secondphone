@@ -208,7 +208,15 @@ These numbers are an earlier baseline measured with DroidPod, the app SecondPhon
 | Meta Muse | **27.7 s** | sent one script with 18 steps |
 | Pickle | **121.3 s** | 13 separate tool calls |
 
-Most of the time went to the AI thinking between steps, not the phone. The same MCP tools are in SecondPhone, so batching steps into one `phone_script` call should matter just as much, but SecondPhone has not been benchmarked the same way yet.
+The earlier baseline is useful because it measured the full request-to-message interval. We measured the same task using SecondPhone's saved `kakao_send` recipe, on the same model of phone with KakaoTalk 26.11.0 and Wi-Fi.
+
+| SecondPhone measurement | Time | Conditions |
+|---|---:|---|
+| Saved recipe alone | **4.24 s** | Server execution time, one run on the phone |
+| Muse, prompt to message | **46.8–111.7 s** | Five successful sends in seven trials with one-time site permissions, including repeated approvals |
+| Muse, prompt to message | **10.45 s** | One successful trial after Muse remembered site permission, no additional approval prompt |
+
+Remembering site permission covers `log8.kr` and its subdomains in Muse. These are individual measurements on one phone; results vary by assistant, permissions and network. See [the detailed measurements](docs/benchmarks.md), including the two unsuccessful trials and the timing interval for one send.
 
 ### What was checked on SecondPhone v0.1.0
 
