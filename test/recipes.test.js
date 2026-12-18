@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {recipePrompt} from '../lib/core.js';
 import {loadRecipes,validateManifest} from '../lib/recipes.js';
 
-const FILES={kakao_send:'kakaotalk/send.js',kakao_read:'kakaotalk/read.js',notification_summary:'system/notification_summary.js'};
+const FILES={kakao_send:'kakaotalk/send.js',kakao_read:'kakaotalk/read.js',notification_summary:'system/notification_summary.js',ig_schedule_carousel:'instagram/recipe.js'};
 const load=name=>readFileSync(new URL('../recipes/'+FILES[name],import.meta.url),'utf8');
 const GLOBALS=['args','openApp','click','find','read','readList','readField','type','wait','globalAction','notifications','sleep','log','output','recipeCheckpoint'];
 const SELF='나와의 채팅 ';
@@ -248,7 +248,7 @@ test('recipes fit the script runtime: shared room check, ES5 syntax, size limit,
 
 test('manifests describe every shipped recipe, and the CLI list is built from them', () => {
   const recipes=loadRecipes();
-  assert.deepEqual(recipes.map(r=>r.name).sort(),['kakao_read','kakao_send','notification_summary']);
+  assert.deepEqual(recipes.map(r=>r.name).sort(),['ig_schedule_carousel','kakao_read','kakao_send','notification_summary']);
   for(const r of recipes){
     assert.equal(r.path,'recipes/'+FILES[r.name]);
     assert.match(r.name,/^[a-z0-9][a-z0-9_-]{0,63}$/);
@@ -264,7 +264,7 @@ test('manifests describe every shipped recipe, and the CLI list is built from th
   const cli=spawnSync(process.execPath,['bin/secondphone.js','recipes','install','--json'],{encoding:'utf8'});
   assert.equal(cli.status,0,cli.stderr);
   const out=JSON.parse(cli.stdout);
-  assert.deepEqual(out.recipes.map(r=>r.name).sort(),['kakao_read','kakao_send','notification_summary']);
+  assert.deepEqual(out.recipes.map(r=>r.name).sort(),['ig_schedule_carousel','kakao_read','kakao_send','notification_summary']);
   assert.equal(out.prompt,prompt);
 });
 
