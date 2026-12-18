@@ -9,11 +9,16 @@ SecondPhone lets whoever holds an approved token operate a real phone. This page
 The phone has a public HTTPS address, `https://<phone-id>.sp.log8.kr`.
 
 - `<phone-id>` is 26 base32 characters derived from the SHA-256 of the phone's ed25519 public key. It is not guessable, but it is not a secret either: the phone's certificate puts the name in public Certificate Transparency logs.
-- `GET /health` answers without authentication, with only `{"ok":true,"service":"secondphone"}`.
-- The OAuth metadata, registration and consent endpoints are public, as OAuth requires.
-- Everything else, including every MCP call, needs a token. A request without one gets `401`.
+These routes answer without a token:
 
-Knowing the address is therefore not enough to use the phone.
+- `/` and `/health`, with only `{"ok":true,"service":"secondphone"}`;
+- the icon files (`/favicon.ico`, `/icon.png` and the like);
+- the OAuth routes: the `/.well-known/` metadata, `/oauth/register`, `/oauth/authorize`, `/oauth/device`, `/oauth/verify` and `/oauth/token`. Approving a client on them requires the pairing code from the phone;
+- the script approval pages under `/approve/`. Acting on them requires the owner to sign in in the browser, which also takes a code from the phone.
+
+Every MCP request to `/mcp` requires an `Authorization: Bearer <token>` header with a token issued to an approved client. A request without a valid one gets `401`. The scheme name is matched case-insensitively; the token is not.
+
+Knowing the address is therefore not enough to operate the phone.
 
 ## Pairing
 

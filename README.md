@@ -129,7 +129,16 @@ These numbers are an earlier baseline measured with DroidPod, the app SecondPhon
 | Meta Muse | **27.7 s** | sent one script with 18 steps |
 | Pickle | **121.3 s** | 13 separate tool calls |
 
-Most of the time went to the AI thinking between steps, not the phone. The same MCP tools are in SecondPhone, so batching steps into one `phone_script` call should matter just as much, but we have not published SecondPhone timings yet.
+Most of the time went to the AI thinking between steps, not the phone. The same MCP tools are in SecondPhone, so batching steps into one `phone_script` call should matter just as much, but SecondPhone has not been benchmarked the same way yet.
+
+### What was checked on SecondPhone v0.1.0
+
+One run on one Galaxy S24+, through the public relay, with Meta Muse. Times include the one-time approval steps, so they are not comparable with the table above.
+
+| Step | Time |
+|---|---|
+| `phone_status` after connecting | 48.6 s |
+| Calculator, 321 × 654 (the phone showed 209,934) | 75.2 s |
 
 ## Security
 
