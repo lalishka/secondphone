@@ -8,56 +8,83 @@ import {loadRecipes,validateManifest} from '../lib/recipes.js';
 
 const FILES={kakao_send:'kakaotalk/send.js',kakao_read:'kakaotalk/read.js',notification_summary:'system/notification_summary.js'};
 const load=name=>readFileSync(new URL('../recipes/'+FILES[name],import.meta.url),'utf8');
-const GLOBALS=['args','status','openApp','click','find','readList','readField','type','wait','globalAction','scroll','notifications','sleep','log','output'];
+const GLOBALS=['args','openApp','click','find','read','readList','readField','type','wait','globalAction','notifications','sleep','log','output'];
+const SELF='나와의 채팅 ';
 
-/** A small stand-in for the script runtime and a chat app. @param {any} o */
+/** A stand-in for the script runtime and for KakaoTalk's main screen, search, and chat room. @param {any} o */
 function phone(o) {
-  const s={screen:'home',open:-1,draft:'',calls:[],rooms:o.rooms.map(r=>({messages:[],preview:'',...r}))};
+  const s={boxLate:o.boxLate??0,focusFails:o.focusFails??0,hiddenFocus:o.hiddenFocus??0,hidden:'',screen:'home',open:-1,draft:'',query:'',tab:'all',opens:0,calls:[],rooms:o.rooms.map(r=>({messages:[],preview:'hi',...r}))};
   const err=(code,outcome='not_sent')=>Object.assign(new Error(code),{code,outcome});
   const mutate=(name,detail)=>s.calls.push(name+(detail===undefined?'':':'+detail));
+  // Search lists rooms whose name or member list contains the query; a row reads "<name> <last message> <time>".
+  const rows=()=>s.screen==='search'&&s.tab==='rooms'&&s.query?s.rooms.map((r,i)=>({r,i}))
+    .filter(({r})=>(r.title+' '+(r.members??'')).toLowerCase().includes(s.query.toLowerCase()))
+    .map(({r,i})=>({node_id:100+i,text:(r.self?SELF:'')+r.title+' '+r.preview+' 오후 1:00',desc:''})):[];
   const api={
-    status:()=>({}), sleep:()=>{}, log:()=>{}, output:()=>{},
-    openApp:pkg=>{mutate('openApp',pkg); s.screen=o.startInRoom!==undefined?'room':'chats'; if(o.startInRoom!==undefined)s.open=o.startInRoom; return {launched:true};},
-    globalAction:name=>{mutate('global',name); if(name==='back'&&s.screen==='room'){s.screen='chats';s.open=-1;} return {};},
-    scroll:()=>({found:false}),
+    sleep:()=>{}, log:()=>{}, output:()=>{},
+    openApp:pkg=>{mutate('openApp',pkg); if(o.startInRoom!==undefined){s.screen='room';s.open=o.startInRoom;}else s.screen='main'; return {launched:true};},
+    globalAction:name=>{
+      mutate('global',name);
+      if(name!=='back')return {};
+      if(s.screen==='main'){mutate('LEFT_APP');s.screen='home';}
+      else {s.screen='main';s.open=-1;s.query='';s.tab='all';}
+      return {};
+    },
     find:sel=>{
-      const q=String(sel.text).toLowerCase(); const matches=[];
-      if(s.screen==='chats') s.rooms.forEach((r,i)=>{
-        if(r.title.toLowerCase().includes(q))matches.push({node_id:100+i,text:r.title});
-        if(r.preview.toLowerCase().includes(q))matches.push({node_id:200+i,text:r.preview});
-      });
-      if(s.screen==='room'){
-        const r=s.rooms[s.open];
-        if(r.title.toLowerCase().includes(q))matches.push({node_id:1,text:r.title});
-        r.messages.forEach((m,i)=>{if(m.toLowerCase().includes(q))matches.push({node_id:300+i,text:m});});
+      let matches=[];
+      if(sel.res_id==='toolbar_main_title_text')matches=s.screen==='main'&&!o.noMainTitle?[{node_id:1,text:o.mainTab??'채팅'}]:[];
+      else if(sel.res_id==='bubble')matches=s.screen==='room'&&!sel.text?s.rooms[s.open].messages.map((m,i)=>({node_id:300+i,text:''})):[]; // a bubble's own text is empty on the real app
+      else if(sel.res_id==='toolbar_default_title_text')matches=s.screen==='room'?[{node_id:2,text:'',desc:s.rooms[s.open].title}]:[];
+      else if(sel.res_id==='message_edit_text')matches=s.screen==='room'?[{node_id:3,text:s.draft,desc:''}]:[];
+      // Reading order on the real screen: the hidden helper field comes first, the visible search box second.
+      else if(sel.res_id==='input_focus')matches=s.screen==='search'?[{node_id:11,text:s.hidden,res_id:'input_focus'}]:[];
+      else if(sel.class==='EditText')matches=s.screen!=='search'?[]:s.boxLate-->0?[{node_id:11,text:s.hidden,res_id:'input_focus'}]:[{node_id:11,text:s.hidden,res_id:'input_focus'},{node_id:10,text:s.query,res_id:'',hint:'search'}];
+      // Chat list rows carry everything in the description: "[나, ]<name>, <last message>, <time>".
+      else if(sel.class==='Button'&&sel.text&&s.screen==='main')matches=s.rooms.map((r,i)=>({node_id:400+i,text:'',desc:(r.self?'나, ':'')+r.title+', '+r.preview+', 오후 1:00',hidden:r.self&&o.selfOffList}))
+        .filter(m=>!m.hidden&&m.desc.toLowerCase().includes(sel.text.toLowerCase()));
+      else if(sel.class==='Button'&&sel.text)matches=rows().filter(m=>m.text.toLowerCase().includes(sel.text.toLowerCase()));
+      return {package:s.screen==='home'?'com.sec.android.app.launcher':'com.kakao.talk',count:matches.length,matches};
+    },
+    // As on the real app: results that fit on screen are not a scrolling list at all, so readList has nothing to read.
+    readList:()=>{s.calls.push('readList'); if(!o.moreResults&&!o.resultsScrolled)throw err('no_list'); return {items:rows().map(r=>({text:r.text})),reached_end:!o.moreResults,scrolls:1};},
+    read:()=>({nodes:s.screen==='room'?[{res_id:'toolbar_default_title_text',desc:s.rooms[s.open].title},...s.rooms[s.open].messages.map((m,i)=>({node_id:300+i,res_id:'bubble',text:m})),{res_id:'message_edit_text',text:s.draft}]:[]}),
+    readField:()=>{throw new Error('recipes read fields through find(), which can skip the settle wait');},
+    type:t=>{
+      if(t.ime_fallback){
+        if(s.screen!=='search'||s.focusFails-->0)throw err('no_focused_field');
+        // Seen on the phone: focus can sit on KakaoTalk's hidden helper field, which takes the text and searches nothing.
+        if(!s.boxFocused||s.hiddenFocus-->0){s.hidden=t.text;return {};}
+        s.query=t.text; s.tab='all'; return {};
       }
-      return {count:matches.length,matches};
+      if(t.target&&t.target.res_id==='input_focus'){ if(s.screen!=='search')throw err('no_match'); s.hidden=t.text; return {}; }
+      if(s.screen!=='room'||t.target.res_id!=='message_edit_text')throw err('no_match');
+      mutate('type',t.text); s.draft=o.mangleDraft?t.text+'?':t.text; return {};
     },
-    readList:()=>{
-      if(s.screen==='chats')return {items:s.rooms.map(r=>({text:r.title+(r.preview?' | '+r.preview:'')})),reached_end:!o.longList,truncated:Boolean(o.longList)};
-      if(s.screen==='room')return {items:s.rooms[s.open].messages.map(m=>({text:m})),reached_end:true};
-      return {items:[],reached_end:true};
-    },
-    readField:sel=>{
-      if(s.screen!=='room')throw err('no_match');
-      return sel.res_id?s.rooms[s.open].title:s.draft;
-    },
-    type:t=>{if(s.screen!=='room')throw err('no_match'); mutate('type',t.text); s.draft=o.mangleDraft?t.text+'?':t.text; return {};},
     wait:sel=>{
-      if(sel.class){ if(s.screen==='room')return {}; throw err('wait_timeout'); }
-      if(s.screen==='room'&&s.rooms[s.open].messages.includes(sel.text))return {};
+      if(sel.res_id==='message_edit_text'){ if(s.screen==='room')return {}; throw err('wait_timeout'); }
+      if(sel.text==='채팅방'){ if(s.screen==='search'&&s.query)return {}; throw err('wait_timeout'); }
+      if(sel.class==='EditText'){ if(s.screen==='search')return {}; throw err('wait_timeout'); }
+      if(sel.class==='ToggleButton'){ if(s.screen==='search'&&s.tab==='rooms')return {}; throw err('wait_timeout'); }
+      if(sel.text&&!sel.res_id&&s.screen==='room'&&s.rooms[s.open].messages.includes(sel.text))return {};
       throw err('wait_timeout');
     },
     click:target=>{
+      if(target===10||target===11){ if(s.screen!=='search')throw err('stale_node'); s.boxFocused=target===10; return {}; }
       if(typeof target==='number'){
-        if(s.screen!=='chats'||target<100||target>=100+s.rooms.length)throw err('stale_node');
-        mutate('openRoom',target-100); s.open=o.clickOpens??target-100; s.screen='room'; return {};
+        const fromList=s.screen==='main'&&target>=400&&target<400+s.rooms.length;
+        if(!fromList&&!rows().some(r=>r.node_id===target))throw err('stale_node');
+        const index=fromList?target-400:target-100;
+        s.opens++; mutate(fromList?'openFromList':'openRoom',index);
+        s.open=o.redirectOpen&&o.redirectOpen.at===s.opens?o.redirectOpen.to:index; s.screen='room'; return {};
       }
-      if(['채팅','Chats'].includes(target.desc)){
-        if(s.screen!=='chats')throw err('no_match');
-        mutate('tab'); return {};
+      if(target.desc==='검색'){
+        if(s.screen==='room'){mutate('IN_ROOM_SEARCH');return {};}
+        if(s.screen!=='main')throw err('no_match');
+        mutate('search'); s.screen='search'; s.query=''; s.tab='all'; s.boxFocused=false; return {};
       }
-      if(['전송','Send'].includes(target.desc)){
+      if(target.class==='EditText'){ if(s.screen!=='search')throw err('no_match'); s.boxFocused=false; return {}; } // index 0 is the hidden field
+      if(target.text==='채팅방'){ if(s.screen!=='search'||!s.query)throw err('no_match'); s.tab='rooms'; return {}; }
+      if(target.res_id==='send_button_layout'){
         if(s.screen!=='room'||!s.draft)throw err('no_match');
         mutate('send',s.draft);
         if(o.sendUnknown)throw Object.assign(new Error('outcome unknown'),{fatal:true});
@@ -71,19 +98,20 @@ function phone(o) {
   return {s,api};
 }
 
-/** @param {string} name @param {any} args @param {any} o @param {boolean} [verified] */
+/** Run a recipe with its gate forced on (or off). @param {string} name @param {any} args @param {any} o @param {boolean} [verified] */
 function run(name,args,o,verified=true) {
-  let code=load(name);
-  if(verified){ assert.equal(code.split('verified: false').length,2); code=code.replace('verified: false','verified: true'); }
+  const code=load(name);
+  assert.equal(code.match(/^\s*verified: (?:true|false),$/mg).length,1);
   const p=phone(o);
-  const fn=new Function(...GLOBALS,code);
+  const fn=new Function(...GLOBALS,code.replace(/^(\s*verified: )(?:true|false),$/m,'$1'+verified+','));
   const result=fn(Object.freeze({...args}),...GLOBALS.slice(1).map(g=>p.api[g]));
   return {result,calls:p.s.calls,rooms:p.s.rooms,state:p.s};
 }
 const sends=calls=>calls.filter(c=>c.startsWith('send')||c.startsWith('type'));
-const ROOMS=[{title:'Family',preview:'see you'},{title:'Team',preview:'ok'},{title:'Team A',preview:'Team'}];
+const never=calls=>assert.equal(calls.some(c=>c==='LEFT_APP'||c==='IN_ROOM_SEARCH'),false,calls.join(','));
+const ROOMS=[{title:'Family'},{title:'Team'},{title:'Team A'},{title:'Me',self:true},{title:'Club',members:'Family Tea'}];
 
-test('recipes ship inert until their selectors were checked on a real phone', () => {
+test('with the gate off a recipe does nothing', () => {
   for(const name of ['kakao_send','kakao_read']){
     const r=run(name,{room:'Family',text:'hi',n:3},{rooms:ROOMS},false);
     assert.equal(r.result.status,'recipe_unverified');
@@ -93,63 +121,175 @@ test('recipes ship inert until their selectors were checked on a real phone', ()
 
 test('kakao_send sends once to the one room whose name matches exactly', () => {
   const r=run('kakao_send',{room:'Family',text:'hello there'},{rooms:ROOMS});
-  assert.deepEqual(r.result,{status:'sent',sent:true,confirmed:true,room:'Family'});
-  assert.deepEqual(r.rooms[0].messages,['hello there']);
-  assert.deepEqual(r.rooms[1].messages.concat(r.rooms[2].messages),[]);
+  assert.deepEqual(r.result,{status:'sent',sent:true,confirmed:true,room:'Family',self_chat:false});
+  assert.deepEqual(r.rooms.map(x=>x.messages),[['hello there'],[],[],[],[]]);
   assert.equal(r.calls.filter(c=>c.startsWith('send')).length,1);
+  never(r.calls);
 });
 
-test('kakao_send works when the app reopens inside another chat room', () => {
+test('kakao_send leaves an open chat room first and never uses the in-room search', () => {
   const r=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,startInRoom:1});
   assert.equal(r.result.status,'sent');
-  assert.deepEqual(r.rooms.map(x=>x.messages.length),[1,0,0]);
+  assert.deepEqual(r.rooms.map(x=>x.messages.length),[1,0,0,0,0]);
+  never(r.calls);
+});
+
+test('a longer room name that starts the same way is opened, checked and left; the exact one gets the message', () => {
+  const r=run('kakao_send',{room:'Team',text:'hi'},{rooms:ROOMS});
+  assert.equal(r.result.status,'sent');
+  assert.deepEqual(r.rooms.map(x=>x.messages.length),[0,1,0,0,0]);
+  assert.equal(r.calls.filter(c=>c.startsWith('type')).length,1);
 });
 
 test('duplicate room names return candidates and send nothing', () => {
-  const r=run('kakao_send',{room:'Team',text:'hi'},{rooms:[...ROOMS,{title:'Team',preview:'other'}]});
+  const r=run('kakao_send',{room:'Team',text:'hi'},{rooms:[...ROOMS,{title:'Team',preview:'other secret'}]});
   assert.equal(r.result.status,'ambiguous_room');
   assert.equal(r.result.sent,false);
-  assert.deepEqual(r.result.candidates,[{room:'Team',position:2},{room:'Team',position:4}]);
+  assert.deepEqual(r.result.candidates,[{room:'Team',position:1},{room:'Team',position:3}]);
+  assert.deepEqual(sends(r.calls),[]);
+  assert.equal(JSON.stringify(r.result).includes('secret'),false);
+  assert.equal(r.state.screen,'main');
+  never(r.calls);
+});
+
+test('substrings, member names and longer names alone are not a match', () => {
+  for(const room of ['Tea','Fam','Team B']){
+    const r=run('kakao_send',{room,text:'hi'},{rooms:ROOMS});
+    assert.equal(r.result.status,'room_not_found',room);
+    assert.deepEqual(sends(r.calls),[]);
+    never(r.calls);
+  }
+  const longer=run('kakao_send',{room:'Team',text:'hi'},{rooms:[{title:'Team A'}]});
+  assert.equal(longer.result.status,'room_not_found');
+  assert.deepEqual(sends(longer.calls),[]);
+  assert.equal(longer.state.screen,'main');
+});
+
+test('a search field that is slow to take focus is retried; one that never does stops the script', () => {
+  const slow=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,focusFails:1});
+  assert.equal(slow.result.status,'sent');
+  assert.deepEqual(slow.rooms[0].messages,['hi']);
+  const dead=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,focusFails:99});
+  assert.equal(dead.result.status,'search_unavailable');
+  assert.deepEqual(sends(dead.calls),[]);
+  assert.equal(dead.state.screen,'main');
+});
+
+test('search results that do not fit on one screen cannot prove a name unique, so nothing is opened', () => {
+  for(const o of [{moreResults:true},{resultsScrolled:true}]){
+    const r=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,...o});
+    assert.equal(r.result.status,'search_results_incomplete');
+    assert.deepEqual(sends(r.calls),[]);
+    assert.equal(r.calls.some(c=>c.startsWith('openRoom')),false);
+    assert.equal(r.state.screen,'main');
+  }
+  // The chat with yourself is one of a kind: its marked row and exact title are enough.
+  const me=run('kakao_send',{room:'Me',text:'note',self:true},{rooms:ROOMS,moreResults:true});
+  assert.equal(me.result.status,'sent');
+  assert.equal(me.calls.includes('readList'),false);
+});
+
+test('backing out stops the moment KakaoTalk is no longer in front', () => {
+  const r=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,noMainTitle:true});
+  assert.equal(r.result.status,'chat_list_not_found');
+  assert.equal(r.calls.filter(c=>c==='global:back').length,1);
+  assert.deepEqual(sends(r.calls),[]);
+  assert.equal(r.calls.some(c=>c==='IN_ROOM_SEARCH'),false);
+});
+
+test('a search box that is drawn a moment after the tap is waited for; one that never shows stops the script', () => {
+  const late=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,boxLate:2});
+  assert.equal(late.result.status,'sent');
+  const never=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,boxLate:99});
+  assert.equal(never.result.status,'search_unavailable');
+  assert.deepEqual(sends(never.calls),[]);
+});
+
+test('text that lands in the hidden focus field is cleared and typed again into the visible search box', () => {
+  const once=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,hiddenFocus:1});
+  assert.equal(once.result.status,'sent');
+  assert.deepEqual(once.rooms[0].messages,['hi']);
+  const always=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,hiddenFocus:99});
+  assert.equal(always.result.status,'search_unavailable');
+  assert.deepEqual(sends(always.calls),[]);
+  assert.equal(always.state.hidden,'');
+  assert.equal(always.state.screen,'main');
+});
+
+test('too many look-alike rooms are refused instead of being opened one by one', () => {
+  const r=run('kakao_send',{room:'Team',text:'hi'},{rooms:[{title:'Team'},{title:'Team A'},{title:'Team B'},{title:'Team C'}]});
+  assert.equal(r.result.status,'too_many_candidates');
   assert.deepEqual(sends(r.calls),[]);
   assert.equal(r.calls.some(c=>c.startsWith('openRoom')),false);
-  assert.equal(JSON.stringify(r.result).includes('other'),false);
 });
 
-test('a name that only appears as a substring or as a message preview is not a match', () => {
-  const none=run('kakao_send',{room:'Tea',text:'hi'},{rooms:ROOMS});
-  assert.equal(none.result.status,'room_not_found');
-  assert.deepEqual(sends(none.calls),[]);
-  // "Team" is a room title and also another room's preview: refuse rather than guess which node is the title.
-  const preview=run('kakao_send',{room:'Team',text:'hi'},{rooms:ROOMS});
-  assert.equal(preview.result.status,'ambiguous_on_screen');
-  assert.deepEqual(sends(preview.calls),[]);
+test('if the room that finally opens is not the requested one, the script backs out without typing', () => {
+  const single=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,redirectOpen:{at:1,to:1}});
+  assert.equal(single.result.status,'room_not_found');
+  assert.deepEqual(sends(single.calls),[]);
+  const reopened=run('kakao_send',{room:'Team',text:'hi'},{rooms:ROOMS,redirectOpen:{at:3,to:0}});
+  assert.equal(reopened.result.status,'wrong_room');
+  assert.equal(reopened.result.sent,false);
+  assert.deepEqual(sends(reopened.calls),[]);
+  assert.deepEqual(reopened.rooms.flatMap(x=>x.messages),[]);
+  assert.equal(reopened.state.screen,'main');
 });
 
-test('if the opened room is not the requested one, the script backs out without typing', () => {
-  const r=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,clickOpens:1});
-  assert.equal(r.result.status,'wrong_room');
-  assert.equal(r.result.sent,false);
-  assert.deepEqual(sends(r.calls),[]);
-  assert.equal(r.calls.at(-1),'global:back');
-  assert.deepEqual(r.rooms.flatMap(x=>x.messages),[]);
+test('self: true accepts only the chat with yourself', () => {
+  const me=run('kakao_send',{room:'Me',text:'note',self:true},{rooms:ROOMS});
+  assert.deepEqual(me.result,{status:'sent',sent:true,confirmed:true,room:'Me',self_chat:true});
+  assert.deepEqual(me.rooms[3].messages,['note']);
+  const notSelf=run('kakao_send',{room:'Family',text:'note',self:true},{rooms:ROOMS});
+  assert.equal(notSelf.result.status,'room_not_found');
+  assert.deepEqual(sends(notSelf.calls),[]);
+  const both=run('kakao_send',{room:'Me',text:'note',self:true},{rooms:[...ROOMS,{title:'Me'}]});
+  assert.equal(both.result.status,'sent');
+  assert.deepEqual(both.rooms.map(x=>x.messages.length),[0,0,0,1,0,0]);
+  const unflagged=run('kakao_send',{room:'Me',text:'note'},{rooms:[...ROOMS,{title:'Me'}]});
+  assert.equal(unflagged.result.status,'ambiguous_room');
+  assert.deepEqual(sends(unflagged.calls),[]);
 });
 
-test('a chat list that could not be read to its end is refused, since uniqueness is unproven', () => {
-  const r=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,longList:true});
-  assert.equal(r.result.status,'chat_list_not_fully_read');
-  assert.deepEqual(sends(r.calls),[]);
+test('self: true takes the marked row straight from the chat list, and falls back to search when that is not safe', () => {
+  const fast=run('kakao_send',{room:'Me',text:'note',self:true},{rooms:ROOMS});
+  assert.equal(fast.result.status,'sent');
+  assert.equal(fast.result.self_chat,true);
+  assert.equal(fast.calls.includes('search'),false);
+  assert.deepEqual(fast.rooms[3].messages,['note']);
+  // Not on the chats tab, or the row is scrolled away: search instead.
+  for(const o of [{mainTab:'친구'},{selfOffList:true}]){
+    const r=run('kakao_send',{room:'Me',text:'note',self:true},{rooms:ROOMS,...o});
+    assert.equal(r.result.status,'sent');
+    assert.ok(r.calls.includes('search'));
+    assert.deepEqual(r.rooms.map(x=>x.messages.length),[0,0,0,1,0]);
+  }
+  // A room called "나" whose last message starts with the name reads like the marked row. Two such rows: search.
+  const forged=[...ROOMS,{title:'나',preview:'Me, hello'}];
+  const both=run('kakao_send',{room:'Me',text:'note',self:true},{rooms:forged});
+  assert.equal(both.result.status,'sent');
+  assert.deepEqual(both.rooms.map(x=>x.messages.length),[0,0,0,1,0,0]);
+  // Only the look-alike on screen: it is opened, its title is not the name, the script leaves and searches.
+  const alone=run('kakao_send',{room:'Me',text:'note',self:true},{rooms:forged,selfOffList:true});
+  assert.equal(alone.result.status,'sent');
+  assert.deepEqual(alone.rooms.map(x=>x.messages.length),[0,0,0,1,0,0]);
+  // Without self: true the list is never trusted.
+  const plain=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS});
+  assert.equal(plain.calls.some(c=>c.startsWith('openFromList')),false);
 });
 
 test('an uncertain send is never retried, and an unconfirmed one is reported as such', () => {
   let calls=[];
   assert.throws(()=>{
     const p=phone({rooms:ROOMS,sendUnknown:true}); calls=p.s.calls;
-    new Function(...GLOBALS,load('kakao_send').replace('verified: false','verified: true'))(Object.freeze({room:'Family',text:'hi'}),...GLOBALS.slice(1).map(g=>p.api[g]));
+    new Function(...GLOBALS,load('kakao_send').replace(/^(\s*verified: )(?:true|false),$/m,'$1true,'))(Object.freeze({room:'Family',text:'hi'}),...GLOBALS.slice(1).map(g=>p.api[g]));
   },/outcome unknown/);
   assert.equal(calls.filter(c=>c.startsWith('send')).length,1);
   const r=run('kakao_send',{room:'Family',text:'hi'},{rooms:ROOMS,sendSwallowed:true});
-  assert.deepEqual(r.result,{status:'sent',sent:true,confirmed:false,room:'Family'});
+  assert.deepEqual(r.result,{status:'sent',sent:true,confirmed:false,room:'Family',self_chat:false});
   assert.equal(r.calls.filter(c=>c.startsWith('send')).length,1);
+  const repeat=run('kakao_send',{room:'Family',text:'same'},{rooms:[{title:'Family',messages:['same']}]});
+  assert.equal(repeat.result.confirmed,true);
+  assert.deepEqual(repeat.rooms[0].messages,['same','same']);
 });
 
 test('a draft that does not equal the requested text is not sent', () => {
@@ -159,7 +299,7 @@ test('a draft that does not equal the requested text is not sent', () => {
 });
 
 test('bad arguments stop before the phone is touched', () => {
-  for(const args of [{},{room:'Family'},{room:'',text:'x'},{room:'A | B',text:'x'},{room:'Family',text:''},{room:5,text:'x'},{room:'Family',text:'x'.repeat(2001)}]){
+  for(const args of [{},{room:'Family'},{room:'',text:'x'},{room:' Family',text:'x'},{room:'Family',text:''},{room:5,text:'x'},{room:'Family',text:'x'.repeat(2001)},{room:'Family',text:'x',self:'yes'}]){
     const r=run('kakao_send',args,{rooms:ROOMS});
     assert.equal(r.result.status,'invalid_args');
     assert.deepEqual(r.calls,[]);
@@ -169,16 +309,16 @@ test('bad arguments stop before the phone is touched', () => {
 });
 
 test('kakao_read returns the last n messages of the exact room and counts only that room in notifications', () => {
-  const rooms=[{title:'Family',preview:'c',messages:['a','b','c','d']},{title:'Team',preview:'x',messages:['secret']}];
+  const rooms=[{title:'Family',messages:['a','b','c','d']},{title:'Team',messages:['secret']}];
   const notifications=[{package:'com.kakao.talk',title:'Family',text:'d'},{package:'com.kakao.talk',title:'Team',text:'secret'},{package:'com.kakao.talk',title:'Family',text:'c'}];
   const r=run('kakao_read',{room:'Family',n:2},{rooms,notifications});
-  assert.deepEqual(r.result,{status:'read',room:'Family',messages:['c','d'],count:2,pending_notifications:2});
+  assert.deepEqual(r.result,{status:'read',room:'Family',self_chat:false,messages:['c','d'],count:2,pending_notifications:2});
   assert.deepEqual(sends(r.calls),[]);
   assert.equal(JSON.stringify(r.result).includes('secret'),false);
-  const dup=run('kakao_read',{room:'Team',n:2},{rooms:[...rooms,{title:'Team',preview:'y'}],notifications});
+  const dup=run('kakao_read',{room:'Team',n:2},{rooms:[...rooms,{title:'Team'}],notifications});
   assert.equal(dup.result.status,'ambiguous_room');
-  assert.equal(dup.calls.some(c=>c.startsWith('openRoom')),false);
   assert.equal(JSON.stringify(dup.result).includes('secret'),false);
+  assert.deepEqual(sends(dup.calls),[]);
 });
 
 test('recipes fit the script runtime: shared room check, ES5 syntax, size limit, no private names', () => {

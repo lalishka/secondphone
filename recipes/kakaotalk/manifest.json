@@ -14,6 +14,11 @@
           "type": "string",
           "required": true,
           "description": "Message text, 1 to 2000 characters"
+        },
+        "self": {
+          "type": "boolean",
+          "required": false,
+          "description": "true: accept only the chat with yourself that has this name"
         }
       },
       "verified": false,
@@ -34,6 +39,11 @@
           "type": "integer",
           "required": true,
           "description": "How many messages, 1 to 50"
+        },
+        "self": {
+          "type": "boolean",
+          "required": false,
+          "description": "true: accept only the chat with yourself that has this name"
         }
       },
       "verified": false,
