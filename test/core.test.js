@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseArgs, selectDevice, mergeComponent, parseDroidPodLogs, parseNotificationStatus,
+  parseArgs, selectDevice, mergeComponent, parseSecondPhoneLogs, parseNotificationStatus,
   findAutomationOwners, verifyChecksum, versionCompare, planPermissions,
   isAccessibilityBound, validateMcpUrl, parseClaudeConfig, recipePrompt
 } from '../lib/core.js';
@@ -11,49 +11,51 @@ test('explicit device selection refuses missing and unauthorized devices', () =>
   assert.throws(() => selectDevice(devices), /--serial/);
   assert.equal(selectDevice(devices, 'def'), 'def');
   assert.throws(() => selectDevice(devices, 'usb'), /unauthorized/);
-  assert.throws(() => selectDevice(devices, 'missing'), /연결/);
+  assert.throws(() => selectDevice(devices, 'missing'), /connected/);
   assert.equal(selectDevice('List of devices attached\nabc\tdevice\n'), 'abc');
 });
 
 test('CLI arguments reject invalid values before execution', () => {
   assert.deepEqual(parseArgs(['setup', '--serial', 'abc', '--dry-run', '--no-claude']).options,
     { serial: 'abc', dryRun: true, noClaude: true });
-  assert.throws(() => parseArgs(['setup','--serial']), /값/);
-  assert.throws(() => parseArgs(['setup','--nuke']), /옵션/);
+  assert.throws(() => parseArgs(['setup','--serial']), /value/);
+  assert.throws(() => parseArgs(['setup','--nuke']), /option/);
   assert.throws(() => parseArgs(['doctor','--fast']), /setup/);
-  assert.throws(() => parseArgs(['setup','--url','https://evil.test/mcp']), /URL/);
+  assert.deepEqual(parseArgs(['setup','--apk','/tmp/local.apk']).options,{apk:'/tmp/local.apk'});
+  assert.throws(() => parseArgs(['doctor','--apk','/tmp/local.apk']), /setup/);
+  assert.throws(() => parseArgs(['setup','--url','http://evil.test/mcp']), /URL/);
 });
 
 test('accessibility settings are merged idempotently without deleting another service', () => {
-  const target = 'me.hyunseob.droidpod/me.hyunseob.droidpod.PhoneAccessibilityService';
+  const target = 'dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService';
   assert.equal(mergeComponent('com.other/.Service', target), 'com.other/.Service:' + target);
-  const short = 'com.other/.Service:me.hyunseob.droidpod/.PhoneAccessibilityService';
+  const short = 'com.other/.Service:dev.sweetheart.secondphone/.PhoneAccessibilityService';
   assert.equal(mergeComponent(short, target), short);
   assert.equal(mergeComponent('null', target), target);
 });
 
 test('bound accessibility is distinct from enabled or binding', () => {
-  const component = 'me.hyunseob.droidpod/.PhoneAccessibilityService';
+  const component = 'dev.sweetheart.secondphone/.PhoneAccessibilityService';
   assert.equal(isAccessibilityBound('Enabled services:{{'+component+'}}\nBound services:{}'),false);
-  assert.equal(isAccessibilityBound('Bound services:{Service[label=DroidPod, id='+component+', isDefault=true]}'),true);
+  assert.equal(isAccessibilityBound('Bound services:{Service[label=Other, id=other/.Service]},\n Service[label=SecondPhone, id='+component+', isDefault=true]}\nEnabled services:{}'),true);
 });
 
-test('log extraction validates the origin and never exposes login code to public diagnostics', () => {
-  const log = '[tsfunnel] MCP_URL=https://phone.example.ts.net/mcp\n[tsfunnel] TS_LOGIN_URL=https://login.tailscale.com/a/sensitive\n[tsfunnel] READY Funnel listening\n';
-  const events = parseDroidPodLogs(log);
-  assert.equal(events.mcpUrl, 'https://phone.example.ts.net/mcp');
-  assert.equal(events.loginUrl.startsWith('https://login.tailscale.com/'),true);
+test('relay events track readiness and accept self-hosted HTTPS URLs without credentials', () => {
+  const log = '[tsfunnel] RELAY_CONNECTING\n[tsfunnel] RELAY_ONLINE\n[tsfunnel] PUBLIC_BASE=https://device.sp.log8.kr\n[tsfunnel] RELAY_READY\n';
+  const events = parseSecondPhoneLogs(log);
+  assert.equal(events.mcpUrl, 'https://device.sp.log8.kr/mcp');
   assert.equal(events.ready,true);
-  assert.equal(parseDroidPodLogs('[tsfunnel] MCP_URL=https://evil.example/mcp\n').mcpUrl,undefined);
-  assert.equal(parseDroidPodLogs('[tsfunnel] TS_LOGIN_URL=https://login.tailscale.com.evil.test/a/x').loginUrl,undefined);
-  assert.equal(parseDroidPodLogs(log+'[tsfunnel] TS_OFFLINE=needs_login\n').ready,false);
-  assert.throws(() => validateMcpUrl('https://phone.example.ts.net/mcp?token=secret'), /URL/);
+  assert.equal(parseSecondPhoneLogs(log+'[tsfunnel] RELAY_OFFLINE\n').ready,false);
+  assert.equal(parseSecondPhoneLogs('[tsfunnel] MCP_URL=https://device.example.com/mcp\n').mcpUrl,'https://device.example.com/mcp');
+  assert.equal(parseSecondPhoneLogs('[tsfunnel] MCP_URL=https://device.example.com/mcp?token=secret\n').mcpUrl,undefined);
+  assert.throws(() => validateMcpUrl('https://device.sp.log8.kr/mcp?token=secret'), /URL/);
 });
 
 test('notification differentiates live and paused in English and Korean', () => {
-  assert.equal(parseNotificationStatus('NotificationRecord(pkg=me.hyunseob.droidpod id=1)\n android.text=String (Tailscale Funnel로 MCP를 서비스하고 있습니다.)').live,true);
-  assert.equal(parseNotificationStatus('NotificationRecord(pkg=me.hyunseob.droidpod id=1)\n android.text=String (Paused. Remote access is off until you resume.)').paused,true);
-  assert.equal(parseNotificationStatus('NotificationRecord(pkg=other id=1)\n android.text=String (Serving MCP over Tailscale Funnel.)').live,false);
+  assert.equal(parseNotificationStatus('NotificationRecord(pkg=dev.sweetheart.secondphone id=1)\n android.text=String (중계를 통해 MCP를 서비스하고 있습니다.)').live,true);
+  assert.equal(parseNotificationStatus('NotificationRecord(pkg=dev.sweetheart.secondphone id=1)\n android.text=String (Serving MCP through the relay.)').live,true);
+  assert.equal(parseNotificationStatus('NotificationRecord(pkg=dev.sweetheart.secondphone id=1)\n android.text=String (Paused. Remote access is off until you resume.)').paused,true);
+  assert.equal(parseNotificationStatus('NotificationRecord(pkg=other id=1)\n android.text=String (Serving MCP through the relay.)').live,false);
 });
 
 test('only known automation owners are reported, scrcpy is never killed', () => {
@@ -63,9 +65,9 @@ test('only known automation owners are reported, scrcpy is never killed', () => 
 
 test('APK checksum must match the exact requested file and downloaded bytes', () => {
   const sum='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
-  assert.equal(verifyChecksum(Buffer.from('abc'), sum+'  droidpod-v0.8.1.apk\n','droidpod-v0.8.1.apk'),true);
-  assert.throws(()=>verifyChecksum(Buffer.from('abd'),sum+'  droidpod-v0.8.1.apk\n','droidpod-v0.8.1.apk'),/SHA256/);
-  assert.throws(()=>verifyChecksum(Buffer.from('abc'),sum+'  other.apk\n','droidpod-v0.8.1.apk'),/SHA256/);
+  assert.equal(verifyChecksum(Buffer.from('abc'), sum+'  secondphone-v0.8.1.apk\n','secondphone-v0.8.1.apk'),true);
+  assert.throws(()=>verifyChecksum(Buffer.from('abd'),sum+'  secondphone-v0.8.1.apk\n','secondphone-v0.8.1.apk'),/SHA256/);
+  assert.throws(()=>verifyChecksum(Buffer.from('abc'),sum+'  other.apk\n','secondphone-v0.8.1.apk'),/SHA256/);
   assert.equal(versionCompare('0.10.0','0.8.1'),1);
   assert.equal(versionCompare('0.8.1','0.8.1'),0);
 });
@@ -78,7 +80,7 @@ test('already granted permissions have no writes; SDK 28 omits modern permission
 });
 
 test('existing Claude MCP URL is parsed without credential contents and recipe help names all recipes', () => {
-  assert.deepEqual(parseClaudeConfig('droidpod:\n Scope: User config (available in all your projects)\n URL: https://phone.example.ts.net/mcp\n'),{url:'https://phone.example.ts.net/mcp',user:true});
-  assert.throws(()=>parseClaudeConfig('droidpod:\n URL: https://evil.example/mcp\n'),/URL/);
+  assert.deepEqual(parseClaudeConfig('secondphone:\n Scope: User config (available in all your projects)\n URL: https://device.sp.log8.kr/mcp\n'),{url:'https://device.sp.log8.kr/mcp',user:true});
+  assert.throws(()=>parseClaudeConfig('secondphone:\n URL: https://evil.example/mcp?token=secret\n'),/URL/);
   for (const n of ['kakao_send','kakao_read','open_url_in_app','phone_scripts','phone_run_script']) assert.match(recipePrompt(),new RegExp(n));
 });

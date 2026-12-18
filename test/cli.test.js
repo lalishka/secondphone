@@ -20,7 +20,7 @@ else if(a.includes('getprop') && a.includes('ro.product.cpu.abi')) console.log('
 else if(a.includes('get-current-user')) console.log('0');
 else if(a.includes('dumpsys') && a.includes('package')) console.log('Unable to find package');
 else if(a.includes('settings') && a.includes('get')) console.log('null');
-else if(a.includes('dumpsys') || a.includes('ps') || a.includes('appops') || a.includes('logcat')) console.log('');
+else if(a.includes('dumpsys') || a.includes('ps') || a.includes('appops') || a.includes('logcat') || a.includes('pidof')) console.log('');
 else { fs.appendFileSync(process.env.MUTATION_LOG,a+'\\n'); process.exit(1); }
 `,{mode:0o755});
     const r=spawnSync(process.execPath,['bin/secondphone.js','setup','--serial','abc','--dry-run','--json','--no-claude'],{encoding:'utf8',env:{...process.env,PATH:dir+':'+process.env.PATH,MUTATION_LOG:marker,XDG_CONFIG_HOME:dir}});
@@ -30,5 +30,36 @@ else { fs.appendFileSync(process.env.MUTATION_LOG,a+'\\n'); process.exit(1); }
     assert.ok(result.actions.some(x=>x.includes('SHA256')));
     assert.equal(existsSync(marker),false,existsSync(marker)?readFileSync(marker,'utf8'):'');
     assert.equal(existsSync(join(dir,'secondphone')),false);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test('local APK dry run and mismatched checksum never write to the phone', () => {
+  const dir=mkdtempSync(join(tmpdir(),'secondphone-local-test-'));
+  try {
+    const apk=join(dir,'secondphone-v0.1.0.apk');
+    writeFileSync(apk,Buffer.from([0x50,0x4b,0x03,0x04,0x61]));
+    writeFileSync(join(dir,'SHA256SUMS.txt'),'0'.repeat(64)+'  secondphone-v0.1.0.apk\n');
+    const marker=join(dir,'mutations');
+    writeFileSync(join(dir,'adb'),`#!/usr/bin/env node
+const fs=require('node:fs');
+const a=process.argv.slice(2).join(' ');
+if(a==='devices -l') console.log('List of devices attached\\nabc\\tdevice');
+else if(a.includes('ro.build.version.sdk')) console.log('37');
+else if(a.includes('ro.build.version.release')) console.log('17');
+else if(a.includes('ro.product.cpu.abi')) console.log('arm64-v8a');
+else if(a.includes('get-current-user')) console.log('0');
+else if(a.includes('settings') && a.includes('get')) console.log('null');
+else if(a.includes('dumpsys') || a.includes('ps') || a.includes('appops') || a.includes('pidof')) console.log('');
+else {fs.appendFileSync(process.env.MUTATION_LOG,a+'\\n'); process.exit(1);}
+`,{mode:0o755});
+    const flags=['bin/secondphone.js','setup','--serial','abc','--apk',apk,'--json','--no-claude'];
+    const env={...process.env,PATH:dir+':'+process.env.PATH,MUTATION_LOG:marker,XDG_CONFIG_HOME:dir};
+    const dry=spawnSync(process.execPath,[...flags,'--dry-run'],{encoding:'utf8',env});
+    assert.equal(dry.status,0,dry.stderr);
+    assert.match(JSON.parse(dry.stdout).actions[0],/local APK/);
+    const install=spawnSync(process.execPath,flags,{encoding:'utf8',env});
+    assert.equal(install.status,1);
+    assert.match(JSON.parse(install.stdout).error,/SHA256 verification failed/);
+    assert.equal(existsSync(marker),false);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });

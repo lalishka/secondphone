@@ -4,14 +4,14 @@ import {connectDevice,doctor,setup} from '../lib/device.js';
 
 function help(){
   console.log(`secondphone 0.1.0
-  secondphone doctor [--serial SERIAL] [--url https://device.tailnet.ts.net/mcp]
-  secondphone setup [--serial SERIAL] [--url URL] [--fix] [--fast] [--no-claude] [--dry-run]
+  secondphone doctor [--serial SERIAL] [--url https://device.sp.log8.kr/mcp]
+  secondphone setup [--serial SERIAL] [--url URL] [--apk FILE] [--fix] [--fast] [--no-claude] [--dry-run]
   secondphone recipes install
-  공통 옵션: --json, --dry-run, --serial
-  --fix: 접근성 연결을 막는 알려진 UiAutomation 프로세스 종료
-  --fast: 안드로이드 애니메이션 3종을 0으로 설정
-  --no-claude: Claude Code MCP 등록 생략
-  --url: 기존 LIVE 기기의 logcat 주소가 만료된 경우 직접 지정`);
+  Common options: --json, --dry-run, --serial
+  --fix: stop known UiAutomation processes preventing accessibility binding
+  --fast: set all three Android animation scales to 0
+  --no-claude: skip Claude Code MCP registration
+  --apk: install an explicitly selected local APK\n  --url: supply a known MCP address when the logcat entry has expired`);
 }
 
 let json=process.argv.includes('--json');
@@ -39,17 +39,17 @@ try{
       result.recipePrompt=recipePrompt();
       if(json)console.log(JSON.stringify(result,null,2));
       else{
-        if(result.dryRun)console.log('DRY RUN (기기 변경 없음)');
+        if(result.dryRun)console.log('DRY RUN (no device changes)');
         for(const action of result.actions)console.log('- '+action);
         if(result.mcpUrl)console.log('MCP URL: '+result.mcpUrl);
-        if(result.agentPrompt)console.log('\nMuse·피클에 붙여넣기\n'+result.agentPrompt);
-        console.log('\n레시피 설치\n'+result.recipePrompt);
+        if(result.agentPrompt)console.log('\nPaste into Muse or Pickle\n'+result.agentPrompt);
+        console.log('\nSaved scripts\n'+result.recipePrompt);
       }
     }
   }
 }catch(error){
-  const message=error instanceof Error?error.message:'알 수 없는 오류';
+  const message=error instanceof Error?error.message:'Unknown error';
   if(json)console.log(JSON.stringify({ok:false,error:message}));
-  else console.error('오류: '+message);
+  else console.error('Error: '+message);
   process.exitCode=1;
 }
