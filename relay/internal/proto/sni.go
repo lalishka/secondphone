@@ -39,14 +39,14 @@ func PeekClientHello(c net.Conn, timeout time.Duration) (sni string, alpn []stri
 // readOnlyConn lets crypto/tls read the hello but drops anything it tries to write.
 type readOnlyConn struct{ r io.Reader }
 
-func (c readOnlyConn) Read(p []byte) (int, error)       { return c.r.Read(p) }
-func (readOnlyConn) Write(p []byte) (int, error)        { return 0, io.ErrClosedPipe }
-func (readOnlyConn) Close() error                       { return nil }
-func (readOnlyConn) LocalAddr() net.Addr                { return nil }
-func (readOnlyConn) RemoteAddr() net.Addr               { return nil }
-func (readOnlyConn) SetDeadline(time.Time) error        { return nil }
-func (readOnlyConn) SetReadDeadline(time.Time) error    { return nil }
-func (readOnlyConn) SetWriteDeadline(time.Time) error   { return nil }
+func (c readOnlyConn) Read(p []byte) (int, error)     { return c.r.Read(p) }
+func (readOnlyConn) Write(p []byte) (int, error)      { return 0, io.ErrClosedPipe }
+func (readOnlyConn) Close() error                     { return nil }
+func (readOnlyConn) LocalAddr() net.Addr              { return nil }
+func (readOnlyConn) RemoteAddr() net.Addr             { return nil }
+func (readOnlyConn) SetDeadline(time.Time) error      { return nil }
+func (readOnlyConn) SetReadDeadline(time.Time) error  { return nil }
+func (readOnlyConn) SetWriteDeadline(time.Time) error { return nil }
 
 // PrefixConn replays prefix before reading from the underlying connection.
 type PrefixConn struct {

@@ -69,9 +69,14 @@ func New(cfg Config) *Server {
 	}
 	if cfg.TLS != nil {
 		t := cfg.TLS.Clone()
-		if !contains(t.NextProtos, proto.TunnelALPN) {
-			t.NextProtos = append([]string{proto.TunnelALPN}, t.NextProtos...)
+		// The info page is served over HTTP/1.1 only; drop h2 so clients don't pick it.
+		protos := []string{proto.TunnelALPN}
+		for _, p := range t.NextProtos {
+			if p != "h2" && p != proto.TunnelALPN {
+				protos = append(protos, p)
+			}
 		}
+		t.NextProtos = protos
 		cfg.TLS = t
 	}
 	return &Server{cfg: cfg, phones: map[string]*phone{}}
@@ -246,15 +251,6 @@ func pipe(a, b net.Conn) {
 	go func() { io.Copy(b, a); once.Do(closeBoth); done <- struct{}{} }()
 	<-done
 	<-done
-}
-
-func contains(xs []string, x string) bool {
-	for _, v := range xs {
-		if v == x {
-			return true
-		}
-	}
-	return false
 }
 
 func short(id string) string {

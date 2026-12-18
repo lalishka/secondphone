@@ -89,7 +89,7 @@ func startRelay(t *testing.T) *harness {
 	srv := server.New(server.Config{
 		Domain:      domain,
 		ControlHost: control,
-		TLS:         &tls.Config{Certificates: []tls.Certificate{ca.leaf(t, control)}},
+		TLS:         &tls.Config{Certificates: []tls.Certificate{ca.leaf(t, control)}, NextProtos: []string{"h2", "http/1.1"}},
 		Logf:        t.Logf,
 	})
 	go srv.Serve(ln)
@@ -126,7 +126,7 @@ func (h *harness) startPhone(t *testing.T, key ed25519.PrivateKey, body string) 
 }
 
 func (h *harness) get(host string) (string, *tls.ConnectionState, error) {
-	tr := &http.Transport{
+	tr := &http.Transport{ForceAttemptHTTP2: true,
 		TLSClientConfig: &tls.Config{RootCAs: h.ca.pool},
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "tcp", h.relayAddr)
