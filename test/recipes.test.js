@@ -193,3 +193,40 @@ test('the recipe prompt names the shipped files and leaves saving to the user', 
   for(const n of ['kakao_send','kakao_read','recipes/kakao_send.js','phone_scripts','phone_run_script','approv'])assert.ok(prompt.includes(n),n);
   assert.match(prompt,/not installed automatically|never saved automatically/);
 });
+
+/** @param {any} args @param {any[]} list */
+function summary(args,list) {
+  const calls=[];
+  const fn=new Function('args','notifications',load('notification_summary'));
+  const result=fn(Object.freeze({...args}),opts=>{calls.push(opts); return {count:list.length,notifications:opts.package_filter?list.filter(n=>n.package===opts.package_filter):list};});
+  return {result,calls};
+}
+
+test('notification_summary counts by app and conversation from read-only data and never returns message text', () => {
+  const list=[
+    {package:'com.kakao.talk',title:'Family',text:'private one',posted_at:300,reply_key:'k1'},
+    {package:'com.kakao.talk',title:'Family',text:'private two',posted_at:500},
+    {package:'com.kakao.talk',title:'Team',text:'private three',posted_at:400,reply_key:'k3'},
+    {package:'com.bank.app',title:'Transfer',text:'1,000,000 won',posted_at:100},
+  ];
+  const all=summary({},list);
+  assert.deepEqual(all.calls,[{limit:50}]);
+  assert.deepEqual(all.result,{status:'ok',total:4,groups:[
+    {package:'com.kakao.talk',title:'Family',count:2,latest_posted_at:500,replyable:true},
+    {package:'com.kakao.talk',title:'Team',count:1,latest_posted_at:400,replyable:true},
+    {package:'com.bank.app',title:'Transfer',count:1,latest_posted_at:100,replyable:false},
+  ]});
+  assert.doesNotMatch(JSON.stringify(all.result),/private|won|k1|k3/);
+  const one=summary({package:'com.kakao.talk',limit:10},list);
+  assert.deepEqual(one.calls,[{limit:10,package_filter:'com.kakao.talk'}]);
+  assert.equal(one.result.total,3);
+  assert.equal(summary({},[]).result.total,0);
+  for(const bad of [{limit:0},{limit:51},{limit:1.5},{package:5},{package:''}]){
+    const r=summary(bad,list);
+    assert.equal(r.result.status,'invalid_args');
+    assert.deepEqual(r.calls,[]);
+  }
+  const code=load('notification_summary').replace(/\/\/.*$/gm,'');
+  assert.doesNotMatch(code,/\b(click|type|openApp|replyNotification|globalAction|scroll)\s*\(/);
+  assert.doesNotMatch(code,/=>|\b(let|const)\b|`/);
+});

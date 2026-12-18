@@ -6,8 +6,9 @@ A recipe is a saved script: one `phone_run_script` call does a whole task on the
 |---|---|---|
 | [`kakao_send`](kakao_send.js) | `room`, `text` | Sends one KakaoTalk message to the chat room named exactly `room` |
 | [`kakao_read`](kakao_read.js) | `room`, `n` (1 to 50) | Returns the last `n` messages on screen in the chat room named exactly `room` |
+| [`notification_summary`](notification_summary.js) | `package` (optional), `limit` (1 to 50, optional) | Counts held notifications by app and conversation title. Read-only |
 
-> **Status: not ready to use.** Both scripts ship with `verified: false` and return `recipe_unverified` without touching the phone. The KakaoTalk selectors in the `UI` block (tab, room title, message field, send button) have not been checked on a real phone yet. The room-matching logic is covered by mock tests in `test/recipes.test.js`. There is no measured timing yet.
+> **Status: the two KakaoTalk recipes are not ready to use.** They ship with `verified: false` and return `recipe_unverified` without touching the phone. The KakaoTalk selectors in the `UI` block (tab, room title, message field, send button) have not been checked on a real phone yet. The room-matching logic is covered by mock tests in `test/recipes.test.js`. There is no measured timing yet. `notification_summary` uses no screen selectors and is not gated, but it has only been run against a mock so far.
 
 ## Install
 
@@ -50,4 +51,5 @@ If the script run itself ends with `outcome: "unknown"`, the message may or may 
 - `kakao_read` returns only the requested room's messages. `pending_notifications` is a count of that room's notifications, taken from what the phone already holds before the room is opened.
 - Candidates for an ambiguous name carry the name and list position only, never message text.
 - Opening a room in KakaoTalk marks its messages as read. `kakao_read` cannot avoid that.
+- `notification_summary` returns app, conversation title, counts and times. It never returns message text or reply keys, and it opens nothing, so nothing is marked as read.
 - Room names and message text are arguments. None are stored in the scripts.
