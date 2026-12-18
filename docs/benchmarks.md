@@ -176,7 +176,7 @@ One phone: Galaxy S24+ (SM-S926N), Android 17, SecondPhone 0.1.0, KakaoTalk 26.1
 ### Summary
 
 - The script part is short: about 5 s to send, 2.6 s to read the chat with yourself, 0.05 s for the notification summary.
-- A request typed into Meta Muse took 47 to 74 s until the message was in the chat, and 2 of 7 requests sent nothing. **The 5-second goal is not met end to end.** Almost all of that time passes before and between Muse's requests to the phone, not in the script.
+- With one-time site permission, the successful Meta Muse requests took 46.8 to 111.7 s until the message was seen in the chat (trial 5 was observed within an interval), and 2 of 7 requests sent nothing. **The 5-second goal is not met end to end.** Almost all of that time passes before and between Muse's requests to the phone, not in the script.
 
 ### Script time on the phone
 
@@ -193,7 +193,7 @@ Seen from the calling computer, each call took 50 to 100 ms more than the phone 
 
 ### From a request in Meta Muse to the message in the chat
 
-Each trial was one typed request to Muse to run the saved `kakao_send` with a different short text. The time runs from sending that request until the new message was seen in the chat on the phone's screen. Request times and the on-screen check were recorded by hand by the person running the trial; the phone columns come from the app's own log (one-second resolution).
+Each trial was one typed request to Muse to run the saved `kakao_send` with a different short text. The time runs from sending that request until the new message was seen in the chat on the phone's screen. Request times and the on-screen check were recorded using the prompt-send timestamp and screen observations; the phone columns come from the app's own log (one-second resolution).
 
 | Trial | Result | Request to message on screen | First request reaches the phone | `tools/call` reaches the phone | Script finished |
 |---:|---|---:|---:|---:|---:|
@@ -208,7 +208,7 @@ Each trial was one typed request to Muse to run the saved `kakao_send` with a di
 - Trials 1 and 2 ran an earlier version of the script. Trial 2 failed because that version typed the room name into a hidden field of KakaoTalk's search screen; this was fixed before trial 3.
 - Trial 5 was first checked while the text was still in the input field and next checked 33 s later, so only an interval is known. The script reported `confirmed: false` because it then waited only 2 s for the message to appear; it now waits up to 5 s.
 - In trial 6 the phone received one MCP request and no `tools/call`. Nothing was typed or sent.
-- In trials 3, 4, 5 and 7 the phone received exactly three MCP requests, 12 to 14 s apart, the third being the `tools/call`. During every trial Muse also asked its user to approve six "connect" prompts. Why Muse needs them, and whether it can remember the approval, was not established.
+- In trials 3, 4, 5 and 7 the phone received exactly three MCP requests, 12 to 14 s apart, the third being the `tools/call`. During every trial Muse also asked its user to approve six "connect" prompts. The phone log does not identify the methods of the first two requests. The later experiment below tested remembering the approval.
 
 ### Limits
 
@@ -216,3 +216,15 @@ Each trial was one typed request to Muse to run the saved `kakao_send` with a di
 - Five sends and seven Muse trials are too few for percentiles. The Muse times depend on how fast a person tapped its approval prompts.
 - The chat-search path was timed for reading only. No message was sent through it to any room other than the chat with yourself.
 - With `self: true` the script opens the marked row on the chat list. If that row is scrolled off the first screen it falls back to search, which is the slower path above.
+
+### Muse remembered-site permission comparison
+
+Two more self-chat sends used the final approved saved script on the same phone. Muse offered “Once” and “Always allow this site” for CONNECT to the phone. The second choice explicitly covers `log8.kr` and all of its subdomains; it was selected for this comparison. This is a Muse setting, separate from the phone's OAuth approval and script policy.
+
+| Measurement | Time | Result |
+|---|---:|---|
+| Saved recipe alone, from the server log on trial 9 | 4.24 s | One script run, 16 internal operations, sent |
+| Muse prompt to message, trial 8 | 21.39 s | One remembered-site permission selection at +13.86 s, message visible +7.53 s later |
+| Muse prompt to message, trial 9 | 10.45 s | Permission already remembered, no additional approval prompts, message visible |
+
+In trial 9 the three POST `/mcp` requests reached the phone at +2.99 s, +3.93 s and +4.83 s. The third called `phone_run_script`, which finished at +9.07 s. With one-time site permission, the corresponding requests were 12 to 14 seconds apart. Both modes executed the recipe once. The approval prompts account for much of the difference; this comparison has only one successful trial in each remembered-permission condition and does not establish a typical end-to-end time.
