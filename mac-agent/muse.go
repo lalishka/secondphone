@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -13,20 +15,25 @@ import (
 const offlineHint = "If the Mac connection is unavailable, report 기기 오프라인. No offline queue. Do not automatically resend."
 
 type museReply struct {
-	URL  string
-	Text string
+	URL     string
+	Text    string
+	Pending bool
 }
 type museChat func(context.Context, string) (museReply, error)
 
 type delivery struct {
-	owner   string
-	expires time.Time
-	reply   museReply
-	done    bool
+	threadRef
+	busy      bool
+	nextRead  time.Time
+	idleSince time.Time
+	reply     museReply
+	done      bool
 }
 
 type museBridge struct {
 	chat    museChat
+	read    museChat
+	path    string
 	mu      sync.Mutex
 	jobs    map[string]*delivery
 	active  int
@@ -40,8 +47,8 @@ func (s *Server) useMuse(chat museChat) {
 	s.tools = []Tool{
 		{Name: "send", Mode: "write", Description: "Send one message to Muse in a fresh chat using the owner's signed-in account. Muse can act on it. Returns a delivery ID. Call read_reply with that ID. " + offlineHint,
 			Args: []ArgSpec{{Name: "to", Required: true, MaxLength: 64, Description: "Only muse is supported."}, {Name: "text", Required: true, MaxLength: maxArgLength, Description: "Message to forward verbatim."}}, perMinute: 3, perHour: 30},
-		{Name: "read_reply", Mode: "read", Description: "Read the finished Muse answer for a delivery ID. If pending, wait two seconds and read again. Do not call send again. " + offlineHint,
-			Args: []ArgSpec{{Name: "id", Required: true, MaxLength: 64, Description: "Delivery ID returned by send."}}, perMinute: 90, perHour: 1800},
+		{Name: "read_reply", Mode: "read", Description: "Read the last finished Muse answer by delivery ID, or use to=muse for your latest delivery. pending means 아직 만드는 중. Wait a few seconds and poll again. Never repeat send. " + offlineHint,
+			Args: []ArgSpec{{Name: "id", MaxLength: 64, Description: "Delivery ID returned by send."}, {Name: "to", MaxLength: 64, Description: "muse for your latest thread if no ID."}}, perMinute: 90, perHour: 1800},
 	}
 }
 
@@ -66,7 +73,7 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for id, j := range m.jobs {
-		if !now.Before(j.expires) {
+		if !now.Before(j.Expires) {
 			delete(m.jobs, id)
 		}
 	}
@@ -77,47 +84,153 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 		return "", errors.New("this tool was called too often; try again later")
 	}
 	if tool.Name == "read_reply" {
-		j := m.jobs[v["id"]]
-		if j == nil || j.owner != client {
+		if v["to"] != "" && !strings.EqualFold(v["to"], "muse") {
+			return "", errors.New("not_supported_yet")
+		}
+		id := v["id"]
+		if id == "" && v["to"] != "" {
+			for key, candidate := range m.jobs {
+				if candidate.Owner == client && (id == "" || candidate.Expires.After(m.jobs[id].Expires)) {
+					id = key
+				}
+			}
+		}
+		j := m.jobs[id]
+		if j == nil || j.Owner != client {
 			return "", errors.New("unknown or expired delivery")
 		}
 		if !j.done {
+			if !j.busy && m.active < maxConcurrentRuns && m.read != nil && j.URL != "" && !now.Before(j.nextRead) {
+				m.start(id, j, m.read, j.URL)
+			}
+			logf("read_reply delivery=%s result=pending", id)
 			return "pending", nil
 		}
 		if j.reply.Text == "" {
 			return "", errors.New("delivery_failed: check Muse before retrying; the message may already have been sent")
 		}
+		logf("read_reply delivery=%s result=answered", id)
 		return j.reply.Text, nil
 	}
 	if m.active >= maxConcurrentRuns {
 		return "", errors.New("busy: message was not sent")
 	}
 	id := randomToken("msg_")[:26]
-	j := &delivery{owner: client, expires: now.Add(time.Hour)}
+	j := &delivery{threadRef: threadRef{Owner: client, Expires: now.Add(time.Hour), Sender: sender, Length: utf8.RuneCountInString(v["text"])}}
 	m.jobs[id] = j
-	m.active++
-	text := v["text"]
-	audit := func(status string) {
-		logf("delivery=%s from=%q to=muse chars=%d result=%s", id, sender, utf8.RuneCountInString(text), status)
+	j.audit(id, "pending")
+	m.start(id, j, m.chat, "["+sender+" 이 전한 말] "+v["text"])
+	return id, nil
+}
+
+// Only the link and its ownership survive restart. No message body, response,
+// credential or replayable send is ever written to the index.
+type threadRef struct {
+	Owner    string
+	Expires  time.Time
+	Sender   string
+	Length   int
+	URL      string
+	BusyHash string `json:"busyHash,omitempty"`
+}
+
+func (j *delivery) audit(id, status string) {
+	logf("delivery=%s from=%q to=muse chars=%d result=%s", id, j.Sender, j.Length, status)
+}
+
+func (m *museBridge) resume(path string, read museChat, now time.Time) error {
+	m.path, m.read = path, read
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
 	}
-	audit("pending")
-	// The HTTP request ends as soon as we issue the ID. Keep the same tab
-	// through completion, even if the caller disconnects or never polls.
+	if err != nil {
+		return err
+	}
+	var refs map[string]threadRef
+	if err := json.Unmarshal(raw, &refs); err != nil {
+		return err
+	}
+	for id, r := range refs {
+		if !threadURL.MatchString(r.URL) || r.Owner == "" || !strings.HasPrefix(id, "msg_") {
+			return errors.New("invalid Muse thread index")
+		}
+		if now.Before(r.Expires) {
+			m.jobs[id] = &delivery{threadRef: r}
+		}
+	}
+	return nil
+}
+
+func (m *museBridge) saveLocked() {
+	if m.path == "" {
+		return
+	}
+	refs := map[string]threadRef{}
+	for id, j := range m.jobs {
+		if j.URL != "" {
+			refs[id] = j.threadRef
+		}
+	}
+	raw, err := json.Marshal(refs)
+	if err != nil || writePrivate(m.path, raw) != nil {
+		logf("could not save Muse thread index")
+	}
+}
+
+// Called with m.mu held. Never block an MCP poll on the browser. A follow-up
+// can only read the URL captured by the initial send, never submit text.
+func (m *museBridge) start(id string, j *delivery, run museChat, input string) {
+	j.busy = true
+	m.active++
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 115*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		reply, err := m.chat(ctx, "["+sender+" 이 전한 말] "+text)
+		reply, err := run(ctx, input)
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.active--
-		j.done = true
-		if err != nil || strings.TrimSpace(reply.Text) == "" {
-			audit("delivery_failed")
+		j.busy = false
+		if err != nil || !threadURL.MatchString(reply.URL) || (j.URL != "" && reply.URL != j.URL) {
+			if j.URL != "" {
+				j.nextRead = time.Now().Add(5 * time.Second)
+				j.audit(id, "read_unavailable")
+				return
+			}
+			j.done = true
+			j.audit(id, "delivery_failed")
+			return
+		}
+		// On a reopened thread, the old bubble can load well before the stop
+		// button. Require a new answer or sustained idle across multiple reads.
+		previous := j.threadRef
+		j.URL = reply.URL
+		hash := hashOf(reply.Text)
+		if reply.Pending {
+			j.idleSince = time.Time{}
+			if reply.Text != "" {
+				j.BusyHash = hash
+			}
+		} else if hash == j.BusyHash {
+			if j.idleSince.IsZero() {
+				j.idleSince = time.Now()
+			}
+			reply.Pending = time.Since(j.idleSince) < time.Minute
+		}
+		if !reply.Pending && reply.Text != "" {
+			j.BusyHash = ""
+		}
+		if previous != j.threadRef {
+			m.saveLocked()
+		}
+		if reply.Pending || strings.TrimSpace(reply.Text) == "" {
+			j.nextRead = time.Now().Add(2 * time.Second)
+			j.audit(id, "generating")
 			return
 		}
 		reply.Text = cleanOutput(reply.Text, maxMaxOutput)
 		j.reply = reply
-		audit("answered")
+		j.done = true
+		j.audit(id, "answered")
 	}()
-	return id, nil
 }

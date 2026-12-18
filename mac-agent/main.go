@@ -138,6 +138,9 @@ func run(c config) error {
 	}
 	s.notify = notifyOwner
 	s.useMuse(asideChat(c.aside, c.account))
+	if err := s.muse.resume(filepath.Join(c.dir, "threads.json"), asideRead(c.aside, c.account), time.Now()); err != nil {
+		return err
+	}
 	logf("connector %s/mcp", s.base)
 	return serveRelay(c, key, s)
 }

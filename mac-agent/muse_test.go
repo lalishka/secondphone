@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -136,5 +138,122 @@ func TestMuseLimitsPerClientAndRedactsErrors(t *testing.T) {
 				t.Fatal(out)
 			}
 		}
+	}
+}
+
+func TestPendingThreadSurvivesRestartWithoutResending(t *testing.T) {
+	h := newHarness(t)
+	token, _ := h.login(nil)
+	other, _ := h.login(nil)
+	path := filepath.Join(h.dir, "threads.json")
+	saved := make(chan struct{})
+	h.s.useMuse(func(context.Context, string) (museReply, error) {
+		close(saved)
+		return museReply{URL: fakeThread, Pending: true}, nil
+	})
+	if err := h.s.muse.resume(path, nil, h.now); err != nil {
+		t.Fatal(err)
+	}
+	id, failed := callMCP(t, h, token, "send", map[string]any{"to": "muse", "text": "private message"})
+	if failed {
+		t.Fatal(id)
+	}
+	<-saved
+	for range 100 {
+		if _, err := os.Stat(path); err == nil {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || strings.Contains(string(raw), "private message") || !strings.Contains(string(raw), fakeThread) {
+		t.Fatal("missing or unsafe thread index")
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("public index")
+	}
+	h.s.useMuse(func(context.Context, string) (museReply, error) { panic("must never resend on read") })
+	started := make(chan string, 2)
+	finish := make(chan struct{})
+	reader := func(ctx context.Context, address string) (museReply, error) {
+		started <- address
+		select {
+		case <-finish:
+			return museReply{URL: address, Text: "영상이 준비됐어요"}, nil
+		case <-ctx.Done():
+			return museReply{}, ctx.Err()
+		}
+	}
+	if err := h.s.muse.resume(path, reader, h.now); err != nil {
+		t.Fatal(err)
+	}
+	latest := map[string]any{"to": "Muse"}
+	if _, failed := callMCP(t, h, other, "read_reply", latest); !failed {
+		t.Fatal("different client read latest")
+	}
+	start := time.Now()
+	for _, args := range []map[string]any{latest, {"id": id}} {
+		if text, failed := callMCP(t, h, token, "read_reply", args); failed || text != "pending" {
+			t.Fatal(text)
+		}
+	}
+	if time.Since(start) > 500*time.Millisecond {
+		t.Fatal("poll blocked on the browser")
+	}
+	select {
+	case address := <-started:
+		if address != fakeThread {
+			t.Fatal("wrong thread")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no re-open")
+	}
+	close(finish)
+	for range 50 {
+		if text, failed := callMCP(t, h, token, "read_reply", latest); failed {
+			t.Fatal(text)
+		} else if text == "영상이 준비됐어요" {
+			if len(started) > 0 {
+				t.Fatal("duplicate read")
+			}
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("no completed answer")
+}
+
+func TestResumeDoesNotReturnTheLastBusyBubble(t *testing.T) {
+	h := newHarness(t)
+	h.s.useMuse(nil)
+	m := h.s.muse
+	j := &delivery{threadRef: threadRef{Owner: "client", URL: fakeThread, Expires: h.now.Add(time.Hour)}}
+	m.jobs["msg_status"] = j
+	read := func(reply museReply) {
+		t.Helper()
+		m.mu.Lock()
+		m.start("msg_status", j, func(context.Context, string) (museReply, error) { return reply, nil }, fakeThread)
+		m.mu.Unlock()
+		for range 100 {
+			m.mu.Lock()
+			busy := j.busy
+			m.mu.Unlock()
+			if !busy {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+		t.Fatal("still busy")
+	}
+	read(museReply{URL: fakeThread, Text: "만들게요", Pending: true})
+	// The previous status loads before Muse restores the stop button.
+	read(museReply{URL: fakeThread, Text: "만들게요"})
+	if j.done {
+		t.Fatal("returned a progress message as the final reply")
+	}
+	read(museReply{URL: fakeThread, Text: "완성했어요"})
+	if !j.done || j.reply.Text != "완성했어요" {
+		t.Fatal("did not return the completed answer")
 	}
 }

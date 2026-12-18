@@ -37,3 +37,25 @@ func TestAsideRejectsBadOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestAsideResumeOnlyAcceptsExactThread(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "aside")
+	b, _ := json.Marshal(museReply{URL: fakeThread, Pending: true})
+	script := `#!/bin/sh
+[ "$1" = repl ] || exit 1
+case "$*" in *"--secret"*) exit 2;; esac
+case "$(cat)" in *"` + fakeThread + `"*) ;; *) exit 3;; esac
+printf '%s\n' '{"run":{"content":[{"text":"MUSE:` + base64.StdEncoding.EncodeToString(b) + `"}]}}'
+`
+	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	read := asideRead(bin, "u0:personal")
+	if _, err := read(context.Background(), fakeThread+"?redirect=evil"); err == nil {
+		t.Fatal("accepted bad URL")
+	}
+	r, err := read(context.Background(), fakeThread)
+	if err != nil || !r.Pending || r.URL != fakeThread {
+		t.Fatal("lost pending thread", err)
+	}
+}

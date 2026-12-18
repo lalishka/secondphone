@@ -7,7 +7,7 @@ const source = readFileSync(new URL('./muse.js', import.meta.url), 'utf8')
 const thread = 'https://muse.ai/thread/aaaaaaaa-1111-4000-8000-bbbbbbbbbbbb'
 
 // Exercise the actual REPL script without a browser, real credentials or wall-clock sleeps.
-function fakeAside({ before = '', switchAt = Infinity } = {}) {
+function fakeAside({ before = '', switchAt = Infinity, running = false, resumeURL = '' } = {}) {
   let now = 0
   let url = 'https://muse.ai/'
   const events = []
@@ -24,7 +24,7 @@ function fakeAside({ before = '', switchAt = Infinity } = {}) {
       if (role === 'button' && name === '새로운 사이드 채팅') return {
         click: () => { url = 'https://muse.ai/thread/new' },
       }
-      if (role === 'button' && name.test('중지')) return { count: () => now < 3000 ? 1 : 0 }
+      if (role === 'button' && name.test('중지')) return { count: () => running || now < 3000 ? 1 : 0 }
       if (role === 'textbox' && name === '메시지 보내기' && exact) return {
         waitFor() {},
         fill: value => events.push(value),
@@ -34,14 +34,14 @@ function fakeAside({ before = '', switchAt = Infinity } = {}) {
     },
   }
   const run = () => runInNewContext('(async () => {\n' + source + '\n})()', {
-    Buffer,
+    Buffer, resumeURL,
     Date: { now: () => now },
     sleep(ms) {
       now += ms
       if (now >= switchAt) url = thread.replace('aaaa', 'cccc')
     },
     secret: key => 'opaque-' + key,
-    openTab: () => tab,
+    openTab: input => { url = input; return tab },
     closeTab: t => { assert.equal(t, tab); events.push('closed') },
     console: { log(line) {
       assert.match(line, /^MUSE:/)
@@ -67,4 +67,29 @@ test('Muse refuses a reply if the tab changes thread', async () => {
   const { run, events } = fakeAside({ switchAt: 2000 })
   await assert.rejects(run(), /Unexpected thread/)
   assert.deepEqual(events, ['opaque-message', 'Enter', 'closed'])
+})
+
+test('long-running send returns a recoverable thread on timeout', async () => {
+  const { run, events } = fakeAside({ running: true })
+  await run()
+  assert.equal(events[2][1].Pending, true)
+  assert.equal(events[2][1].Text, '받았음')
+  assert.equal(events[2][1].URL, thread)
+  assert.equal(events[3], 'closed')
+})
+
+test('resuming a thread only reads it and waits for loading and generation', async () => {
+  const { run, events } = fakeAside({ resumeURL: thread })
+  await run()
+  assert.equal(events.length, 2)
+  assert.deepEqual(events[0][1], { URL: thread, Text: '받았음' })
+  assert.equal(events[1], 'closed')
+})
+
+test('resuming an active thread still reports pending', async () => {
+  const { run, events } = fakeAside({ resumeURL: thread, running: true })
+  await run()
+  assert.equal(events.length, 2)
+  assert.equal(events[0][1].Pending, true)
+  assert.equal(events[1], 'closed')
 })
