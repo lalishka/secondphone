@@ -524,7 +524,7 @@ public class BridgeService extends Service {
         return b.setContentTitle(getString(R.string.app_name))
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
-                .setSmallIcon(R.drawable.ic_stat_droidpod)
+                .setSmallIcon(R.drawable.ic_stat_secondphone)
                 .setContentIntent(launchMainIntent(this))
                 .setOngoing(true)
                 .build();
@@ -563,7 +563,7 @@ public class BridgeService extends Service {
             Notification notification = b.setContentTitle(alert.title)
                     .setContentText(alert.body)
                     .setStyle(new Notification.BigTextStyle().bigText(alert.body))
-                    .setSmallIcon(R.drawable.ic_stat_droidpod)
+                    .setSmallIcon(R.drawable.ic_stat_secondphone)
                     .setContentIntent(launchMainIntent(ctx))
                     .setAutoCancel(true)
                     .build();

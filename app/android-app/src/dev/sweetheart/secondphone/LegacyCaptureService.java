@@ -60,7 +60,7 @@ public class LegacyCaptureService extends Service {
         Notification notification = b
                 .setContentTitle(getString(R.string.legacy_capture_title))
                 .setContentText(getString(R.string.legacy_capture_text))
-                .setSmallIcon(R.drawable.ic_stat_droidpod)
+                .setSmallIcon(R.drawable.ic_stat_secondphone)
                 .setContentIntent(content)
                 .setOngoing(true)
                 .build();

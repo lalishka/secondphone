@@ -751,7 +751,7 @@ final class Updater {
                     .setContentTitle(title)
                     .setContentText(body)
                     .setStyle(new Notification.BigTextStyle().bigText(body))
-                    .setSmallIcon(R.drawable.ic_stat_droidpod)
+                    .setSmallIcon(R.drawable.ic_stat_secondphone)
                     .setContentIntent(BridgeService.launchMainIntent(ctx))
                     .setAutoCancel(true)
                     .build());

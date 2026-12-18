@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"encoding/base64"
 	"net/http"
 	"strconv"
 )
@@ -11,17 +12,27 @@ const (
 	serverTitle          = "SecondPhone"
 	serverDescription    = "Turn a spare Android phone into a remote MCP server. Read screens, operate apps, reply to alerts."
 	serverWebsiteURL     = "https://github.com/sweetheart-dev/secondphone"
-	defaultServerIconURL = "https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/app/docs/assets/droidpod-icon.png"
+	defaultServerIconURL = "https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/docs/brand/web/icon-512.png"
 )
 
-//go:embed assets/droidpod-icon.png
-var droidpodIconPNG []byte
+//go:embed assets/icon-512.png
+var secondPhoneIconPNG []byte
 
 //go:embed assets/favicon.ico
-var droidpodFaviconICO []byte
+var secondPhoneFaviconICO []byte
 
-//go:embed assets/favicon.svg
-var droidpodIconSVG []byte
+//go:embed assets/favicon-32.png
+var secondPhoneFaviconPNG []byte
+
+//go:embed assets/apple-touch-icon.png
+var secondPhoneTouchIcon []byte
+
+//go:embed assets/logo.png
+var secondPhoneLogo []byte
+
+// Serve the same approved pixels to SVG clients. The viewBox keeps a square
+// canvas, and the embedded image needs no network request or external font.
+var secondPhoneIconSVG = []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><image width="512" height="512" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,` + base64.StdEncoding.EncodeToString(secondPhoneIconPNG) + `"/></svg>`)
 
 type baseURLCtxKey struct{}
 

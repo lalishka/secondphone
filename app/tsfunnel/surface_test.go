@@ -29,6 +29,7 @@ func TestPhonePagesFollowSystemTheme(t *testing.T) {
 			}
 			check(`name="color-scheme" content="light dark"`)
 			check("prefers-color-scheme: dark")
+			check(`class="mark" src="/logo.png"`)
 			check("prefers-reduced-motion")
 			check(":focus-visible")
 			if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Frame-Options") != "DENY" || strings.Contains(body, "<unsafe>") {

@@ -295,7 +295,7 @@ type consentData struct {
 // The page is assembled by hand rather than with html/template: the template
 // package's reflection stops the linker from dropping unused methods, which
 // costs about 7 MB in the Android binary. Every value goes through esc().
-const consentBrandMark = `<div class="brand"><img class="mark" src="/icon.png" width="44" height="44" alt="">`
+const consentBrandMark = `<div class="brand"><img class="mark" src="/logo.png" width="44" height="44" alt="">`
 
 const consentHeadPrefix = `<!doctype html>
 <html lang="`
@@ -307,7 +307,7 @@ const consentHeadMid = `"><head><meta charset="utf-8">
 <title>`
 
 const consentHeadStyle = `</title>
-<link rel="icon" type="image/png" href="/icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>

@@ -350,7 +350,7 @@ public class MainActivity extends Activity {
         LinearLayout home = new LinearLayout(this);
         home.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(this);
-        icon.setImageResource(R.mipmap.ic_launcher);
+        icon.setImageResource(R.drawable.secondphone_mark);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams mark = new LinearLayout.LayoutParams(dp(36), dp(36));
         mark.rightMargin = dp(10);

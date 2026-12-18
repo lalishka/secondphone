@@ -61,3 +61,11 @@ Use one blue accent. Reserve amber and red for meaning. Pair every status with t
 - Keep the pairing code excluded from accessibility and redacted by `PhoneAccessibilityService.ownSafe`. Describe actions by field name only. Keep sensitive clipboard handling, password input types and webhook redaction intact.
 - Disable recents screenshots on API 33 and newer. Retain `FLAG_SECURE` on API 30–32. Use only synthetic or masked screenshots for review.
 - Keep every OAuth field, existing grant default, request validation, rate limit, CSRF check and response security header. Escape all client data, script content and errors. Never echo a submitted code. Remembering a browser is opt-in.
+
+## Artwork
+
+Use the approved originals in [docs/brand](../docs/brand/). Preserve the aspect ratio and the padding of the adaptive layers.
+
+- The launcher uses the supplied 108dp foreground and monochrome artwork over coral `#FF6B57`. Legacy square and circular icons use the full 48dp artwork. All three launcher variants ship at mdpi through xxxhdpi.
+- The header uses the transparent mark at 36dp. The 24dp notification icon uses the white silhouette with transparent cutouts so Android can apply its own tint.
+- Browser consent, Device Flow and script approval share the 44px rounded logo from `/logo.png`. Serve the supplied 32px favicon, ICO, 180px touch icon and 512px MCP icon at their own routes. The SVG embeds the same 512px image and preserves its proportions. The browser needs no external asset request.

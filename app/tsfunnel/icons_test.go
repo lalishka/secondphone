@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"image/png"
 	"io"
@@ -13,23 +14,35 @@ import (
 )
 
 func TestIconAssetsAreValidAndInSync(t *testing.T) {
-	// Keep the embedded PNG identical to the site asset.
-	docsPNG, err := os.ReadFile(filepath.Join("..", "docs", "assets", "droidpod-icon.png"))
-	if err != nil {
-		t.Fatalf("read docs icon: %v", err)
+	// These are the public assets supplied with SecondPhone, including
+	// separate sizes for the browser tab and the iOS home screen.
+	for name, data := range map[string][]byte{
+		"icon-512.png":         secondPhoneIconPNG,
+		"favicon-32.png":       secondPhoneFaviconPNG,
+		"apple-touch-icon.png": secondPhoneTouchIcon,
+		"favicon.ico":          secondPhoneFaviconICO,
+	} {
+		src, err := os.ReadFile(filepath.Join("..", "..", "docs", "brand", "web", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(src, data) {
+			t.Errorf("embedded %s differs from the approved original", name)
+		}
 	}
-	if !bytes.Equal(droidpodIconPNG, docsPNG) {
-		t.Error("tsfunnel/assets/droidpod-icon.png differs from docs/assets/droidpod-icon.png")
+	if !bytes.Contains(secondPhoneIconSVG, []byte(`preserveAspectRatio="xMidYMid meet"`)) ||
+		!bytes.Contains(secondPhoneIconSVG, []byte("data:image/png;base64,"+base64.StdEncoding.EncodeToString(secondPhoneIconPNG))) {
+		t.Error("SVG must contain the approved icon at its original aspect ratio")
 	}
-	size, err := png.DecodeConfig(bytes.NewReader(droidpodIconPNG))
+	size, err := png.DecodeConfig(bytes.NewReader(secondPhoneIconPNG))
 	if err != nil || size.Width != 512 || size.Height != 512 {
 		t.Error("icon must match the 512x512 size advertised to clients")
 	}
 	// Standard ICO header: reserved=0, type=1 (icon), count>=1.
-	if len(droidpodFaviconICO) < 22 || !bytes.HasPrefix(droidpodFaviconICO, []byte{0, 0, 1, 0}) {
+	if len(secondPhoneFaviconICO) < 22 || !bytes.HasPrefix(secondPhoneFaviconICO, []byte{0, 0, 1, 0}) {
 		t.Error("embedded favicon.ico lacks standard ICO header")
 	}
-	if !strings.HasPrefix(string(droidpodIconSVG), "<svg ") || !strings.Contains(string(droidpodIconSVG), `xmlns="http://www.w3.org/2000/svg"`) {
+	if !strings.HasPrefix(string(secondPhoneIconSVG), "<svg ") || !strings.Contains(string(secondPhoneIconSVG), `xmlns="http://www.w3.org/2000/svg"`) {
 		t.Error("embedded favicon.svg is not a standalone SVG")
 	}
 }
@@ -51,6 +64,24 @@ func TestFallbackIconMatchesRegistry(t *testing.T) {
 	}
 }
 
+func TestBrowserIconSizes(t *testing.T) {
+	_, _, srv := newTestApp(t)
+	for path, size := range map[string]int{
+		"/icon.png": 512, "/favicon.png": 32, "/apple-touch-icon.png": 180,
+		"/apple-touch-icon-precomposed.png": 180, "/logo.png": 132,
+	} {
+		resp, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		config, err := png.DecodeConfig(resp.Body)
+		resp.Body.Close()
+		if err != nil || config.Width != size || config.Height != size {
+			t.Errorf("%s should be %dpx square", path, size)
+		}
+	}
+}
+
 func TestIconRoutes(t *testing.T) {
 	app, _, srv := newTestApp(t)
 
@@ -59,13 +90,14 @@ func TestIconRoutes(t *testing.T) {
 		wantType string
 		wantBody []byte
 	}{
-		{"/favicon.ico", "image/x-icon", droidpodFaviconICO},
-		{"/favicon.png", "image/png", droidpodIconPNG},
-		{"/icon.png", "image/png", droidpodIconPNG},
-		{"/apple-touch-icon.png", "image/png", droidpodIconPNG},
-		{"/apple-touch-icon-precomposed.png", "image/png", droidpodIconPNG},
-		{"/favicon.svg", "image/svg+xml", droidpodIconSVG},
-		{"/icon.svg", "image/svg+xml", droidpodIconSVG},
+		{"/favicon.ico", "image/x-icon", secondPhoneFaviconICO},
+		{"/favicon.png", "image/png", secondPhoneFaviconPNG},
+		{"/logo.png", "image/png", secondPhoneLogo},
+		{"/icon.png", "image/png", secondPhoneIconPNG},
+		{"/apple-touch-icon.png", "image/png", secondPhoneTouchIcon},
+		{"/apple-touch-icon-precomposed.png", "image/png", secondPhoneTouchIcon},
+		{"/favicon.svg", "image/svg+xml", secondPhoneIconSVG},
+		{"/icon.svg", "image/svg+xml", secondPhoneIconSVG},
 	}
 
 	// Icons stay reachable even while paused so connector cards keep rendering.
@@ -183,7 +215,8 @@ func TestConsentAndOwnerPagesLinkIcons(t *testing.T) {
 	resp.Body.Close()
 	page := string(body)
 	for _, want := range []string{
-		`<link rel="icon" type="image/png" href="/icon.png">`,
+		`<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">`,
+		`class="mark" src="/logo.png"`,
 		`<link rel="icon" type="image/svg+xml" href="/favicon.svg">`,
 		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
 	} {
