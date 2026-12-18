@@ -45,9 +45,9 @@ type museBridge struct {
 func (s *Server) useMuse(chat museChat) {
 	s.muse = &museBridge{chat: chat, jobs: make(map[string]*delivery)}
 	s.tools = []Tool{
-		{Name: "send", Mode: "write", Description: "Send one message to Muse in a fresh chat using the owner's signed-in account. Muse can act on it. Returns a delivery ID. Call read_reply with that ID. " + offlineHint,
+		{Name: "send", Mode: "write", Description: "Send one message to Muse in a fresh chat using the owner's signed-in account. Muse can act on it. Returns 전달됨 and a delivery ID once a thread is created. Use read_reply for the answer. " + offlineHint,
 			Args: []ArgSpec{{Name: "to", Required: true, MaxLength: 64, Description: "Only muse is supported."}, {Name: "text", Required: true, MaxLength: maxArgLength, Description: "Message to forward verbatim."}}, perMinute: 3, perHour: 30},
-		{Name: "read_reply", Mode: "read", Description: "Read the last finished Muse answer by delivery ID, or use to=muse for your latest delivery. pending means 아직 만드는 중. Wait a few seconds and poll again. Never repeat send. " + offlineHint,
+		{Name: "read_reply", Mode: "read", Description: "Call read_reply() with no arguments to check your latest Muse delivery. Optionally specify a delivery ID. pending means 아직 만드는 중. Wait a few seconds and poll again. Never repeat send. " + offlineHint,
 			Args: []ArgSpec{{Name: "id", MaxLength: 64, Description: "Delivery ID returned by send."}, {Name: "to", MaxLength: 64, Description: "muse for your latest thread if no ID."}}, perMinute: 90, perHour: 1800},
 	}
 }
@@ -88,7 +88,7 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 			return "", errors.New("not_supported_yet")
 		}
 		id := v["id"]
-		if id == "" && v["to"] != "" {
+		if id == "" {
 			for key, candidate := range m.jobs {
 				if candidate.Owner == client && (id == "" || candidate.Expires.After(m.jobs[id].Expires)) {
 					id = key
@@ -101,13 +101,10 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 		}
 		if !j.done {
 			if !j.busy && m.active < maxConcurrentRuns && m.read != nil && j.URL != "" && !now.Before(j.nextRead) {
-				m.start(id, j, m.read, j.URL)
+				m.startRead(id, j)
 			}
 			logf("read_reply delivery=%s result=pending", id)
 			return "pending", nil
-		}
-		if j.reply.Text == "" {
-			return "", errors.New("delivery_failed: check Muse before retrying; the message may already have been sent")
 		}
 		logf("read_reply delivery=%s result=answered", id)
 		return j.reply.Text, nil
@@ -117,9 +114,24 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 	}
 	id := randomToken("msg_")[:26]
 	j := &delivery{threadRef: threadRef{Owner: client, Expires: now.Add(time.Hour), Sender: sender, Length: utf8.RuneCountInString(v["text"])}}
-	m.jobs[id] = j
 	j.audit(id, "pending")
-	m.start(id, j, m.chat, "["+sender+" 이 전한 말] "+v["text"])
+	// Wait only for the new thread URL. Release the lock so other requests
+	// can still return pending while Aside opens the tab.
+	m.active++
+	m.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	receipt, err := m.chat(ctx, "["+sender+" 이 전한 말] "+v["text"])
+	cancel()
+	m.mu.Lock()
+	m.active--
+	if err != nil || !threadURL.MatchString(receipt.URL) {
+		j.audit(id, "delivery_failed")
+		return "", errors.New("delivery_failed: check Muse before retrying; the message may already have been sent")
+	}
+	j.URL = receipt.URL
+	m.jobs[id] = j
+	m.saveLocked()
+	j.audit(id, "delivered")
 	return id, nil
 }
 
@@ -180,31 +192,25 @@ func (m *museBridge) saveLocked() {
 
 // Called with m.mu held. Never block an MCP poll on the browser. A follow-up
 // can only read the URL captured by the initial send, never submit text.
-func (m *museBridge) start(id string, j *delivery, run museChat, input string) {
+func (m *museBridge) startRead(id string, j *delivery) {
 	j.busy = true
 	m.active++
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		reply, err := run(ctx, input)
+		reply, err := m.read(ctx, j.URL)
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.active--
 		j.busy = false
-		if err != nil || !threadURL.MatchString(reply.URL) || (j.URL != "" && reply.URL != j.URL) {
-			if j.URL != "" {
-				j.nextRead = time.Now().Add(5 * time.Second)
-				j.audit(id, "read_unavailable")
-				return
-			}
-			j.done = true
-			j.audit(id, "delivery_failed")
+		if err != nil || reply.URL != j.URL {
+			j.nextRead = time.Now().Add(5 * time.Second)
+			j.audit(id, "read_unavailable")
 			return
 		}
 		// On a reopened thread, the old bubble can load well before the stop
 		// button. Require a new answer or sustained idle across multiple reads.
-		previous := j.threadRef
-		j.URL = reply.URL
+		previous := j.BusyHash
 		hash := hashOf(reply.Text)
 		if reply.Pending {
 			j.idleSince = time.Time{}
@@ -220,7 +226,7 @@ func (m *museBridge) start(id string, j *delivery, run museChat, input string) {
 		if !reply.Pending && reply.Text != "" {
 			j.BusyHash = ""
 		}
-		if previous != j.threadRef {
+		if previous != j.BusyHash {
 			m.saveLocked()
 		}
 		if reply.Pending || strings.TrimSpace(reply.Text) == "" {

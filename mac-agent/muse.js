@@ -28,6 +28,9 @@ try {
       throw Error('Unexpected thread')
     }
     thread = url
+    // A send acknowledges only the new thread. Never wait for generation
+    // here or implicitly resend a request whose outcome is uncertain.
+    if (!resume) break
     // Ignore the prompt, timestamps and progress messages above the last answer.
     const answers = await log.locator('.hatch-chat-groupable-bubble .prose').allInnerTexts()
     const text = answers.at(-1)?.trim()
@@ -37,7 +40,7 @@ try {
     } else if (text !== previous) {
       previous = text
       stableSince = Date.now()
-    } else if (Date.now() - stableSince >= 1500 && (!resume || Date.now() - start >= 4000)) {
+    } else if (Date.now() - stableSince >= 1500 && Date.now() - start >= 4000) {
       result = { URL: thread, Text: text }
       break
     }

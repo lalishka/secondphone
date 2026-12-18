@@ -662,7 +662,12 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			text = strings.TrimSpace("Error: " + err.Error() + "\n" + text)
 		}
-		reply["result"] = map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}, "isError": err != nil}
+		content := []any{map[string]any{"type": "text", "text": text}}
+		if s.muse != nil && p.Name == "send" && err == nil {
+			// Keep the ID first for existing clients.
+			content = append(content, map[string]any{"type": "text", "text": "전달됨"})
+		}
+		reply["result"] = map[string]any{"content": content, "isError": err != nil}
 	default:
 		reply["error"] = map[string]any{"code": -32601, "message": "method not found"}
 	}

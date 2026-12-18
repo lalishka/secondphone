@@ -52,9 +52,9 @@ function fakeAside({ before = '', switchAt = Infinity, running = false, resumeUR
 }
 
 test('Muse waits for generation to stop and the answer to stabilize', async () => {
-  const { run, events } = fakeAside()
+  const { run, events } = fakeAside({ resumeURL: thread })
   await run()
-  assert.deepEqual(events, ['opaque-message', 'Enter', [5000, { URL: thread, Text: '받았음' }], 'closed'])
+  assert.deepEqual(events, [[5000, { URL: thread, Text: '받았음' }], 'closed'])
 })
 
 test('Muse does not type into an existing conversation', async () => {
@@ -64,16 +64,18 @@ test('Muse does not type into an existing conversation', async () => {
 })
 
 test('Muse refuses a reply if the tab changes thread', async () => {
-  const { run, events } = fakeAside({ switchAt: 2000 })
+  const { run, events } = fakeAside({ switchAt: 2000, resumeURL: thread })
   await assert.rejects(run(), /Unexpected thread/)
-  assert.deepEqual(events, ['opaque-message', 'Enter', 'closed'])
+  assert.deepEqual(events, ['closed'])
 })
 
-test('long-running send returns a recoverable thread on timeout', async () => {
+test('send acknowledges the new thread before Muse answers', async () => {
   const { run, events } = fakeAside({ running: true })
   await run()
   assert.equal(events[2][1].Pending, true)
-  assert.equal(events[2][1].Text, '받았음')
+  assert.equal(events[2][1].Text, undefined)
+  assert.ok(events[2][0] < 2000)
+  assert.deepEqual(events.slice(0, 2), ['opaque-message', 'Enter'])
   assert.equal(events[2][1].URL, thread)
   assert.equal(events[3], 'closed')
 })

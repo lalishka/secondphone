@@ -29,13 +29,19 @@ func TestSendAndReadSameMuseThread(t *testing.T) {
 	finish := make(chan struct{})
 	h.s.useMuse(func(ctx context.Context, text string) (museReply, error) {
 		sent <- text
+		return museReply{URL: fakeThread, Pending: true}, nil
+	})
+	h.s.muse.read = func(ctx context.Context, address string) (museReply, error) {
+		if address != fakeThread {
+			panic("wrong thread")
+		}
 		select {
 		case <-finish:
 			return museReply{URL: fakeThread, Text: "받았음"}, nil
 		case <-ctx.Done():
 			return museReply{}, ctx.Err()
 		}
-	})
+	}
 	token, refresh := h.login(nil)
 	h.s.st.Clients[h.client].Name = "ChatGPT"
 	other, _ := h.login(nil)
@@ -122,21 +128,8 @@ func TestMuseLimitsPerClientAndRedactsErrors(t *testing.T) {
 			}
 			continue
 		}
-		if failed {
-			t.Fatal(id)
-		}
-		for poll := range 50 {
-			out, failed := callMCP(t, h, token, "read_reply", map[string]any{"id": id})
-			if failed {
-				if !strings.Contains(out, "delivery_failed") || strings.Contains(out, "private") {
-					t.Fatal(out)
-				}
-				break
-			}
-			time.Sleep(time.Millisecond)
-			if out != "pending" || poll == 49 {
-				t.Fatal(out)
-			}
+		if !failed || !strings.Contains(id, "delivery_failed") || strings.Contains(id, "private") {
+			t.Fatal("must not acknowledge failed delivery", id)
 		}
 	}
 }
@@ -193,7 +186,7 @@ func TestPendingThreadSurvivesRestartWithoutResending(t *testing.T) {
 		t.Fatal("different client read latest")
 	}
 	start := time.Now()
-	for _, args := range []map[string]any{latest, {"id": id}} {
+	for _, args := range []map[string]any{nil, {}, latest, {"id": id}} {
 		if text, failed := callMCP(t, h, token, "read_reply", args); failed || text != "pending" {
 			t.Fatal(text)
 		}
@@ -233,7 +226,8 @@ func TestResumeDoesNotReturnTheLastBusyBubble(t *testing.T) {
 	read := func(reply museReply) {
 		t.Helper()
 		m.mu.Lock()
-		m.start("msg_status", j, func(context.Context, string) (museReply, error) { return reply, nil }, fakeThread)
+		m.read = func(context.Context, string) (museReply, error) { return reply, nil }
+		m.startRead("msg_status", j)
 		m.mu.Unlock()
 		for range 100 {
 			m.mu.Lock()
@@ -255,5 +249,34 @@ func TestResumeDoesNotReturnTheLastBusyBubble(t *testing.T) {
 	read(museReply{URL: fakeThread, Text: "완성했어요"})
 	if !j.done || j.reply.Text != "완성했어요" {
 		t.Fatal("did not return the completed answer")
+	}
+}
+
+func TestNoArgumentReadUsesLatestOwnedDelivery(t *testing.T) {
+	h := newHarness(t)
+	h.s.useMuse(func(context.Context, string) (museReply, error) {
+		return museReply{URL: fakeThread, Pending: true}, nil
+	})
+	token, _ := h.login(nil)
+	owner := h.client
+	other, _ := h.login(nil)
+	for key, v := range map[string]struct {
+		owner string
+		delay time.Duration
+	}{"old": {owner, time.Minute}, "recent": {owner, 2 * time.Minute}, "foreign": {h.client, 3 * time.Minute}} {
+		h.s.muse.jobs[key] = &delivery{threadRef: threadRef{Owner: v.owner, Expires: h.now.Add(v.delay)}, done: true, reply: museReply{Text: key}}
+	}
+	for tok, want := range map[string]string{token: "recent", other: "foreign"} {
+		if got, failed := toolText(t, h.rpc(tok, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_reply"}}`)); failed || got != want {
+			t.Errorf("got %q, want %s", got, want)
+		}
+	}
+	rec := h.rpc(token, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"send","arguments":{"to":"muse","text":"hi"}}}`)
+	id, failed := toolText(t, rec)
+	if failed || !strings.HasPrefix(id, "msg_") || !strings.Contains(rec.Body.String(), "전달됨") {
+		t.Fatal("no delivery acknowledgment")
+	}
+	if h.s.muse.jobs[id].URL != fakeThread {
+		t.Fatal("acknowledged before thread was bound")
 	}
 }
