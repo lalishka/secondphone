@@ -1,0 +1,27 @@
+{
+  "recipes": [
+    {
+      "name": "ig_schedule_carousel",
+      "file": "recipe.js",
+      "description": "Prepare one portrait Instagram carousel on the Korean UI. Use run.mjs on the Mac for visual file matching and bounded continuation. Defaults to a dry run.",
+      "args": {
+        "album": {"type": "string", "required": true, "description": "One exact visible gallery folder name"},
+        "count": {"type": "integer", "required": false, "description": "Number of original images, 2 to 7, default 7"},
+        "caption": {"type": "string", "required": true, "description": "Exact caption, 1 to 499 UTF-16 code units"},
+        "schedule_at": {"type": "string", "required": true, "description": "KST ISO timestamp ending +09:00 on a five-minute boundary"},
+        "audio": {"type": "string", "required": true, "description": "Exact track title by 코르티스, such as GO!"},
+        "expect_account": {"type": "string", "required": false, "description": "Exact Instagram handle without @, defaults to morningssi_cider"},
+        "dry_run": {"type": "boolean", "required": false, "description": "Default true. Only explicit false permits a single schedule tap"}
+      },
+      "verified": true,
+      "tested_with": {
+        "app_version": "Instagram 459.1.0.56.68 (Korean)",
+        "android": "17",
+        "device": "SM-S926N",
+        "date": "2026-12-18"
+      },
+      "timing_ms": {"median": 19726, "n": 9},
+      "verification_note": "Verified dry-run path only. Timing covers nine individual phone_run_script requests in three dry runs. End-to-end totals were 49501, 51091 and 49319 ms. Live scheduling and confirmation are mock-tested only."
+    }
+  ]
+}
