@@ -1,0 +1,26 @@
+name: Feature or recipe request
+description: Suggest an improvement or a recipe for an app (e.g. KakaoTalk, Instagram).
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want the AI to be able to do?
+      description: Describe the task from the user's side.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea for how it could work
+  - type: input
+    id: app
+    attributes:
+      label: App(s) involved, if any
+      placeholder: e.g. KakaoTalk 26.11
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself

@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cli:
+    name: Setup CLI (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  relay:
+    name: Relay (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: relay/go.mod
+          cache-dependency-path: relay/go.sum
+      - name: Vet
+        working-directory: relay
+        run: go vet ./...
+      - name: Test
+        working-directory: relay
+        run: go test -race -count=1 ./...
+
+  app:
+    name: App (Go core, JVM tests, APK)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: app/tsfunnel/go.mod
+          cache-dependency-path: app/tsfunnel/go.sum
+      - name: Check translations
+        run: python3 scripts/check-i18n.py
+      - name: Vet
+        working-directory: app/tsfunnel
+        run: go vet ./...
+      - name: Test
+        working-directory: app/tsfunnel
+        run: go test -race -count=1 ./...
+      # CGO off and GOOS=android are both required: see app/AGENTS.md.
+      - name: Build libtsfunnel.so (android/arm64)
+        working-directory: app/tsfunnel
+        env:
+          CGO_ENABLED: "0"
+          GOOS: android
+          GOARCH: arm64
+        run: go build -trimpath -ldflags="-s -w" -o libtsfunnel.so .
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: app/android-app/test-robolectric/pom.xml
+      - name: Test app code on the JVM
+        run: ./android-app/test.sh
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
+      - name: Build APK (debug-signed)
+        run: ./android-app/build.sh
+      - name: Test app screens and services (Robolectric)
+        run: ./android-app/test-robolectric.sh

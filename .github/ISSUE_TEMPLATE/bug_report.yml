@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Please remove pairing codes, tokens, phone numbers and private messages from anything you paste.
+        한국어로 써도 됩니다.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - Android app
+        - Setup CLI (npx secondphone)
+        - Relay / connection
+        - AI client connection (Claude, Muse, Pickle, other)
+        - Docs
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SecondPhone version
+      placeholder: e.g. 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone model and Android version
+      placeholder: e.g. Galaxy S24+, Android 17
+  - type: input
+    id: client
+    attributes:
+      label: AI client
+      placeholder: e.g. Claude Code 2.x, Meta Muse, Pickle
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Output of `npx github:sweetheart-dev/secondphone doctor` helps a lot.
+      render: text

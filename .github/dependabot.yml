@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: gomod
+    directory: /relay
+    schedule: { interval: monthly }
+    groups: { relay: { patterns: ["*"] } }
+  - package-ecosystem: gomod
+    directory: /app/tsfunnel
+    schedule: { interval: monthly }
+    groups: { app-go: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }

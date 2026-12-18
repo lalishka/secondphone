@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or setup help
+    url: https://github.com/sweetheart-dev/secondphone/discussions/categories/q-a
+    about: Ask in Discussions. 설치·사용 질문은 여기로.
+  - name: Security vulnerability
+    url: https://github.com/sweetheart-dev/secondphone/security/advisories/new
+    about: Report privately. Do not open a public issue.
