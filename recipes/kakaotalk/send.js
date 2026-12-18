@@ -176,7 +176,7 @@ catch (e) { if (e.code === 'no_match') return stop('send_button_not_found'); thr
 // From here the message may be on its way. Whatever happens next, it is not sent again.
 var confirmed = false;
 try {
-  wait({text: args.text}, {timeout_ms: 2000});
+  wait({text: args.text}, {timeout_ms: 5000});
   confirmed = countBubbles(args.text) > before;
 } catch (e) {}
 return {status: 'sent', sent: true, confirmed: confirmed, room: args.room, self_chat: room.self};

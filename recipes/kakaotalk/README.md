@@ -32,7 +32,7 @@ The common codes are in [the recipes README](../README.md#result-codes). These a
 
 | `status` | Meaning | Sent? |
 |---|---|---|
-| `sent` | The send button was tapped once. `confirmed: true` means the message then appeared in the room; `false` means it was not seen within 2 seconds. `self_chat` says whether the room is the chat with yourself | Yes, or possibly |
+| `sent` | The send button was tapped once. `confirmed: true` means the message then appeared in the room; `false` means it was not seen within 5 seconds (it may still appear later; check with `kakao_read` and never resend blindly). `self_chat` says whether the room is the chat with yourself | Yes, or possibly |
 | `read` | `messages` holds the rows read, `pending_notifications` the count of that room's held notifications | No |
 | `ambiguous_room` | Several result rows start with this name. `candidates` gives each row's position and whether it is the chat with yourself | No |
 | `search_results_incomplete` | The results need scrolling, so the name cannot be proven unique | No |
