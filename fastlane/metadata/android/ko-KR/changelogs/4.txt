@@ -1,0 +1,1 @@
+폰 혼자 설치, secondphone CLI 하나로 모든 일, Claude Code 원격 사용, 선택형 소유자 자동 승인, 서명 확인 표시.
