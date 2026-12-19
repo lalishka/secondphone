@@ -490,4 +490,8 @@
     <string name="dialog_owner_unpin_message">密钥及其批准策略将被删除。新客户端将再次需要配对码。已连接的客户端保持连接。</string>
     <string name="toast_owner_unpinned">已移除所有者 Mac 密钥。</string>
     <string name="toast_owner_unpin_unreachable">无法连接服务器。密钥未被移除，请稍后重试。</string>
+    <string name="update_signer_label">签名证书 (SHA-256)</string>
+    <string name="update_signer_official">正式发布版签名</string>
+    <string name="update_signer_not_official">不是正式签名。此应用无法自行更新。</string>
+    <string name="update_signer_unknown">未知</string>
 </resources>

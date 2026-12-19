@@ -2,6 +2,11 @@ package dev.sweetheart.secondphone;
 
 final class UpdateRulesTest {
     static void run() {
+        Check.eq("E8:7B:2D:11", UpdateRules.fingerprint("e87b2d11"), "a fingerprint the way the README writes it");
+        Check.eq(95, UpdateRules.fingerprint(UpdateRules.RELEASE_CERT).length(), "32 bytes, colons between them");
+        Check.eq("", UpdateRules.fingerprint(""), "no certificate");
+        Check.eq("", UpdateRules.fingerprint("e87"), "half a byte is not a fingerprint");
+        Check.eq("", UpdateRules.fingerprint("zz"), "not hex");
         String tag = UpdateRules.RELEASES + "/tag/";
         Check.eq("0.8.0", UpdateRules.versionOfRelease(tag + "v0.8.0"), "the version GitHub redirected to");
         Check.eq("10.20.30", UpdateRules.versionOfRelease(tag + "v10.20.30"), "versions with more digits");

@@ -41,6 +41,22 @@ public class UpdateScreenTest {
     }
 
     @Test
+    public void whoSignedThisCopy() {
+        Transcript log = new Transcript();
+        Screen s = Screen.launch(log);
+        s.tap("Settings").showAll("signed like the releases");
+        s.note("android: this copy is signed with another key");
+        packages.getInternalMutablePackageInfo(TestApp.app().getPackageName()).signingInfo =
+                UpdaterTest.signedWith(new android.content.pm.Signature(new byte[] {1, 2, 3}));
+        s.refresh().show("another signer");
+        s.note("android: this copy has two signers");
+        packages.getInternalMutablePackageInfo(TestApp.app().getPackageName()).signingInfo =
+                UpdaterTest.signedWith(UpdaterTest.releaseCert(), new android.content.pm.Signature(new byte[] {1, 2, 3}));
+        s.refresh().show("more than one signer");
+        Golden.check("screen-updates-signer", log.text());
+    }
+
+    @Test
     public void whatTheCardsSay() {
         Transcript log = new Transcript();
         Screen s = Screen.launch(log);

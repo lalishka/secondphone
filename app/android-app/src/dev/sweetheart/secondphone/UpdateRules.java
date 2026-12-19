@@ -28,6 +28,21 @@ final class UpdateRules {
      */
     static final String RELEASE_CERT = "e87b2d11d37119353118ec86b1f15b22dd37236969fa548594af20812290c923";
 
+    /**
+     * A SHA-256 certificate fingerprint the way the README and the install
+     * page write it: upper case, a colon between bytes. "" when hex is not
+     * whole bytes of hex.
+     */
+    static String fingerprint(String hex) {
+        if (hex == null || hex.isEmpty() || hex.length() % 2 != 0 || !hex.matches("[0-9a-fA-F]+")) return "";
+        StringBuilder out = new StringBuilder(hex.length() * 3 / 2);
+        for (int i = 0; i < hex.length(); i += 2) {
+            if (i > 0) out.append(':');
+            out.append(hex, i, i + 2);
+        }
+        return out.toString().toUpperCase(java.util.Locale.ROOT);
+    }
+
     // What an update is doing, as BridgeState.updatePhase and phone_status.update.state say it.
     static final String IDLE = "idle";
     static final String DOWNLOADING = "downloading";

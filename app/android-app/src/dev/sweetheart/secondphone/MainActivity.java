@@ -198,6 +198,7 @@ public class MainActivity extends Activity {
     private AlertDialog guardAppsDialog;
     private TextView webhookBadge;
     private TextView ownerKeyText;
+    private TextView signerText;
     private Button ownerKeyButton;
     private EditText webhookUrlInput;
     private EditText webhookSecretInput;
@@ -995,6 +996,14 @@ public class MainActivity extends Activity {
         updatePermissionRow = settingRow(getString(R.string.update_permission_title), permissionDesc, allow);
         card.addView(updatePermissionRow, topMargin(14));
 
+        // Who signed this copy, to compare with the fingerprint the README gives.
+        addDivider(card, 14);
+        card.addView(text(getString(R.string.update_signer_label), 16, ink, false), topMargin(14));
+        signerText = text("", 14, secondary, false);
+        signerText.setLineSpacing(dp(2), 1f);
+        signerText.setTextIsSelectable(true);
+        card.addView(signerText, topMargin(2));
+
         addDivider(card, 14);
         card.addView(switchRow(R.string.update_checks_title, R.string.update_checks_desc,
                 Prefs.updateChecksEnabled(this), on -> Prefs.setUpdateChecks(this, on)), topMargin(14));
@@ -1229,6 +1238,12 @@ public class MainActivity extends Activity {
         setText(webhookStatus, ui.webhookLine);
         webhookStatus.setTextColor(textOf(ui.webhookLineTone));
         setEnabled(webhookTestButton, ui.webhookTestEnabled);
+
+        String signer = UpdateRules.fingerprint(Updater.ownCert(this));
+        boolean officialSigner = !UpdateRules.NOT_OFFICIAL.equals(Updater.blocker(this, false));
+        setText(signerText, (signer.isEmpty() ? getString(R.string.update_signer_unknown) : signer) + "\n"
+                + getString(officialSigner ? R.string.update_signer_official : R.string.update_signer_not_official));
+        signerText.setTextColor(officialSigner ? secondary : caution);
 
         setText(ownerKeyText, ownerKeyLine(ui.st));
         ownerKeyButton.setVisibility(ui.st.ownerPinPrefix.isEmpty() ? View.GONE : View.VISIBLE);

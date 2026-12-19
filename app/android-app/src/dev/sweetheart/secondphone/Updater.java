@@ -157,13 +157,18 @@ final class Updater {
 
     /** Whether this copy is signed like the releases, which is what lets one be installed over it. */
     static boolean isOfficial(Context ctx) {
+        return UpdateRules.RELEASE_CERT.equals(ownCert(ctx));
+    }
+
+    /** The SHA-256 of the one certificate this copy is signed with, in hex, or "" when there is not exactly one. */
+    static String ownCert(Context ctx) {
         try {
             PackageInfo own = ctx.getPackageManager()
                     .getPackageInfo(ctx.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
             Set<String> signers = signers(own);
-            return signers.size() == 1 && signers.contains(UpdateRules.RELEASE_CERT);
+            return signers.size() == 1 ? signers.iterator().next() : "";
         } catch (Exception e) {
-            return false;
+            return "";
         }
     }
 

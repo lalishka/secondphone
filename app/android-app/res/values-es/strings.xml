@@ -497,4 +497,8 @@
     <string name="dialog_owner_unpin_message">Se eliminan la clave y su política de aprobación. Los clientes nuevos volverán a necesitar el código de emparejamiento. Los clientes conectados siguen conectados.</string>
     <string name="toast_owner_unpinned">Clave del Mac del propietario eliminada.</string>
     <string name="toast_owner_unpin_unreachable">No se pudo contactar con el servidor. La clave no se quitó; inténtalo de nuevo en un momento.</string>
+    <string name="update_signer_label">Certificado de firma (SHA-256)</string>
+    <string name="update_signer_official">Firma oficial de las versiones publicadas</string>
+    <string name="update_signer_not_official">No es la firma oficial. Esta copia no puede actualizarse sola.</string>
+    <string name="update_signer_unknown">Desconocido</string>
 </resources>

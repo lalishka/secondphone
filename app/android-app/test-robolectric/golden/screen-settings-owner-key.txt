@@ -71,6 +71,9 @@ ScrollView
               Text "This phone has <version>. No check yet." color=#FF506076 size=14 top=2
             Button "Check now" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
           View bg=#FFE7EBF1 top=14
+          Text "Signing certificate (SHA-256)" color=#FF162235 size=16 top=14
+          Text "Unknown\nNot the official signature. This copy cannot update itself." color=#FF8B4705 size=14 top=2
+          View bg=#FFE7EBF1 top=14
           LinearLayout top=14
             LinearLayout
               Text "Look for new versions" color=#FF162235 size=16

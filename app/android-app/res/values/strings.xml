@@ -522,4 +522,8 @@
     <string name="dialog_owner_unpin_message">The key and its approval policy are removed. New clients need the pairing code again. Connected clients stay connected.</string>
     <string name="toast_owner_unpinned">Owner Mac key removed.</string>
     <string name="toast_owner_unpin_unreachable">Could not reach the server. The key was not removed; try again in a moment.</string>
+    <string name="update_signer_label">Signing certificate (SHA-256)</string>
+    <string name="update_signer_official">Official release signature</string>
+    <string name="update_signer_not_official">Not the official signature. This copy cannot update itself.</string>
+    <string name="update_signer_unknown">Unknown</string>
 </resources>

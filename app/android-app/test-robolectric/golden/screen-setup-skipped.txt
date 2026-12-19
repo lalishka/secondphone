@@ -201,6 +201,9 @@ ScrollView
               Text "This phone has <version>. No check yet." color=#FF506076 size=14 top=2
             Button "Check now" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
           View bg=#FFE7EBF1 top=14
+          Text "Signing certificate (SHA-256)" color=#FF162235 size=16 top=14
+          Text "Unknown\nNot the official signature. This copy cannot update itself." color=#FF8B4705 size=14 top=2
+          View bg=#FFE7EBF1 top=14
           LinearLayout top=14
             LinearLayout
               Text "Look for new versions" color=#FF162235 size=16
@@ -383,6 +386,9 @@ ScrollView
 -               Text "SecondPhone version" color=#FF162235 size=16
 -               Text "This phone has <version>. No check yet." color=#FF506076 size=14 top=2
 -             Button "Check now" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+-           View bg=#FFE7EBF1 top=14
+-           Text "Signing certificate (SHA-256)" color=#FF162235 size=16 top=14
+-           Text "Unknown\nNot the official signature. This copy cannot update itself." color=#FF8B4705 size=14 top=2
 +               Text "Protect sensitive apps" color=#FF162235 size=16
 +               Text "Only apps you select are protected" color=#FF506076 size=14 top=2
 +             Switch "" color=#FF000000 size=14 on desc="Protect sensitive apps"
