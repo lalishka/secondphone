@@ -1,0 +1,17 @@
+Show the phone, its address, and which AIs are connected.
+
+USAGE
+  secondphone status [--serial SERIAL] [--url URL] [--name NAME] [--json]
+
+FLAGS
+  --serial SERIAL   Phone to use when several are connected
+  --url URL         The MCP URL from the app's Home tab, when it cannot be read from the phone
+  --name NAME       Entry name in Claude Code, Codex and agy (default secondphone); give each phone its own
+  --json            Print machine-readable JSON
+  -h, --help        Show help for this command
+
+NOTES
+  Read-only. Works without a cable when the address is known.
+
+LEARN MORE
+  Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks

@@ -18,7 +18,8 @@
     "recipes/",
     "SKILL.md",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "skills/"
   ],
   "license": "MIT",
   "repository": {

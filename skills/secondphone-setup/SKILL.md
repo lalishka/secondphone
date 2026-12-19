@@ -1,0 +1,73 @@
+---
+name: secondphone-setup
+description: Use when the user wants to set up, check, pause or resume SecondPhone, an Android phone the user chose for an AI to use over MCP, or asks to use their second phone (send a KakaoTalk message, read notifications, open an app on that phone). Triggers include "set up my second phone", "세컨폰 세팅해줘", "공폰 연결", "폰으로 카톡 보내줘".
+---
+
+# SecondPhone
+
+SecondPhone turns an Android phone into a remote MCP server. The phone connects out to a relay and terminates TLS itself, so the relay can't read traffic. The Android package is `dev.sweetheart.secondphone`.
+
+## Before you start
+
+- **The phone is the user's choice.** Any arm64 Android 9+ phone they own or are authorized to use. A spare or dedicated phone is the recommendation, not a requirement: say so once, then work with the phone they picked.
+- **Summarize the risks once**, before the first setup or connection, in a few sentences: accessibility and notification access let an approved assistant read the screen and notifications and act in every app that is not protected, including sending messages from the signed-in accounts; some apps' terms restrict automation and that responsibility is the user's; the relay cannot read traffic but its operator sees IP addresses and timing (`docs/security.md`); an AI with control can resume after **Pause**. Use **Revoke** in the app to disconnect it completely. The full list is "Know the risks" in the README. When the user then asks you to go ahead, go ahead. Don't repeat the summary or ask again on later requests.
+- **Consent stays with the user and the platform.** Android's permission prompts, the pairing code, the consent page, **Protected apps** and **Pause** are the user's decisions. Never work around them, and never hide what setup or an assistant did.
+
+## Set up a phone
+
+Pick the path from what the user has. Every command has `-h`; `secondphone -h` lists them all.
+
+**Phone plugged in over USB (preferred, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
+
+```sh
+npx github:sweetheart-dev/secondphone#v0.2.1 doctor                         # read-only: what is missing
+npx github:sweetheart-dev/secondphone#v0.2.1 setup --dry-run                # what setup would do, no changes
+npx github:sweetheart-dev/secondphone#v0.2.1 setup --usb --agent claude     # install, permissions, wait until live, register the AI
+```
+
+- `--agent` takes `claude`, `codex`, `agy` (registered for the user) and `muse`, `pickle`, `chatgpt`, `duet` (setup prints the steps to add a connector). Repeat it or use commas. Without `--agent`, setup registers Claude Code as before.
+- **No USB debugging, or no computer at the phone:** `setup --phone-only --agent <name>` prints the install page, a QR code and the taps to do on the phone. Read the steps to the user one at a time. Once the Home tab shows **Live · Relay** and the MCP URL, connect CLI agents with `secondphone connect --agent <name> --url <MCP URL>` (skill secondphone-connect).
+- **Own relay:** `--relay self` adds the step to set Settings → Network → Relay address on the phone. Deploying a relay is skill secondphone-relay.
+- `secondphone status` shows the phone, its address, and which CLI agents are registered, without changing anything.
+
+- Several phones plugged in: add `--serial <serial>`.
+- Show the user the `--dry-run` plan if they ask what setup changes. "What setup does" in the README lists every change on the computer and the phone, and how to undo each.
+- After setup succeeds, adb is no longer needed: the user can unplug USB, or turn Wireless debugging off after `setup --wifi`. The phone is reached through the relay and must stay charged and connected to the internet. After a reboot the user has to unlock the phone once before Android starts SecondPhone again; don't promise how quickly it reconnects.
+- With Claude Code installed, setup registers the phone in user scope as `secondphone` (`claude mcp add --transport http secondphone <url> -s user`). `--no-claude` skips that: the `claude` command is not run and nothing is written to Claude Code. Use it when the user doesn't want the registration or Claude Code is not installed; without it, a missing Claude Code stops setup with an error at its last step.
+- Registration gives no access. Pairing is always done by the user with a code from the phone (see below).
+- `setup` installs the latest release after checking it against `SHA256SUMS.txt` and checking that it is signed with the SecondPhone release certificate. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present, and the same signer check applies.
+- If `adb devices` shows `unauthorized`, ask the user to tap **Allow** on the phone. If it still fails, restart adb with `adb kill-server; adb start-server`.
+- If doctor reports the accessibility setting enabled but the service not bound, and lists a **UiAutomation owner**, another automation tool (usually a mobile-mcp helper or `uiautomator`) is holding UiAutomation and Android can't bind SecondPhone's service meanwhile. Tell the user which tool it is and that the two can't operate the phone at the same time, then follow their choice: `setup --fix` stops that helper, or they keep the other tool and SecondPhone waits. Tools that don't hold UiAutomation don't conflict. The same applies in the other direction: starting such a tool on the phone can stop SecondPhone's service, so say so before you start one.
+- `secondphone pause` opens the app over adb so the user can tap **Pause**; the CLI does not pause on its own.
+- If doctor reports **Paused**, the user can tap **Resume** on the phone. Only at their request, use `phone_resume` with `phone:control` or `secondphone resume [--serial SERIAL]` over adb. This restores access for all connected clients.
+- If the MCP address can't be read from the phone any more, pass the known one with `--url https://<phone-id>.sp.log8.kr/mcp`.
+- Don't uninstall the app or clear its data on your own. That deletes the phone's key, so the phone gets a new address and every client must pair again. If the user asks to remove SecondPhone, follow skill secondphone-uninstall.
+
+**No computer:** send the user `secondphone-v<version>.apk` from https://github.com/sweetheart-dev/secondphone/releases/latest. In the app's **Finish setup** screen they switch on **Notifications**, **Accessibility service**, **Notification access** and **Battery optimization**. On Android 13+ they first need **Open App Info** → **⋮** → **Allow restricted settings**. Then they wait for **Live · Relay** on the Home tab.
+
+## Connect an assistant
+
+The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/mcp`. Adding or changing an AI is skill secondphone-connect (`secondphone connect --agent <name>`). In short:
+
+- Claude Code: `secondphone connect --agent claude` (runs `claude mcp add --transport http secondphone <url> -s user`), then `/mcp` → **secondphone** → **Authenticate**.
+- Assistants with custom connectors: add a remote MCP connector with the URL.
+- Chat agents: the user taps **Copy setup prompt** on the Home tab and pastes it into the chat. `setup` prints a similar prompt.
+- Approval happens on a browser consent page and always needs a pairing code. The user taps **Connect a new AI** (새 AI 연결) on the phone's Home tab; the code is shown and valid for 10 minutes only. If it expired or the app restarted, they tap the button again. After 10 wrong codes pairing locks until the user unlocks it on the phone. Clients that are already connected stay connected. A script approval or owner sign-in page that asks for a code uses the same button. The user enters the code; never print it or store it.
+- Request `phone:read` first and `phone:control` only when the user wants the phone operated. The user can approve a client as read-only.
+
+## Use the phone well
+
+- Call `phone_status` first. If paused, follow the resume guidance above. If locked, ask the user to unlock the phone.
+- Batch known sequences in one `phone_script` call instead of many single taps. It is several times faster.
+- Scripts follow the policy the user set under Settings → **Scripts**. Saving a script may need the user's approval through a link.
+- Recipes are script files in `recipes/` (`recipes/kakaotalk/send.js` saved as `kakao_send`, `recipes/kakaotalk/read.js` as `kakao_read`, `recipes/system/notification_summary.js` as `notification_summary`). Each folder's `manifest.json` records the verification scope, app version and historical timings. The restricted KakaoTalk revision is mock-tested only, follows the earlier self-chat path, and is disabled by default. The owner must read the risk notice and enable it on the phone; never bypass the one-per-60-seconds and five-per-ten-minutes limit, search, or open any other room. Do not use KakaoTalk for setup verification. The notification summary was checked on a real phone. An unverified recipe is a draft and returns `recipe_unverified`. Nothing is saved automatically: run `secondphone recipes install` for the list, show the user the script, and save it with `phone_scripts` only after they approve. Otherwise use `phone_script`.
+- Before sending a message, confirm the exact chat room. If two rooms share a name, ask the user which one.
+- Follow each app's terms and the user's instructions about what to automate. Don't disguise automated actions as manual ones.
+- Apps the user marked under **Protected apps** are off-limits: they can't be opened, read or touched, and their notifications are hidden. Don't try to work around them. Nothing is protected by default, so suggest protecting banking, wallet and password apps.
+- Call `phone_release` when you are done with the screen.
+
+## Verify
+
+- `curl https://<phone-id>.sp.log8.kr/health` returns `{"ok":true,"service":"secondphone"}`.
+- The certificate subject equals the phone host: `openssl s_client -connect <host>:443 -servername <host>`.
+- An MCP request without a token returns 401.

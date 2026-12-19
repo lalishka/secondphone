@@ -142,9 +142,9 @@ else console.log('');
 });
 
 test('help says what --no-claude leaves alone, that pairing stays manual, and where the risks are listed', () => {
-  const r=spawnSync(process.execPath,['bin/secondphone.js','--help'],{encoding:'utf8'});
+  const r=spawnSync(process.execPath,['bin/secondphone.js','setup','--help'],{encoding:'utf8'});
   assert.equal(r.status,0,r.stderr);
-  assert.match(r.stdout,/--no-claude: skip Claude Code MCP registration; nothing is written to Claude Code/);
+  assert.match(r.stdout,/--no-claude +Skip Claude Code MCP registration; nothing is written to Claude Code/);
   assert.match(r.stdout,/setup never pairs an AI/);
   assert.match(r.stdout,/#know-the-risks/);
   assert.doesNotMatch(r.stdout,/spare/i);
@@ -156,7 +156,7 @@ test('every README section that the CLI and the docs link to exists in both lang
   for(const heading of ['## 어떤 폰을 쓰나','## 위험 알아 두기','### setup이 하는 일'])assert.ok(ko.includes('\n'+heading),heading);
   const {version}=JSON.parse(readFileSync('package.json','utf8'));
   assert.equal(VERSION,version);
-  for(const text of [en,ko,readFileSync('SKILL.md','utf8')]){
+  for(const text of [en,ko,readFileSync('SKILL.md','utf8'),readFileSync('skills/secondphone-setup/SKILL.md','utf8')]){
     assert.ok(text.includes('npx github:sweetheart-dev/secondphone#v'+version+' setup'));
     assert.match(text,/phone_resume/);
     assert.match(text,/secondphone resume/);

@@ -1,0 +1,33 @@
+Give your AI a second phone: an Android phone it can see and use over MCP.
+
+USAGE
+  secondphone <command> [flags]
+
+SET UP
+  setup           Install the app on a phone and connect your AI
+  connect         Connect one more AI to your phone
+  doctor          Check the phone, the app and the connection over adb (read-only)
+
+EVERY DAY
+  status          Show the phone, its address, and which AIs are connected
+  pause           Stop AI access to the phone until you resume
+  resume          Let AI access the phone again (over adb)
+  recipes         List the saved scripts that ship with SecondPhone
+
+REMOVE OR SELF-HOST
+  uninstall       Remove SecondPhone from the phone, your AIs and this Mac
+  relay           Run your own relay server on AWS Lightsail
+
+FLAGS
+  -h, --help      Show help for a command
+  -v, --version   Show the version
+
+EXAMPLES
+  $ secondphone setup --usb --agent claude
+  $ secondphone setup --phone-only --agent muse
+  $ secondphone connect --agent codex
+  $ secondphone uninstall --dry-run
+
+LEARN MORE
+  Use `secondphone <command> -h` for more about a command.
+  Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks

@@ -1,0 +1,30 @@
+# 어느 중계기를 쓸까
+
+폰은 중계기를 거쳐 AI 와 이어집니다. 중계기는 암호화된 바이트만 넘깁니다. TLS 는 폰에서 끝나고 열쇠와 인증서도 폰에 있어, 중계기는 요청과 답을 읽을 수 없습니다([security.md](security.md)).
+
+| | 공용 중계기 `sp.log8.kr` (기본) | 내 중계기 |
+| --- | --- | --- |
+| 준비 | 없음 | AWS 계정, 도메인, 15분쯤 |
+| 비용 | 무료 | 작은 Lightsail 한 대 월 요금(내 계정) |
+| IP 주소와 접속 시각을 보는 사람 | 중계기 운영자(SecondPhone 관리자) | 나만 |
+| 폰 주소 | `https://<id>.sp.log8.kr/mcp` | `https://<id>.<내 도메인>/mcp` |
+| 가동 | 함께 쓰는 서버, 최선 노력 | 내가 관리 |
+
+**공용 중계기**: 처음 써 보거나 내 폰 한두 대면 이쪽. 관리할 것이 없습니다.
+**내 중계기**: 남의 서버에 가동을 맡길 수 없거나, 회사 규정상 접속 기록을 밖에 두면 안 되거나, 폰이 많을 때. 나중에 옮겨도 되지만 폰 주소가 바뀌어 모든 AI 를 다시 연결해야 합니다.
+
+## AWS Lightsail 에 띄우기
+
+```sh
+secondphone relay deploy --aws --domain sp.example.com          # 계획만 보여 줌
+secondphone relay deploy --aws --domain sp.example.com --yes    # 실제로 만듦
+```
+
+`--region`(기본 `ap-northeast-2`), `--profile`(기본 `AWS_PROFILE` 또는 default). 만든 뒤:
+
+1. DNS 에 `sp.example.com`, `relay.sp.example.com`, `*.sp.example.com` A 레코드를 고정 IP 로. 프록시 CDN 은 쓰지 않습니다.
+2. 각 폰: SecondPhone → 설정 → 네트워크 → 중계 주소 (호스트:포트) = `relay.sp.example.com:443`.
+3. `secondphone relay status` 로 확인.
+4. 새 주소로 AI 다시 연결: `secondphone connect --agent <이름>`.
+
+지우기: `secondphone relay remove --aws`(계획) → `--yes`. 폰을 먼저 `relay.sp.log8.kr:443` 로 돌려놓고, DNS 레코드는 따로 지웁니다.
