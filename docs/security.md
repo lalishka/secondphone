@@ -26,6 +26,7 @@ Knowing the address is therefore not enough to operate the phone.
 - The consent page lets you approve a client with control (`phone:read phone:control`) or as read-only (`phone:read`).
 - Wrong codes lock pairing, for up to 15 minutes at a time. **Unlock** in the app lifts the lock; **New** issues a fresh code. Neither disconnects existing clients.
 - Tokens stay on the phone as hashes and with the client. The relay never sees them.
+- **Owner policy (optional, off by default).** The owner can pin an Ed25519 public key on the phone, which takes the pairing code. After that, a policy signed with that key can approve some clients without the code: a client that still holds a token and reconnects with no more than the scope it had, or one that registered through the owner's private link and matches an allow rule on both its name and its redirect host. A policy needs a higher serial than the last one and expires. Anything else still waits for the pairing code. Pause refuses pinning and new policies, and **Revoke All** forgets the key and the policy. Details: [docs/design/owner-auto-approval.md](design/owner-auto-approval.md).
 
 ## What the relay can and cannot do
 
@@ -63,7 +64,8 @@ The phone's address comes from a key in the app's private storage. Uninstalling 
 ## Updates and the setup command
 
 - `secondphone setup` downloads the APK and `SHA256SUMS.txt` from this repository's GitHub release, and installs the APK only if its SHA-256 matches and the APK is signed with the SecondPhone release certificate. The checksum alone would only prove the file matches its own release page. The signer check runs on the computer before `adb install` and before any permission is granted: it verifies the APK signature (schemes v2, v3 and v3.1), that the contents match it, that there is exactly one signer, and that the certificate's SHA-256 is `e87b2d11d37119353118ec86b1f15b22dd37236969fa548594af20812290c923`, the same value the app pins for its own updates. With `--apk`, it checks a `SHA256SUMS.txt` next to the local file if there is one, and applies the same signer check, so an APK you signed yourself is refused.
-- The app checks GitHub once a day for a newer release (Settings → Updates → **Look for new versions**). GitHub sees the phone's IP address. An update is installed only if it matches the release checksums and is signed with the same certificate as the installed app.
+- Releases are built and signed only by GitHub Actions, from a version tag, with the key held in a protected environment; each carries `SHA256SUMS.txt` and GitHub build provenance. See [distribution.md](distribution.md).
+- If the owner turns on **Look for new versions** (Settings → Updates, off by default), the app checks GitHub once a day for a newer release. GitHub sees the phone's IP address. An update is installed only if it matches the release checksums and is signed with the same certificate as the installed app.
 - **Let agents update SecondPhone** (Settings → Updates) decides whether a client with control may start an update. It can only install the latest official release.
 
 ## What SecondPhone does not protect against
