@@ -97,6 +97,10 @@ jobs:
           KEYSTORE_PATH="$RUNNER_TEMP/release.p12" ./android-app/build.sh
           rm -f "$RUNNER_TEMP/release.p12"
 
+      - name: Test app screens and services (Robolectric)
+        working-directory: app
+        run: ./android-app/test-robolectric.sh
+
       - name: Refuse any signer but the release certificate
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
