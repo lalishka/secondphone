@@ -87,6 +87,41 @@ type delivery struct {
 	sawBusy   time.Time // last read that found Muse still generating
 	reply     museReply
 	done      bool
+	// state and checked describe a pending delivery to read_reply.
+	state   string
+	checked time.Time
+	waiting time.Time // first read that found no finished answer
+}
+
+// expiredGrace keeps an unanswered delivery after it expires, so read_reply
+// says it expired instead of forgetting it.
+const expiredGrace = time.Hour
+
+type pendingStatus struct {
+	State         string `json:"state"`
+	DeliveredAt   string `json:"delivered_at,omitempty"`
+	WaitingSince  string `json:"waiting_since,omitempty"`
+	LastCheckedAt string `json:"last_checked_at,omitempty"`
+	ExpiresAt     string `json:"expires_at"`
+}
+
+// pendingText keeps "pending" on the first line for existing clients.
+func (j *delivery) pendingText() string {
+	stamp := func(t time.Time) string {
+		if t.IsZero() {
+			return ""
+		}
+		return t.Format(time.RFC3339)
+	}
+	state := j.state
+	switch {
+	case j.URL == "":
+		state = "sending"
+	case state == "":
+		state = "waiting_for_first_check"
+	}
+	raw, _ := json.Marshal(pendingStatus{State: state, DeliveredAt: stamp(j.Delivered), WaitingSince: stamp(j.waiting), LastCheckedAt: stamp(j.checked), ExpiresAt: stamp(j.Expires)})
+	return "pending\n" + string(raw)
 }
 
 type museBridge struct {
@@ -114,7 +149,7 @@ func (s *Server) useMuse(chat museChat) {
 			Args: []ArgSpec{{Name: "to", Required: true, MaxLength: 64, Description: "Only muse is supported."}, {Name: "text", Required: true, MaxLength: maxArgLength, Description: "Message to forward verbatim."},
 				{Name: "thread", MaxLength: 16, Description: "continue (default) or new. Use new only when the user explicitly asks for a new conversation (새 대화). Muse only."},
 				{Name: "task_id", MaxLength: 64, Description: "Task ID from an earlier send, to continue that conversation. Omit to continue your latest task. Muse only."}}, perMinute: 3, perHour: 30},
-		{Name: "read_reply", Mode: "read", Description: "Call read_reply() with no arguments to check your latest Muse delivery. Optionally specify a delivery ID. pending means 아직 만드는 중. Wait a few seconds and poll again. Include any returned media links verbatim so the user can open them. Never repeat send. " + offlineHint,
+		{Name: "read_reply", Mode: "read", Description: "Call read_reply() with no arguments to check your latest Muse delivery. Optionally specify a delivery ID. pending means 아직 만드는 중; the JSON after it gives state (sending, answer_not_ready, read_unavailable, shared_muse_busy), delivered_at, last_checked_at and expires_at. Wait a few seconds and poll again. expired means no answer was collected within an hour: check Muse before sending again. Include any returned media links verbatim so the user can open them. Never repeat send. " + offlineHint,
 			Args: []ArgSpec{{Name: "id", MaxLength: 64, Description: "Delivery ID returned by send."}, {Name: "to", MaxLength: 64, Description: "muse for your latest thread if no ID."}}, perMinute: 90, perHour: 1800},
 	}
 }
@@ -142,7 +177,7 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for id, j := range m.jobs {
-		if !now.Before(j.Expires) {
+		if !now.Before(j.Expires.Add(expiredGrace)) || (!now.Before(j.Expires) && j.done) {
 			delete(m.jobs, id)
 		}
 	}
@@ -169,6 +204,10 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 		if j == nil || j.Owner != client || (v["to"] != "" && j.destination() != to) {
 			return "", errors.New("unknown or expired delivery")
 		}
+		if !now.Before(j.Expires) {
+			logf("read_reply delivery=%s result=expired", id)
+			return "", errors.New("expired: no answer was collected within 1 hour of delivery; check " + j.destination() + " before sending again")
+		}
 		var read museChat
 		if j.destination() == "오루나" {
 			read = m.orunaRead
@@ -188,7 +227,7 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 		}
 		if !j.done {
 			logf("read_reply delivery=%s result=pending", id)
-			return "pending", nil
+			return j.pendingText(), nil
 		}
 		logf("read_reply delivery=%s result=answered", id)
 		return j.reply.Text, nil
@@ -238,6 +277,15 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 	}
 	j := &delivery{threadRef: threadRef{To: to, Owner: client, Expires: now.Add(time.Hour), Sender: sender, Length: utf8.RuneCountInString(v["text"])}}
 	j.audit(id, "pending")
+	// Listed while it is typed, so read_reply without an ID reports this
+	// delivery as sending instead of the previous answer.
+	m.jobs[id] = j
+	kept := false
+	defer func() {
+		if !kept {
+			delete(m.jobs, id)
+		}
+	}()
 	// Wait only for the thread URL. Release the lock so other requests
 	// can still return pending while Aside opens the tab.
 	m.active++
@@ -302,7 +350,8 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 		t.LastSentHash, t.LastSent, t.LastDelivery = digest, now, id
 		result.Excerpt = t.excerpt
 	}
-	m.jobs[id] = j
+	j.Delivered = now
+	kept = true
 	m.saveLocked()
 	if to == "muse" {
 		if err := m.markActive(entries, j.URL, result.Task, id, false); err != nil {
@@ -374,6 +423,8 @@ type threadRef struct {
 	URL      string
 	BusyHash string     `json:"busyHash,omitempty"`
 	Seen     seenCounts `json:"seen,omitzero"`
+	// Delivered is when the message reached the conversation.
+	Delivered time.Time `json:"delivered,omitzero"`
 }
 
 func (r threadRef) destination() string {
@@ -494,13 +545,16 @@ func (m *museBridge) startRead(id string, j *delivery, read museChat) {
 		defer m.mu.Unlock()
 		m.active--
 		j.busy = false
+		j.checked = time.Now()
 		if errors.Is(err, errMuseLockBusy) {
+			j.state = "shared_muse_busy"
 			j.readBusy = true
 			j.audit(id, "busy")
 			return
 		}
 		if err != nil || reply.URL != j.URL {
 			j.nextRead = time.Now().Add(5 * time.Second)
+			j.state = "read_unavailable"
 			j.audit(id, "read_unavailable")
 			return
 		}
@@ -536,6 +590,12 @@ func (m *museBridge) startRead(id string, j *delivery, read museChat) {
 		}
 		if reply.Pending || strings.TrimSpace(reply.Text) == "" {
 			j.nextRead = time.Now().Add(2 * time.Second)
+			// Muse is still generating, or no answer newer than this
+			// delivery is on the page yet; the reader cannot tell which.
+			j.state = "answer_not_ready"
+			if j.waiting.IsZero() {
+				j.waiting = j.checked
+			}
 			j.audit(id, "generating")
 			return
 		}

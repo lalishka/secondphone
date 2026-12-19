@@ -533,3 +533,85 @@ func TestReadReplyReportsSharedMuseBusyAndCanRetry(t *testing.T) {
 	}
 	t.Fatal("no busy response")
 }
+
+// A read_reply without an ID while a continued message is still being typed
+// must not hand back the previous delivery's answer as the latest one.
+func TestNoArgumentReadDuringContinuedSendIsNotThePreviousAnswer(t *testing.T) {
+	h := newHarness(t)
+	f := &fakeMuse{}
+	f.install(h)
+	token, _ := h.login(nil)
+	if err := h.s.muse.resume(filepath.Join(h.dir, "threads.json"), nil, h.now); err != nil {
+		t.Fatal(err)
+	}
+	a, _, fail := sendMuse(t, h, token, map[string]any{"text": "첫 요청"})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	h.s.muse.mu.Lock()
+	h.s.muse.jobs[a.Delivery].done = true
+	h.s.muse.jobs[a.Delivery].reply = museReply{URL: fakeThread, Text: "이전 답"}
+	h.s.muse.mu.Unlock()
+
+	typing, release := make(chan struct{}), make(chan struct{})
+	h.s.muse.cont = func(_ context.Context, thread, _ string) (museReply, error) {
+		close(typing)
+		<-release
+		return museReply{URL: thread, Pending: true, Text: "이전 답", Answers: 1}, nil
+	}
+	h.now = h.now.Add(time.Minute)
+	sent := make(chan sendResult, 1)
+	go func() {
+		b, _, _ := sendMuse(t, h, token, map[string]any{"text": "두 번째 요청"})
+		sent <- b
+	}()
+	<-typing
+	got, failed := toolText(t, h.rpc(token, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_reply"}}`))
+	close(release)
+	b := <-sent
+	if b.Thread != "continued" {
+		t.Fatal("second send did not continue", b)
+	}
+	if !failed && strings.Contains(got, "이전 답") {
+		t.Fatalf("read_reply returned the previous answer while the new message was being typed: %q", got)
+	}
+	if got, _ := toolText(t, h.rpc(token, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_reply"}}`)); strings.Contains(got, "이전 답") {
+		t.Fatalf("read_reply after delivery returned the previous answer: %q", got)
+	}
+}
+
+// A pending read says what it is waiting for and when it gives up, and an
+// unanswered delivery ends as expired instead of pending forever.
+func TestPendingReadShowsStateAndExpires(t *testing.T) {
+	h := newHarness(t)
+	f := &fakeMuse{}
+	f.install(h)
+	token, _ := h.login(nil)
+	a, _, fail := sendMuse(t, h, token, map[string]any{"text": "요청"})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	rec := h.rpc(token, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_reply"}}`)
+	content := decode(t, rec)["result"].(map[string]any)["content"].([]any)
+	if len(content) != 2 || content[0].(map[string]any)["text"] != "pending" {
+		t.Fatalf("unexpected pending result: %s", rec.Body.String())
+	}
+	var st pendingStatus
+	if err := json.Unmarshal([]byte(content[1].(map[string]any)["text"].(string)), &st); err != nil || st.State == "" || st.DeliveredAt == "" || st.ExpiresAt == "" {
+		t.Fatalf("pending status lacks state or times: %s", rec.Body.String())
+	}
+	// Move the delivery's hour into the past; access tokens stay valid.
+	h.s.muse.mu.Lock()
+	h.s.muse.jobs[a.Delivery].Expires = h.now.Add(-time.Minute)
+	h.s.muse.mu.Unlock()
+	got, failed := callMCP(t, h, token, "read_reply", map[string]any{"id": a.Delivery})
+	if !failed || !strings.Contains(got, "expired") {
+		t.Fatalf("an unanswered delivery past its hour must say expired, got %q", got)
+	}
+	h.s.muse.mu.Lock()
+	h.s.muse.jobs[a.Delivery].Expires = h.now.Add(-expiredGrace)
+	h.s.muse.mu.Unlock()
+	if got, failed := callMCP(t, h, token, "read_reply", map[string]any{"id": a.Delivery}); !failed || !strings.Contains(got, "unknown or expired") {
+		t.Fatalf("expired delivery should be forgotten after the grace period, got %q", got)
+	}
+}

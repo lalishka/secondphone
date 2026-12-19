@@ -671,6 +671,11 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		if s.media != nil && p.Name == "read_reply" && err == nil {
 			content = append(content, s.media.images(text, s.now())...)
 		}
+		if s.muse != nil && p.Name == "read_reply" && err == nil && strings.HasPrefix(text, "pending\n") {
+			// Keep "pending" first for existing clients; the status follows.
+			_, detail, _ := strings.Cut(text, "\n")
+			content = []any{map[string]any{"type": "text", "text": "pending"}, map[string]any{"type": "text", "text": detail}}
+		}
 		if s.muse != nil && p.Name == "send" && err == nil {
 			// Keep the ID first for existing clients.
 			id, detail, _ := strings.Cut(text, "\n")
