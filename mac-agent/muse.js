@@ -19,7 +19,10 @@ if (tab) try {
   const newThread = 'https://muse.ai/thread/new'
   const log = tab.getByRole('log', { name: '채팅 메시지' })
   const box = tab.getByRole('textbox', { name: '메시지 보내기', exact: true })
-  const stop = tab.getByRole('button', { name: /중지|멈추|중단/ })
+  // Only the composer's short stop control. Conversation titles in the side
+  // list are buttons too and can contain the same words; they are longer and
+  // end with a time, so they never count as Muse generating.
+  const stop = tab.getByRole('button', { name: /^(?!.*\d{1,2}:\d{2}).{0,12}(중지|멈추|중단).{0,8}$/ })
   const prose = log.locator('.hatch-chat-groupable-bubble .prose')
   const media = log.locator('[data-hatch-thread-media][role="button"]:not(.ms-auto *)')
   const mediaCount = async () => base.Bounded ? Math.min(await media.count(), base.MediaUntil) : media.count()

@@ -10,6 +10,7 @@ const thread = 'https://muse.ai/thread/aaaaaaaa-1111-4000-8000-bbbbbbbbbbbb'
 function fakeAside({ mediaCount = 0, before = '', switchAt = Infinity, switchTo = thread.replace('aaaa', 'cccc'), running = false, stopUntil = 3000,
   resumeURL = '', continueURL, seen, answers, box = 1, checkOnly = false } = {}) {
   let now = 0, sent = ''
+  const sideList = ['공폰 시청 중지 및 대기 공폰 시청 확인 중지하고 대기 오전 12:55', '폰 사용 시 멈춤 규칙 설정 폰 사용 시 멈추고 확인하는 규칙 설정 완료 오전 12:51']
   let url = 'https://muse.ai/'
   const events = []
   const tab = {
@@ -37,7 +38,11 @@ function fakeAside({ mediaCount = 0, before = '', switchAt = Infinity, switchTo 
       if (role === 'button' && name === '새로운 사이드 채팅') return {
         click: () => { url = 'https://muse.ai/thread/new' },
       }
-      if (role === 'button' && name.test('중지')) return { count: () => running || now < stopUntil ? 1 : 0 }
+      // Conversation titles in Muse's side list are buttons too; real ones
+      // (12-19) contained 중지 and 멈추 and are always on screen.
+      if (role === 'button' && typeof name?.test === 'function') return {
+        count: () => sideList.filter(label => name.test(label)).length + (name.test('중지') && (running || now < stopUntil) ? 1 : 0),
+      }
       if (role === 'textbox' && name === '메시지 보내기' && exact) return {
         waitFor() {},
         count: () => box,
