@@ -32,6 +32,9 @@ type AuthCodeRecord struct {
 	CodeChallenge string
 	Scope         string
 	ExpiresAt     int64
+	// ByPolicy marks a code the owner's policy handed out, so that removing
+	// the owner key also withdraws it.
+	ByPolicy bool
 }
 
 const (

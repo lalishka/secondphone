@@ -710,6 +710,7 @@ func (a *App) approveByPolicy(w http.ResponseWriter, r *http.Request, gen uint64
 			CodeChallenge: d.CodeChallenge,
 			Scope:         granted,
 			ExpiresAt:     a.now().Add(authCodeTTL).UnixMilli(),
+			ByPolicy:      true,
 		}
 		a.mu.Unlock()
 		a.recordAutoApproved(d.ClientID, client.ClientName, granted)

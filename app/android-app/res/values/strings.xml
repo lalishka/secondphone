@@ -425,6 +425,7 @@
     <string name="activity_event_owner_signed_in">Browser signed in to approve scripts</string>
     <string name="activity_event_owner_key_set">Owner key pinned for automatic approval</string>
     <string name="activity_event_owner_policy_set">Owner approval policy updated</string>
+    <string name="activity_event_owner_key_removed">Owner Mac key removed</string>
     <string name="activity_event_auto_approved">Approved by the owner policy</string>
     <string name="activity_event_approval_held">Connection held for the pairing code</string>
     <string name="activity_event_client_revoked">Client access revoked</string>
@@ -509,4 +510,16 @@
     <string name="relay_invalid_address">Enter a DNS hostname and valid port.</string>
     <string name="relay_settings_footer">SecondPhone v%1$s · OAuth 2.0 (PKCE S256) · Relay</string>
     <string name="standalone_ready">You can unplug USB and turn off wireless debugging. Keep the phone powered and online. Unlock once after restarting.</string>
+    <string name="settings_owner_key_title">Owner Mac key</string>
+    <string name="owner_key_desc">A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed.</string>
+    <string name="owner_key_none">None</string>
+    <string name="owner_key_pinned">Pinned: %1$s · %2$s</string>
+    <string name="owner_key_no_policy">No policy received yet.</string>
+    <string name="owner_key_policy_on">Automatic approval on · policy %1$d · expires %2$s</string>
+    <string name="owner_key_policy_off">Automatic approval off · policy %1$d · expires %2$s</string>
+    <string name="action_owner_unpin">Remove this key</string>
+    <string name="dialog_owner_unpin_title">Remove the owner Mac key?</string>
+    <string name="dialog_owner_unpin_message">The key and its approval policy are removed. New clients need the pairing code again. Connected clients stay connected.</string>
+    <string name="toast_owner_unpinned">Owner Mac key removed.</string>
+    <string name="toast_owner_unpin_unreachable">Could not reach the server. The key was not removed; try again in a moment.</string>
 </resources>

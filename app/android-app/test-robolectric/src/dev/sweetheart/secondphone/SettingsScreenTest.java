@@ -118,6 +118,57 @@ public class SettingsScreenTest {
         }
     }
 
+    /** tsfunnel's control status with or without a pinned owner key. */
+    private static String ownerStatus(String owner) {
+        return "{\"client_count\":0,\"clients\":[],\"owner_session_count\":0"
+                + (owner == null ? "" : ",\"owner\":" + owner) + "}";
+    }
+
+    @Test
+    public void ownerKey() throws Exception {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
+            Transcript log = new Transcript(tsfunnel);
+            Screen s = Screen.launch(log);
+            s.tap("Settings").showAll("Settings, no owner key");
+
+            s.state("a Mac key is pinned, no policy yet", e -> {
+                e.ownerPinPrefix = "aB3dE6gH";
+                e.ownerPinnedAt = 1_800_000_000_000L;
+            }).show("pinned, no policy");
+            s.state("a policy that approves by itself", e -> {
+                e.ownerPolicySerial = 1_800_000_100L;
+                e.ownerPolicyExpires = 1_831_536_000L;
+                e.ownerPolicyOn = true;
+            }).show("pinned, automatic approval on");
+            s.state("the policy is switched off", e -> e.ownerPolicyOn = false).show("pinned, automatic approval off");
+
+            s.tap("Remove this key");
+            s.dismissDialog().show("asked, and left as it was");
+
+            tsfunnel.status(ownerStatus("{\"pin_prefix\":\"aB3dE6gH\",\"pinned_at\":1800000000000,"
+                    + "\"policy_serial\":1800000200,\"policy_expires\":1831536000,\"auto_approve\":true}"))
+                    .answer("/control/owner-unpin", 500, "{\"ok\":false,\"error\":\"persist_failed\"}");
+            s.tap("Remove this key");
+            s.confirmDialog().refresh().show("the server refuses: still pinned, as it reports");
+
+            tsfunnel.status(ownerStatus(null)).answer("/control/owner-unpin", 200, "{\"ok\":true,\"removed\":true}");
+            s.tap("Remove this key");
+            s.confirmDialog().refresh().show("removed");
+
+            s.state("a Mac key is pinned again", e -> {
+                e.ownerPinPrefix = "zY9xW8vU";
+                e.ownerPinnedAt = 1_800_000_300_000L;
+            });
+            tsfunnel.close();
+            s.note("tsfunnel stops");
+            s.tap("Remove this key");
+            s.confirmDialog().refresh().show("removing while the server is down");
+
+            Golden.check("screen-settings-owner-key", log.text());
+        }
+    }
+
     private static final String DAILY = "{\"name\":\"daily-total\",\"description\":\"Reads the card total\","
             + "\"created_by\":\"Claude\",\"approved\":true,\"enabled\":true,\"run_count\":3,"
             + "\"code_hash\":\"d41y0000\"}";

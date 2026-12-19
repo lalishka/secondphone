@@ -1,0 +1,158 @@
+> open the app
+  starts service: .BridgeService
+> tap "Settings"
+== Settings, no owner key
+ScrollView
+  LinearLayout pad=16,12,16,32
+    LinearLayout
+      LinearLayout
+        LinearLayout
+          Image desc="Home" bg=#00000000 pad=12,12,12,12 tappable
+          Text "Settings" color=#FF162235 size=26
+      LinearLayout top=12
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16
+          Text "Network" color=#FF162235 size=19
+          LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 pad=3,3,3,3 top=12
+            Text "Public Funnel" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=10,10,10,10 tappable
+            Text "Tailnet Only" color=#FF506076 size=14 plain bg=#00000000 pad=10,10,10,10 tappable
+          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF506076 size=14 top=8
+          View bg=#FFE7EBF1 top=16
+          Text "Tailscale hostname" color=#FF506076 size=14 top=14
+          Field "secondphone" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+          Button "Save & Restart" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable
+          View bg=#FFE7EBF1 top=16
+          LinearLayout top=14
+            LinearLayout
+              Text "Tailscale node" color=#FF162235 size=16
+              Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF506076 size=14 top=2
+            Button "Reset" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          LinearLayout
+            LinearLayout
+              Text "Keep screen on while controlling" color=#FF162235 size=16
+              Text "Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it." color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 on desc="Keep screen on while controlling"
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          LinearLayout
+            Text "Notification webhook" color=#FF162235 size=19
+            Text "Off" color=#FF506076 size=14
+          Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF506076 size=14 top=4
+          Text "Webhook URL" color=#FF506076 size=14 top=14
+          Field "" hint="https://example.org" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+          Text "Signing secret (optional)" color=#FF506076 size=14 top=12
+          Field "" hint="HMAC-SHA256" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+          Text "Apps filter (optional)" color=#FF506076 size=14 top=12
+          Field "" hint="com.example.app" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+          Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF506076 size=14 top=6
+          LinearLayout top=14
+            Button "Save" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 tappable
+            Button "Send Test" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+          Text "Off. Add a URL to push new notifications as they arrive." color=#FF506076 size=14 top=10
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          LinearLayout
+            Text "Scripts" color=#FF162235 size=19
+            Text "" color=#FF145BDE size=14
+          Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF506076 size=14 top=4
+          LinearLayout top=10
+            LinearLayout
+              Text "Policy" color=#FF162235 size=16
+              Text "Unavailable while the server is starting" color=#FF506076 size=14 top=2
+            Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 disabled alpha=0.4 tappable
+          Text "" color=#FF59697D size=14 top=2
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          Text "Owner Mac key" color=#FF162235 size=19
+          Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
+          Text "None" color=#FF162235 size=14 top=12
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          Text "Updates" color=#FF162235 size=19
+          LinearLayout top=14
+            LinearLayout
+              Text "SecondPhone version" color=#FF162235 size=16
+              Text "This phone has <version>. No check yet." color=#FF506076 size=14 top=2
+            Button "Check now" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+          View bg=#FFE7EBF1 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Look for new versions" color=#FF162235 size=16
+              Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 off desc="Look for new versions"
+          View bg=#FFE7EBF1 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Let agents update SecondPhone" color=#FF162235 size=16
+              Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 off desc="Let agents update SecondPhone"
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          LinearLayout bg=#00000000 tappable
+            Text "System checks" color=#FF162235 size=19
+            Text "5/5 ready · Show" color=#FF145BDE size=13
+        Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
+> state: a Mac key is pinned, no policy yet
+  state ownerPinPrefix: "" -> "aB3dE6gH"
+  state ownerPinnedAt: 0 -> 1800000000000
+== pinned, no policy (changes)
+            Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
+-           Text "None" color=#FF162235 size=14 top=12
++           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nNo policy received yet." color=#FF162235 size=14 top=12
++           Button "Remove this key" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable
+> state: a policy that approves by itself
+  state ownerPolicySerial: 0 -> 1800000100
+  state ownerPolicyExpires: 0 -> 1831536000
+  state ownerPolicyOn: false -> true
+== pinned, automatic approval on (changes)
+            Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
+-           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nNo policy received yet." color=#FF162235 size=14 top=12
++           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nAutomatic approval on · policy 1800000100 · expires 2028-01-15 08:00" color=#FF162235 size=14 top=12
+> state: the policy is switched off
+  state ownerPolicyOn: true -> false
+== pinned, automatic approval off (changes)
+            Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
+-           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nAutomatic approval on · policy 1800000100 · expires 2028-01-15 08:00" color=#FF162235 size=14 top=12
++           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nAutomatic approval off · policy 1800000100 · expires 2028-01-15 08:00" color=#FF162235 size=14 top=12
+> tap "Remove this key"
+  dialog: "Remove the owner Mac key?" / "The key and its approval policy are removed. New clients need the pairing code again. Connected clients stay connected." [Cancel | Remove this key]
+> dismiss the dialog ("Cancel")
+== asked, and left as it was (changes)
+(nothing changed)
+> tap "Remove this key"
+  dialog: "Remove the owner Mac key?" / "The key and its approval policy are removed. New clients need the pairing code again. Connected clients stay connected." [Cancel | Remove this key]
+> confirm the dialog ("Remove this key")
+  state ownerSessionCount: -1 -> 0
+  state ownerPolicySerial: 1800000100 -> 1800000200
+  state ownerPolicyOn: false -> true
+  toast: "Could not reach the server. The key was not removed; try again in a moment."
+  sent to tsfunnel: POST /control/owner-unpin {}
+  sent to tsfunnel: GET /control/status
+== the server refuses: still pinned, as it reports (changes)
+(nothing changed)
+> tap "Remove this key"
+  dialog: "Remove the owner Mac key?" / "The key and its approval policy are removed. New clients need the pairing code again. Connected clients stay connected." [Cancel | Remove this key]
+> confirm the dialog ("Remove this key")
+  state ownerPinPrefix: "aB3dE6gH" -> ""
+  state ownerPinnedAt: 1800000000000 -> 0
+  state ownerPolicySerial: 1800000200 -> 0
+  state ownerPolicyExpires: 1831536000 -> 0
+  state ownerPolicyOn: true -> false
+  toast: "Owner Mac key removed."
+  sent to tsfunnel: POST /control/owner-unpin {}
+  sent to tsfunnel: GET /control/status
+== removed (changes)
+            Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
+-           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nAutomatic approval off · policy 1800000100 · expires 2028-01-15 08:00" color=#FF162235 size=14 top=12
+-           Button "Remove this key" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable
++           Text "None" color=#FF162235 size=14 top=12
+> state: a Mac key is pinned again
+  state ownerPinPrefix: "" -> "zY9xW8vU"
+  state ownerPinnedAt: 0 -> 1800000300000
+> tsfunnel stops
+> tap "Remove this key"
+  dialog: "Remove the owner Mac key?" / "The key and its approval policy are removed. New clients need the pairing code again. Connected clients stay connected." [Cancel | Remove this key]
+> confirm the dialog ("Remove this key")
+  state clientCount: 0 -> -1
+  state ownerSessionCount: 0 -> -1
+  toast: "Could not reach the server. The key was not removed; try again in a moment."
+== removing while the server is down (changes)
+            Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
+-           Text "None" color=#FF162235 size=14 top=12
++           Text "Pinned: zY9xW8vU · 2027-01-15 08:05\nNo policy received yet." color=#FF162235 size=14 top=12
++           Button "Remove this key" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable

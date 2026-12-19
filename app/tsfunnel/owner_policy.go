@@ -42,8 +42,57 @@ type ownerState struct {
 	Key string `json:"key"`
 	// Pin names this pinning. A policy must carry it, so one signed for
 	// another phone, or for an earlier pinning, is refused.
-	Pin    string       `json:"pin"`
-	Policy *ownerPolicy `json:"policy,omitempty"`
+	Pin string `json:"pin"`
+	// PinnedAt is when the key was pinned, in Unix milliseconds.
+	PinnedAt int64        `json:"pinned_at,omitempty"`
+	Policy   *ownerPolicy `json:"policy,omitempty"`
+}
+
+// controlOwner is what the app shows about the pinned key. The start of the
+// pin is enough to compare with what the owner's computer printed.
+type controlOwner struct {
+	PinPrefix     string `json:"pin_prefix"`
+	PinnedAt      int64  `json:"pinned_at"`
+	PolicySerial  int64  `json:"policy_serial,omitempty"`
+	PolicyExpires int64  `json:"policy_expires,omitempty"` // Unix seconds
+	AutoApprove   bool   `json:"auto_approve"`
+}
+
+const ownerPinPrefixLen = 8
+
+// controlOwnerLocked describes the pinned key, or returns nil when there is
+// none. The caller holds a.mu.
+func (a *App) controlOwnerLocked() *controlOwner {
+	o := a.state.Owner
+	if o == nil {
+		return nil
+	}
+	out := &controlOwner{PinPrefix: o.Pin[:min(len(o.Pin), ownerPinPrefixLen)], PinnedAt: o.PinnedAt}
+	if o.Policy != nil {
+		out.PolicySerial, out.PolicyExpires, out.AutoApprove = o.Policy.Serial, o.Policy.Expires, o.Policy.AutoApprove
+	}
+	return out
+}
+
+// unpinOwner forgets the pinned key and its policy, and withdraws codes the
+// policy handed out that nobody exchanged yet. Clients keep their tokens.
+func (a *App) unpinOwner() (removed bool, err error) {
+	a.mu.Lock()
+	removed = a.state.Owner != nil
+	if removed {
+		a.state.Owner = nil
+		for code, rec := range a.authCodes {
+			if rec.ByPolicy {
+				delete(a.authCodes, code)
+			}
+		}
+		err = a.saveStateLocked()
+	}
+	a.mu.Unlock()
+	if removed {
+		a.recordEvent(activityOwnerKeyRemoved, "", "", "", "")
+	}
+	return removed, err
 }
 
 type ownerPolicy struct {
@@ -170,7 +219,7 @@ func (a *App) handleOwnerKey(w http.ResponseWriter, r *http.Request) {
 	var saveErr error
 	if !a.unlessRevoked(gen, func() {
 		a.mu.Lock()
-		a.state.Owner = &ownerState{Key: req.Key, Pin: pin}
+		a.state.Owner = &ownerState{Key: req.Key, Pin: pin, PinnedAt: a.now().UnixMilli()}
 		saveErr = a.saveStateLocked()
 		a.mu.Unlock()
 		a.recordEvent(activityOwnerKeySet, "", "", "", "")

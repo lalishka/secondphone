@@ -98,11 +98,11 @@ mac-agent owner link -rotate       # replace the owner link
 The same policy can cover the owner's phones. Open a pairing window on the phone, then pin this Mac's key there once and send the policy. The phone applies it by itself afterwards, also while the Mac is off.
 
 ```sh
-mac-agent owner phone-key -phone <phone host>     # reads the six digits from standard input
+mac-agent owner phone-key -phone <phone host>     # reads the six digits from standard input, prints the start of the pin
 mac-agent owner phone-policy -phone <phone host>  # signs owner.json for that phone; repeat after each change
 ```
 
-The phone uses `autoApprove`, `reconnect`, `linkHash` and `allow`. A policy sent to a phone expires after `-days` (365 by default, at most 400), so send it again before then. The pin each phone answered with is kept in the private `phones.json`.
+The phone shows the pinned key under Settings, Owner Mac key, with the same eight characters `phone-key` printed, when it was pinned, and the serial number and expiry of the policy. Remove this key there deletes the key and the policy and leaves connected clients alone. The phone uses `autoApprove`, `reconnect`, `linkHash` and `allow`. A policy sent to a phone expires after `-days` (365 by default, at most 400), so send it again before then. The pin each phone answered with is kept in the private `phones.json`.
 
 What this trusts, and what can be forged:
 

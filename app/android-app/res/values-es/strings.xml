@@ -414,6 +414,7 @@
     <string name="activity_event_owner_signed_in">Navegador autorizado para aprobar scripts</string>
     <string name="activity_event_owner_key_set">Clave del propietario fijada para la aprobación automática</string>
     <string name="activity_event_owner_policy_set">Política de aprobación del propietario actualizada</string>
+    <string name="activity_event_owner_key_removed">Clave del Mac del propietario eliminada</string>
     <string name="activity_event_auto_approved">Aprobado por la política del propietario</string>
     <string name="activity_event_approval_held">Conexión en espera del código de emparejamiento</string>
     <string name="activity_event_client_revoked">Acceso de un cliente revocado</string>
@@ -484,4 +485,16 @@
     <string name="update_confirm_body">La inició un agente y Android espera tu confirmación. Abre SecondPhone y toca Continuar.</string>
     <string name="activity_tool_update">Actualizó SecondPhone</string>
     <string name="standalone_ready">Puedes desconectar el USB y desactivar la depuración inalámbrica. Mantén el teléfono encendido y conectado a Internet. Desbloquéalo después de reiniciar.</string>
+    <string name="settings_owner_key_title">Clave del Mac del propietario</string>
+    <string name="owner_key_desc">Un Mac cuya clave está fijada aquí puede aprobar nuevos clientes de IA sin el código de emparejamiento. Compara el código de abajo con el que mostró el Mac.</string>
+    <string name="owner_key_none">Ninguna</string>
+    <string name="owner_key_pinned">Fijada: %1$s · %2$s</string>
+    <string name="owner_key_no_policy">Aún no se ha recibido ninguna política.</string>
+    <string name="owner_key_policy_on">Aprobación automática activada · política %1$d · caduca el %2$s</string>
+    <string name="owner_key_policy_off">Aprobación automática desactivada · política %1$d · caduca el %2$s</string>
+    <string name="action_owner_unpin">Quitar esta clave</string>
+    <string name="dialog_owner_unpin_title">¿Quitar la clave del Mac del propietario?</string>
+    <string name="dialog_owner_unpin_message">Se eliminan la clave y su política de aprobación. Los clientes nuevos volverán a necesitar el código de emparejamiento. Los clientes conectados siguen conectados.</string>
+    <string name="toast_owner_unpinned">Clave del Mac del propietario eliminada.</string>
+    <string name="toast_owner_unpin_unreachable">No se pudo contactar con el servidor. La clave no se quitó; inténtalo de nuevo en un momento.</string>
 </resources>

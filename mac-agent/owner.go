@@ -479,10 +479,11 @@ func ownerCLI(args []string, out io.Writer) error {
 			return errors.New("-phone needs the phone connector's host name")
 		}
 		if cmd == "owner phone-key" {
-			if err := pinPhone(*dir, *phone); err != nil {
+			prefix, err := pinPhone(*dir, *phone)
+			if err != nil {
 				return err
 			}
-			fmt.Fprintln(out, "the phone pinned this Mac's key")
+			fmt.Fprintf(out, "the phone pinned this Mac's key; its settings should show %s\n", prefix)
 			return nil
 		}
 		if err := pushPhonePolicy(*dir, *phone, *days); err != nil {

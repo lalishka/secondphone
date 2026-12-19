@@ -3,6 +3,8 @@
 > tap "Settings"
 > tsfunnel reports the policy and two saved scripts
   state ownerSessionCount: -1 -> 0
+  state ownerPinPrefix: "zY9xW8vU" -> ""
+  state ownerPinnedAt: 1800000300000 -> 0
   state scriptPolicy: "" -> "run_approve_save"
   state effectiveScriptPolicy: "" -> "run_approve_save"
   state savedScripts: [] -> [daily-total|approved|enabled|runs=3|hash=d41y0000, tidy|unapproved|disabled|runs=0|hash=71d10000]
@@ -74,6 +76,10 @@ ScrollView
             LinearLayout desc="tidy. Not approved · Disabled · Runs: 0" pad=12,10,12,10 tappable
               Text "tidy" color=#FF506076 size=14
               Text "Not approved · Disabled · Runs: 0" color=#FF8B4705 size=12 top=2
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          Text "Owner Mac key" color=#FF162235 size=19
+          Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
+          Text "None" color=#FF162235 size=14 top=12
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           Text "Updates" color=#FF162235 size=19
           LinearLayout top=14

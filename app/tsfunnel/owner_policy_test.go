@@ -464,3 +464,76 @@ func TestOwnerPolicyContractWithMacAgent(t *testing.T) {
 		t.Fatalf("policy %+v", p)
 	}
 }
+
+func TestControlShowsAndRemovesTheOwnerKey(t *testing.T) {
+	app, clock, srv := newTestApp(t)
+	ctl := newControlServer(t, app)
+	status := func() map[string]any {
+		t.Helper()
+		code, out := control(t, ctl, "secret", "GET", "/control/status", "")
+		if code != http.StatusOK {
+			t.Fatalf("status: %d", code)
+		}
+		return out
+	}
+	if status()["owner"] != nil {
+		t.Fatal("an owner key is reported before one is pinned")
+	}
+	if code, out := control(t, ctl, "secret", "POST", "/control/owner-unpin", "{}"); code != http.StatusOK || out["removed"] != false {
+		t.Fatalf("nothing to remove: %d %v", code, out)
+	}
+	// A client the owner paired by hand, to be kept.
+	manual := registerClient(t, srv, testRedirect)
+	policyToken(t, srv, manual, approve(t, srv, manual), testRedirect)
+
+	key := testOwnerKey(1)
+	pin := pinOwner(t, srv, key)
+	owner := status()["owner"].(map[string]any)
+	if owner["pin_prefix"] != pin[:8] || int64(owner["pinned_at"].(float64)) != clock.now().UnixMilli() || owner["policy_serial"] != nil {
+		t.Fatalf("pinned, no policy: %v", owner)
+	}
+	if raw, _ := json.Marshal(owner); strings.Contains(string(raw), pin) {
+		t.Fatal("the whole pin left the server")
+	}
+	p := basePolicy(clock, pin, 7)
+	if code, _ := postJSON(t, srv, "/owner/policy", signedPolicy(key, p)); code != http.StatusOK {
+		t.Fatal("policy refused")
+	}
+	owner = status()["owner"].(map[string]any)
+	if owner["policy_serial"] != float64(7) || int64(owner["policy_expires"].(float64)) != p["expires"].(int64) || owner["auto_approve"] != true {
+		t.Fatalf("with a policy: %v", owner)
+	}
+
+	// A code the policy handed out but nobody exchanged yet goes with the key.
+	prefix := "/k/" + testLinkKey
+	auto := registerNamed(t, srv, prefix, "ChatGPT", chatRedirect)
+	pending := autoCode(t, srv, prefix, auto, chatRedirect, "")
+	if code, _ := control(t, ctl, "secret", "GET", "/control/owner-unpin", ""); code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET: %d", code)
+	}
+	if code, out := control(t, ctl, "secret", "POST", "/control/owner-unpin", "{}"); code != http.StatusOK || out["removed"] != true {
+		t.Fatalf("unpin: %d %v", code, out)
+	}
+	if app.state.Owner != nil || status()["owner"] != nil {
+		t.Fatal("the key is still pinned")
+	}
+	if code, _ := exchange(t, srv, url.Values{"grant_type": {"authorization_code"}, "code": {pending},
+		"client_id": {auto}, "redirect_uri": {chatRedirect}, "code_verifier": {testVerifier}}); code == http.StatusOK {
+		t.Fatal("a code from the removed policy still worked")
+	}
+	if code, _ := postJSON(t, srv, "/owner/policy", signedPolicy(key, basePolicy(clock, pin, 8))); code != http.StatusForbidden {
+		t.Fatalf("policy after the key was removed: %d", code)
+	}
+	resp, body := getAuthorize(t, srv, prefix, auto, chatRedirect, "")
+	mustBeHeld(t, "after the key was removed", resp, body)
+	if st := status(); st["client_count"] != float64(1) || st["clients"].([]any)[0].(map[string]any)["client_id"] != manual {
+		t.Fatalf("removing the key touched the clients: %v", st["clients"])
+	}
+	if got := activityKinds(app.activity.list()); got[0] != activityOwnerKeyRemoved {
+		t.Fatalf("activity %v", got)
+	}
+	raw, _ := os.ReadFile(app.statePath)
+	if strings.Contains(string(raw), `"owner"`) {
+		t.Fatal("the removed key is still in the state file")
+	}
+}

@@ -94,33 +94,34 @@ func loadPhonePins(dir string) (map[string]string, error) {
 
 // pinPhone sends this Mac's public key to the phone with the pairing code the
 // owner reads from the phone screen, and keeps the pin the phone answers with.
-func pinPhone(dir, host string) error {
+// It returns the start of that pin, which the phone shows in its settings.
+func pinPhone(dir, host string) (string, error) {
 	key, err := existingDeviceKey(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	line, _ := bufio.NewReader(io.LimitReader(ownerStdin, 64)).ReadString('\n')
 	code := strings.NewReplacer(" ", "", "-", "", "\t", "").Replace(strings.TrimSpace(line))
 	if len(code) != 6 || strings.Trim(code, "0123456789") != "" {
-		return errors.New("give the six digits from the phone on standard input")
+		return "", errors.New("give the six digits from the phone on standard input")
 	}
 	var answer struct {
 		Pin string `json:"pin"`
 	}
 	if err := phonePost(host, "/owner/key", map[string]string{
 		"key": base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey)), "pairing_code": code}, &answer); err != nil {
-		return err
+		return "", err
 	}
 	if answer.Pin == "" {
-		return errors.New("the phone gave no pin")
+		return "", errors.New("the phone gave no pin")
 	}
 	pins, err := loadPhonePins(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	pins[host] = answer.Pin
 	raw, _ := json.MarshalIndent(pins, "", " ")
-	return writePrivate(filepath.Join(dir, "phones.json"), append(raw, '\n'))
+	return answer.Pin[:min(len(answer.Pin), 8)], writePrivate(filepath.Join(dir, "phones.json"), append(raw, '\n'))
 }
 
 // pushPhonePolicy signs the owner's policy and sends it to a pinned phone.

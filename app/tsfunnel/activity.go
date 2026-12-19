@@ -58,6 +58,7 @@ const (
 	activityOwnerSignedIn   = "owner_signed_in"
 	activityOwnerKeySet     = "owner_key_set"
 	activityOwnerPolicySet  = "owner_policy_set"
+	activityOwnerKeyRemoved = "owner_key_removed"
 	activityAutoApproved    = "auto_approved"
 	activityApprovalHeld    = "approval_held"
 	activityClientRevoked   = "client_revoked"
@@ -87,6 +88,7 @@ var activityDetails = map[string][]string{
 	activityOwnerSignedIn:   nil,
 	activityOwnerKeySet:     nil,
 	activityOwnerPolicySet:  {"on", "off"},
+	activityOwnerKeyRemoved: nil,
 	activityAutoApproved:    {"read", "control"},
 	activityApprovalHeld:    nil,
 	activityClientRevoked:   nil,

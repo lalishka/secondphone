@@ -90,6 +90,10 @@ func TestOwnerCLIPinsAndPushesToPhone(t *testing.T) {
 	if keyReq["key"] != base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey)) {
 		t.Fatal("the phone was not sent this Mac's public key")
 	}
+	// The start of the pin is printed so the owner can compare it with the phone's screen.
+	if !strings.Contains(out.String(), "pin-from") || strings.Contains(out.String(), "pin-from-") {
+		t.Fatalf("output %q", out.String())
+	}
 	saved, _ := os.ReadFile(filepath.Join(dir, "phones.json"))
 	info, _ := os.Stat(filepath.Join(dir, "phones.json"))
 	if !strings.Contains(string(saved), "pin-from-the-phone-0001") || info.Mode().Perm() != 0o600 || strings.Contains(string(saved)+out.String(), "123456") {

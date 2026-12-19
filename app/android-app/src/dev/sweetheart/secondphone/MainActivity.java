@@ -197,6 +197,8 @@ public class MainActivity extends Activity {
     /** The list of protected apps, while it is showing. */
     private AlertDialog guardAppsDialog;
     private TextView webhookBadge;
+    private TextView ownerKeyText;
+    private Button ownerKeyButton;
     private EditText webhookUrlInput;
     private EditText webhookSecretInput;
     private EditText webhookPackagesInput;
@@ -871,6 +873,7 @@ public class MainActivity extends Activity {
         container.addView(hookCard, topMargin(14));
 
         container.addView(buildScriptsCard(), topMargin(14));
+        container.addView(buildOwnerKeyCard(), topMargin(14));
         container.addView(buildUpdatesCard(), topMargin(14));
 
         // 3) System Checks Card (collapsible)
@@ -917,6 +920,60 @@ public class MainActivity extends Activity {
         container.addView(footer, topMargin(20));
 
         return container;
+    }
+
+    /** The owner key tsfunnel holds: who else, besides the pairing code, can approve a client. */
+    private LinearLayout buildOwnerKeyCard() {
+        LinearLayout card = card();
+        card.addView(heading(R.string.settings_owner_key_title, 19));
+        TextView desc = text(getString(R.string.owner_key_desc), 14, secondary, false);
+        desc.setLineSpacing(dp(2), 1f);
+        card.addView(desc, topMargin(4));
+        ownerKeyText = text("", 14, ink, false);
+        ownerKeyText.setLineSpacing(dp(2), 1f);
+        card.addView(ownerKeyText, topMargin(12));
+        ownerKeyButton = dangerButton(getString(R.string.action_owner_unpin));
+        ownerKeyButton.setFilterTouchesWhenObscured(true);
+        ownerKeyButton.setOnClickListener(v -> confirmOwnerUnpin());
+        card.addView(ownerKeyButton, topMargin(12));
+        return card;
+    }
+
+    private String ownerKeyLine(BridgeState st) {
+        if (st.ownerPinPrefix.isEmpty()) return getString(R.string.owner_key_none);
+        SimpleDateFormat when = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+        String line = getString(R.string.owner_key_pinned, st.ownerPinPrefix, when.format(new Date(st.ownerPinnedAt)));
+        if (st.ownerPolicySerial <= 0L) return line + "\n" + getString(R.string.owner_key_no_policy);
+        return line + "\n" + getString(st.ownerPolicyOn ? R.string.owner_key_policy_on : R.string.owner_key_policy_off,
+                st.ownerPolicySerial, when.format(new Date(st.ownerPolicyExpires * 1000L)));
+    }
+
+    private void confirmOwnerUnpin() {
+        askDanger(new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_owner_unpin_title)
+                .setMessage(R.string.dialog_owner_unpin_message)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_owner_unpin, (dialog, which) -> unpinOwner()));
+    }
+
+    private void unpinOwner() {
+        setEnabled(ownerKeyButton, false);
+        new Thread(() -> {
+            String message;
+            try {
+                ControlClient.unpinOwner();
+                message = getString(R.string.toast_owner_unpinned);
+            } catch (Exception e) {
+                message = getString(R.string.toast_owner_unpin_unreachable);
+            }
+            final String toast = message;
+            runOnUiThread(() -> {
+                Toast.makeText(this, toast, Toast.LENGTH_LONG).show();
+                setEnabled(ownerKeyButton, true);
+                ControlClient.pollControl(this);
+                updateUi();
+            });
+        }, "droidpod-owner-unpin").start();
     }
 
     private LinearLayout buildUpdatesCard() {
@@ -1172,6 +1229,9 @@ public class MainActivity extends Activity {
         setText(webhookStatus, ui.webhookLine);
         webhookStatus.setTextColor(textOf(ui.webhookLineTone));
         setEnabled(webhookTestButton, ui.webhookTestEnabled);
+
+        setText(ownerKeyText, ownerKeyLine(ui.st));
+        ownerKeyButton.setVisibility(ui.st.ownerPinPrefix.isEmpty() ? View.GONE : View.VISIBLE);
 
         setText(updateStatus, ui.updateStatus);
         updateStatus.setTextColor(textOf(ui.updateStatusTone));
