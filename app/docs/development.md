@@ -129,22 +129,9 @@ resources or capabilities, Android permissions or SDK levels
 ([`scripts/release-bump.py`](../scripts/release-bump.py)). It cannot tell whether the answer is right otherwise,
 so review the choice like the code.
 
-**Releasing.** Once a day, at 00:23 UTC (09:23 in Korea), [`release.yml`](../.github/workflows/release.yml)
-releases what was merged since the last release, and does nothing when the app has not changed. It is a patch
-release when every pull request in it is a patch, and a minor release otherwise. To see what comes next, or to
-release now:
-
-```bash
-git fetch origin --tags && python3 scripts/release-bump.py next --head origin/main
-gh workflow run release.yml                 # the same decision, right away
-gh workflow run release.yml -f bump=minor   # or patch, or major: your decision
-```
-
-The workflow sets the version in every file that holds it ([`scripts/bump-version.py`](../scripts/bump-version.py)),
-raises `versionCode`, tests, builds, and publishes to GitHub Releases and the MCP Registry. Do not change versions
-in a pull request. If a run fails halfway, the next one finishes that version first. The notes list the titles of
-merged pull requests, so write titles that a user can understand. Phones look for a new release once a day and
-offer it to the owner and to paired agents, so a release starts spreading at once.
+**Releasing.** Push a `vX.Y.Z` tag on a `main` commit that sets that version everywhere;
+[`release.yml`](../../.github/workflows/release.yml) tests, builds, signs, attests and publishes it. The steps
+and the signing key's custody are in [docs/distribution.md](../../docs/distribution.md#making-a-release).
 
 Fixes go into the next release only; older versions get no updates of their own.
 
@@ -152,17 +139,15 @@ Fixes go into the next release only; older versions get no updates of their own.
 these must stay as they are, or phones already out there stop finding updates:
 
 - The newest full release is at `releases/latest` and its tag is `vX.Y.Z`.
-- It holds `droidpod-<tag>.apk`, `droidpod-<tag>-armeabi-v7a.apk` and `SHA256SUMS.txt`, which lists both.
+- It holds `secondphone-<tag>.apk` (`arm64-v8a`) and `SHA256SUMS.txt`, which lists it. `secondphone.apk`, the
+  same file under a fixed name, is what `releases/latest/download/secondphone.apk` and the Pages `/get/` link serve.
 - `versionName` is the tag without `v`, and `versionCode` is higher than in every earlier release.
 - It is signed with the same key, whose certificate is `UpdateRules.RELEASE_CERT`. Android installs an update
   only over the same signature, so without that key no installed copy can be updated: keep a backup of it.
 
 A copy signed with any other key, such as your own build, shows that it cannot update itself.
 
-**CI and signing.** [`ci.yml`](../.github/workflows/ci.yml) vets, tests and builds both `arm64-v8a` and
-`armeabi-v7a` APKs on every push and pull request to `main`. [`release.yml`](../.github/workflows/release.yml)
-publishes both APKs with `SHA256SUMS.txt`. With the repository secrets `ANDROID_KEYSTORE_B64` (the keystore,
-base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` it ships
-`droidpod-<tag>.apk` (`arm64-v8a`) and `droidpod-<tag>-armeabi-v7a.apk` (`armeabi-v7a`) signed with that key;
-without them it ships `droidpod-<tag>-debug.apk` and `droidpod-<tag>-armeabi-v7a-debug.apk`, signed with a
-throwaway key that cannot be updated in place.
+**CI and signing.** [`ci.yml`](../../.github/workflows/ci.yml) vets, tests and builds a debug-signed `arm64-v8a`
+APK on every push and pull request to `main`. Only [`release.yml`](../../.github/workflows/release.yml) signs with the
+release key, which lives in the `release` environment's secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS`) and is usable only from a `v*` tag. Never publish an APK built on your own computer.

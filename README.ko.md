@@ -9,6 +9,11 @@
 
 루팅 없음 · 켜 둘 PC 없음 · Tailscale 가입 없음
 
+<a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="docs/images/get-qr.png" width="150" alt="QR 코드: sweetheart-dev.github.io/secondphone/get"></a>
+
+**앱 받기: [sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)**
+폰에서 열거나 QR 코드를 찍으세요. GitHub 릴리스의 최신 서명 APK 가 내려받아집니다. 개발자 옵션도 USB 디버깅도 필요 없습니다. [방법 C](#방법-c-컴퓨터-없이)와 [내 앱이 진짜인지 확인하기](#내-앱이-진짜인지-확인하기)를 보세요.
+
 [English](README.md) · [원리](#원리) · [어떤 폰을 쓰나](#어떤-폰을-쓰나) · [설치](#설치) · [AI 연결](#ai-연결) · [위험 알아 두기](#위험-알아-두기) · [내 손으로 통제하기](#내-손으로-통제하기)
 
 </div>
@@ -144,12 +149,33 @@ setup은 개발자 옵션이나 디버깅을 대신 켜지 않고, `PATH`를 바
 
 ### 방법 C: 컴퓨터 없이
 
-1. 폰에서 [최신 릴리스](https://github.com/sweetheart-dev/secondphone/releases/latest)를 열어 **Assets**에 있는 `.apk` 파일을 받아 설치합니다. 안드로이드가 브라우저의 앱 설치를 허용할지 묻습니다.
+개발자 옵션도 USB 디버깅도 필요 없습니다. SecondPhone 에 필요한 권한은 모두 안드로이드 설정에 자기 화면이 있고, 앱이 그 화면을 하나씩 열어 줍니다.
+
+0. **삼성 폰:** **설정 → 보안 및 개인정보 보호 → 자동 차단**이 켜져 있으면 파일로 받은 앱 설치를 막습니다. 설치하는 동안 끄고, 끝나면 다시 켜도 됩니다.
+1. 폰에서 **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** 을 엽니다(맨 위 QR 코드를 찍어도 됩니다). [GitHub 릴리스](https://github.com/sweetheart-dev/secondphone/releases/latest)의 최신 APK 가 내려받아집니다. 설치할 때 안드로이드가 브라우저의 앱 설치를 허용할지 묻습니다.
 2. SecondPhone을 엽니다. **설정 완료하기** 화면에 다섯 항목이 나옵니다: **알림**, **접근성 서비스**, **알림 접근**, **배터리 최적화**, **중계 연결**. 앞의 네 개는 각 항목의 버튼을 눌러 설정을 켭니다. 중계는 알아서 연결됩니다.
 3. 안드로이드 13 이상은 파일로 설치한 앱의 접근성과 알림 접근을 막아 둡니다. **앱 정보 열기**를 누르고, 오른쪽 위 **⋮** 메뉴에서 **제한된 설정 허용**을 고른 뒤 2번으로 돌아갑니다.
 4. 홈 탭에 **실행 중 · 중계**가 뜰 때까지 기다립니다. 첫 인증서 발급은 1분쯤 걸릴 수 있습니다. 그 아래에 **MCP URL**과 **새 AI 연결** 버튼이 보입니다.
 
 안드로이드는 앱이 이 권한을 스스로 켜지 못하게 막아 두었습니다. 그래서 컴퓨터 없이 할 때는 처음 한 번 손으로 켜야 합니다.
+
+컴퓨터(`adb`)가 있어야만 되는 것은 세 가지뿐입니다: `--fast` 옵션(애니메이션 배율은 개발자 옵션에 있습니다), 접근성 서비스 연결을 무엇이 막는지 보는 `doctor` 진단, `secondphone resume`(폰에서는 **재개**를 누르면 됩니다). 폰 도구는 이것 없이도 똑같이 동작합니다.
+
+### 내 앱이 진짜인지 확인하기
+
+공식 APK 는 모두 태그된 커밋에서 [GitHub Actions](.github/workflows/release.yml)가 만들고 서명합니다. 개인 컴퓨터에서 만들지 않습니다. 서명 인증서는 바뀌지 않습니다.
+
+```
+SHA-256  E8:7B:2D:11:D3:71:19:35:31:18:EC:86:B1:F1:5B:22:DD:37:23:69:69:FA:54:85:94:AF:20:81:22:90:C9:23
+```
+
+- **폰에서:** 안드로이드는 서명이 같은 업데이트만 설치하고, 앱도 이 인증서로 서명된 릴리스로만 스스로 업데이트합니다. 설치된 앱의 인증서는 [AppVerifier](https://github.com/soupslurpr/AppVerifier)로 볼 수 있습니다.
+- **컴퓨터에서:** `apksigner verify --print-certs secondphone.apk` 가 같은 값을 보여야 합니다. `sha256sum -c SHA256SUMS.txt --ignore-missing` 로 릴리스의 파일과 같은지 봅니다. `gh attestation verify secondphone.apk -R sweetheart-dev/secondphone` 는 어느 워크플로·커밋·태그가 이 파일을 만들었는지 GitHub 빌드 출처 증명으로 확인합니다(v0.2.1 다음 릴리스부터).
+- SecondPhone 은 GitHub 릴리스와 위 주소에서만 받으세요. 채팅으로 받은 APK 나 미러의 파일은 우리가 만든 것이 아닐 수 있고, 접근성 권한을 받은 앱은 화면의 모든 것을 읽고 누를 수 있습니다.
+
+### 업데이트
+
+앱의 **새 버전 확인**을 켜면(처음에는 꺼져 있습니다) 하루에 한 번 GitHub 릴리스를 확인해 새 버전을 알려 줍니다. 업데이트 관리 앱을 쓰려면 [Obtainium](https://github.com/ImranR98/Obtainium)에 `https://github.com/sweetheart-dev/secondphone` 을 추가하세요. Google Play 에는 없습니다. Play 는 접근성 서비스로 스스로 행동하는 앱을 허용하지 않습니다. F-Droid·IzzyOnDroid 상황은 [docs/distribution.md](docs/distribution.md)(영어)에 있습니다.
 
 ## AI 연결
 
@@ -239,7 +265,8 @@ Muse의 사이트 허용을 기억하는 설정은 `log8.kr`과 그 하위 도�
 - **끝에서 끝까지 TLS.** TLS는 폰에서 끝납니다. 중계 서버는 암호화된 바이트를 전달할 뿐 인증서 키를 갖고 있지 않습니다.
 - **폰에서 페어링.** 새 클라이언트는 **새 AI 연결**을 누른 뒤 10분 동안 폰에 보이는 코드가 필요하고, 읽기 전용이나 제어 허용 중 하나로 승인할 수 있습니다.
 - **일시정지, 연결 해제, 앱 보호.** [내 손으로 통제하기](#내-손으로-통제하기)를 보세요.
-- **확인된 설치.** 설치 명령은 릴리스 체크섬과 일치하고 릴리스 인증서로 서명된 APK만 설치합니다. [setup이 하는 일](#setup이-하는-일)을 보세요.
+- **확인된 설치.** 설치 명령은 릴리스 체크섬과 일치하고 릴리스 인증서로 서명된 APK만 설치합니다. [setup이 하는 일](#setup이-하는-일)과 [내 앱이 진짜인지 확인하기](#내-앱이-진짜인지-확인하기)를 보세요.
+- **CI 에서만 서명.** 릴리스는 GitHub Actions 가 만들고 서명하고 빌드 출처 증명을 붙입니다. 서명 키는 버전 태그에서만 쓸 수 있는 환경 비밀값입니다. [docs/distribution.md](docs/distribution.md)를 보세요.
 
 보안 모델과 한계, 중계 서버 운영자가 할 수 있는 일과 없는 일은 [docs/security.md](docs/security.md)(영어)에 있습니다. 취약점은 공개 이슈 대신 [비공개 보안 권고](https://github.com/sweetheart-dev/secondphone/security/advisories/new)로 알려 주세요.
 

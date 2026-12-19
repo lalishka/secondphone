@@ -1,0 +1,1 @@
+Resume from a pause on the phone, from an assistant with control access, or over adb. Press and hold the control indicator to pause.

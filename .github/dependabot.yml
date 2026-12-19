@@ -15,3 +15,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: monthly }
+  - package-ecosystem: gomod
+    directory: /mac-agent
+    schedule: { interval: monthly }
+    groups: { mac-agent: { patterns: ["*"] } }

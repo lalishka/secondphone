@@ -9,6 +9,11 @@ Let your AI assistant see and use an Android phone you choose: open apps, read t
 
 No root. No PC left running. No Tailscale account.
 
+<a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="docs/images/get-qr.png" width="150" alt="QR code: sweetheart-dev.github.io/secondphone/get"></a>
+
+**Get the app: [sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)**
+Open it on the phone, or scan the QR code. It downloads the latest signed APK from GitHub Releases. No Developer options or USB debugging needed: see [Option C](#option-c-no-computer) and [Verify your download](#verify-your-download).
+
 [한국어 안내](README.ko.md) · [How it works](#how-it-works) · [Which phone?](#which-phone) · [Install](#install) · [Connect your AI](#connect-your-ai) · [Know the risks](#know-the-risks) · [Stay in control](#stay-in-control)
 
 </div>
@@ -142,12 +147,33 @@ Setup does not turn on Developer options or debugging, change your `PATH`, unins
 
 ### Option C: No computer
 
-1. On the phone, open the [latest release](https://github.com/sweetheart-dev/secondphone/releases/latest), download the `.apk` file listed under **Assets** and install it. Android asks you to allow your browser to install apps.
+No Developer options and no USB debugging. Every permission SecondPhone needs has its own screen in Android settings, and the app opens each one for you.
+
+0. **Samsung phones:** if **Settings → Security and privacy → Auto Blocker** is on, it blocks apps installed from a file. Turn it off for the install; you can turn it back on afterwards.
+1. On the phone, open **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** (or scan the QR code at the top). It downloads the latest APK from [GitHub Releases](https://github.com/sweetheart-dev/secondphone/releases/latest). Install it; Android asks you to allow your browser to install apps.
 2. Open SecondPhone. The **Finish setup** screen lists five items: **Notifications**, **Accessibility service**, **Notification access**, **Battery optimization** and **Relay connection**. Tap the button on each of the first four and switch the setting on. The relay connects by itself.
 3. On Android 13 or newer, Android blocks accessibility and notification access for apps installed from a file. Tap **Open App Info**, then the **⋮** menu at the top right, then **Allow restricted settings**, and go back to step 2.
 4. Wait for the Home tab to show **Live · Relay**. The first certificate can take a minute. The **MCP URL** and the **Connect a new AI** button appear below it.
 
 Android does not let any app grant itself these permissions, so without a computer they must be turned on once by hand.
+
+Only these need a computer with `adb`: the `--fast` option (animation scales are in Developer options), the `doctor` diagnosis of what keeps the accessibility service from connecting, and `secondphone resume` (on the phone, tap **Resume** instead). Every phone tool works the same without them.
+
+### Verify your download
+
+Every official APK is built and signed by [GitHub Actions](.github/workflows/release.yml) from a tagged commit, never on a personal computer. Its signing certificate never changes:
+
+```
+SHA-256  E8:7B:2D:11:D3:71:19:35:31:18:EC:86:B1:F1:5B:22:DD:37:23:69:69:FA:54:85:94:AF:20:81:22:90:C9:23
+```
+
+- **On the phone:** Android installs an update only if it has the same signer, and the app updates itself only from a release with this certificate. [AppVerifier](https://github.com/soupslurpr/AppVerifier) shows the certificate of an installed app.
+- **On a computer:** `apksigner verify --print-certs secondphone.apk` prints the same digest. `sha256sum -c SHA256SUMS.txt --ignore-missing` checks the file against its release. `gh attestation verify secondphone.apk -R sweetheart-dev/secondphone` checks GitHub's build provenance: which workflow, commit and tag produced the file (releases after v0.2.1).
+- Install SecondPhone only from GitHub Releases or the address above. An APK sent in a chat or found on a mirror may not be ours, and an app with accessibility access can read and tap everything on screen.
+
+### Updates
+
+Turn on **Look for new versions** in the app (off by default) and it asks GitHub Releases once a day and offers new versions to you. To track it with an update manager instead, add `https://github.com/sweetheart-dev/secondphone` to [Obtainium](https://github.com/ImranR98/Obtainium). It is not on Google Play: Play does not allow apps that use the accessibility service to act on their own. F-Droid and IzzyOnDroid status is in [docs/distribution.md](docs/distribution.md).
 
 ## Connect your AI
 
@@ -237,7 +263,8 @@ What an approved assistant can do, and what to weigh before you connect one, is 
 - **End-to-end TLS.** TLS ends on the phone. The relay forwards encrypted bytes and does not hold the certificate key.
 - **Pairing on the phone.** New clients need a code that the phone shows for 10 minutes after you tap **Connect a new AI**, and can be approved as read-only or with control.
 - **Pause, revoke, protect.** See [Stay in control](#stay-in-control).
-- **A checked install.** The setup command installs only an APK that matches the release checksum and is signed with the release certificate. See [What setup does](#what-setup-does).
+- **A checked install.** The setup command installs only an APK that matches the release checksum and is signed with the release certificate. See [What setup does](#what-setup-does) and [Verify your download](#verify-your-download).
+- **Signed only in CI.** Releases are built, signed and given build provenance by GitHub Actions; the signing key is an environment secret usable only from a version tag. See [docs/distribution.md](docs/distribution.md).
 
 [docs/security.md](docs/security.md) describes the model and its limits, including what the relay operator can and cannot do. To report a vulnerability, open a [private security advisory](https://github.com/sweetheart-dev/secondphone/security/advisories/new) instead of a public issue.
 

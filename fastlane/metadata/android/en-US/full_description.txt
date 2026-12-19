@@ -1,0 +1,8 @@
+<p>SecondPhone gives an Android phone its own HTTPS address that speaks MCP (Model Context Protocol), so an AI assistant you approve can open apps, read the screen, tap, type and reply to notifications.</p>
+<ul>
+<li>No root, no computer left running, no VPN account. The phone dials out to a small relay that only passes encrypted traffic; TLS ends on the phone.</li>
+<li>Every assistant must be approved on the phone, as read-only or with control. Pause, revoke and protected apps stay in the owner's hands.</li>
+<li>Uses the accessibility service to read and operate the screen, and notification access to read and answer notifications. Both are switched on by the owner in Android settings.</li>
+<li>Optional, off by default: checking GitHub Releases for new versions.</li>
+</ul>
+<p>Use a phone you own or are allowed to use. A spare phone is the safest choice.</p>
