@@ -50,7 +50,8 @@ Every action in the workflows is pinned to a commit SHA. Dependabot (`.github/de
 
 - **One key, forever.** Android installs an update only over the same signer, and the app's updater and `setup` both pin its certificate. Losing it means no installed phone can ever update; leaking it means anyone can ship an update that installed phones accept.
 - Certificate SHA-256: `e87b2d11d37119353118ec86b1f15b22dd37236969fa548594af20812290c923` (`E8:7B:2D:11:…:22:90:C9:23`).
-- **In CI:** the repository's `release` environment holds `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. The environment accepts only `v*` tags, so a pull request or branch workflow cannot read them. The workflow writes the keystore to the runner's temp directory with mode 600 and deletes it after signing.
+- **In CI:** the repository's `release` environment holds `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. The environment accepts only `v*` tags and `main`, so a pull request or another branch cannot read them.
+- **Test builds:** run `release.yml` by hand on `main` (`gh workflow run release.yml --ref main`). It signs the same way and attests the file, but publishes nothing; the APK is a workflow artifact for 30 days, for testing on a phone before a release. The workflow writes the keystore to the runner's temp directory with mode 600 and deletes it after signing.
 - **Offline:** the maintainer keeps the PKCS#12 file and its password outside any git repository, on one computer with one backup on a second computer. Neither copy is ever used to build a release.
 - If the key leaks: delete the environment secrets, publish an advisory, and treat every later release as a new app (new key, new certificate in `UpdateRules.RELEASE_CERT` and `lib/apk.js`, users reinstall).
 

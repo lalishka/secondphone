@@ -2,12 +2,16 @@ name: Release
 
 # Pushing a tag vX.Y.Z publishes that version. The APK is built and signed
 # here and nowhere else: the signing key lives only in the "release"
-# environment's secrets, and that environment accepts only v* tags.
+# environment's secrets, which accept only v* tags and main.
+# Running the workflow by hand on main ("test build") signs the same way but
+# publishes nothing: the APK is kept as a workflow artifact for testing on a
+# phone before a release.
 # docs/distribution.md says how to cut a release and how to verify one.
 
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -37,6 +41,7 @@ jobs:
           persist-credentials: false
 
       - name: Check that the tag matches every version field
+        if: github.event_name == 'push'
         run: |
           tag="${GITHUB_REF_NAME}"
           version="${tag#v}"
@@ -102,7 +107,16 @@ jobs:
           [ "$digest" = "$RELEASE_CERT" ] || { echo "Signed with $digest, not the release certificate"; exit 1; }
           echo "Signed with the release certificate $digest"
 
+      - name: Keep a test build as an artifact
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir dist
+          name="secondphone-test-${GITHUB_SHA::7}.apk"
+          cp app/android-app/build/secondphone.apk "dist/$name"
+          (cd dist && sha256sum "$name" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
       - name: Assemble the release files
+        if: github.event_name == 'push'
         run: |
           mkdir dist
           # The versioned name is what installed apps and setup look for.
@@ -116,11 +130,19 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            dist/secondphone-*.apk
-            dist/secondphone.apk
+            dist/*.apk
             dist/SHA256SUMS.txt
 
+      - name: Upload the test build
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: secondphone-test-${{ github.sha }}
+          path: dist/
+          retention-days: 30
+
       - name: Publish the GitHub release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
