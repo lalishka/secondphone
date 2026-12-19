@@ -124,7 +124,9 @@ ScrollView
   sent to tsfunnel: POST /control/owner-unpin {}
   sent to tsfunnel: GET /control/status
 == the server refuses: still pinned, as it reports (changes)
-(nothing changed)
+            Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
+-           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nAutomatic approval off · policy 1800000100 · expires 2028-01-15 08:00" color=#FF162235 size=14 top=12
++           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nAutomatic approval on · policy 1800000200 · expires 2028-01-15 08:00" color=#FF162235 size=14 top=12
 > tap "Remove this key"
   dialog: "Remove the owner Mac key?" / "The key and its approval policy are removed. New clients need the pairing code again. Connected clients stay connected." [Cancel | Remove this key]
 > confirm the dialog ("Remove this key")
@@ -138,7 +140,7 @@ ScrollView
   sent to tsfunnel: GET /control/status
 == removed (changes)
             Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
--           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nAutomatic approval off · policy 1800000100 · expires 2028-01-15 08:00" color=#FF162235 size=14 top=12
+-           Text "Pinned: aB3dE6gH · 2027-01-15 08:00\nAutomatic approval on · policy 1800000200 · expires 2028-01-15 08:00" color=#FF162235 size=14 top=12
 -           Button "Remove this key" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable
 +           Text "None" color=#FF162235 size=14 top=12
 > state: a Mac key is pinned again

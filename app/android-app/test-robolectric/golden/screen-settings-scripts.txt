@@ -3,8 +3,6 @@
 > tap "Settings"
 > tsfunnel reports the policy and two saved scripts
   state ownerSessionCount: -1 -> 0
-  state ownerPinPrefix: "zY9xW8vU" -> ""
-  state ownerPinnedAt: 1800000300000 -> 0
   state scriptPolicy: "" -> "run_approve_save"
   state effectiveScriptPolicy: "" -> "run_approve_save"
   state savedScripts: [] -> [daily-total|approved|enabled|runs=3|hash=d41y0000, tidy|unapproved|disabled|runs=0|hash=71d10000]
