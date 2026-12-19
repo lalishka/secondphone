@@ -167,6 +167,10 @@ func run(c config) error {
 	signingKey := sha256.Sum256(append([]byte("secondphone/media/v1/"), key...))
 	s.media = &mediaStore{dir: filepath.Join(home, "Downloads", "secondphone"), base: s.base, key: signingKey[:]}
 	s.notify = notifyOwner
+	s.localKey = key.Public().(ed25519.PublicKey)
+	if _, err := s.serveOwner(filepath.Join(c.dir, "owner.sock")); err != nil {
+		logf("owner commands unavailable: %v", err)
+	}
 	s.useMuse(asideChat(c.aside, c.account))
 	s.muse.cont = asideContinue(c.aside, c.account)
 	s.muse.activePath = filepath.Join(home, ".local", "state", "orca-tools", "phone-desk", "muse-active.json")
@@ -184,6 +188,12 @@ func run(c config) error {
 
 func main() {
 	syscall.Umask(0077)
+	if len(os.Args) > 1 && (os.Args[1] == "owner" || os.Args[1] == "token") {
+		if err := ownerCLI(os.Args[1:], os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	c, err := parseConfig(os.Args[1:])
 	if err == nil {
 		err = run(c)

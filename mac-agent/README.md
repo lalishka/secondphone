@@ -62,6 +62,45 @@ The first send opens a persistent **Dot · 오루나** terminal tab in Orca. Lea
 - Each approved client may send to each bot three times per minute and 30 times per hour, up to 4,000 characters each. Two chats can run at once. Limits and reply text are in memory. A private `threads.json` index links each delivery ID to its client, destination and Muse URL or Orca message reference, with timing, length, sender and an optional digest of an in-progress reply. Once saved, these links survive restarts. A private `tasks.json` links each task ID to its client, chat URL, creation time, last delivery and a salted digest of the last message. Neither file holds message or reply text. Only the originating client can read a result for up to one hour. Expired links are ignored and dropped on the next index write. Replies are filtered for credential patterns and capped at 16,000 bytes.
 - The agent log includes timestamps, delivery IDs, sender, recipient, character count and outcome. Muse retains the chat in the signed-in account. Device keys, certificates and OAuth state stay under the private application directory. Losing `device.key` changes the address.
 - The Mac must be awake. The relay closes disconnected tunnels before HTTP. It cannot serve an offline message under the device name without terminating TLS. The tool descriptions ask clients to say "기기 오프라인" on connection failure. A client may show a connection error instead. There is no offline queue or automatic resend. If the result is uncertain, check Muse before repeating an action.
-- Stop the job with `launchctl bootout "gui/$(id -u)/dev.sweetheart.secondphone-mac"`. To revoke all clients or recover from a pairing lockout, stop the job, move `oauth.json` to a private backup outside the state directory, then bootstrap again and re-pair. Leave `device.key` and `certs/` in place.
+- Stop the job with `launchctl bootout "gui/$(id -u)/dev.sweetheart.secondphone-mac"`. To revoke one client, use `mac-agent owner revoke`. To revoke all clients or recover from a pairing lockout, stop the job, move `oauth.json` to a private backup outside the state directory, then bootstrap again and re-pair. Leave `device.key` and `certs/` in place.
+
+## Owner approval without a person (off by default)
+
+By default every new approval needs the six digits from the Mac dialog. The owner can let the Mac approve by itself with a private policy file, `owner.json`, in the state directory. The file must have mode 600 and must parse exactly. A missing, readable or malformed file, or `"autoApprove": false`, leaves every approval manual. Keep it out of any repository.
+
+```json
+{
+ "autoApprove": true,
+ "reconnect": true,
+ "local": true,
+ "allow": [{"name": "ChatGPT", "redirectHosts": ["chatgpt.com"]}],
+ "refreshDays": 365,
+ "refreshGraceMinutes": 60
+}
+```
+
+- `reconnect` lets a client that already holds an approval authorize again without a code. It keeps the access it had, including read only.
+- `allow` approves a client seen for the first time only when it registered through the owner link and its name and redirect host both match one rule. Run `mac-agent owner link -domain <domain>` once and give the printed address, which ends in `/k/<key>/mcp`, to the client in place of the plain `/mcp` address. The key is shown once and only its hash is stored. Add `"readOnly": true` to a rule to approve without tools that write. A client that does not match is held: it sees the normal page and needs the code from the Mac.
+- `local` accepts tokens signed with the device key, for processes on this Mac. `mac-agent token -name <label> -ttl 1h` prints one for an `Authorization: Bearer` header. A token lasts at most 30 days. `"localNotBefore": <Unix seconds>` refuses every local token issued earlier.
+- `refreshDays` and `refreshGraceMinutes` lengthen the defaults. By default an access token lasts one hour and a refresh token 60 days from its last use, and each refresh replaces the refresh token, with 30 seconds to repeat a refresh whose answer was lost. A client that refreshes stays connected without anyone.
+
+Every approval, hold and revocation is appended to the private `approvals.jsonl` with the time, client ID, name, redirect host and rule. It holds no code, token or key.
+
+```sh
+mac-agent owner clients            # registered clients and whether each is approved
+mac-agent owner log -n 50          # recent approval records
+mac-agent owner revoke <client_id> # remove one client and its tokens
+mac-agent owner link -rotate       # replace the owner link
+```
+
+`clients` and `revoke` talk to the running agent through `owner.sock` in the state directory. To stop a revoked client from coming back by itself, also remove its rule or rotate the link.
+
+What this trusts, and what can be forged:
+
+- The connector host name is public, because its certificate is in the transparency logs. Anyone can register a client and choose its name and redirect address, and anyone with an account on a platform such as ChatGPT can make that platform's real redirect address appear. A name and a redirect host therefore prove nothing, which is why they are never enough without the owner link.
+- The owner link key is the secret. Whoever holds it and knows a rule can connect, so give it only to clients you trust, and rotate it if it may have leaked. Rotation ends approval for clients registered under the old key that were not approved yet. Clients already approved keep working.
+- With `reconnect`, a client ID acts as a secret shared with that client. It is random, never listed publicly, and appears in the address bar while that client authorizes. Someone who learns it can obtain that client's access, so revoke a client whose ID may have leaked.
+- A local token is as strong as the device key file. Any process running as the owner can read it, and such a process could already use the Mac as the owner.
+- An approved client can send to Muse and Orca as the owner. Payments and password entry remain the owner's, and no approval here changes that.
 
 The earlier test draft for a file inbox is preserved in `testdata/inbox_test.go`. This build exposes only the two tools `send` and `read_reply`.

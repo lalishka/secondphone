@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -52,6 +53,8 @@ type clientRec struct {
 	Name      string   `json:"name"`
 	Redirects []string `json:"redirects"`
 	Created   int64    `json:"created"`
+	// Link is the hash of the owner link key the client registered through.
+	Link string `json:"link,omitempty"`
 }
 
 // A grant is one approved client. Only token hashes are stored.
@@ -82,11 +85,16 @@ type pendingCode struct {
 type Server struct {
 	base      string // https://<device host>
 	statePath string
-	tools     []Tool
-	muse      *museBridge
-	media     *mediaStore
-	limiter   rateLimiter
-	runs      chan struct{}
+	// The owner's policy and the approval log sit beside the state file.
+	policyPath, approvalsPath string
+	localKey                  ed25519.PublicKey // verifies local tokens
+	logMu                     sync.Mutex
+	policyProblem             string
+	tools                     []Tool
+	muse                      *museBridge
+	media                     *mediaStore
+	limiter                   rateLimiter
+	runs                      chan struct{}
 
 	now    func() time.Time
 	notify func(code string) // tells the owner, locally, the pairing code
@@ -96,12 +104,14 @@ type Server struct {
 	pairCode    string
 	pairExpires time.Time
 	codes       map[string]pendingCode // by hash of the authorization code
+	held        map[string]bool        // clients already recorded as held
 }
 
 func newServer(base, statePath string, tools []Tool) (*Server, error) {
 	s := &Server{base: strings.TrimRight(base, "/"), statePath: statePath, tools: tools,
 		runs: make(chan struct{}, maxConcurrentRuns), now: time.Now, notify: func(string) {},
-		codes: map[string]pendingCode{}}
+		codes: map[string]pendingCode{}, held: map[string]bool{},
+		policyPath: filepath.Join(filepath.Dir(statePath), "owner.json"), approvalsPath: filepath.Join(filepath.Dir(statePath), "approvals.jsonl")}
 	raw, err := os.ReadFile(statePath)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -186,31 +196,42 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.media.serve(w, r, s.now())
 		return
 	}
-	switch r.URL.Path {
+	// A path under /k/<key> is the same service reached through an owner link.
+	// Every key is served alike; only the owner's policy knows the right one.
+	path, iss, link := r.URL.Path, s.base, ""
+	if m := linkPath.FindStringSubmatch(path); m != nil {
+		link, path = m[1], m[2]
+	} else if m := wellKnownLink.FindStringSubmatch(path); m != nil {
+		path, link = m[1], m[2]
+	}
+	if link != "" {
+		iss, link = s.base+"/k/"+link, hashOf(link)
+	}
+	switch path {
 	case "/health":
 		writeJSON(w, 200, map[string]any{"ok": true, "service": "secondphone-mac", "version": serverVersion})
-	case "/.well-known/oauth-authorization-server":
+	case "/.well-known/oauth-authorization-server", "/.well-known/openid-configuration":
 		writeJSON(w, 200, map[string]any{
-			"issuer":                                s.base,
-			"authorization_endpoint":                s.base + "/oauth/authorize",
-			"token_endpoint":                        s.base + "/oauth/token",
-			"registration_endpoint":                 s.base + "/oauth/register",
+			"issuer":                                iss,
+			"authorization_endpoint":                iss + "/oauth/authorize",
+			"token_endpoint":                        iss + "/oauth/token",
+			"registration_endpoint":                 iss + "/oauth/register",
 			"response_types_supported":              []string{"code"},
 			"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
 			"code_challenge_methods_supported":      []string{"S256"},
 			"token_endpoint_auth_methods_supported": []string{"none"},
 		})
 	case "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp":
-		writeJSON(w, 200, map[string]any{"resource": s.base + "/mcp", "authorization_servers": []string{s.base},
+		writeJSON(w, 200, map[string]any{"resource": iss + "/mcp", "authorization_servers": []string{iss},
 			"bearer_methods_supported": []string{"header"}})
 	case "/oauth/register":
-		s.handleRegister(w, r)
+		s.handleRegister(w, r, link)
 	case "/oauth/authorize":
-		s.handleAuthorize(w, r)
+		s.handleAuthorize(w, r, iss)
 	case "/oauth/token":
 		s.handleToken(w, r)
 	case "/mcp":
-		s.handleMCP(w, r)
+		s.handleMCP(w, r, iss)
 	default:
 		http.NotFound(w, r)
 	}
@@ -244,7 +265,16 @@ func validRedirect(raw string) bool {
 	return false
 }
 
-func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
+// validResource accepts this server's MCP address, plain or under an owner link.
+func (s *Server) validResource(resource string) bool {
+	rest, ok := strings.CutPrefix(resource, s.base)
+	if m := linkPath.FindStringSubmatch(rest); m != nil {
+		rest = m[2]
+	}
+	return resource == "" || ok && rest == "/mcp"
+}
+
+func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request, link string) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
@@ -272,7 +302,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	id := "client_" + randomToken("")[:22]
 	s.mu.Lock()
-	s.st.Clients[id] = &clientRec{Name: req.Name, Redirects: req.Redirects, Created: s.now().UnixNano()}
+	s.st.Clients[id] = &clientRec{Name: req.Name, Redirects: req.Redirects, Created: s.now().UnixNano(), Link: link}
 	s.pruneClientsLocked(id)
 	s.saveLocked()
 	s.mu.Unlock()
@@ -316,7 +346,7 @@ func (s *Server) parseAuthRequest(v url.Values) (authRequest, error) {
 		a.rec = *rec
 	}
 	s.mu.Unlock()
-	if resource := v.Get("resource"); resource != "" && resource != s.base+"/mcp" {
+	if !s.validResource(v.Get("resource")) {
 		return a, errors.New("unknown resource")
 	}
 	if !ok {
@@ -394,7 +424,32 @@ func (s *Server) tryPairingLocked(input string) (status int, wait time.Duration)
 	return 429, lock
 }
 
-func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
+// issueCodeLocked makes the one-time authorization code for an approved request.
+func (s *Server) issueCodeLocked(a authRequest, readOnly bool) string {
+	code, now := randomToken(""), s.now()
+	for h, p := range s.codes {
+		if now.After(p.expires) || len(s.codes) >= maxPendingCodes {
+			delete(s.codes, h)
+		}
+	}
+	s.codes[hashOf(code)] = pendingCode{client: a.client, redirect: a.redirect, challenge: a.challenge,
+		readOnly: readOnly, expires: now.Add(authCodeTTL)}
+	return code
+}
+
+func (s *Server) redirectWithCode(w http.ResponseWriter, r *http.Request, a authRequest, iss, code string) {
+	u, _ := url.Parse(a.redirect)
+	q := u.Query()
+	q.Set("code", code)
+	if a.state != "" {
+		q.Set("state", a.state)
+	}
+	q.Set("iss", iss)
+	u.RawQuery = q.Encode()
+	http.Redirect(w, r, u.String(), http.StatusFound)
+}
+
+func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request, iss string) {
 	w.Header().Set("Content-Security-Policy", consentCSP)
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Referrer-Policy", "no-referrer")
@@ -413,51 +468,48 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
+		policy := s.policy()
+		if rule, readOnly, ok := s.autoDecision(policy, a); ok {
+			s.mu.Lock()
+			code := s.issueCodeLocked(a, readOnly)
+			s.mu.Unlock()
+			s.record("auto-approved", a.client, a.rec.Name, a.redirect, rule)
+			s.redirectWithCode(w, r, a, iss, code)
+			return
+		}
+		if policy.AutoApprove {
+			s.recordHeld(a)
+		}
 		s.mu.Lock()
 		code, fresh := s.announceLocked()
 		s.mu.Unlock()
 		if fresh {
 			s.notify(code)
 		}
-		s.consentPage(w, 200, a, r.Form, "")
+		s.consentPage(w, 200, a, iss, r.Form, "")
 		return
 	}
 	s.mu.Lock()
 	status, wait := s.tryPairingLocked(r.PostForm.Get("pairing_code"))
 	var code string
 	if status == 0 {
-		code = randomToken("")
-		now := s.now()
-		for h, p := range s.codes {
-			if now.After(p.expires) || len(s.codes) >= maxPendingCodes {
-				delete(s.codes, h)
-			}
-		}
-		s.codes[hashOf(code)] = pendingCode{client: a.client, redirect: a.redirect, challenge: a.challenge,
-			readOnly: r.PostForm.Get("read_only") != "", expires: now.Add(authCodeTTL)}
+		code = s.issueCodeLocked(a, r.PostForm.Get("read_only") != "")
 	}
 	s.mu.Unlock()
 	switch {
 	case status == 401:
-		s.consentPage(w, 401, a, r.Form, "That code is not right. Check the code shown on the Mac and try again.")
+		s.consentPage(w, 401, a, iss, r.Form, "That code is not right. Check the code shown on the Mac and try again.")
 	case status != 0 && wait > 0:
-		s.consentPage(w, 429, a, r.Form, fmt.Sprintf("Too many wrong codes. Try again in %s.", wait.Round(time.Second)))
+		s.consentPage(w, 429, a, iss, r.Form, fmt.Sprintf("Too many wrong codes. Try again in %s.", wait.Round(time.Second)))
 	case status != 0:
-		s.consentPage(w, 429, a, r.Form, "Too many wrong codes. Pairing is locked until the owner runs the unlock command on the Mac.")
+		s.consentPage(w, 429, a, iss, r.Form, "Too many wrong codes. Pairing is locked until the owner runs the unlock command on the Mac.")
 	default:
-		u, _ := url.Parse(a.redirect)
-		q := u.Query()
-		q.Set("code", code)
-		if a.state != "" {
-			q.Set("state", a.state)
-		}
-		q.Set("iss", s.base)
-		u.RawQuery = q.Encode()
-		http.Redirect(w, r, u.String(), http.StatusFound)
+		s.record("approved", a.client, a.rec.Name, a.redirect, "")
+		s.redirectWithCode(w, r, a, iss, code)
 	}
 }
 
-func (s *Server) consentPage(w http.ResponseWriter, status int, a authRequest, form url.Values, problem string) {
+func (s *Server) consentPage(w http.ResponseWriter, status int, a authRequest, iss string, form url.Values, problem string) {
 	esc := html.EscapeString
 	name := a.rec.Name
 	if name == "" {
@@ -480,7 +532,7 @@ func (s *Server) consentPage(w http.ResponseWriter, status int, a authRequest, f
 	if problem != "" {
 		fmt.Fprintf(&b, `<p class="p">%s</p>`, esc(problem))
 	}
-	b.WriteString(`<form method="post" action="/oauth/authorize">`)
+	fmt.Fprintf(&b, `<form method="post" action="%s/oauth/authorize">`, esc(strings.TrimPrefix(iss, s.base)))
 	for _, k := range []string{"response_type", "client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method"} {
 		fmt.Fprintf(&b, `<input type="hidden" name="%s" value="%s">`, k, esc(form.Get(k)))
 	}
@@ -501,10 +553,11 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := r.PostForm
-	if resource := f.Get("resource"); resource != "" && resource != s.base+"/mcp" {
+	if !s.validResource(f.Get("resource")) {
 		oauthError(w, 400, "invalid_target", "unknown resource")
 		return
 	}
+	policy := s.policy()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -534,9 +587,9 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		h := hashOf(f.Get("refresh_token"))
 		for _, c := range s.st.Grants {
 			rotated := time.Unix(0, c.Rotated)
-			current := c.RefreshHash == h && now.Sub(rotated) < refreshTokenTTL
+			current := c.RefreshHash == h && now.Sub(rotated) < policy.refreshTTL()
 			// A client that lost the answer to its last refresh may repeat it briefly.
-			repeated := c.PrevRefreshHash == h && now.Sub(rotated) < refreshReuseGrace
+			repeated := c.PrevRefreshHash == h && now.Sub(rotated) < policy.refreshGrace()
 			if (current || repeated) && (f.Get("client_id") == "" || f.Get("client_id") == c.Client) {
 				g = c
 			}
@@ -569,6 +622,9 @@ func (s *Server) grantFor(r *http.Request) (grant, bool) {
 	if !ok || token == "" {
 		return grant{}, false
 	}
+	if strings.HasPrefix(token, "lt_") {
+		return s.localGrant(token)
+	}
 	h := hashOf(token)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -586,14 +642,18 @@ type rpcRequest struct {
 	Params json.RawMessage `json:"params"`
 }
 
-func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request, iss string) {
 	if origin := r.Header.Get("Origin"); origin != "" && origin != s.base {
 		http.Error(w, "forbidden origin", http.StatusForbidden)
 		return
 	}
 	g, ok := s.grantFor(r)
 	if !ok {
-		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+s.base+`/.well-known/oauth-protected-resource"`)
+		meta := s.base + "/.well-known/oauth-protected-resource"
+		if iss != s.base {
+			meta += strings.TrimPrefix(iss, s.base) + "/mcp"
+		}
+		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+meta+`"`)
 		oauthError(w, 401, "invalid_token", "a valid access token is required")
 		return
 	}
@@ -721,6 +781,8 @@ func (s *Server) call(ctx context.Context, g grant, name string, args map[string
 			sender := "Dot"
 			if rec := s.st.Clients[g.Client]; rec != nil {
 				sender = senderName(rec.Name)
+			} else if name, ok := strings.CutPrefix(g.Client, "local:"); ok {
+				sender = senderName(name)
 			}
 			s.mu.Unlock()
 			return s.muse.call(t, g.Client, sender, args, s.now())
