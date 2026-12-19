@@ -423,6 +423,10 @@
     <string name="activity_event_pairing_locked">Pairing locked after wrong codes</string>
     <string name="activity_event_pairing_unlocked">Pairing unlocked</string>
     <string name="activity_event_owner_signed_in">Browser signed in to approve scripts</string>
+    <string name="activity_event_owner_key_set">Owner key pinned for automatic approval</string>
+    <string name="activity_event_owner_policy_set">Owner approval policy updated</string>
+    <string name="activity_event_auto_approved">Approved by the owner policy</string>
+    <string name="activity_event_approval_held">Connection held for the pairing code</string>
     <string name="activity_event_client_revoked">Client access revoked</string>
     <string name="activity_event_all_revoked">All access revoked</string>
     <string name="activity_event_paused">SecondPhone paused</string>

@@ -156,6 +156,8 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	// The owner's browser sessions and every script request waiting for
 	// them go too: after Revoke All nothing issued before it works remotely.
 	a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
+	// So does the owner key: no policy signed before this is accepted again.
+	a.state.Owner = nil
 	clear(a.approvals)
 	err = a.saveStateLocked()
 	a.mu.Unlock()

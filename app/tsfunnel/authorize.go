@@ -624,6 +624,15 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
+		// The owner's signed policy may approve this request by itself. What
+		// it does not approve is left for the pairing code, as before.
+		if granted, ok := a.ownerDecision(client, d.RedirectURI, d.Scope); ok {
+			if a.approveByPolicy(w, r, gen, d, client, granted) {
+				return
+			}
+		} else if a.ownerPolicyActive() {
+			a.recordEvent(activityApprovalHeld, d.ClientID, client.ClientName, "", "")
+		}
 		// Protect an open browser form even if the registration is older.
 		a.mu.Lock()
 		if current, ok := a.state.Clients[d.ClientID]; ok {
@@ -682,6 +691,40 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	u.RawQuery = q.Encode()
 	log.Printf("[OAuth] Approved client=%s", d.ClientID)
 	http.Redirect(w, r, u.String(), http.StatusFound)
+}
+
+// approveByPolicy hands out an authorization code for a request the owner's
+// policy approved. It reports false when access was revoked meanwhile or the
+// redirect cannot be built, and the caller then shows the consent page.
+func (a *App) approveByPolicy(w http.ResponseWriter, r *http.Request, gen uint64, d consentData, client OAuthClient, granted string) bool {
+	u, err := url.Parse(d.RedirectURI)
+	if err != nil {
+		return false
+	}
+	code := randomB64(24)
+	if !a.unlessRevoked(gen, func() {
+		a.mu.Lock()
+		a.authCodes[code] = AuthCodeRecord{
+			ClientID:      d.ClientID,
+			RedirectURI:   d.RedirectURI,
+			CodeChallenge: d.CodeChallenge,
+			Scope:         granted,
+			ExpiresAt:     a.now().Add(authCodeTTL).UnixMilli(),
+		}
+		a.mu.Unlock()
+		a.recordAutoApproved(d.ClientID, client.ClientName, granted)
+	}) {
+		return false
+	}
+	q := u.Query()
+	q.Set("code", code)
+	if d.State != "" {
+		q.Set("state", d.State)
+	}
+	u.RawQuery = q.Encode()
+	log.Printf("[OAuth] Approved client=%s by owner policy", d.ClientID)
+	http.Redirect(w, r, u.String(), http.StatusFound)
+	return true
 }
 
 func pairingLockMessage(w http.ResponseWriter, cat *catalog, wait time.Duration) string {

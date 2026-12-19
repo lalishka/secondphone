@@ -363,6 +363,8 @@ const ownerUsage = `usage:
   mac-agent owner revoke <client_id>                     revoke one client
   mac-agent owner log [-n 50]                            show the approval log
   mac-agent owner link [-domain example.org] [-rotate]   create the owner link for new clients
+  mac-agent owner phone-key -phone <host>                pin this Mac's key on a phone; the six digits come on standard input
+  mac-agent owner phone-policy -phone <host> [-days 365] sign the policy and send it to a pinned phone
 each takes -state <private state directory>`
 
 // ownerCLI runs the owner's commands. They work through files and a socket
@@ -387,6 +389,8 @@ func ownerCLI(args []string, out io.Writer) error {
 	lines := f.Int("n", 50, "approval records to show")
 	domain := f.String("domain", "", "relay parent domain, to print the whole link")
 	rotate := f.Bool("rotate", false, "replace the owner link")
+	phone := f.String("phone", "", "host name of the owner's phone connector")
+	days := f.Int("days", 365, "days until a policy sent to a phone expires")
 	if err := f.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -470,6 +474,21 @@ func ownerCLI(args []string, out io.Writer) error {
 			return err
 		}
 		fmt.Fprintln(out, link) // shown once; only its hash is kept
+	case "owner phone-key", "owner phone-policy":
+		if !phoneHost.MatchString(*phone) || f.NArg() != 0 {
+			return errors.New("-phone needs the phone connector's host name")
+		}
+		if cmd == "owner phone-key" {
+			if err := pinPhone(*dir, *phone); err != nil {
+				return err
+			}
+			fmt.Fprintln(out, "the phone pinned this Mac's key")
+			return nil
+		}
+		if err := pushPhonePolicy(*dir, *phone, *days); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "the phone accepted the policy")
 	default:
 		return errors.New(ownerUsage)
 	}

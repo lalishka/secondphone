@@ -403,6 +403,10 @@
     <string name="activity_event_pairing_locked">코드를 여러 번 틀려 페어링 잠김</string>
     <string name="activity_event_pairing_unlocked">페어링 잠금 해제</string>
     <string name="activity_event_owner_signed_in">스크립트 승인용 브라우저 로그인</string>
+    <string name="activity_event_owner_key_set">자동 승인용 소유자 키 등록</string>
+    <string name="activity_event_owner_policy_set">소유자 승인 정책 변경</string>
+    <string name="activity_event_auto_approved">소유자 정책으로 승인</string>
+    <string name="activity_event_approval_held">연결 요청 보류 (페어링 코드 필요)</string>
     <string name="activity_event_client_revoked">클라이언트 연결 해제</string>
     <string name="activity_event_all_revoked">모든 연결 해제</string>
     <string name="activity_event_paused">세컨폰 일시정지</string>

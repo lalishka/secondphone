@@ -95,6 +95,15 @@ mac-agent owner link -rotate       # replace the owner link
 
 `clients` and `revoke` talk to the running agent through `owner.sock` in the state directory. To stop a revoked client from coming back by itself, also remove its rule or rotate the link.
 
+The same policy can cover the owner's phones. Open a pairing window on the phone, then pin this Mac's key there once and send the policy. The phone applies it by itself afterwards, also while the Mac is off.
+
+```sh
+mac-agent owner phone-key -phone <phone host>     # reads the six digits from standard input
+mac-agent owner phone-policy -phone <phone host>  # signs owner.json for that phone; repeat after each change
+```
+
+The phone uses `autoApprove`, `reconnect`, `linkHash` and `allow`. A policy sent to a phone expires after `-days` (365 by default, at most 400), so send it again before then. The pin each phone answered with is kept in the private `phones.json`.
+
 What this trusts, and what can be forged:
 
 - The connector host name is public, because its certificate is in the transparency logs. Anyone can register a client and choose its name and redirect address, and anyone with an account on a platform such as ChatGPT can make that platform's real redirect address appear. A name and a redirect host therefore prove nothing, which is why they are never enough without the owner link.

@@ -1,0 +1,8 @@
+{
+ "seed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+ "pin": "contract-pin-0123456789",
+ "now": 1800000000,
+ "days": 30,
+ "owner": {"autoApprove": true, "reconnect": true, "local": true, "linkHash": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0", "allow": [{"name": "ChatGPT", "redirectHosts": ["chatgpt.com"]}], "refreshDays": 365},
+ "envelope": {"policy": "eyJwaW4iOiJjb250cmFjdC1waW4tMDEyMzQ1Njc4OSIsInNlcmlhbCI6MTgwMDAwMDAwMCwiZXhwaXJlcyI6MTgwMjU5MjAwMCwiYXV0b0FwcHJvdmUiOnRydWUsInJlY29ubmVjdCI6dHJ1ZSwibGlua0hhc2giOiIwZjFlMmQzYzRiNWE2OTc4ODc5NmE1YjRjM2QyZTFmMDBmMWUyZDNjNGI1YTY5Nzg4Nzk2YTViNGMzZDJlMWYwIiwiYWxsb3ciOlt7Im5hbWUiOiJDaGF0R1BUIiwicmVkaXJlY3RIb3N0cyI6WyJjaGF0Z3B0LmNvbSJdfV19", "signature": "KDQO2wJZst6tijTX4q-vygUWr1Obhu4Z_X7ouJ3QCCzXU7pO6OGgzJYILo4U_YSB_a3ZN6uVEqbP0hdDdOTZAQ"}
+}

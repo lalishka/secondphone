@@ -412,6 +412,10 @@
     <string name="activity_event_pairing_locked">Emparejamiento bloqueado por códigos incorrectos</string>
     <string name="activity_event_pairing_unlocked">Emparejamiento desbloqueado</string>
     <string name="activity_event_owner_signed_in">Navegador autorizado para aprobar scripts</string>
+    <string name="activity_event_owner_key_set">Clave del propietario fijada para la aprobación automática</string>
+    <string name="activity_event_owner_policy_set">Política de aprobación del propietario actualizada</string>
+    <string name="activity_event_auto_approved">Aprobado por la política del propietario</string>
+    <string name="activity_event_approval_held">Conexión en espera del código de emparejamiento</string>
     <string name="activity_event_client_revoked">Acceso de un cliente revocado</string>
     <string name="activity_event_all_revoked">Todos los accesos revocados</string>
     <string name="activity_event_paused">SecondPhone en pausa</string>

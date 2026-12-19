@@ -29,15 +29,15 @@ Each approval, hold and revocation is one line in `approvals.jsonl`. `mac-agent 
 - Out of scope: a process already running as the owner, and the platform itself misusing its registration.
 - Unchanged: payments and password entry stay with the owner.
 
-## Plan: phone connector
+## What is built: phone connector
 
-Not built. The phone already keeps a client connected for as long as it refreshes (access token 30 days, refresh token 90 days from last use, 60 seconds of grace). A person is needed only for a new registration, where the code appears after the owner taps a button on the phone.
+The phone keeps a client connected for as long as it refreshes (access token 30 days, refresh token 90 days from last use, 60 seconds of grace). A person was needed only for a new registration. The phone now also accepts a policy signed by the owner's Mac, and applies it by itself, so the Mac does not have to be on when a client connects.
 
-The same principle on the phone is a policy signed by the owner's Mac:
+1. Pin, once, with a person: the owner opens a pairing window on the phone and runs `mac-agent owner phone-key -phone <host>` with the six digits on standard input. The phone stores the Mac's public key and answers with a pin that names this pinning. This step decides who the owner is, so it keeps the code and its lockout.
+2. Policy, without a person: `mac-agent owner phone-policy -phone <host>` signs the Mac's own `owner.json` (reconnect, link hash, allow rules) with the device key, bound to that pin, with the time as serial number and an expiry of at most 400 days. The phone verifies the signature against the pinned key and refuses another pin, a serial that is not higher, an expired or malformed policy. Send it again before it expires.
+3. Decision: as on the Mac. A client that still holds a token reconnects, never with more than it had. A new client must register through the owner link and match an allow rule. Anything else is held for the six digits and recorded in the phone's activity log, as are the pinning, each policy and each approval.
+4. Off switch: a policy with `"autoApprove": false`, Pause, or Revoke All on the phone, which also forgets the pinned key.
 
-1. Pin the Mac's device public key on the phone once, during setup, from the phone screen. This step stays with a person, because it decides who the owner is.
-2. The Mac signs the policy (reconnect, link hash, allow rules, lifetimes, a serial number and an expiry) with the device key and sends it to a new phone endpoint. The phone verifies the signature against the pinned key, refuses a lower serial number, stores it privately and applies the same decision as the Mac agent in `handleAuthorize`. An expired or absent policy means the six digits.
-3. The phone records approvals and holds in its activity log and offers revocation of one client from the Mac through a signed request.
-4. The device flow follows the same decision, so a client without a browser is covered.
+The same link key works on the Mac and on every pinned phone, since they share the link hash. Not covered: the device flow for clients without a browser still needs the code, and the app has no screen that shows the pinned key beyond the activity log.
 
-Work: Go core in `app/tsfunnel` (policy verification, decision, link paths, tests), the Android screen for pinning the key, translations, a release, and installation through the phone desk. The phone never needs the Mac to be online at approval time.
+Additional threats on the phone: the pairing code now also admits a key that can approve clients later, so a code given to the wrong party costs more than one client; Revoke All removes that key. A stolen Mac device key can sign policies for every phone that pinned it until those phones revoke.

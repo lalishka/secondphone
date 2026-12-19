@@ -56,6 +56,10 @@ const (
 	activityPairingLocked   = "pairing_locked"
 	activityPairingUnlocked = "pairing_unlocked"
 	activityOwnerSignedIn   = "owner_signed_in"
+	activityOwnerKeySet     = "owner_key_set"
+	activityOwnerPolicySet  = "owner_policy_set"
+	activityAutoApproved    = "auto_approved"
+	activityApprovalHeld    = "approval_held"
 	activityClientRevoked   = "client_revoked"
 	activityAllRevoked      = "all_revoked"
 	activityPaused          = "paused"
@@ -81,6 +85,10 @@ var activityDetails = map[string][]string{
 	activityPairingLocked:   nil,
 	activityPairingUnlocked: nil,
 	activityOwnerSignedIn:   nil,
+	activityOwnerKeySet:     nil,
+	activityOwnerPolicySet:  {"on", "off"},
+	activityAutoApproved:    {"read", "control"},
+	activityApprovalHeld:    nil,
 	activityClientRevoked:   nil,
 	activityAllRevoked:      nil,
 	activityPaused:          nil,
@@ -179,7 +187,8 @@ type activityEntry struct {
 // The next identical one only raises its count.
 func (e activityEntry) quiet() bool {
 	if e.Kind != activityCall {
-		return e.Kind == activityPairingFailed || e.Kind == activityPairingLocked
+		// A request held for the pairing code is as easy to repeat as a guess.
+		return e.Kind == activityPairingFailed || e.Kind == activityPairingLocked || e.Kind == activityApprovalHeld
 	}
 	switch e.Result {
 	case activityFailed, outcomeNotSent:
@@ -599,6 +608,16 @@ func (a *App) recordPaired(clientID, clientName, scope string) {
 		detail = "control"
 	}
 	a.recordEvent(activityPaired, clientID, clientName, "", detail)
+}
+
+// recordAutoApproved adds an approval the owner's policy gave by itself.
+func (a *App) recordAutoApproved(clientID, clientName, scope string) {
+	emit("CLIENT_APPROVED")
+	detail := "read"
+	if scopeAllowsControl(scope) {
+		detail = "control"
+	}
+	a.recordEvent(activityAutoApproved, clientID, clientName, "", detail)
 }
 
 // recordDecision adds what the owner decided on a script request.

@@ -406,6 +406,10 @@
     <string name="activity_event_pairing_locked">因配对码多次错误，配对已锁定</string>
     <string name="activity_event_pairing_unlocked">配对已解锁</string>
     <string name="activity_event_owner_signed_in">浏览器已登录以批准脚本</string>
+    <string name="activity_event_owner_key_set">已固定用于自动批准的所有者密钥</string>
+    <string name="activity_event_owner_policy_set">所有者批准策略已更新</string>
+    <string name="activity_event_auto_approved">已由所有者策略批准</string>
+    <string name="activity_event_approval_held">连接请求已搁置，等待配对码</string>
     <string name="activity_event_client_revoked">已撤销客户端访问权限</string>
     <string name="activity_event_all_revoked">已撤销全部访问权限</string>
     <string name="activity_event_paused">SecondPhone 已暂停</string>
