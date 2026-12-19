@@ -169,3 +169,11 @@ test('expiry inspection waits for a stable reply without downloading attachments
   assert.equal(busy.events[0][1].Pending, true)
   assert.equal(busy.events[1], 'closed')
 })
+
+test('a delivery followed by another in the same thread reports only its own answer', async () => {
+  const bounded = fakeAside({ resumeURL: thread, seen: { Answers: 2, Media: 2, Until: 3, MediaUntil: 2, Bounded: true }, answers: ['a', 'b', 'c', 'd'], mediaCount: 3, stopUntil: 0 })
+  await bounded.run()
+  const result = bounded.events.at(-2)[1]
+  assert.equal(result.Text, 'c')
+  assert.equal(result.Files, undefined)
+})

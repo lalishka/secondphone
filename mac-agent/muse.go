@@ -29,7 +29,13 @@ type museChat func(context.Context, string) (museReply, error)
 
 // What a continued thread already held when a delivery was typed into it. A
 // read skips that much, so an earlier answer is never returned as the reply.
-type seenCounts struct{ Answers, Media int }
+type seenCounts struct {
+	Answers, Media int
+	// Bounded caps a delivery that a later message in the same conversation
+	// followed: answers from Until on belong to that later message.
+	Until, MediaUntil int  `json:",omitzero"`
+	Bounded           bool `json:",omitzero"`
+}
 type museRead func(ctx context.Context, thread string, seen seenCounts) (museReply, error)
 type museContinue func(ctx context.Context, thread, message string) (museReply, error)
 
@@ -344,7 +350,13 @@ func (m *museBridge) call(tool Tool, client, sender string, args map[string]any,
 			m.tasks[result.Task] = t
 			digest = hashOf(result.Task + "\x00" + v["text"])
 		} else {
-			j.Seen = seenCounts{receipt.Answers, receipt.Media}
+			j.Seen = seenCounts{Answers: receipt.Answers, Media: receipt.Media}
+			// Earlier unanswered deliveries here end where this one starts.
+			for key, other := range m.jobs {
+				if key != id && other.URL == j.URL && !other.done && !other.Seen.Bounded {
+					other.Seen.Until, other.Seen.MediaUntil, other.Seen.Bounded = receipt.Answers, receipt.Media, true
+				}
+			}
 			t.excerpt = excerptOf(receipt.Text)
 		}
 		t.LastSentHash, t.LastSent, t.LastDelivery = digest, now, id

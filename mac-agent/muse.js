@@ -4,6 +4,8 @@
 const resume = typeof resumeURL === 'string' ? resumeURL : ''
 const extend = typeof continueURL === 'string' ? continueURL : ''
 const base = typeof seen === 'object' ? seen : { Answers: 0, Media: 0 }
+// A later message in the same conversation bounds this delivery's answers.
+const until = base.Bounded ? base.Until : undefined
 const emit = value => console.log('MUSE:' + Buffer.from(JSON.stringify(value)).toString('base64'))
 const threadPattern = /^https:\/\/muse\.ai\/thread\/[a-f0-9-]{36}$/
 let tab
@@ -20,6 +22,7 @@ if (tab) try {
   const stop = tab.getByRole('button', { name: /중지|멈추|중단/ })
   const prose = log.locator('.hatch-chat-groupable-bubble .prose')
   const media = log.locator('[data-hatch-thread-media][role="button"]:not(.ms-auto *)')
+  const mediaCount = async () => base.Bounded ? Math.min(await media.count(), base.MediaUntil) : media.count()
   let refused, partial, counts
   if (extend) {
     // A deleted thread shows an empty log and then redirects to the main
@@ -85,9 +88,9 @@ if (tab) try {
       if (!resume) break
       // Ignore the prompt, timestamps and progress messages above the last
       // answer, and everything a continued thread held before this delivery.
-      const answers = (await prose.allInnerTexts()).slice(base.Answers)
+      const answers = (await prose.allInnerTexts()).slice(base.Answers, until)
       const text = answers.at(-1)?.trim()
-      const hasMedia = !text && (base.Media ? await media.count() > base.Media : await log.locator('[data-hatch-thread-media]').count())
+      const hasMedia = !text && (base.Media || base.Bounded ? await mediaCount() > base.Media : await log.locator('[data-hatch-thread-media]').count())
       if ((!text && !hasMedia) || await stop.count()) {
         if (text) partial = text
         stableSince = undefined
@@ -104,7 +107,7 @@ if (tab) try {
     // Use Muse's Save action for attachments in this conversation only. Never
     // follow a link in the model's text or use a filename provided by the site.
     if (result && !(typeof checkOnly === "boolean" && checkOnly)) {
-      const count = await media.count() - base.Media
+      const count = await mediaCount() - base.Media
       let size = 0
       for (let i = 0; i < Math.min(count, 4); i++) {
         try {

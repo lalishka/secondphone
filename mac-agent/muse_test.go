@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -354,7 +355,7 @@ func TestSendContinuesTheLatestTaskUnlessNewIsRequested(t *testing.T) {
 	if !strings.HasPrefix(b.Excerpt, "릴스를 올렸어요") || strings.Contains(b.Excerpt, "abcdefgh") {
 		t.Fatal("missing or unmasked excerpt", b.Excerpt)
 	}
-	if got := h.s.muse.jobs[b.Delivery].Seen; got != (seenCounts{3, 1}) {
+	if got := h.s.muse.jobs[b.Delivery].Seen; got != (seenCounts{Answers: 3, Media: 1}) {
 		t.Fatal("read would return the earlier answer", got)
 	}
 	// Same text inside ten minutes is not typed again.
@@ -614,4 +615,107 @@ func TestPendingReadShowsStateAndExpires(t *testing.T) {
 	if got, failed := callMCP(t, h, token, "read_reply", map[string]any{"id": a.Delivery}); !failed || !strings.Contains(got, "unknown or expired") {
 		t.Fatalf("expired delivery should be forgotten after the grace period, got %q", got)
 	}
+}
+
+// pageReader reads a fake Muse page the way muse.js does: only answers after
+// seen.Answers (and before seen.Until when bounded), the last one wins.
+func pageReader(page *[]string, mu *sync.Mutex) museRead {
+	return func(_ context.Context, thread string, seen seenCounts) (museReply, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		end := len(*page)
+		if seen.Bounded && seen.Until < end {
+			end = seen.Until
+		}
+		if seen.Answers >= end {
+			return museReply{URL: thread, Pending: true}, nil
+		}
+		return museReply{URL: thread, Text: (*page)[end-1]}, nil
+	}
+}
+
+// Explicit IDs in one continued conversation: each delivery gets only its own
+// answer, neither the one before it nor one to a later request.
+func TestExplicitReadsInOneConversationGetTheirOwnAnswer(t *testing.T) {
+	h := newHarness(t)
+	var mu sync.Mutex
+	page := []string{"옛 답"}
+	h.s.useMuse(func(context.Context, string) (museReply, error) {
+		return museReply{URL: fakeThread, Pending: true}, nil
+	})
+	h.s.muse.cont = func(_ context.Context, thread, _ string) (museReply, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return museReply{URL: thread, Pending: true, Text: page[len(page)-1], Answers: len(page)}, nil
+	}
+	h.s.muse.read = pageReader(&page, &mu)
+	token, _ := h.login(nil)
+	if err := h.s.muse.resume(filepath.Join(h.dir, "threads.json"), pageReader(&page, &mu), h.now); err != nil {
+		t.Fatal(err)
+	}
+	first, _, fail := sendMuse(t, h, token, map[string]any{"text": "처음"})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	h.s.muse.mu.Lock()
+	h.s.muse.jobs[first.Delivery].done, h.s.muse.jobs[first.Delivery].reply = true, museReply{URL: fakeThread, Text: "옛 답"}
+	h.s.muse.mu.Unlock()
+	h.now = h.now.Add(time.Minute)
+	a, _, fail := sendMuse(t, h, token, map[string]any{"text": "A 요청"})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	mu.Lock()
+	page = append(page, "A 답")
+	mu.Unlock()
+	h.now = h.now.Add(time.Minute)
+	b, _, fail := sendMuse(t, h, token, map[string]any{"text": "B 요청"})
+	if fail != "" || b.Task != a.Task {
+		t.Fatal(fail, b)
+	}
+	mu.Lock()
+	page = append(page, "B 답")
+	mu.Unlock()
+	for id, want := range map[string]string{a.Delivery: "A 답", b.Delivery: "B 답"} {
+		var got string
+		for range 200 {
+			out, failed := callMCP(t, h, token, "read_reply", map[string]any{"id": id})
+			if failed {
+				t.Fatal(out)
+			}
+			if out != "pending" {
+				got = out
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if got != want {
+			t.Errorf("read_reply %s = %q, want %q", id, got, want)
+		}
+	}
+}
+
+// A read that cannot reach Muse is reported as read_unavailable, not as an
+// ordinary pending answer.
+func TestReadFailureIsNotPlainPending(t *testing.T) {
+	h := newHarness(t)
+	h.s.useMuse(func(context.Context, string) (museReply, error) {
+		return museReply{URL: fakeThread, Pending: true}, nil
+	})
+	h.s.muse.read = func(context.Context, string, seenCounts) (museReply, error) {
+		return museReply{}, errors.New("aside failed")
+	}
+	token, _ := h.login(nil)
+	r, _, fail := sendMuse(t, h, token, map[string]any{"text": "요청", "thread": "new"})
+	if fail != "" {
+		t.Fatal(fail)
+	}
+	for range 200 {
+		rec := h.rpc(token, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_reply","arguments":{"id":"`+r.Delivery+`"}}}`)
+		if strings.Contains(rec.Body.String(), `read_unavailable`) {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("read failure never surfaced as read_unavailable")
 }
