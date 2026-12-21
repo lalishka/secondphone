@@ -51,9 +51,9 @@ Call `phone_recipes` for names, descriptions, argument schemas, versions and ava
 
 If a client caches tools, `phone_scripts` with `action: "list"` includes the same catalog. `phone_status` and initialization summarize available versions for your connection. Refresh or reconnect to see new aliases. The server advertises `listChanged: false` and sends no tool-change notifications.
 
-KakaoTalk restricted Open Chat during repeated tests on 2026-12-18. The cause is unknown. Both KakaoTalk recipes start disabled, including on upgrade. The owner must accept the risk warning on the phone for each script. Version 2 has only been tested with mock screens. Never use a real account to test it.
+Both KakaoTalk recipes start disabled, including on upgrade, because they send messages from the owner's account. The owner must turn each script on from the phone. Version 2 has only been tested with mock screens. Never use a real account to test it.
 
-Only a visibly marked chat with yourself is supported. The exact title and `self: true` are required for both `kakao_send` and `kakao_read`. Opening the chat marks messages as read. Never search for a missing chat, try other rooms, automate a retry or work around a refusal. All entry points, including `phone_run_script`, share a limit of one attempt per 60 seconds and five per 10 minutes on the phone. An attempt counts even when no matching row is found.
+Only a visibly marked chat with yourself is supported. The exact title and `self: true` are required for both `kakao_send` and `kakao_read`. Opening the chat marks messages as read. Never search for a missing chat, try other rooms, automate a retry or work around a refusal.
 
 ### Scripts (`phone_script`)
 

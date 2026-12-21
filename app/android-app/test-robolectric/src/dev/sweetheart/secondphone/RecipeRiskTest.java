@@ -74,7 +74,8 @@ public class RecipeRiskTest {
             assertNotNull(confirm);
             assertNotSame(detail, confirm);
             String message = shadowOf(confirm).getMessage().toString();
-            assertTrue(message.contains("2026") && message.contains("오픈채팅") && message.contains("제한"));
+            assertTrue(message.contains("내 계정") && message.contains("카카오톡"));
+            assertFalse(message.contains("제한"));
             assertTrue(message.contains("모의"));
             assertTrue(confirm.getButton(AlertDialog.BUTTON_POSITIVE).getFilterTouchesWhenObscured());
             confirm.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();

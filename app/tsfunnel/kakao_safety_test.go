@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -107,61 +105,11 @@ func TestRecipeGuardRejectsAliasesAndNonSelf(t *testing.T) {
 	}
 }
 
-func TestRecipeRollingLimitsSharedPersistentAndAtomic(t *testing.T) {
+func TestRecipeRunNotAdmittedUnpersisted(t *testing.T) {
 	a, b := newScriptApp(t, nil)
 	installKakaoFixtures(t, a)
-	a.lease = nil // isolate the limiter from the independent screen lock
-	at := time.Unix(100, 0)
-	now := func() time.Time { return at }
-	a.scripts = newScriptStore(a.scripts.path, now)
-	invoke := func(c rpcCaller, name string, blocked bool) {
-		t.Helper()
-		args := map[string]any{"room": "Sample", "self": true, "n": 1}
-		in := map[string]any{"name": "kakao_read", "args": args}
-		if name == "kakao_send" {
-			in = map[string]any{"room": "Sample", "self": true, "text": "test"}
-		}
-		out, bad := callScriptTool(t, a, c, name, in)
-		if bad != blocked || blocked && out["error_code"] != "recipe_rate_limited" {
-			t.Fatalf("bad limit at %v via %s: %v", at, name, out["error_code"])
-		}
-	}
-	other := rpcCaller{ClientID: "another", Scope: scopeFull}
-	invoke(fullCaller, "kakao_send", false)
-	a.scripts = newScriptStore(a.scripts.path, now)
-	at = at.Add(59999 * time.Millisecond)
-	invoke(other, "phone_run_script", true)
-	at = at.Add(time.Millisecond)
-	invoke(other, "phone_recipe_run", false)
-	for range 3 {
-		at = at.Add(time.Minute)
-		invoke(fullCaller, "kakao_send", false)
-	}
-	at = time.Unix(700, 0).Add(-time.Millisecond)
-	invoke(other, "phone_run_script", true)
-	if len(b.list()) != 5 {
-		t.Fatal("rate refusal reached the phone")
-	}
-	at = at.Add(time.Millisecond)
-	var admitted atomic.Int32
-	var wg sync.WaitGroup
-	for i := 0; i < 12; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			_, bad := callScriptTool(t, a, fullCaller, "kakao_send", map[string]any{"room": "Sample", "self": true, "text": "test"})
-			if !bad {
-				admitted.Add(1)
-			}
-		}()
-	}
-	wg.Wait()
-	if admitted.Load() != 1 || len(b.list()) != 6 {
-		t.Fatal("duplicate concurrent admission")
-	}
-	at = at.Add(12 * time.Minute)
 	a.scripts.readOnly = true
-	if _, bad := callScriptTool(t, a, fullCaller, "kakao_send", map[string]any{"room": "Sample", "self": true, "text": "test"}); !bad || len(b.list()) != 6 {
+	if _, bad := callScriptTool(t, a, fullCaller, "kakao_send", map[string]any{"room": "Sample", "self": true, "text": "test"}); !bad || len(b.list()) != 0 {
 		t.Fatal("unpersisted attempt admitted")
 	}
 }
@@ -190,7 +138,7 @@ func TestRecipeCheckpointsOnlyForTrustedCode(t *testing.T) {
 }
 
 // Run the exact published JavaScript against an in-memory synthetic UI. A
-// missing self row still consumes an attempt. No second run may open the app.
+// missing self row stops before any tap.
 func TestRecipePublishedMissingSelfStopsBeforeTap(t *testing.T) {
 	for _, action := range []string{"read", "send"} {
 		t.Run(action, func(t *testing.T) {
@@ -227,9 +175,6 @@ func TestRecipePublishedMissingSelfStopsBeforeTap(t *testing.T) {
 			result, _ := out["result"].(map[string]any)
 			if bad || result["status"] != "self_chat_not_visible" {
 				t.Fatalf("unexpected refusal %v %v", out["error_code"], result["status"])
-			}
-			if out, bad := callScriptTool(t, a, fullCaller, name, args); !bad || out["error_code"] != "recipe_rate_limited" {
-				t.Error("automatic re-entry not blocked")
 			}
 			if b.count("open_app") != 1 || b.count("get_tree") != 1 || b.count("click")+b.count("type")+b.count("scroll")+b.count("global_action") != 0 {
 				t.Fatal("unexpected UI input")

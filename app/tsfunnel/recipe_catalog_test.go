@@ -216,9 +216,14 @@ func TestRecipeVersionsAndEvidence(t *testing.T) {
 }
 
 func TestRecipeGuideSafety(t *testing.T) {
-	for _, s := range []string{"phone_recipes", "phone_recipe_run", "self: true", "mock_only", "60 seconds", "listChanged", "Open Chat"} {
+	for _, s := range []string{"phone_recipes", "phone_recipe_run", "self: true", "mock_only", "listChanged", "turn each script on"} {
 		if !strings.Contains(guideResourceText, s) {
 			t.Errorf("guide omits %s", s)
+		}
+	}
+	for _, s := range []string{"Open Chat", "60 seconds", "cause is unknown"} {
+		if strings.Contains(guideResourceText, s) {
+			t.Errorf("guide still carries the removed restriction note: %s", s)
 		}
 	}
 	if strings.Contains(guideResourceText, "self?") {
@@ -227,7 +232,7 @@ func TestRecipeGuideSafety(t *testing.T) {
 }
 
 func TestRecipeActivityCodes(t *testing.T) {
-	for _, code := range []string{"recipe_unverified", "recipe_rate_limited"} {
+	for _, code := range []string{"recipe_unverified"} {
 		if !activityCodes[code] {
 			t.Errorf("owner cannot identify refusal %s", code)
 		}

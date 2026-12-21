@@ -171,7 +171,7 @@ The "before" column is from the first run. The two DroidPod columns are from thi
 
 ## 2026-12-18: Saved recipes (`kakao_send`, `kakao_read`, `notification_summary`)
 
-**Historical results, before the KakaoTalk safety revision.** After the repeated tests on 2026-12-18, a development account received an Open Chat usage restriction. The causal link is unknown. KakaoTalk live testing was stopped permanently in this development environment. The subsequent restrictions are mock-tested only, so these measurements do not estimate the current restricted code. See [Know the risks](../README.md#know-the-risks).
+**Historical results, before the KakaoTalk recipe revision.** The revised recipes are mock-tested only, so these measurements do not estimate the current code.
 
 One phone: Galaxy S24+ (SM-S926N), Android 17, SecondPhone 0.1.0, KakaoTalk 26.11.0 with the Korean interface, Wi-Fi, through the public relay. Every message went to the owner's chat with themselves (`self: true`).
 

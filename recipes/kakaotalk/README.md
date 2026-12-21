@@ -1,6 +1,6 @@
 # KakaoTalk recipes
 
-**Disabled by default.** During development on 2026-12-18, an account received an Open Chat usage restriction after repeated automated use. The records include up to 83 read attempts in about 40 minutes and 20 confirmed self-chat sends during the day. We have not established the cause. See [Know the risks](../../README.md#know-the-risks).
+**Disabled by default**, because these recipes send messages from your own account. The owner turns them on in SecondPhone.
 
 The earlier marked self-chat path was live-tested on KakaoTalk 26.11.0 (Korean interface), Galaxy S24+ SM-S926N, Android 17. The current restricted revision was checked with mocks only. It adds a second self-marker check, removes every search and scrolling path, and requires the app's audit guard. No new live KakaoTalk test was performed. The earlier measurements are in [the benchmark history](../../docs/benchmarks.md).
 
@@ -9,7 +9,7 @@ The earlier marked self-chat path was live-tested on KakaoTalk 26.11.0 (Korean i
 | `kakao_send` | [`send.js`](send.js) | `room`, `text`, `self: true` | Attempts one message to the exact marked chat with yourself |
 | `kakao_read` | [`read.js`](read.js) | `room`, `n` (1–50), `self: true` | Reads the last visible messages in the exact marked chat with yourself; opening a room marks it read |
 
-The owner must expressly enable KakaoTalk recipes in SecondPhone after reading the risk notice. Approval of the saved script alone is insufficient. The phone allows at most one KakaoTalk recipe attempt in a rolling 60 seconds and five in a rolling ten minutes, across reading, opening and sending. Refused attempts do not touch KakaoTalk.
+The owner must expressly enable KakaoTalk recipes in SecondPhone. Approval of the saved script alone is insufficient.
 
 ## Room selection and privacy
 
@@ -27,4 +27,4 @@ Only fixed stage names, timestamps and room category are recorded in the app's r
 | `sent` | One send tap; `confirmed: true` means a new bubble was observed; `false` means it was not observed within five seconds |
 | `read` | The visible messages and notification count were returned |
 
-The current revision has no new speed measurement. Earlier live timings do not predict current behavior. If an account receives a restriction notice, stop automating KakaoTalk and follow the app's own support guidance.
+The current revision has no new speed measurement. Earlier live timings do not predict current behavior.

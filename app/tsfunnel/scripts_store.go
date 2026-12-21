@@ -72,20 +72,18 @@ func (s *SavedScript) summary() scriptSummary {
 }
 
 type scriptFile struct {
-	Version       int            `json:"version"`
-	Scripts       []*SavedScript `json:"scripts"`
-	KakaoAttempts []int64        `json:"kakao_attempts_ms,omitempty"`
+	Version int            `json:"version"`
+	Scripts []*SavedScript `json:"scripts"`
 }
 
 // scriptStore keeps the saved scripts in memory and writes every change
 // through to disk.
 type scriptStore struct {
-	mu            sync.Mutex
-	path          string
-	now           func() time.Time
-	scripts       map[string]*SavedScript
-	readOnly      bool
-	kakaoAttempts []int64
+	mu       sync.Mutex
+	path     string
+	now      func() time.Time
+	scripts  map[string]*SavedScript
+	readOnly bool
 }
 
 var (
@@ -121,7 +119,6 @@ func (st *scriptStore) load() {
 			loaded, vErr := validScriptFile(f)
 			if vErr == nil {
 				st.scripts = loaded
-				st.kakaoAttempts = f.KakaoAttempts
 				return
 			}
 			err = vErr
@@ -172,7 +169,7 @@ func (st *scriptStore) saveLocked() error {
 	if st.readOnly {
 		return errScriptReadOnly
 	}
-	f := scriptFile{Version: scriptStoreVersion, Scripts: st.sortedLocked(), KakaoAttempts: st.kakaoAttempts}
+	f := scriptFile{Version: scriptStoreVersion, Scripts: st.sortedLocked()}
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
@@ -414,36 +411,17 @@ func (st *scriptStore) recordApprovedRun(saved *SavedScript) error {
 	if !current.KakaoOptIn {
 		return errScriptChanged
 	}
-	// One shared history across both recipes and every client. Persist the
-	// reservation before any UI action, even if the subsequent run fails.
-	now := st.now().UnixMilli()
-	recent := make([]int64, 0, 5)
-	for _, at := range st.kakaoAttempts {
-		if at > now-time.Minute.Milliseconds() {
-			return errRecipeRateLimited
-		}
-		if at > now-(10*time.Minute).Milliseconds() {
-			recent = append(recent, at)
-		}
-	}
-	if len(recent) >= 5 {
-		return errRecipeRateLimited
-	}
-	prev := st.kakaoAttempts
-	st.kakaoAttempts = append(recent, now)
+	// Persist the run before any UI action, even if the subsequent run fails.
 	next := *current
 	next.RunCount++
-	next.LastRunAt = now
+	next.LastRunAt = st.now().UnixMilli()
 	st.scripts[current.Name] = &next
 	if err := st.saveLocked(); err != nil {
 		st.scripts[current.Name] = current
-		st.kakaoAttempts = prev
 		return err
 	}
 	return nil
 }
-
-var errRecipeRateLimited = errors.New("recipe attempt limit reached")
 
 func (st *scriptStore) recordRunLocked(s *SavedScript) {
 	name := s.Name

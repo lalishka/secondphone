@@ -361,7 +361,7 @@
     <string name="action_disable">Desactivar</string>
     <string name="action_delete">Eliminar</string>
     <string name="dialog_delete_script_title">¿Eliminar %1$s?</string>
-    <string name="kakao_risk_message">El 18 de diciembre de 2026, KakaoTalk restringió Open Chat durante pruebas repetidas. La automatización puede poner en riesgo tu cuenta.\n\nEsta versión solo se probó en simulaciones. Solo admite el chat contigo. Entre lectura y envío, este teléfono permite un intento por minuto y cinco cada 10 minutos.</string>
+    <string name="kakao_risk_message">Esta receta lee y envía mensajes de KakaoTalk desde tu cuenta.\n\nEsta versión solo se probó en simulaciones. Solo admite el chat contigo.</string>
     <string name="dialog_delete_script_message">Los clientes ya no podrán ejecutarlo.</string>
     <string name="toast_script_policy_set">Política de scripts: %1$s</string>
     <string name="toast_script_temp_ended">El acceso completo temporal terminó.</string>

@@ -318,9 +318,6 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 				return a.scriptsOffResult(id)
 			}
 			if err := a.scripts.recordApprovedRun(saved); err != nil {
-				if errors.Is(err, errRecipeRateLimited) {
-					return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_rate_limited", "Kakao attempts are limited to one per 60 seconds and five per 10 minutes across this phone. Do not retry automatically."})
-				}
 				if !errors.Is(err, errScriptChanged) {
 					return errorResult(id, true, &phoneError{outcomeNotSent, "script_save_failed", "Could not persist the attempt. Nothing ran."})
 				}

@@ -134,7 +134,7 @@ var activityCodes = func() map[string]bool {
 		"notification_changed", "notification_gone", "notification_listener_disabled",
 		"notification_listener_unbound", "obscured",
 		"operation_id_conflict", "out_of_bounds", "paused", "protected_ui", "reached_end",
-		"recipe_rate_limited", "recipe_unverified", "request_cancelled", "revoked",
+		"recipe_unverified", "request_cancelled", "revoked",
 		"screen_off", "screenshot_consent", "screenshot_failed", "screenshot_timeout", "script_changed", "script_delete_failed",
 		"script_disabled", "script_not_approved", "script_not_found", "script_policy_blocked",
 		"script_save_failed", "set_text_failed", "stale_node", "stale_screenshot", "unknown_action", "unknown_tool",
