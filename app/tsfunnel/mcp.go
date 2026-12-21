@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -189,6 +190,44 @@ func canResume(caller rpcCaller) bool {
 	return caller.ClientID != "" && !caller.viaHub() && slices.Contains(strings.Fields(caller.Scope), scopeControl)
 }
 
+// remoteResume reports whether the owner let AIs resume this phone (off by default).
+func (a *App) remoteResume() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.state.RemoteResume
+}
+
+// controlRemoteResume: {"allow": bool}, the owner's switch on the phone.
+func (a *App) controlRemoteResume(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
+		return
+	}
+	var body struct {
+		Allow *bool `json:"allow"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&body) != nil || body.Allow == nil {
+		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "allow (boolean) is required"})
+		return
+	}
+	a.mu.Lock()
+	before := a.state.RemoteResume
+	a.state.RemoteResume = *body.Allow
+	err := a.saveStateLocked()
+	if err != nil {
+		a.state.RemoteResume = before
+	}
+	a.mu.Unlock()
+	if err != nil {
+		writeControlJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "persist_failed"})
+		return
+	}
+	log.Printf("[Control] remote resume allowed=%v", *body.Allow)
+	writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "allow": *body.Allow})
+}
+
 func pausedStatus(id any) map[string]any {
 	return textResult(id, marshalResult(map[string]any{"paused": true, "hint": errorHints["paused"]}), false)
 }
@@ -266,7 +305,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		tools := mcpTools
 		if caller, ok := callerFromContext(ctx); ok {
 			tools = a.toolsForCaller(caller)
-			if !canResume(caller) {
+			if !canResume(caller) || !a.remoteResume() {
 				tools = slices.DeleteFunc(slices.Clone(tools), func(t map[string]any) bool { return t["name"] == "phone_resume" })
 			}
 		}
@@ -334,6 +373,10 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		}
 		if remote != nil {
 			return a.forwardToRemote(ctx, id, name, spec, args, caller, *remote)
+		}
+		if name == "phone_resume" && !a.remoteResume() {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "resume_on_phone",
+				"Only the owner resumes this phone: Resume on the phone, or secondphone resume over its USB cable. Do not retry."})
 		}
 		if spec.local {
 			return a.handleScriptTool(ctx, id, name, args, caller, hasCaller)

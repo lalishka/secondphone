@@ -103,16 +103,6 @@ final class Prefs {
         return code;
     }
 
-    /** How long approval over the cable keeps the pairing window open; tsfunnel's usbArmTTL is the same. */
-    static final long USB_PAIRING_WINDOW_MS = 30 * 60_000L;
-
-    /** Called only by UsbApprovalProvider for the adb shell: opens the window, or keeps an open one, for at least ms. */
-    static synchronized void keepPairingOpen(Context ctx, long ms) {
-        if (getPairingCode(ctx).isEmpty()) rotatePairingCode(ctx);
-        DroidPodApplication app = (DroidPodApplication) ctx.getApplicationContext();
-        app.pairingExpiresAt = Math.max(app.pairingExpiresAt, SystemClock.elapsedRealtime() + ms);
-    }
-
     static synchronized void closePairing(Context ctx) {
         DroidPodApplication app = (DroidPodApplication) ctx.getApplicationContext();
         app.pairingCode = "";
@@ -218,6 +208,16 @@ final class Prefs {
     }
 
     public static final String KEY_HUB_WINDOW = "hub_window";
+    public static final String KEY_REMOTE_RESUME = "remote_resume";
+
+    /** A directly connected AI may call phone_resume. Off by default: a Pause ends on the phone or over USB. */
+    public static boolean remoteResumeEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_REMOTE_RESUME, false);
+    }
+
+    public static void setRemoteResume(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_REMOTE_RESUME, enabled).apply();
+    }
 
     /** Hub calls only for an hour after SecondPhone is opened. Off by default. */
     public static boolean hubWindowEnabled(Context ctx) {

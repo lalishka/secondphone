@@ -127,6 +127,11 @@ type App struct {
 	// provider may approve one phone request (usb_approval.go).
 	usbArmedAt    time.Time
 	usbArmedUntil time.Time
+	// usbTicket is the SHA-256 (hex) of the one-time ticket the computer
+	// armed with; usbBrowser the SHA-256 of the cookie the claim link gave
+	// the browser that brought it (usb_approval.go).
+	usbTicket  string
+	usbBrowser string
 	// csrfKey signs the forms of the owner pages; it lives as long as the
 	// process, so a page from an earlier run cannot be posted.
 	csrfKey []byte
@@ -341,6 +346,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/oauth/phone-wait":
 		a.handlePhoneWait(w, r)
+		return
+	case "/oauth/usb-claim":
+		a.handleUsbClaim(w, r)
 		return
 	case "/mcp":
 		if a.handleMCP(w, r) {

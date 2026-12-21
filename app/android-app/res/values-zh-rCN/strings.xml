@@ -485,4 +485,6 @@
     <string name="update_signer_unknown">未知</string>
     <string name="hub_window_title">中心调用：打开后 1 小时内</string>
     <string name="hub_window_desc">关闭时：中心随时可调用</string>
+    <string name="remote_resume_title">允许 AI 恢复</string>
+    <string name="remote_resume_desc">关闭时：只能在这里或通过 USB 数据线恢复</string>
 </resources>

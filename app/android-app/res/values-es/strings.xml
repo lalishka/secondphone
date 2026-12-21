@@ -492,4 +492,6 @@
     <string name="update_signer_unknown">Desconocido</string>
     <string name="hub_window_title">Llamadas del hub: 1 hora tras abrir</string>
     <string name="hub_window_desc">Desactivado: siempre que el hub llame</string>
+    <string name="remote_resume_title">Reanudar desde una IA</string>
+    <string name="remote_resume_desc">Desactivado: la pausa solo termina aquí o por el cable USB</string>
 </resources>

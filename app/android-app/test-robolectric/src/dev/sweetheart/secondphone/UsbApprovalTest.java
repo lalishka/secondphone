@@ -46,30 +46,33 @@ public class UsbApprovalTest {
         return new JSONObject(b.getString("json"));
     }
 
-    @Test public void shellArmOpensThePairingWindowAndArms() throws Exception {
+    private static final String TICKET = "{\"ticket\":\"" + "ab".repeat(32) + "\"}";
+
+    /** F1: the cable arms with a ticket the computer keeps, and the pairing window stays shut. */
+    @Test public void shellArmForwardsTheTicketAndLeavesThePairingWindowShut() throws Exception {
         ShadowBinder.setCallingUid(2000);
         answer = new JSONObject().put("ok", true).put("http_status", 200);
-        assertTrue(Prefs.getPairingCode(TestApp.app()).isEmpty());
-        assertTrue(json(resolver.call(URI, "arm", null, null)).getBoolean("ok"));
-        assertTrue(Prefs.getPairingCode(TestApp.app()).matches("[0-9]{6}"));
+        assertTrue(json(resolver.call(URI, "arm", TICKET, null)).getBoolean("ok"));
+        assertTrue("arming opens no window a stranger could use", Prefs.getPairingCode(TestApp.app()).isEmpty());
         assertEquals("arm", sent.get(0).getString("action"));
+        assertEquals("ab".repeat(32), sent.get(0).getString("ticket"));
     }
 
-    /** The cable keeps the window open for 30 minutes, also one the owner opened; a tap on the phone still opens 10. */
-    @Test public void shellArmKeepsThePairingWindowOpenFor30Minutes() throws Exception {
+    @Test public void armNeedsAWellFormedTicket() {
+        ShadowBinder.setCallingUid(2000);
+        for (String arg : new String[] {null, "{}", "{\"ticket\":\"short\"}", "{\"ticket\":\"" + "AB".repeat(32) + "\"}",
+                "{\"ticket\":\"" + "ab".repeat(32) + "\",\"x\":1}"}) {
+            assertThrows(arg, IllegalArgumentException.class, () -> resolver.call(URI, "arm", arg, null));
+        }
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test public void disarmLeavesTheOwnersWindowAlone() throws Exception {
         ShadowBinder.setCallingUid(2000);
         answer = new JSONObject().put("ok", true).put("http_status", 200);
         String owners = Prefs.rotatePairingCode(TestApp.app());
-        resolver.call(URI, "arm", null, null);
-        assertEquals("an open window keeps its code", owners, Prefs.getPairingCode(TestApp.app()));
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(29));
+        assertTrue(json(resolver.call(URI, "disarm", null, null)).getBoolean("ok"));
         assertEquals(owners, Prefs.getPairingCode(TestApp.app()));
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(2));
-        assertTrue(Prefs.getPairingCode(TestApp.app()).isEmpty());
-
-        Prefs.rotatePairingCode(TestApp.app());
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(11));
-        assertTrue("the owner's own tap still lasts 10 minutes", Prefs.getPairingCode(TestApp.app()).isEmpty());
     }
 
     @Test public void shellApproveForwardsTheNamedRequest() throws Exception {
@@ -81,7 +84,14 @@ public class UsbApprovalTest {
         JSONObject body = sent.get(0);
         assertEquals("approve", body.getString("action"));
         assertEquals("ref-1", body.getString("ref"));
-        assertEquals("Claude Code (secondphone)", body.getString("client_name"));
+        assertFalse("the name plays no part", body.has("client_name"));
+    }
+
+    @Test public void shellApproveTakesTheRefAlone() throws Exception {
+        ShadowBinder.setCallingUid(2000);
+        answer = new JSONObject().put("ok", true).put("approved", true).put("http_status", 200);
+        assertTrue(json(resolver.call(URI, "approve", "{\"ref\":\"r\"}", null)).getBoolean("approved"));
+        assertEquals("r", sent.get(0).getString("ref"));
     }
 
     @Test public void shellApproveRefusedWhenTsfunnelRefuses() throws Exception {
@@ -94,11 +104,11 @@ public class UsbApprovalTest {
         assertEquals("not_pending", out.getString("error"));
     }
 
-    @Test public void approveNeedsRefAndClientName() {
+    @Test public void approveNeedsARef() {
         ShadowBinder.setCallingUid(2000);
         assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "approve", null, null));
         assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "approve", "ref-1", null));
-        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "approve", "{\"ref\":\"r\"}", null));
+        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "approve", "{\"client_name\":\"X\"}", null));
         assertThrows(IllegalArgumentException.class,
                 () -> resolver.call(URI, "approve", "{\"ref\":\"r\",\"client_name\":\"X\",\"pick\":\"47\"}", null));
         assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "revoke", null, null));
@@ -111,7 +121,7 @@ public class UsbApprovalTest {
         String arg = "{\"ref\":\"ref-1\",\"client_name\":\"X\"}";
         for (int uid : new int[] {Process.myUid(), 10123, 0}) {
             ShadowBinder.setCallingUid(uid);
-            assertThrows(SecurityException.class, () -> resolver.call(URI, "arm", null, null));
+            assertThrows(SecurityException.class, () -> resolver.call(URI, "arm", TICKET, null));
             assertThrows(SecurityException.class, () -> resolver.call(URI, "approve", arg, null));
         }
         assertTrue(sent.isEmpty());
@@ -161,7 +171,7 @@ public class UsbApprovalTest {
     @Test public void armRefusedWhilePaused() throws Exception {
         TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
         ShadowBinder.setCallingUid(2000);
-        JSONObject out = json(resolver.call(URI, "arm", null, null));
+        JSONObject out = json(resolver.call(URI, "arm", TICKET, null));
         assertFalse(out.getBoolean("ok"));
         assertTrue(Prefs.getPairingCode(TestApp.app()).isEmpty());
         assertTrue(sent.isEmpty());

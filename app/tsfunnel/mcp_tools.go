@@ -137,7 +137,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_resume",
-		"description": "Resume a paused SecondPhone only at the owner's request. Requires phone:control. Notifies the phone on a change. Does not restore revoked connections or change protected apps.",
+		"description": "Resume a paused SecondPhone, only at the owner's request. Listed only when the owner turned on Resume by an AI on the phone (off by default). Requires phone:control and a direct connection. Notifies the phone on a change. Does not restore revoked connections or change protected apps.",
 		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
 		"annotations": map[string]any{"readOnlyHint": false, "idempotentHint": true, "destructiveHint": false, "openWorldHint": false},
 	},

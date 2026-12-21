@@ -528,6 +528,11 @@ func TestPausedRecoveryOnly(t *testing.T) {
 	driver := tokenFor(app, "driver")
 	app.state.Clients["driver"] = OAuthClient{ClientID: "driver", ClientName: "Muse"}
 	reader, _ := app.issueTokensLocked("reader", scopeRead, app.now())
+	// The owner turned on Resume by an AI on the phone (off by default).
+	ctl := newControlServer(t, app)
+	if status, _ := control(t, ctl, "secret", "POST", "/control/remote-resume", `{"allow":true}`); status != 200 {
+		t.Fatalf("remote-resume: %d", status)
+	}
 	app.setPaused(true)
 	tool := func(name string, args map[string]any) map[string]any {
 		return map[string]any{"method": "tools/call", "id": 2, "params": map[string]any{"name": name, "arguments": args}}
@@ -593,6 +598,54 @@ func TestResumeRequiresControlGrant(t *testing.T) {
 		text, failed := callTool(t, app, ctx, "phone_resume", nil)
 		if !failed || !strings.Contains(text, "insufficient_scope") {
 			t.Errorf("missing control grant: %v", text)
+		}
+	}
+}
+
+// F-03: a Pause holds against every AI unless the owner turned on Resume by an
+// AI on the phone. Off by default; the phone's own button and adb still resume.
+func TestRemoteResumeIsOffByDefault(t *testing.T) {
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		t.Errorf("a remote AI resumed a paused phone: %+v", req)
+		return map[string]any{"ok": true}
+	})
+	srv := httptest.NewServer(app)
+	defer srv.Close()
+	driver := tokenFor(app, "driver")
+	app.state.Clients["driver"] = OAuthClient{ClientID: "driver", ClientName: "Muse"}
+	app.setPaused(true)
+	code, list := postMCP(t, srv, driver)
+	raw, _ := json.Marshal(list)
+	if code != 200 || strings.Contains(string(raw), "phone_resume") {
+		t.Fatalf("phone_resume listed while remote resume is off: %d", code)
+	}
+	resume := map[string]any{"method": "tools/call", "id": 2, "params": map[string]any{"name": "phone_resume", "arguments": map[string]any{}}}
+	_, out := postMCPBody(t, srv, driver, resume)
+	if !strings.Contains(string(out), "resume_on_phone") || !app.isPaused() {
+		t.Fatalf("remote resume: %s", out)
+	}
+	_, st := postMCPBody(t, srv, driver, statusCall(1))
+	if strings.Contains(string(st), "call phone_resume") && !strings.Contains(string(st), "turned on") {
+		t.Fatalf("paused hint invites a resume the owner did not allow: %s", st)
+	}
+	// Turning it on and off again over the sealed control link persists.
+	ctl := newControlServer(t, app)
+	for _, allow := range []bool{true, false} {
+		body, _ := json.Marshal(map[string]bool{"allow": allow})
+		if status, _ := control(t, ctl, "secret", "POST", "/control/remote-resume", string(body)); status != 200 {
+			t.Fatalf("remote-resume %v: %d", allow, status)
+		}
+	}
+	_, out = postMCPBody(t, srv, driver, resume)
+	if !strings.Contains(string(out), "resume_on_phone") || !app.isPaused() {
+		t.Fatalf("resume after turning it off again: %s", out)
+	}
+	// Only the app sets it: the public side has no such route.
+	resp, err := http.Post(srv.URL+"/control/remote-resume", "application/json", strings.NewReader(`{"allow":true}`))
+	if err == nil {
+		resp.Body.Close()
+		if resp.StatusCode == 200 {
+			t.Fatal("public /control/remote-resume answered 200")
 		}
 	}
 }

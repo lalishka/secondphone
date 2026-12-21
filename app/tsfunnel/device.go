@@ -188,6 +188,10 @@ func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
 		if !a.approvePairing(w, cat, d, form.Get("pairing_code")) {
 			return
 		}
+		// Any approval ends an arm over USB (usb_approval.go).
+		a.mu.Lock()
+		a.endUsbArmLocked()
+		a.mu.Unlock()
 	}
 
 	// The phone RPC can overlap expiry, revocation or another decision.

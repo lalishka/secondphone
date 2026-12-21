@@ -164,7 +164,7 @@ If it is not, `setup` downloads the official [Android Platform-Tools](https://de
 | Starting the app | If the phone is not live yet, setup opens SecondPhone, waits for the relay, and requests `/health` at the phone's own address | — |
 | A file on the computer | The phone's MCP address is saved in `~/.config/secondphone/devices/`. It holds no token or code | Delete the file |
 | Claude Code | Setup runs `claude mcp add --transport http secondphone <MCP URL> -s user`, which adds one entry to your Claude Code user settings. An identical entry is left as it is. An entry that holds another phone is never overwritten: setup asks for another name, or uses `secondphone-2` (then `-3`, …) when no one is at the terminal, and prints the name. `--name` picks it yourself | `--no-claude`. To undo: `claude mcp remove <name> -s user` |
-| Approval over USB | Without `--wifi`, setup opens the phone's pairing window over adb and leaves `secondphone approve` running for up to 30 minutes. When you press **Approve on the phone instead** on the consent page, it approves that one request over the cable. Its outcome is written to `~/.secondphone/usb-approval.log` | Unplug the cable, or press Pause on the phone |
+| Approval over USB | Without `--wifi`, setup arms the phone over adb for this computer's browser (it opens a short page there) and leaves `secondphone approve` running for up to 30 minutes. When you press **Approve on the phone instead** on the consent page in that browser, it approves that one request over the cable; a request from anywhere else is never approved this way. Its outcome is written to `~/.secondphone/usb-approval.log` | Unplug the cable, or press Pause on the phone |
 | `--wifi` (optional) | This computer is paired with the phone's Wireless debugging | **Forget** under Wireless debugging |
 | `--fast` (optional) | The three Android animation scales are set to 0 | Set them back to 1x in Developer options |
 | `--fix` (optional) | If accessibility does not bind, the known automation helper holding it back is stopped on the phone | Leave the option out |
@@ -227,7 +227,7 @@ The Home tab shows your phone's **MCP URL**: `https://<phone-id>.sp.log8.kr/mcp`
 
 Every new connection opens a consent page in a browser, and that page asks for a **pairing code**. To get one, tap **Connect a new AI** on the phone's Home tab. The code is shown for 10 minutes and works only during that time; outside it, nobody can pair, even with the address. Instead of the code you can press **Approve on the phone instead** and tap, on the phone, the number the page shows.
 
-**Over USB, approval is automatic too.** `setup --usb` arms approval over the cable for 30 minutes: press **Approve on the phone instead** on the consent page and the command approves that one request over adb, with no code and no tap on the phone. Keep the cable in until then; `secondphone approve` arms it again. Only the adb shell can do this, never a remote AI ([security model](docs/security.md#approval-over-usb)).
+**Over USB, approval is automatic too.** `setup --usb` arms approval over the cable for 30 minutes, for this computer's browser: a short page opens in it. Press **Approve on the phone instead** on the consent page in the same browser and the command approves that one request over adb, with no code and no tap on the phone. Keep the cable in until then; `secondphone approve` arms it again. Only the adb shell can do this, never a remote AI ([security model](docs/security.md#approval-over-usb)).
 
 - If the code expired or the app was restarted, tap **Connect a new AI** again for a new one.
 - After 10 wrong codes pairing locks until you unlock it on the phone.
@@ -291,7 +291,7 @@ Everything here is on the phone, in the SecondPhone app.
 
 Protected apps are only the ones you select; nothing is protected until you pick it. A protected app is not opened, read, captured or touched, and its notifications are neither listed nor answered.
 
-Resume on the phone, with `phone_resume` from an assistant with control access, or with `secondphone resume [--serial SERIAL]` over adb. Resuming restores access for all connected assistants. The phone shows a notification and records the activity.
+Resume on the phone, or with `secondphone resume [--serial SERIAL]` over adb. An assistant cannot resume it unless you switch on **Resume by an AI** on the phone (off by default); then one with control access can call `phone_resume`. Resuming restores access for all connected assistants. The phone shows a notification and records the activity.
 
 While paused, `setup` stops and asks you to resume first, and `doctor` reports **Paused**.
 

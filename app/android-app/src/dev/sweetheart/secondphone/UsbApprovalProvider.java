@@ -19,12 +19,16 @@ import org.json.JSONObject;
  * SecondPhone's own screen. The rules are in tsfunnel/usb_approval.go and
  * docs/security.md ("Approval over USB").
  *
- *   arm                          open the pairing window and arm one approval
- *   pending                      the request waiting now: ref, client_name
- *   approve --arg '{"ref":REF,"client_name":NAME}'
- *                                approve that request, if it still is the one
+ *   arm --arg '{"ticket":SHA256}' arm one approval for the browser that
+ *                                claims the ticket (it does not open the
+ *                                pairing window)
+ *   pending                      the request waiting now: ref, client_name,
+ *                                bound (parked from that browser)
+ *   approve --arg '{"ref":REF}'  approve that request, if it is the bound one
  *                                (one JSON argument: Android 9 and 10 have no
- *                                --extra for content call)
+ *                                --extra for content call; an older CLI's
+ *                                client_name is accepted and dropped)
+ *   disarm                       end the arm early
  *
  * Several phones, the first one the hub (tsfunnel/hub.go), also over the cable:
  *
@@ -64,7 +68,19 @@ public final class UsbApprovalProvider extends ContentProvider {
         if (Binder.getCallingUid() != SHELL_UID) throw new SecurityException("adb shell only");
         JSONObject body = new JSONObject();
         try {
-            if ("arm".equals(method) || "pending".equals(method) || "disarm".equals(method)) {
+            if ("arm".equals(method)) {
+                JSONObject named = null;
+                try {
+                    if (arg != null && arg.length() <= 256) named = new JSONObject(arg);
+                } catch (org.json.JSONException ignored) {
+                }
+                String ticket = named == null ? "" : named.optString("ticket", "");
+                if (named == null || named.length() != 1 || !ticket.matches("[0-9a-f]{64}")
+                        || (extras != null && !extras.isEmpty())) {
+                    throw new IllegalArgumentException("Expected arm with {ticket}");
+                }
+                body.put("action", "arm").put("ticket", ticket);
+            } else if ("pending".equals(method) || "disarm".equals(method)) {
                 if (arg != null || (extras != null && !extras.isEmpty())) {
                     throw new IllegalArgumentException("Expected " + method + " without arguments");
                 }
@@ -76,11 +92,11 @@ public final class UsbApprovalProvider extends ContentProvider {
                 } catch (org.json.JSONException ignored) {
                 }
                 String ref = named == null ? "" : named.optString("ref", "");
-                String name = named == null ? "" : named.optString("client_name", "");
-                if (ref.isEmpty() || name.isEmpty() || named.length() != 2 || (extras != null && !extras.isEmpty())) {
-                    throw new IllegalArgumentException("Expected approve with {ref, client_name}");
+                int fields = named == null ? 0 : named.length() - (named.has("client_name") ? 1 : 0);
+                if (ref.isEmpty() || fields != 1 || (extras != null && !extras.isEmpty())) {
+                    throw new IllegalArgumentException("Expected approve with {ref}");
                 }
-                body.put("action", "approve").put("ref", ref).put("client_name", name);
+                body.put("action", "approve").put("ref", ref);
             } else if ("hub_info".equals(method)) {
                 if (arg != null || (extras != null && !extras.isEmpty())) {
                     throw new IllegalArgumentException("Expected hub_info without arguments");
@@ -117,11 +133,8 @@ public final class UsbApprovalProvider extends ContentProvider {
             if (Prefs.isPaused(getContext()) && !removes) {
                 out = new JSONObject().put("ok", false).put("error", "paused");
             } else {
-                // Arming is the owner's Connect a new AI, done from the cable:
-                // the one-tap rules all need that window open.
-                // It stays open as long as the arm (usbArmTTL in tsfunnel/usb_approval.go).
-                if ("arm".equals(method)) Prefs.keepPairingOpen(getContext(), Prefs.USB_PAIRING_WINDOW_MS);
-                if ("disarm".equals(method)) Prefs.closePairing(getContext());
+                // Arming does not open the pairing window: only the browser
+                // that claims the ticket may ask (tsfunnel/usb_approval.go).
                 out = control.post(body);
                 out.remove("http_status");
                 if (out.optBoolean("approved", false)) BridgeState.update(bs -> bs.phoneApproval = null);

@@ -9,6 +9,7 @@ import {parseArgs} from '../lib/commands.js';
 import {phoneOnlySteps} from '../lib/guide.js';
 import {useName} from '../lib/agents.js';
 import {PKG, ACCESS, LISTENER, VERSION} from '../lib/core.js';
+import {createHash} from 'node:crypto';
 
 /** A phone whose UsbApprovalProvider answers from `replies`, per method, in order. */
 function phone(replies, calls=[]) {
@@ -46,16 +47,51 @@ test('the provider reply is read from its one json extra, whatever the client na
   assert.equal(parseProviderReply(''),undefined);
 });
 
-test('USB approval PASS: waits for the request, then approves exactly that ref and client name over adb', async () => {
+test('USB approval PASS: waits for the bound request, then approves that ref alone over adb', async () => {
   const calls=[];
-  const d=phone({pending:[{ok:true,armed:true},{ok:true,armed:true,ref:'ref-7',client_name:'Claude Code (secondphone)'}],
+  const d=phone({pending:[{ok:true,armed:true},{ok:true,armed:true,bound:true,ref:'ref-7',client_name:'Claude Code (secondphone)'}],
     approve:[{ok:true,approved:true}]},calls);
   const r=await approveOverUsb(d,{timeoutMs:60000,...fast});
   assert.equal(r.approved,true);
   assert.equal(r.clientName,'Claude Code (secondphone)');
   const approve=calls.find(c=>c.includes('--method approve'));
-  assert.ok(approve.includes('--arg {"ref":"ref-7","client_name":"Claude Code (secondphone)"}'),approve);
+  assert.ok(approve.includes('--arg {"ref":"ref-7"}'),approve);
   assert.ok(calls.every(c=>!c.includes('input tap')),'never taps the screen');
+});
+
+// F1: a stranger's request (not from the browser this computer armed) is never approved.
+test('USB approval never approves a request that is not bound to this computer\'s browser', async () => {
+  const calls=[];
+  let t=0;
+  const d=phone({pending:[{ok:true,armed:true,bound:false,ref:'stranger',client_name:'Claude Code'}]},calls);
+  const r=await approveOverUsb(d,{timeoutMs:10,pollMs:4,sleep:async ms=>{t+=ms;},now:()=>t});
+  assert.equal(r.approved,false);
+  assert.ok(!calls.some(c=>c.includes('--method approve')),calls.join('\n'));
+});
+
+test('arming makes a one-time ticket: the phone gets its SHA-256, the browser opens the claim link', () => {
+  const calls=[], opened=[];
+  const r=armUsbApproval(phone({arm:[{ok:true}]},calls),'https://dev.sp.log8.kr/mcp',{open:u=>{opened.push(u);return true;}});
+  assert.equal(r.ok,true);
+  assert.equal(opened.length,1);
+  const u=new URL(opened[0]);
+  assert.equal(u.origin+u.pathname,'https://dev.sp.log8.kr/oauth/usb-claim');
+  const ticket=u.searchParams.get('t');
+  assert.ok(ticket&&ticket.length>=40);
+  const arm=calls.find(c=>c.includes('--method arm'));
+  assert.ok(arm.includes('--arg {"ticket":"'+createHash('sha256').update(ticket).digest('hex')+'"}'),arm);
+  assert.ok(!calls.some(c=>c.includes(ticket)),'the ticket itself never goes over adb');
+  const again=[];
+  armUsbApproval(phone({arm:[{ok:true}]}),'https://dev.sp.log8.kr/mcp',{open:u=>{again.push(u);return true;}});
+  assert.notEqual(new URL(again[0]).searchParams.get('t'),ticket,'each arm has its own ticket');
+});
+
+test('arming with no browser to open ends the arm and falls back to the number', () => {
+  const calls=[];
+  const r=armUsbApproval(phone({arm:[{ok:true}],disarm:[{ok:true}]},calls),'https://dev.sp.log8.kr/mcp',{open:()=>false});
+  assert.equal(r.ok,false);
+  assert.ok(calls.some(c=>c.includes('--method disarm')));
+  assert.match(r.message,/tap the number/);
 });
 
 test('after one approval the arm ends, and approve --off ends it early', () => {
@@ -67,7 +103,7 @@ test('after one approval the arm ends, and approve --off ends it early', () => {
 });
 
 test('USB approval refused: the phone says no, so the AI is told to tap the number instead', async () => {
-  const d=phone({pending:[{ok:true,armed:true,ref:'ref-7',client_name:'X'}],approve:[{ok:false,error:'not_pending'}]});
+  const d=phone({pending:[{ok:true,armed:true,bound:true,ref:'ref-7',client_name:'X'}],approve:[{ok:false,error:'not_pending'}]});
   const r=await approveOverUsb(d,{timeoutMs:60000,...fast});
   assert.equal(r.approved,false);
   assert.match(r.message,/tap the number/);
@@ -84,10 +120,12 @@ test('USB approval with no request before the time runs out approves nothing', a
 });
 
 test('arming fails on an app without the provider, with a fallback to the number', () => {
-  const r=armUsbApproval(phone({}));
+  const opened=[];
+  const r=armUsbApproval(phone({}),'https://dev.sp.log8.kr/mcp',{open:u=>{opened.push(u);return true;}});
   assert.equal(r.ok,false);
   assert.match(r.message,/tap the number/);
-  assert.equal(armUsbApproval(phone({arm:[{ok:true,expires_in_ms:600000}]})).ok,true);
+  assert.deepEqual(opened,[],'no claim link when nothing was armed');
+  assert.equal(armUsbApproval(phone({arm:[{ok:true,expires_in_ms:600000}]}),'https://dev.sp.log8.kr/mcp',{open:()=>true}).ok,true);
 });
 
 async function runSetup(d,options){
@@ -105,7 +143,7 @@ async function runSetup(d,options){
       if(url==='https://device.sp.log8.kr/health')return Response.json({ok:true,service:'secondphone'});
       throw new Error('unexpected request: '+url);
     };
-    const result=await setup(d,{agents:['chatgpt'],url:'https://device.sp.log8.kr/mcp',...options},()=>{},{watch:dev=>watched.push(dev.serial),otherPhones:()=>[]});
+    const result=await setup(d,{agents:['chatgpt'],url:'https://device.sp.log8.kr/mcp',...options},()=>{},{watch:dev=>watched.push(dev.serial),open:()=>true,otherPhones:()=>[]});
     return {result,watched};
   }finally{
     if(saved.XDG_CONFIG_HOME===undefined)delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME=saved.XDG_CONFIG_HOME;

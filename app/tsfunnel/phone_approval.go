@@ -54,6 +54,8 @@ type phoneApproval struct {
 	granted string
 	expires time.Time
 	status  string
+	// bound: parked from the browser that claimed the USB arm (usb_approval.go).
+	bound bool
 }
 
 // newPhoneApprovalDigits picks the browser's two digits and three distinct
@@ -98,15 +100,20 @@ func (a *App) livePhoneApprovalLocked() *phoneApproval {
 	return p
 }
 
-func (a *App) startPhoneApproval(w http.ResponseWriter, cat *catalog, gen uint64, d consentData, granted string) {
-	if !a.phoneWindowOpen() {
+func (a *App) startPhoneApproval(w http.ResponseWriter, r *http.Request, cat *catalog, gen uint64, d consentData, granted string) {
+	open := a.phoneWindowOpen()
+	now := a.now()
+	a.mu.Lock()
+	// The browser the computer on the cable armed for is known: the arm is
+	// its window, and a stranger can neither contest nor lock it out.
+	bound := a.usbBoundLocked(r)
+	if !open && !bound {
+		a.mu.Unlock()
 		d.Error = cat.T("err_phone_no_window")
 		renderConsent(w, http.StatusConflict, cat, d)
 		return
 	}
-	now := a.now()
-	a.mu.Lock()
-	if a.pairFailures >= pairingHardLimit || now.Before(a.pairLockedUntil) {
+	if !bound && (a.pairFailures >= pairingHardLimit || now.Before(a.pairLockedUntil)) {
 		wait := time.Duration(0)
 		if a.pairFailures < pairingHardLimit {
 			wait = a.pairLockedUntil.Sub(now)
@@ -116,13 +123,23 @@ func (a *App) startPhoneApproval(w http.ResponseWriter, cat *catalog, gen uint64
 		renderConsent(w, http.StatusTooManyRequests, cat, d)
 		return
 	}
-	if now.Before(a.phoneApprovalBlockedUntil) {
+	if !bound && now.Before(a.phoneApprovalBlockedUntil) {
 		a.mu.Unlock()
 		d.Error = cat.T("err_phone_contested")
 		renderConsent(w, http.StatusConflict, cat, d)
 		return
 	}
-	if p := a.livePhoneApprovalLocked(); p != nil && p.status == phoneApprovalPending {
+	if p := a.livePhoneApprovalLocked(); p != nil && p.status == phoneApprovalPending && (bound || p.bound) {
+		if !bound {
+			// The bound request stays; a stranger's does not crowd it out.
+			a.mu.Unlock()
+			d.Error = cat.T("err_phone_contested")
+			renderConsent(w, http.StatusConflict, cat, d)
+			return
+		}
+		// The bound request takes the place of whatever waited.
+		a.phoneApproval = nil
+	} else if p != nil && p.status == phoneApprovalPending {
 		// Two requests in one window: the owner cannot tell which is theirs.
 		a.phoneApproval = nil
 		a.phoneApprovalBlockedUntil = now.Add(phoneApprovalCooldown)
@@ -136,6 +153,7 @@ func (a *App) startPhoneApproval(w http.ResponseWriter, cat *catalog, gen uint64
 	p := &phoneApproval{
 		waitID: randomB64(24), ref: randomB64(12), digits: digits, choices: choices,
 		gen: gen, started: now, d: d, granted: granted, expires: now.Add(phoneApprovalTTL), status: phoneApprovalPending,
+		bound: bound,
 	}
 	a.phoneApproval = p
 	a.mu.Unlock()
@@ -289,6 +307,7 @@ func (a *App) controlPhoneApprovalDecide(w http.ResponseWriter, r *http.Request)
 		p.status = phoneApprovalApproved
 		// The browser reloads every few seconds; give it time to collect.
 		p.expires = now.Add(time.Minute)
+		a.endUsbArmLocked()
 	} else {
 		p.status = phoneApprovalDeclined
 		if body.Pick != "" {

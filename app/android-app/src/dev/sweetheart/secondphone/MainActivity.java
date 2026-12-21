@@ -714,6 +714,15 @@ public class MainActivity extends Activity {
                 text(getString(R.string.hub_window_desc), 14, secondary, false), hubWindowSwitch);
         accessCard.addView(hubWindowRow, topMargin(10));
 
+        Switch remoteResumeSwitch = labeledSwitch(getString(R.string.remote_resume_title));
+        remoteResumeSwitch.setChecked(Prefs.remoteResumeEnabled(this));
+        remoteResumeSwitch.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setRemoteResume(this, on);
+            ControlClient.setRemoteResume(on);
+        });
+        accessCard.addView(settingRow(getString(R.string.remote_resume_title),
+                text(getString(R.string.remote_resume_desc), 14, secondary, false), remoteResumeSwitch), topMargin(10));
+
         if (LegacyScreenCapture.isLegacy()) {
             // Android 10 and older: screenshots need MediaProjection consent,
             // granted here by the user — never triggered remotely.
@@ -2657,6 +2666,7 @@ public class MainActivity extends Activity {
     /** With the hub window on, opening SecondPhone starts an hour of hub calls. */
     private void noteOpened() {
         if (Prefs.hubWindowEnabled(this)) ControlClient.setHubWindow(true, true);
+        ControlClient.setRemoteResume(Prefs.remoteResumeEnabled(this));
     }
 
     @Override

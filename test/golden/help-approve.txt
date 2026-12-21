@@ -1,11 +1,12 @@
 Approve an AI's sign-in over the USB cable.
 
 USAGE
-  secondphone approve [--off] [--serial SERIAL] [--timeout SECONDS] [--json]
+  secondphone approve [--off] [--serial SERIAL] [--url URL] [--timeout SECONDS] [--json]
 
 FLAGS
   --off               Stop approving over USB now, and close the pairing window (it stops by itself after 30 minutes, or after one approval)
   --serial SERIAL     Phone to use when several are connected
+  --url URL           The MCP URL from the app's Home tab, when it cannot be read from the phone
   --timeout SECONDS   How long to wait for the request, 1 to 1800 (default 1800)
   --json              Print machine-readable JSON
   -h, --help          Show help for this command
@@ -17,7 +18,8 @@ EXAMPLES
 
 NOTES
   setup --usb starts this for you. Run it again if the 30 minutes ran out.
-  It opens the phone's pairing window over adb, waits for the request that the consent page's Approve on the phone instead parks on the phone, and approves that one request.
+  It arms the phone over adb for this computer's browser only: it opens a page in that browser, which hands it a one-time ticket. Then it waits for the request that the consent page's Approve on the phone instead parks from that same browser, and approves that one request. A request from anywhere else is never approved this way.
+  Any approval ends it, also one by the 6-digit code or a tap on the phone. approve --off ends it early.
   Only the adb shell can do this; a remote AI cannot. If it fails, tap the number the page shows on the phone, or type the 6-digit code.
 
 LEARN MORE

@@ -24,7 +24,7 @@ Every permission the app needs is one the owner can grant in Android settings, a
 - `setup` itself (it installs over `adb` and grants the permissions with `pm`, `appops`, `settings` and `cmd`, `lib/device.js`)
 - `setup --fast`, which sets the three animation scales to 0
 - `doctor` and `setup --fix`, which read `dumpsys` to find what keeps the accessibility service from connecting
-- `secondphone resume` (the phone's **Resume** button and `phone_resume` do the same)
+- `secondphone resume` (the phone's **Resume** button does the same; `phone_resume` only when the owner switched on **Resume by an AI**)
 
 On Android 10 and older, screenshots use MediaProjection, which the owner enables once in the app; no `adb` is involved.
 

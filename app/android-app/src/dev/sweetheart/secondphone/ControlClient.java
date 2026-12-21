@@ -213,6 +213,17 @@ final class ControlClient {
      * Tells tsfunnel the hub window switch; open starts its hour now. Runs on
      * the control thread; a failure is only logged, the next opening repeats it.
      */
+    /** Tells tsfunnel the owner's Resume by an AI switch. A failure is only logged; opening the app repeats it. */
+    public static void setRemoteResume(boolean allow) {
+        controlPool.execute(() -> {
+            try {
+                control("POST", "/control/remote-resume", new JSONObject().put("allow", allow));
+            } catch (Exception e) {
+                android.util.Log.w("ControlClient", "remote-resume: " + e.getMessage());
+            }
+        });
+    }
+
     public static void setHubWindow(boolean limit, boolean open) {
         controlPool.execute(() -> {
             try {

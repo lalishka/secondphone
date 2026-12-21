@@ -659,12 +659,16 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 
 	if r.PostForm.Get("ask_phone") == "1" {
 		// One tap on the phone instead of the 6-digit code (phone_approval.go).
-		a.startPhoneApproval(w, cat, gen, d, granted)
+		a.startPhoneApproval(w, r, cat, gen, d, granted)
 		return
 	}
 	if !a.approvePairing(w, cat, d, r.PostForm.Get("pairing_code")) {
 		return
 	}
+	// Any approval ends an arm over USB (usb_approval.go).
+	a.mu.Lock()
+	a.endUsbArmLocked()
+	a.mu.Unlock()
 	u, err := url.Parse(d.RedirectURI)
 	if err != nil {
 		renderConsent(w, http.StatusBadRequest, cat, consentData{Fatal: true, Error: cat.T("err_redirect_invalid")})

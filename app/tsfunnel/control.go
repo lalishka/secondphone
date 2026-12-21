@@ -82,7 +82,7 @@ func (a *App) setPaused(paused bool) bool {
 	}
 	if paused {
 		a.mu.Lock()
-		a.usbArmedAt, a.usbArmedUntil = time.Time{}, time.Time{}
+		a.endUsbArmLocked()
 		a.mu.Unlock()
 	}
 	log.Printf("[Control] paused=%v", paused)
@@ -174,7 +174,7 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.state.HubPins = nil
 	clear(a.approvals)
 	a.phoneApproval = nil
-	a.usbArmedAt, a.usbArmedUntil = time.Time{}, time.Time{}
+	a.endUsbArmLocked()
 	err = a.saveStateLocked()
 	a.mu.Unlock()
 	a.cancelRuns("")
@@ -337,6 +337,7 @@ func (a *App) controlHandler() http.Handler {
 	mux.HandleFunc("/control/phone-approval", a.controlPhoneApprovalDecide)
 	mux.HandleFunc("/control/usb-approval", a.controlUsbApproval)
 	mux.HandleFunc("/control/hub-window", a.controlHubWindow)
+	mux.HandleFunc("/control/remote-resume", a.controlRemoteResume)
 	mux.HandleFunc("/control/update", a.controlUpdate)
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
 	mux.HandleFunc("/control/script-policy", a.controlScriptPolicy)

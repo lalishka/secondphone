@@ -46,6 +46,7 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 		return map[string]any{"action": req.Action}
 	})
 	installKakaoFixtures(t, app)
+	app.state.RemoteResume = true // phone_resume is listed only when the owner allowed it
 	reader := withCaller(context.Background(), rpcCaller{ClientID: "client_r", ClientName: "Reader", Scope: scopeRead})
 	driver := withCaller(context.Background(), rpcCaller{ClientID: "client_d", ClientName: "Driver", Scope: scopeFull})
 

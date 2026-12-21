@@ -1,8 +1,11 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -17,25 +20,96 @@ func usb(t *testing.T, app *App, body map[string]string) (int, map[string]any) {
 	return control(t, ctl, "secret", "POST", "/control/usb-approval", string(raw))
 }
 
-func TestUsbApprovalApprovesTheOneRequestAfterArm(t *testing.T) {
+// armTicket arms approval over USB with a fresh ticket, as the CLI does, and
+// returns the ticket the CLI keeps.
+func armTicket(t *testing.T, app *App) string {
+	t.Helper()
+	n := randomB64(32)
+	sum := sha256.Sum256([]byte(n))
+	if status, out := usb(t, app, map[string]string{"action": "arm", "ticket": hex.EncodeToString(sum[:])}); status != http.StatusOK || out["ok"] != true {
+		t.Fatalf("arm: status %d body %v", status, out)
+	}
+	return n
+}
+
+// claim opens the claim link in "the browser" and returns its cookie.
+func claim(t *testing.T, srvURL, ticket string) (int, string) {
+	t.Helper()
+	resp, err := noRedirect.Get(srvURL + "/oauth/usb-claim?t=" + url.QueryEscape(ticket))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	for _, c := range resp.Cookies() {
+		if c.Name == usbCookie {
+			if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode || c.Path != "/oauth" {
+				t.Fatalf("cookie flags: %+v", c)
+			}
+			return resp.StatusCode, c.Value
+		}
+	}
+	return resp.StatusCode, ""
+}
+
+// askPhoneAs is askPhone from a browser that may hold the claim cookie.
+func askPhoneAs(t *testing.T, srvURL, clientID, cookie string) (status int, id string) {
+	t.Helper()
+	req, _ := http.NewRequest("POST", srvURL+"/oauth/authorize", strings.NewReader(askPhoneForm(clientID).Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if cookie != "" {
+		req.AddCookie(&http.Cookie{Name: usbCookie, Value: cookie})
+	}
+	resp, err := noRedirect.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var b strings.Builder
+	_, _ = io.Copy(&b, resp.Body)
+	if m := waitLinkRE.FindStringSubmatch(b.String()); m != nil {
+		id = m[1]
+	}
+	return resp.StatusCode, id
+}
+
+func windowClosed(app *App) {
+	app.pairingCode = func() (string, error) { return "", errors.New("closed") }
+}
+
+func TestUsbApprovalApprovesTheClaimedBrowserOnly(t *testing.T) {
 	app, _, srv := newTestApp(t)
 	ctl := newControlServer(t, app)
-	if status, out := usb(t, app, map[string]string{"action": "arm"}); status != http.StatusOK || out["ok"] != true {
-		t.Fatalf("arm: status %d body %v", status, out)
-	} else if out["expires_in_ms"] != float64(30*time.Minute/time.Millisecond) {
-		// Adding a connector in a web app (Muse and others) can take longer than 10 minutes.
-		t.Fatalf("arm lasts %v ms, want 30 minutes", out["expires_in_ms"])
+	// Arming does not open the pairing window: a stranger finds it closed.
+	windowClosed(app)
+	ticket := armTicket(t, app)
+	stranger := registerClient(t, srv, testRedirect)
+	if status, _ := askPhoneAs(t, srv.URL, stranger, ""); status == http.StatusOK {
+		t.Fatal("a stranger parked a request while only the cable was armed")
+	}
+	status, cookie := claim(t, srv.URL, ticket)
+	if status != http.StatusOK || cookie == "" {
+		t.Fatalf("claim: status %d cookie %q", status, cookie)
+	}
+	if status, again := claim(t, srv.URL, ticket); status == http.StatusOK || again != "" {
+		t.Fatal("a ticket was claimed twice")
+	}
+	if _, forged := askPhoneAs(t, srv.URL, stranger, "forged"); forged != "" {
+		t.Fatal("a wrong cookie parked a request")
 	}
 	client := registerClient(t, srv, testRedirect)
-	waitID, _ := askPhone(t, srv.URL, client)
-	status, pending := usb(t, app, map[string]string{"action": "pending"})
-	if status != http.StatusOK || pending["ref"] == nil || pending["client_name"] != "Test Client" {
-		t.Fatalf("pending: status %d body %v", status, pending)
+	status, waitID := askPhoneAs(t, srv.URL, client, cookie)
+	if status != http.StatusOK || waitID == "" {
+		t.Fatalf("claimed browser: status %d", status)
+	}
+	_, pending := usb(t, app, map[string]string{"action": "pending"})
+	if pending["bound"] != true || pending["ref"] == nil {
+		t.Fatalf("pending: %v", pending)
 	}
 	if strings.Contains(mustJSON(pending), waitID) {
 		t.Fatal("pending leaks the browser's wait id")
 	}
-	status, out := usb(t, app, map[string]string{"action": "approve", "ref": pending["ref"].(string), "client_name": "Test Client"})
+	// The name plays no part: the ref alone, of the bound request.
+	status, out := usb(t, app, map[string]string{"action": "approve", "ref": pending["ref"].(string)})
 	if status != http.StatusOK || out["approved"] != true {
 		t.Fatalf("approve: status %d body %v", status, out)
 	}
@@ -51,12 +125,98 @@ func TestUsbApprovalApprovesTheOneRequestAfterArm(t *testing.T) {
 		"code_verifier": {testVerifier}, "client_id": {client}, "redirect_uri": {testRedirect}}); code != http.StatusOK {
 		t.Fatalf("token exchange: status %d body %v", code, body)
 	}
-	// One arm approves one request.
+	// One arm approves one request: the cookie is spent too.
 	client2 := registerClient(t, srv, testRedirect)
-	askPhone(t, srv.URL, client2)
-	_, p2 := usb(t, app, map[string]string{"action": "pending"})
-	if status, _ := usb(t, app, map[string]string{"action": "approve", "ref": refOf(p2), "client_name": "Test Client"}); status == http.StatusOK {
-		t.Fatal("a used arm approved a second request")
+	if status, _ := askPhoneAs(t, srv.URL, client2, cookie); status == http.StatusOK {
+		t.Fatal("a used cookie parked a second request")
+	}
+	if _, p := usb(t, app, map[string]string{"action": "pending"}); p["armed"] != false {
+		t.Fatalf("still armed after one approval: %v", p)
+	}
+}
+
+// The window is open (the owner tapped Connect a new AI): a stranger's request
+// is never the one approved over the cable, and cannot crowd the owner's out.
+func TestUsbApprovalStrangerCannotTakeOrBlockTheBoundRequest(t *testing.T) {
+	app, _, srv := newTestApp(t)
+	ticket := armTicket(t, app)
+	_, cookie := claim(t, srv.URL, ticket)
+	stranger := registerClient(t, srv, testRedirect)
+	strangerWait, _ := askPhone(t, srv.URL, stranger)
+	_, p := usb(t, app, map[string]string{"action": "pending"})
+	if p["bound"] == true {
+		t.Fatal("a stranger's request is bound")
+	}
+	if status, _ := usb(t, app, map[string]string{"action": "approve", "ref": refOf(p), "client_name": "Test Client"}); status == http.StatusOK {
+		t.Fatal("a stranger's request was approved over USB")
+	}
+	// The owner's request replaces it instead of contesting it.
+	owner := registerClient(t, srv, testRedirect)
+	if status, _ := askPhoneAs(t, srv.URL, owner, cookie); status != http.StatusOK {
+		t.Fatalf("bound request refused after a stranger's: %d", status)
+	}
+	if resp, _ := getWait(t, srv.URL, strangerWait); resp.StatusCode == http.StatusFound || resp.StatusCode == http.StatusOK {
+		t.Fatalf("stranger's request survived: %d", resp.StatusCode)
+	}
+	// A stranger arriving now does not drop the owner's.
+	if status, _ := askPhoneAs(t, srv.URL, registerClient(t, srv, testRedirect), ""); status == http.StatusOK {
+		t.Fatal("a stranger parked over the bound request")
+	}
+	_, p = usb(t, app, map[string]string{"action": "pending"})
+	if p["bound"] != true {
+		t.Fatalf("bound request dropped: %v", p)
+	}
+	if status, out := usb(t, app, map[string]string{"action": "approve", "ref": refOf(p)}); status != http.StatusOK || out["approved"] != true {
+		t.Fatalf("approve: %d %v", status, out)
+	}
+}
+
+func TestUsbArmNeedsATicket(t *testing.T) {
+	app, _, _ := newTestApp(t)
+	for _, tk := range []string{"", "abc", strings.Repeat("g", 64)} {
+		if status, _ := usb(t, app, map[string]string{"action": "arm", "ticket": tk}); status == http.StatusOK {
+			t.Fatalf("armed with ticket %q", tk)
+		}
+	}
+}
+
+func TestUsbClaimRefused(t *testing.T) {
+	app, _, srv := newTestApp(t)
+	if status, cookie := claim(t, srv.URL, "nothing-armed"); status == http.StatusOK || cookie != "" {
+		t.Fatal("claimed with nothing armed")
+	}
+	ticket := armTicket(t, app)
+	if status, cookie := claim(t, srv.URL, ticket+"x"); status == http.StatusOK || cookie != "" {
+		t.Fatal("claimed with a wrong ticket")
+	}
+	app.setPaused(true)
+	if status, cookie := claim(t, srv.URL, ticket); status == http.StatusOK || cookie != "" {
+		t.Fatal("claimed after Pause ended the arm")
+	}
+}
+
+// F-01: any approval ends the arm, the 6-digit code too.
+func TestAnyApprovalEndsTheArm(t *testing.T) {
+	app, _, srv := newTestApp(t)
+	ticket := armTicket(t, app)
+	_, cookie := claim(t, srv.URL, ticket)
+	client := registerClient(t, srv, testRedirect)
+	resp, err := noRedirect.PostForm(srv.URL+"/oauth/authorize", authorizeForm(client, testCode))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("code approval: %d", resp.StatusCode)
+	}
+	if _, p := usb(t, app, map[string]string{"action": "pending"}); p["armed"] != false {
+		t.Fatalf("still armed after an approval by code: %v", p)
+	}
+	if status, _ := askPhoneAs(t, srv.URL, registerClient(t, srv, testRedirect), cookie); status == http.StatusOK {
+		// The window is open in this test, so the request parks; it must not be bound.
+		if _, p := usb(t, app, map[string]string{"action": "pending"}); p["bound"] == true {
+			t.Fatal("the cookie still binds after the arm ended")
+		}
 	}
 }
 
@@ -79,9 +239,6 @@ func TestUsbApprovalRefused(t *testing.T) {
 		{"wrong ref", func(t *testing.T, app *App, clock *fakeClock, ref string) map[string]string {
 			return map[string]string{"action": "approve", "ref": ref + "x", "client_name": "Test Client"}
 		}},
-		{"wrong client name", func(t *testing.T, app *App, clock *fakeClock, ref string) map[string]string {
-			return map[string]string{"action": "approve", "ref": ref, "client_name": "Someone Else"}
-		}},
 		{"request expired", func(t *testing.T, app *App, clock *fakeClock, ref string) map[string]string {
 			clock.t = clock.t.Add(phoneApprovalTTL + time.Second)
 			return map[string]string{"action": "approve", "ref": ref, "client_name": "Test Client"}
@@ -90,10 +247,6 @@ func TestUsbApprovalRefused(t *testing.T) {
 			app.mu.Lock()
 			app.usbArmedUntil = clock.t
 			app.mu.Unlock()
-			return map[string]string{"action": "approve", "ref": ref, "client_name": "Test Client"}
-		}},
-		{"window closed", func(t *testing.T, app *App, clock *fakeClock, ref string) map[string]string {
-			app.pairingCode = func() (string, error) { return "", errors.New("closed") }
 			return map[string]string{"action": "approve", "ref": ref, "client_name": "Test Client"}
 		}},
 		{"paused", func(t *testing.T, app *App, clock *fakeClock, ref string) map[string]string {
@@ -111,9 +264,9 @@ func TestUsbApprovalRefused(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			app, clock, srv := newTestApp(t)
-			usb(t, app, map[string]string{"action": "arm"})
+			_, cookie := claim(t, srv.URL, armTicket(t, app))
 			client := registerClient(t, srv, testRedirect)
-			waitID, _ := askPhone(t, srv.URL, client)
+			_, waitID := askPhoneAs(t, srv.URL, client, cookie)
 			_, p := usb(t, app, map[string]string{"action": "pending"})
 			status, out := usb(t, app, c.run(t, app, clock, refOf(p)))
 			if status == http.StatusOK || out["approved"] == true {
@@ -133,7 +286,7 @@ func TestUsbApprovalIgnoresARequestFromBeforeTheArm(t *testing.T) {
 	client := registerClient(t, srv, testRedirect)
 	waitID, _ := askPhone(t, srv.URL, client)
 	clock.t = clock.t.Add(time.Second)
-	usb(t, app, map[string]string{"action": "arm"})
+	armTicket(t, app)
 	_, p := usb(t, app, map[string]string{"action": "pending"})
 	if status, _ := usb(t, app, map[string]string{"action": "approve", "ref": refOf(p), "client_name": "Test Client"}); status == http.StatusOK {
 		t.Fatal("a request from before the arm was approved")
@@ -156,7 +309,7 @@ func TestUsbApprovalWithoutArmIsRefused(t *testing.T) {
 func TestUsbApprovalArmRefusedWhilePaused(t *testing.T) {
 	app, _, _ := newTestApp(t)
 	app.setPaused(true)
-	if status, _ := usb(t, app, map[string]string{"action": "arm"}); status == http.StatusOK {
+	if status, _ := usb(t, app, map[string]string{"action": "arm", "ticket": strings.Repeat("a", 64)}); status == http.StatusOK {
 		t.Fatal("armed while paused")
 	}
 }
@@ -207,11 +360,11 @@ func mcpToolNames() []string {
 // Pause ends the arm: resuming does not bring it back.
 func TestUsbApprovalPauseEndsTheArm(t *testing.T) {
 	app, _, srv := newTestApp(t)
-	usb(t, app, map[string]string{"action": "arm"})
+	_, cookie := claim(t, srv.URL, armTicket(t, app))
 	app.setPaused(true)
 	app.setPaused(false)
 	client := registerClient(t, srv, testRedirect)
-	askPhone(t, srv.URL, client)
+	askPhoneAs(t, srv.URL, client, cookie)
 	_, p := usb(t, app, map[string]string{"action": "pending"})
 	if p["armed"] == true {
 		t.Fatal("still armed after Pause")
@@ -224,18 +377,16 @@ func TestUsbApprovalPauseEndsTheArm(t *testing.T) {
 // secondphone approve --off ends an arm early, also while paused.
 func TestUsbApprovalDisarm(t *testing.T) {
 	app, _, srv := newTestApp(t)
-	if status, _ := usb(t, app, map[string]string{"action": "arm"}); status != http.StatusOK {
-		t.Fatal("arm refused")
-	}
+	_, cookie := claim(t, srv.URL, armTicket(t, app))
 	app.setPaused(true)
 	if status, out := usb(t, app, map[string]string{"action": "disarm"}); status != http.StatusOK || out["ok"] != true {
 		t.Fatalf("disarm while paused: %d %v", status, out)
 	}
 	app.setPaused(false)
 	client := registerClient(t, srv, testRedirect)
-	askPhone(t, srv.URL, client)
+	askPhoneAs(t, srv.URL, client, cookie)
 	_, p := usb(t, app, map[string]string{"action": "pending"})
-	if p["armed"] != false {
+	if p["armed"] != false || p["bound"] == true {
 		t.Fatalf("still armed after disarm: %v", p)
 	}
 	if status, _ := usb(t, app, map[string]string{"action": "approve", "ref": refOf(p), "client_name": "Test Client"}); status == http.StatusOK {

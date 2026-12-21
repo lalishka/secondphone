@@ -191,7 +191,9 @@ async function main(){
       if(!r.ok)process.exitCode=1;
       return print(r,r.message);
     }
-    const r=await approveOverUsb(connectDevice(options.serial),{arm:true,timeoutMs:(options.timeout??1800)*1000});
+    const d=connectDevice(options.serial);
+    // setup's watcher finds the arm made already; run by hand, approve arms for this computer's browser.
+    const r=await approveOverUsb(d,{arm:process.env.SECONDPHONE_USB_ARMED!=='1',url:options.url??phoneUrl(d),timeoutMs:(options.timeout??1800)*1000});
     if(!r.approved)process.exitCode=1;
     return print(r,r.message);
   }

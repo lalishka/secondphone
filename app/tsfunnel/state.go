@@ -41,6 +41,10 @@ type PersistedState struct {
 	// HubWindow is the owner's choice to take hub calls only for an hour
 	// after opening SecondPhone on this phone (hub.go). Off when absent.
 	HubWindow hubWindow `json:"hub_window,omitempty"`
+	// RemoteResume is the owner's choice to let a directly connected AI
+	// with phone:control call phone_resume. Off when absent: a Pause then
+	// ends only on the phone or over its USB cable.
+	RemoteResume bool `json:"remote_resume,omitempty"`
 }
 
 type OAuthClient struct {
