@@ -235,7 +235,7 @@ func TestConsentPageSaysWhatTheScopeAllows(t *testing.T) {
 		t.Errorf("read-only consent page does not describe a read-only grant, offers widening, or autofocuses on initial load:\n%s", readOnly)
 	}
 	full := page("phone:read phone:control <script>")
-	if !strings.Contains(full, "read and control the screen") || !strings.Contains(full, `name="grant_scope"`) || strings.Contains(full, "<script>") || strings.Contains(full, "&lt;script") || strings.Contains(full, "autofocus") {
+	if !strings.Contains(full, "read and control this phone") || !strings.Contains(full, `name="grant_scope"`) || strings.Contains(full, "<script>") || strings.Contains(full, "&lt;script") || strings.Contains(full, "autofocus") {
 		t.Errorf("full consent page is wrong, shows an unknown scope, or autofocuses on initial load:\n%s", full)
 	}
 }

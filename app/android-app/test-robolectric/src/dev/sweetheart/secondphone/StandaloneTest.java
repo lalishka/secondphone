@@ -67,7 +67,7 @@ public class StandaloneTest {
         s.allow(true, true, true, true);
         assertTrue(TestApp.prefs().getBoolean(Prefs.KEY_SETUP_COMPLETED, false));
         assertEquals(View.VISIBLE, detail.getVisibility());
-        for (String term : new String[]{"USB", "무선 디버깅", "전원", "잠금"}) {
+        for (String term : new String[]{"USB", "충전", "잠금"}) {
             assertTrue("missing " + term, detail.getText().toString().contains(term));
         }
         s.state("relay lost", e -> TsEvents.apply(e, "RELAY_OFFLINE", false, true, 0L, AndroidStrings.of(s.activity)));

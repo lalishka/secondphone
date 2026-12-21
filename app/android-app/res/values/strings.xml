@@ -12,9 +12,8 @@
     <!-- First-Run Setup -->
     <string name="setup_title">Set up this phone</string>
     <string name="setup_progress">%1$d of 5 ready</string>
-    <string name="setup_intro">Choose what your AI can do. Return here after each step in Android settings.</string>
-    <string name="setup_restricted_title">Allow restricted settings first (Android 13+)</string>
-    <string name="setup_restricted_body">Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return.</string>
+    <string name="setup_restricted_title">Allow restricted settings first</string>
+    <string name="setup_restricted_body">App info → ⋮ → Allow restricted settings.</string>
     <string name="setup_restricted_action">Open App Info</string>
 
     <string name="setup_step_notifications_initial">Allow notifications</string>
@@ -24,21 +23,21 @@
     <string name="setup_step_tailscale_initial">Connect Tailscale &amp; Funnel</string>
 
     <string name="setup_step_notifications_title">Notifications</string>
-    <string name="setup_step_notifications_desc">Show the connection status while SecondPhone runs in the background.</string>
+    <string name="setup_step_notifications_desc">Shows the connection status.</string>
     <string name="setup_step_notifications_action">Allow Notifications</string>
 
     <string name="setup_step_accessibility_title">Accessibility service</string>
-    <string name="setup_step_accessibility_desc">Lets connected agents read the screen and perform taps. Turn on SecondPhone Accessibility.</string>
+    <string name="setup_step_accessibility_desc">Turn on SecondPhone Accessibility.</string>
     <string name="setup_step_accessibility_action">Open Accessibility Settings</string>
 
     <string name="setup_step_notification_access_title">Notification access</string>
-    <string name="setup_step_notification_access_desc">Lets agents read incoming notifications and send inline replies. Turn on SecondPhone Notifications.</string>
+    <string name="setup_step_notification_access_desc">Turn on SecondPhone Notifications.</string>
     <string name="setup_step_notification_access_unbound_title">Notification access not connected</string>
-    <string name="setup_step_notification_access_unbound_desc">Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again.</string>
+    <string name="setup_step_notification_access_unbound_desc">Turn SecondPhone Notifications off and on again.</string>
     <string name="setup_step_notification_access_action">Open Notification Access</string>
 
     <string name="setup_step_battery_title">Battery optimization</string>
-    <string name="setup_step_battery_desc">Keep SecondPhone running when the phone is idle.</string>
+    <string name="setup_step_battery_desc">Keeps SecondPhone running.</string>
     <string name="setup_step_battery_action">Allow Background Use</string>
 
     <string name="setup_tailnet_switch_hint">Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →</string>
@@ -87,7 +86,7 @@
     <string name="action_dismiss">Dismiss</string>
 
     <string name="banner_paused_title">Paused</string>
-    <string name="banner_paused_detail">An AI with control can resume. Revoke its access to disconnect it.</string>
+    <string name="banner_paused_detail">An AI with control can resume. Revoke to disconnect it.</string>
     <string name="banner_reconnecting_title">Offline</string>
     <string name="banner_reconnecting_detail">Tailscale connection interrupted. Reconnecting automatically.</string>
     <string name="banner_live_title">Connected</string>
@@ -128,7 +127,7 @@
     <string name="pairing_reset_required">Pairing locked after 10 incorrect codes. Unlock here to start again.</string>
     <string name="client_approved_title">New AI connection approved</string>
     <string name="client_approved_body">Review connected clients in SecondPhone. Revoke any connection you did not approve.</string>
-    <string name="pairing_code_hint">Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page.</string>
+    <string name="pairing_code_hint">Valid 10 minutes. Enter it only on the approval page.</string>
     <string name="pairing_lock_less_than_minute">Pairing is locked for less than a minute after wrong codes. If that was not you, someone else is guessing.</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="one">Pairing is locked for %1$d minute after wrong codes. If that was not you, someone else is guessing.</item>
@@ -184,7 +183,7 @@
     <string name="overlay_title">Control indicator</string>
     <string name="notification_pause">Pause</string>
     <string name="remote_resume">%1$s turned SecondPhone back on.</string>
-    <string name="overlay_desc">Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor.</string>
+    <string name="overlay_desc">Border and cursor while an AI controls. Hold the label to pause.</string>
     <string name="overlay_controlling">%1$s is controlling</string>
     <string name="overlay_default_agent">Agent</string>
 
@@ -509,7 +508,7 @@
     <string name="relay_address_label">Relay address (host:port)</string>
     <string name="relay_invalid_address">Enter a DNS hostname and valid port.</string>
     <string name="relay_settings_footer">SecondPhone v%1$s · OAuth 2.0 (PKCE S256) · Relay</string>
-    <string name="standalone_ready">You can unplug USB and turn off wireless debugging. Keep the phone powered and online. Unlock once after restarting.</string>
+    <string name="standalone_ready">You can unplug the USB cable. Keep the phone charged and online; unlock it once after a restart.</string>
     <string name="settings_owner_key_title">Owner Mac key</string>
     <string name="owner_key_desc">A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed.</string>
     <string name="owner_key_none">None</string>
@@ -528,7 +527,7 @@
     <string name="update_signer_unknown">Unknown</string>
     <string name="action_decline">Decline</string>
     <string name="phone_approval_title">Approve this AI?</string>
-    <string name="phone_approval_message">%1$s asks to connect (name given by the requester, unverified).\nReturns to: %2$s\nAccess: %3$s\n\nTap the number your browser shows. If the browser shows none of these, or you did not start this, tap Decline.</string>
+    <string name="phone_approval_message">%1$s (name not verified)\nReturns to: %2$s\nAccess: %3$s\n\nTap the number your browser shows. None match? Tap Decline.</string>
     <string name="phone_approval_unknown_client">An unnamed AI</string>
     <string name="phone_approval_scope_control">read and control</string>
     <string name="phone_approval_scope_read">read only</string>

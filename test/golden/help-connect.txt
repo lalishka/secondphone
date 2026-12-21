@@ -9,6 +9,7 @@ FLAGS
   --name NAME       Entry name in Claude Code, Codex and agy (default secondphone); give each phone its own
   --serial SERIAL   Phone to use when several are connected
   --dry-run         Show what would happen; change nothing
+  --verbose         Print every step, the prompts and the saved scripts, not only the next step
   --json            Print machine-readable JSON
   -h, --help        Show help for this command
 

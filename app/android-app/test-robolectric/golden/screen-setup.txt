@@ -13,12 +13,11 @@ ScrollView
         LinearLayout
           Text "Set up this phone" color=#FF162235 size=25
           Text "0 of 5 ready" color=#FF506076 size=14
-        Text "Choose what your AI can do. Return here after each step in Android settings." color=#FF506076 size=14 top=4
         LinearLayout bg=#FFFFFFFF pad=16,14,16,16 top=10
           LinearLayout bg=#00000000 tappable
             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
             Text "Notifications" color=#FF162235 size=16
-          Text "Show the connection status while SecondPhone runs in the background." color=#FF506076 size=14 top=8
+          Text "Shows the connection status." color=#FF506076 size=14 top=8
           Button "Allow Notifications" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout bg=#00000000 tappable
@@ -45,11 +44,9 @@ ScrollView
             Text "Set up this phone" color=#FF162235 size=25
 -           Text "0 of 5 ready" color=#FF506076 size=14
 +           Text "1 of 5 ready" color=#FF506076 size=14
-  ...
-          Text "Choose what your AI can do. Return here after each step in Android settings." color=#FF506076 size=14 top=4
 +         LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=14
-+           Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
-+           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
++           Text "Allow restricted settings first" color=#FF8B4705 size=14
++           Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
 +           Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
 +         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +           LinearLayout bg=#00000000 tappable
@@ -58,14 +55,14 @@ ScrollView
   ...
               Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
 -             Text "Notifications" color=#FF162235 size=16
--           Text "Show the connection status while SecondPhone runs in the background." color=#FF506076 size=14 top=8
+-           Text "Shows the connection status." color=#FF506076 size=14 top=8
 -           Button "Allow Notifications" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 -         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout bg=#00000000 tappable
 -             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
 -             Text "Accessibility service" color=#FF506076 size=16
 +             Text "Accessibility service" color=#FF162235 size=16
-+           Text "Lets connected agents read the screen and perform taps. Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
++           Text "Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
 +           Button "Open Accessibility Settings" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 > tap "Open Accessibility Settings"
   opens: android.settings.ACCESSIBILITY_SETTINGS
@@ -73,10 +70,10 @@ ScrollView
   opens: android.settings.APPLICATION_DETAILS_SETTINGS package:dev.sweetheart.secondphone
 > tap "Battery optimization"
 == the user opens step 4 early (changes)
-          Text "Choose what your AI can do. Return here after each step in Android settings." color=#FF506076 size=14 top=4
+            Text "1 of 5 ready" color=#FF506076 size=14
 -         LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=14
--           Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
--           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
+-           Text "Allow restricted settings first" color=#FF8B4705 size=14
+-           Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
 -           Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
   ...
               Text "Notifications" color=#FF506076 size=16
@@ -84,7 +81,7 @@ ScrollView
 -           LinearLayout bg=#00000000 tappable
 -             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
 -             Text "Accessibility service" color=#FF162235 size=16
--           Text "Lets connected agents read the screen and perform taps. Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
+-           Text "Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
 -           Button "Open Accessibility Settings" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
   ...
               Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
@@ -98,14 +95,14 @@ ScrollView
 +           LinearLayout bg=#00000000 tappable
 +             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
 +             Text "Battery optimization" color=#FF162235 size=16
-+           Text "Keep SecondPhone running when the phone is idle." color=#FF506076 size=14 top=8
++           Text "Keeps SecondPhone running." color=#FF506076 size=14 top=8
 +           Button "Allow Background Use" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 > tap "Battery optimization"
 == and closes it again (changes)
-          Text "Choose what your AI can do. Return here after each step in Android settings." color=#FF506076 size=14 top=4
+            Text "1 of 5 ready" color=#FF506076 size=14
 +         LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=14
-+           Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
-+           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
++           Text "Allow restricted settings first" color=#FF8B4705 size=14
++           Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
 +           Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
   ...
               Text "Notifications" color=#FF506076 size=16
@@ -117,7 +114,7 @@ ScrollView
 -             Text "Accessibility service" color=#FF506076 size=16
 +             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
 +             Text "Accessibility service" color=#FF162235 size=16
-+           Text "Lets connected agents read the screen and perform taps. Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
++           Text "Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
 +           Button "Open Accessibility Settings" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
   ...
               Text "Notification access" color=#FF506076 size=16
@@ -127,7 +124,7 @@ ScrollView
             LinearLayout bg=#00000000 tappable
 -             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
 -             Text "Battery optimization" color=#FF162235 size=16
--           Text "Keep SecondPhone running when the phone is idle." color=#FF506076 size=14 top=8
+-           Text "Keeps SecondPhone running." color=#FF506076 size=14 top=8
 -           Button "Allow Background Use" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 +             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
 +             Text "Battery optimization" color=#FF506076 size=16
@@ -148,28 +145,28 @@ ScrollView
   ...
               Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
 -             Text "Accessibility service" color=#FF162235 size=16
--           Text "Lets connected agents read the screen and perform taps. Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
+-           Text "Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
 -           Button "Open Accessibility Settings" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 -         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout bg=#00000000 tappable
 -             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
 -             Text "Notification access" color=#FF506076 size=16
 +             Text "Notification access" color=#FF162235 size=16
-+           Text "Lets agents read incoming notifications and send inline replies. Turn on SecondPhone Notifications." color=#FF506076 size=14 top=8
++           Text "Turn on SecondPhone Notifications." color=#FF506076 size=14 top=8
 +           Button "Open Notification Access" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 > tap "Open Notification Access"
   opens: android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
 > android: notification access on, but the listener is not connected
 == notification access is on but not connected yet (changes)
-          Text "Choose what your AI can do. Return here after each step in Android settings." color=#FF506076 size=14 top=4
+            Text "2 of 5 ready" color=#FF506076 size=14
 -         LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=14
--           Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
--           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
+-           Text "Allow restricted settings first" color=#FF8B4705 size=14
+-           Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
 -           Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
   ...
               Text "Notification access" color=#FF162235 size=16
--           Text "Lets agents read incoming notifications and send inline replies. Turn on SecondPhone Notifications." color=#FF506076 size=14 top=8
-+           Text "Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
+-           Text "Turn on SecondPhone Notifications." color=#FF506076 size=14 top=8
++           Text "Turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
 > android: notifications allowed, accessibility service on, notification access on, battery optimized
 == notification access on (changes)
             Text "Set up this phone" color=#FF162235 size=25
@@ -184,14 +181,14 @@ ScrollView
   ...
               Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
 -             Text "Notification access" color=#FF162235 size=16
--           Text "Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
+-           Text "Turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
 -           Button "Open Notification Access" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 -         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout bg=#00000000 tappable
 -             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
 -             Text "Battery optimization" color=#FF506076 size=16
 +             Text "Battery optimization" color=#FF162235 size=16
-+           Text "Keep SecondPhone running when the phone is idle." color=#FF506076 size=14 top=8
++           Text "Keeps SecondPhone running." color=#FF506076 size=14 top=8
 +           Button "Allow Background Use" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 > tap "Allow Background Use"
   opens: android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS package:dev.sweetheart.secondphone
@@ -209,7 +206,7 @@ ScrollView
   ...
               Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
 -             Text "Battery optimization" color=#FF162235 size=16
--           Text "Keep SecondPhone running when the phone is idle." color=#FF506076 size=14 top=8
+-           Text "Keeps SecondPhone running." color=#FF506076 size=14 top=8
 -           Button "Allow Background Use" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
 -         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout bg=#00000000 tappable
@@ -447,7 +444,6 @@ ScrollView
         LinearLayout
           Text "Set up this phone" color=#FF162235 size=25
           Text "4 of 5 ready" color=#FF506076 size=14
-        Text "Choose what your AI can do. Return here after each step in Android settings." color=#FF506076 size=14 top=4
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout bg=#00000000 tappable
             Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
@@ -497,7 +493,7 @@ ScrollView
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
             Text "Pairing code" color=#FF162235 size=19
-          Text "Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page." color=#FF506076 size=14 top=6
+          Text "Valid 10 minutes. Enter it only on the approval page." color=#FF506076 size=14 top=6
           Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
           View bg=#FFE7EBF1 top=16
           LinearLayout top=10
@@ -532,7 +528,7 @@ ScrollView
           LinearLayout top=14
             LinearLayout
               Text "Control indicator" color=#FF162235 size=16
-              Text "Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
+              Text "Border and cursor while an AI controls. Hold the label to pause." color=#FF506076 size=14 top=2
             Switch "" color=#FF000000 size=14 on desc="Control indicator"
           View bg=#FFE7EBF1 top=14
           LinearLayout top=14

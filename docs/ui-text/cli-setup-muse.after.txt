@@ -1,0 +1,3 @@
+✓ SecondPhone 0.3.5 is ready on R5CT1234 · https://k7x2m.sp.log8.kr/mcp
+Next: in Muse add a custom connector with https://k7x2m.sp.log8.kr/mcp. On the consent page press Approve on the phone instead: the cable approves it.
+Stuck? npx -y github:sweetheart-dev/secondphone doctor · every step: --verbose

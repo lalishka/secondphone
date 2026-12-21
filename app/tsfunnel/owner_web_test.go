@@ -41,7 +41,7 @@ func TestConsentApprovalIssuesOwnerCookie(t *testing.T) {
 	if tagStart < 0 || tagEnd < 0 ||
 		!strings.Contains(page[tagStart:tagEnd], `value="1"`) ||
 		strings.Contains(page[tagStart:tagEnd], "checked") ||
-		!strings.Contains(page, "Never enable it on the phone running SecondPhone") {
+		!strings.Contains(page, "never on the phone running SecondPhone") {
 		t.Errorf("consent page lacks the unticked remember_owner box:\n%s", page)
 	}
 	// Without the box: approved, but no owner cookie.

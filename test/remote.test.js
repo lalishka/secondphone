@@ -233,7 +233,14 @@ test('setup --phone-only prints the install page, a QR code and the phone steps 
   const s=sandbox();
   try {
     s.fake('adb','process.exit(9);');
-    const r=s.run(['setup','--phone-only','--agent','muse,claude','--relay','self']);
+    // By default: the QR code, one line on what comes next, and where to go when stuck.
+    const short=s.run(['setup','--phone-only','--agent','muse,claude','--relay','self','--no-open']);
+    assert.equal(short.status,0,short.stderr);
+    assert.match(short.stdout,/[▄█▀]/);
+    assert.deepEqual(short.stdout.trim().split('\n').filter(l=>!/[█]/.test(l)&&l.trim()).length,4,short.stdout);
+    assert.match(short.stdout,/Play Protect.*setup --usb/);
+    assert.match(short.stdout,/doctor.*--verbose/);
+    const r=s.run(['setup','--phone-only','--agent','muse,claude','--relay','self','--verbose']);
     assert.equal(r.status,0,r.stderr);
     assert.match(r.stdout,/sweetheart-dev\.github\.io\/secondphone\/get\//);
     assert.match(r.stdout,/[▄█▀]/);

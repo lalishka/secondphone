@@ -420,11 +420,6 @@ public class MainActivity extends Activity {
         header.addView(setupProgressText, wrap());
         container.addView(header);
 
-        TextView intro = text(getString(R.string.setup_intro),
-                14, secondary, false);
-        intro.setLineSpacing(dp(2), 1f);
-        container.addView(intro, topMargin(4));
-
         setupRestrictedBox = buildRestrictedHint();
         container.addView(setupRestrictedBox, topMargin(14));
 

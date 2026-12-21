@@ -19,6 +19,7 @@ FLAGS
   --no-open             With --phone-only: do not open the QR code page in the browser
   --latest              Install the latest release instead of the one matching this setup's version
   --dry-run             Show what would happen; change nothing
+  --verbose             Print every step, the prompts and the saved scripts, not only the next step
   --json                Print machine-readable JSON
   -h, --help            Show help for this command
 

@@ -96,8 +96,8 @@ ScrollView
             Text "0/5 ready · Hide" color=#FF8B4705 size=13
           LinearLayout
             LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=12
-              Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
-              Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
+              Text "Allow restricted settings first" color=#FF8B4705 size=14
+              Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
               Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
             LinearLayout bg=#FFF3F6FA pad=16,14,16,16 top=10
               LinearLayout

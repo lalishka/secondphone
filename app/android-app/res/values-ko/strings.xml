@@ -12,9 +12,8 @@
     <!-- First-Run Setup -->
     <string name="setup_title">세컨폰 시작하기</string>
     <string name="setup_progress">5개 중 %1$d개 완료</string>
-    <string name="setup_intro">AI에 허용할 기능을 선택하세요. 각 단계를 마치면 이 화면으로 돌아오세요.</string>
-    <string name="setup_restricted_title">제한된 설정 먼저 허용 (Android 13 이상)</string>
-    <string name="setup_restricted_body">Android는 직접 설치한 앱의 접근성 및 알림 접근을 차단합니다. 앱 정보 → 오른쪽 상단 ⋮ 메뉴 → 제한된 설정 허용을 선택하세요. 메뉴가 보이지 않으면 접근성을 한 번 켜보신 뒤 돌아오세요.</string>
+    <string name="setup_restricted_title">제한된 설정 먼저 허용</string>
+    <string name="setup_restricted_body">앱 정보 → ⋮ → 제한된 설정 허용.</string>
     <string name="setup_restricted_action">앱 정보 열기</string>
 
     <string name="setup_step_notifications_initial">알림 허용</string>
@@ -24,21 +23,21 @@
     <string name="setup_step_tailscale_initial">Tailscale 및 Funnel 연결</string>
 
     <string name="setup_step_notifications_title">알림</string>
-    <string name="setup_step_notifications_desc">세컨폰이 백그라운드에서 실행되는 동안 연결 상태를 알림에 표시해요.</string>
+    <string name="setup_step_notifications_desc">연결 상태를 알림에 보여 줘요.</string>
     <string name="setup_step_notifications_action">알림 허용</string>
 
     <string name="setup_step_accessibility_title">접근성 서비스</string>
-    <string name="setup_step_accessibility_desc">연결된 에이전트가 화면을 읽고 탭할 수 있도록 합니다. 세컨폰 접근성을 켜세요.</string>
+    <string name="setup_step_accessibility_desc">세컨폰 접근성을 켜세요.</string>
     <string name="setup_step_accessibility_action">접근성 설정 열기</string>
 
     <string name="setup_step_notification_access_title">알림 접근</string>
-    <string name="setup_step_notification_access_desc">에이전트가 수신 알림을 읽고 인라인 답장을 보낼 수 있도록 합니다. 세컨폰 알림을 켜세요.</string>
+    <string name="setup_step_notification_access_desc">세컨폰 알림을 켜세요.</string>
     <string name="setup_step_notification_access_unbound_title">알림 접근이 연결되지 않음</string>
-    <string name="setup_step_notification_access_unbound_desc">알림 접근이 켜져 있지만 Android가 아직 세컨폰에 연결하지 않았습니다. 잠시 후에도 그대로면 세컨폰 알림을 껐다가 다시 켜세요.</string>
+    <string name="setup_step_notification_access_unbound_desc">세컨폰 알림을 껐다가 다시 켜세요.</string>
     <string name="setup_step_notification_access_action">알림 접근 설정 열기</string>
 
     <string name="setup_step_battery_title">배터리 최적화</string>
-    <string name="setup_step_battery_desc">휴대폰을 사용하지 않을 때도 세컨폰이 계속 실행되도록 해요.</string>
+    <string name="setup_step_battery_desc">세컨폰이 계속 실행되게 해요.</string>
     <string name="setup_step_battery_action">백그라운드 사용 허용</string>
 
     <string name="setup_tailnet_switch_hint">Public Funnel 대신 비공개 Tailnet 전용으로 쓰시겠어요? 설정에서 모드 전환 →</string>
@@ -87,7 +86,7 @@
     <string name="action_dismiss">닫기</string>
 
     <string name="banner_paused_title">일시정지</string>
-    <string name="banner_paused_detail">제어 권한이 있는 AI는 다시 켤 수 있어요. 완전히 막으려면 연결을 해제하세요.</string>
+    <string name="banner_paused_detail">제어 권한이 있는 AI는 다시 켤 수 있어요. 막으려면 연결을 해제하세요.</string>
     <string name="banner_reconnecting_title">오프라인</string>
     <string name="banner_reconnecting_detail">Tailscale 연결이 끊겼습니다. 자동으로 다시 연결하고 있습니다.</string>
     <string name="banner_live_title">연결됨</string>
@@ -126,7 +125,7 @@
     <string name="pairing_reset_required">코드를 10번 틀려 연결이 잠겼어요. 여기서 잠금을 풀어 주세요.</string>
     <string name="client_approved_title">새 AI 연결을 승인했어요</string>
     <string name="client_approved_body">세컨폰에서 연결된 AI를 확인하세요. 직접 승인하지 않은 연결은 바로 해제하세요.</string>
-    <string name="pairing_code_hint">AI를 연결하거나 스크립트 승인에 로그인할 때 10분간 쓸 코드를 발급해요. 승인 화면에만 입력하세요.</string>
+    <string name="pairing_code_hint">10분 동안 쓸 수 있어요. 승인 화면에만 입력하세요.</string>
     <string name="pairing_lock_less_than_minute">잘못된 코드 입력으로 페어링이 1분 미만 동안 잠겼습니다. 본인이 입력하지 않았다면 다른 사람이 추측을 시도 중일 수 있습니다.</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="other">잘못된 코드 입력으로 페어링이 %1$d분 동안 잠겼습니다. 본인이 입력하지 않았다면 다른 사람이 추측을 시도 중일 수 있습니다.</item>
@@ -177,7 +176,7 @@
     <string name="overlay_title">제어 표시기</string>
     <string name="notification_pause">멈추기</string>
     <string name="remote_resume">%1$s이(가) 세컨폰을 다시 켰어요</string>
-    <string name="overlay_desc">AI가 제어할 때 테두리와 커서를 표시해요. 이름을 길게 누르면 멈춰요. 탭과 스와이프는 커서가 움직일 때까지 최대 0.3초 기다려요.</string>
+    <string name="overlay_desc">AI가 제어할 때 테두리와 커서를 보여요. 이름을 길게 누르면 멈춰요.</string>
     <string name="overlay_controlling">%1$s 제어 중</string>
     <string name="overlay_default_agent">에이전트</string>
 
@@ -497,7 +496,7 @@
     <string name="relay_address_label">중계 주소 (호스트:포트)</string>
     <string name="relay_invalid_address">올바른 DNS 호스트명과 포트를 입력하세요.</string>
     <string name="relay_settings_footer">세컨폰 v%1$s · OAuth 2.0 (PKCE S256) · 중계</string>
-    <string name="standalone_ready">USB를 뽑고 무선 디버깅을 꺼도 돼요. 전원과 인터넷 연결을 유지하고, 재부팅 후에는 잠금을 한 번 풀어 주세요.</string>
+    <string name="standalone_ready">USB 케이블을 뽑아도 돼요. 충전과 인터넷을 유지하고, 재부팅 뒤엔 잠금을 한 번 풀어 주세요.</string>
     <string name="settings_owner_key_title">소유자 맥 키</string>
     <string name="owner_key_desc">여기에 키가 등록된 맥은 페어링 코드 없이 새 AI 연결을 승인할 수 있습니다. 아래 코드를 맥에 표시된 값과 비교하세요.</string>
     <string name="owner_key_none">없음</string>
@@ -516,7 +515,7 @@
     <string name="update_signer_unknown">알 수 없음</string>
     <string name="action_decline">거절</string>
     <string name="phone_approval_title">이 AI 를 승인할까요?</string>
-    <string name="phone_approval_message">%1$s 이(가) 연결을 요청합니다(요청한 쪽이 붙인 이름, 확인 안 됨).\n돌아갈 곳: %2$s\n권한: %3$s\n\n브라우저에 보이는 숫자를 누르세요. 브라우저에 이 숫자들이 없거나 내가 시작한 요청이 아니면 거절을 누르세요.</string>
+    <string name="phone_approval_message">%1$s (이름 확인 안 됨)\n돌아갈 곳: %2$s\n권한: %3$s\n\n브라우저에 보이는 숫자를 누르세요. 맞는 숫자가 없으면 거절을 누르세요.</string>
     <string name="phone_approval_unknown_client">이름 없는 AI</string>
     <string name="phone_approval_scope_control">읽기와 조작</string>
     <string name="phone_approval_scope_read">읽기만</string>

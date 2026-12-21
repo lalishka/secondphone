@@ -1,0 +1,23 @@
+- Existing SecondPhone 0.3.4 retained
+- Relay LIVE and HTTPS /health verified
+- Claude Code: Registered in user scope
+- Approval over USB armed for 10 minutes: on the consent page press Approve on the phone instead, and this computer approves it over the cable. Keep the cable in until then; if it does not go through, tap the number the page shows on the phone.
+MCP URL: https://k7x2m.sp.log8.kr/mcp
+
+Connect your AI
+Claude Code
+  1. In the Claude Code session that is already open, type /reload-plugins: it loads the new server, so no new session is needed (if secondphone still does not show in /mcp, open a new session). Then run /mcp, choose secondphone, then Authenticate. Your browser opens the phone's consent page: tap Connect a new AI on the phone's Home tab, then type the code it shows (it lasts 10 minutes), or press Approve on the phone instead and tap the number the page shows.
+  2. Check the entry with claude mcp get secondphone. Claude Code keeps the token and refreshes it, so this happens once. It works from any network: the phone is reached through the relay.
+  3. Owner auto-approval: if your Mac agent pinned its key on this phone and allows Claude Code, connect with your owner link URL instead and no code is needed (docs/design/owner-auto-approval.md).
+
+Setup only needed adb. You can now unplug the USB cable once your AI is approved. From here the phone is reached through the relay: keep it charged and connected to the internet.
+After the phone restarts, unlock it once: Android starts SecondPhone again only after the first unlock.
+Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks
+
+Saved scripts
+SecondPhone recipes are saved scripts shipped as plain files in this package. They are not installed automatically.
+- ig_schedule_carousel (recipes/instagram/recipe.js; args: album, count, caption, schedule_at, audio, expect_account, dry_run): Prepare one portrait Instagram carousel on the Korean UI. Use run.mjs on the Mac for visual file matching and bounded continuation. Defaults to a dry run. Verified dry-run path only. Timing covers nine individual phone_run_script requests in three dry runs. End-to-end totals were 49501, 51091 and 49319 ms. Live scheduling and confirmation are mock-tested only.
+- kakao_read (recipes/kakaotalk/read.js; args: room, n, self): Read the last messages in the exact, visibly marked KakaoTalk chat with yourself. No search or other chat; opening marks it as read. The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements. This recipe is disabled by default. The user must read the risk notice and enable it on the phone; do not bypass that decision.
+- kakao_send (recipes/kakaotalk/send.js; args: room, text, self): Send one message to the exact, visibly marked KakaoTalk chat with yourself. No search or other chat. The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements. This recipe is disabled by default. The user must read the risk notice and enable it on the phone; do not bypass that decision.
+- notification_summary (recipes/system/notification_summary.js; args: package, limit): Count held notifications by app and conversation title. Read-only; returns no message text. Verified on SM-S926N, Android 17, median 47 ms over 5 runs.
+To add one: read recipes/README.md and the script, show the script to me, and only if I approve save it with phone_scripts (action save, the name listed above, the file as code). The phone may ask me to approve through a link. Then run it with phone_run_script and args. A recipe that is not verified on a real phone yet is a draft: tell me so before saving it.

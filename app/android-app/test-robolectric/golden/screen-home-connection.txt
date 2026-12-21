@@ -19,7 +19,7 @@ ScrollView
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
             Text "Pairing code" color=#FF162235 size=19
-          Text "Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page." color=#FF506076 size=14 top=6
+          Text "Valid 10 minutes. Enter it only on the approval page." color=#FF506076 size=14 top=6
           Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
           View bg=#FFE7EBF1 top=16
           LinearLayout top=10
@@ -49,7 +49,7 @@ ScrollView
           LinearLayout top=14
             LinearLayout
               Text "Control indicator" color=#FF162235 size=16
-              Text "Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
+              Text "Border and cursor while an AI controls. Hold the label to pause." color=#FF506076 size=14 top=2
             Switch "" color=#FF000000 size=14 on desc="Control indicator"
           View bg=#FFE7EBF1 top=14
           LinearLayout top=14

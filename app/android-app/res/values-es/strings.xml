@@ -12,9 +12,8 @@
     <!-- First-Run Setup -->
     <string name="setup_title">Finalizar configuración</string>
     <string name="setup_progress">%1$d de 5 listos</string>
-    <string name="setup_intro">Completa estos pasos una sola vez para convertir este teléfono en un servidor MCP independiente.</string>
-    <string name="setup_restricted_title">Primero permite los ajustes restringidos (Android 13 o superior)</string>
-    <string name="setup_restricted_body">Android bloquea el acceso a accesibilidad y a notificaciones de las apps instaladas manualmente. Abre Información de la app → menú ⋮ arriba a la derecha → Permitir ajustes restringidos. Si no aparece, intenta activar Accesibilidad una vez y vuelve.</string>
+    <string name="setup_restricted_title">Primero permite los ajustes restringidos</string>
+    <string name="setup_restricted_body">Información de la app → ⋮ → Permitir ajustes restringidos.</string>
     <string name="setup_restricted_action">Información de la app</string>
 
     <string name="setup_step_notifications_initial">Permitir notificaciones</string>
@@ -24,21 +23,21 @@
     <string name="setup_step_tailscale_initial">Conectar Tailscale y Funnel</string>
 
     <string name="setup_step_notifications_title">Notificaciones</string>
-    <string name="setup_step_notifications_desc">Muestra la notificación de estado permanente que mantiene vivo el servidor.</string>
+    <string name="setup_step_notifications_desc">Muestra el estado de la conexión.</string>
     <string name="setup_step_notifications_action">Permitir notificaciones</string>
 
     <string name="setup_step_accessibility_title">Servicio de accesibilidad</string>
-    <string name="setup_step_accessibility_desc">Permite que los agentes conectados lean la pantalla y hagan toques. Activa Accesibilidad de SecondPhone.</string>
+    <string name="setup_step_accessibility_desc">Activa Accesibilidad de SecondPhone.</string>
     <string name="setup_step_accessibility_action">Abrir ajustes de accesibilidad</string>
 
     <string name="setup_step_notification_access_title">Acceso a notificaciones</string>
-    <string name="setup_step_notification_access_desc">Permite que los agentes lean las notificaciones entrantes y respondan desde ellas. Activa Notificaciones de SecondPhone.</string>
+    <string name="setup_step_notification_access_desc">Activa Notificaciones de SecondPhone.</string>
     <string name="setup_step_notification_access_unbound_title">Acceso a notificaciones sin conectar</string>
-    <string name="setup_step_notification_access_unbound_desc">El acceso a notificaciones está activado, pero Android aún no ha conectado SecondPhone. Si sigue así, desactiva y vuelve a activar Notificaciones de SecondPhone.</string>
+    <string name="setup_step_notification_access_unbound_desc">Desactiva y vuelve a activar Notificaciones de SecondPhone.</string>
     <string name="setup_step_notification_access_action">Abrir acceso a notificaciones</string>
 
     <string name="setup_step_battery_title">Optimización de batería</string>
-    <string name="setup_step_battery_desc">Evita que Android congele el servidor mientras el dispositivo está inactivo.</string>
+    <string name="setup_step_battery_desc">Mantiene SecondPhone en marcha.</string>
     <string name="setup_step_battery_action">Permitir en segundo plano</string>
 
     <string name="setup_tailnet_switch_hint">¿Prefieres acceso privado solo por Tailnet en vez de Funnel público? Cambia el modo en Ajustes →</string>
@@ -87,7 +86,7 @@
     <string name="action_dismiss">Descartar</string>
 
     <string name="banner_paused_title">En pausa</string>
-    <string name="banner_paused_detail">Una IA con control puede reanudar el acceso. Revócalo para desconectarla.</string>
+    <string name="banner_paused_detail">Una IA con control puede reanudar. Revócala para desconectarla.</string>
     <string name="banner_reconnecting_title">Sin conexión</string>
     <string name="banner_reconnecting_detail">Se interrumpió la conexión con Tailscale. Reconectando automáticamente.</string>
     <string name="banner_live_title">Conectado</string>
@@ -128,7 +127,7 @@
     <string name="pairing_reset_required">Vinculación bloqueada tras 10 errores. Desbloquéala aquí para volver a intentarlo.</string>
     <string name="client_approved_title">Nueva conexión de IA aprobada</string>
     <string name="client_approved_body">Revisa los clientes en SecondPhone y revoca las conexiones que no hayas aprobado.</string>
-    <string name="pairing_code_hint">Genera un código válido durante 10 minutos para conectar una IA o iniciar sesión y aprobar scripts. Introdúcelo solo en la página de aprobación.</string>
+    <string name="pairing_code_hint">Válido 10 minutos. Introdúcelo solo en la página de aprobación.</string>
     <string name="pairing_lock_less_than_minute">El emparejamiento queda bloqueado durante menos de un minuto después de códigos incorrectos. Si no fuiste tú, alguien más está adivinando.</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="one">El emparejamiento queda bloqueado durante %1$d minuto después de códigos incorrectos. Si no fuiste tú, alguien más está adivinando.</item>
@@ -183,7 +182,7 @@
     <string name="overlay_title">Indicador de control</string>
     <string name="notification_pause">Pausar</string>
     <string name="remote_resume">%1$s ha reactivado SecondPhone.</string>
-    <string name="overlay_desc">Muestra un borde y un cursor durante el control. Mantén pulsada la etiqueta para pausar. Las pulsaciones y los deslizamientos esperan al cursor hasta 0,3 s.</string>
+    <string name="overlay_desc">Borde y cursor mientras una IA controla. Mantén pulsada la etiqueta para pausar.</string>
     <string name="overlay_controlling">%1$s tiene el control</string>
     <string name="overlay_default_agent">Agente</string>
 
@@ -484,7 +483,7 @@
     <string name="update_confirm_title">Confirma la actualización de SecondPhone</string>
     <string name="update_confirm_body">La inició un agente y Android espera tu confirmación. Abre SecondPhone y toca Continuar.</string>
     <string name="activity_tool_update">Actualizó SecondPhone</string>
-    <string name="standalone_ready">Puedes desconectar el USB y desactivar la depuración inalámbrica. Mantén el teléfono encendido y conectado a Internet. Desbloquéalo después de reiniciar.</string>
+    <string name="standalone_ready">Puedes desconectar el cable USB. Mantén el teléfono cargado y conectado; desbloquéalo tras reiniciar.</string>
     <string name="settings_owner_key_title">Clave del Mac del propietario</string>
     <string name="owner_key_desc">Un Mac cuya clave está fijada aquí puede aprobar nuevos clientes de IA sin el código de emparejamiento. Compara el código de abajo con el que mostró el Mac.</string>
     <string name="owner_key_none">Ninguna</string>

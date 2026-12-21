@@ -351,7 +351,8 @@ input[type=radio],input[type=checkbox]{flex:none;margin:2px 0 0;width:20px;heigh
 .opt-t{display:block;font-weight:650}
 .opt-d,.hint{display:block;color:var(--secondary);font-size:.875rem;font-weight:400;margin-top:5px}
 .opt code{display:block;color:var(--secondary);font-size:.8125rem;font-weight:400}
-.remember{margin:20px 0 0;font-size:.9375rem;font-weight:550}
+.more{margin:20px 0 0}.more summary{cursor:pointer;font-size:.9375rem;color:#506076}
+.remember{margin:12px 0 0;font-size:.9375rem;font-weight:550}
 .remember + .hint{margin-left:32px}
 input[type=text]{width:100%;padding:14px 10px;border-radius:14px;border:1px solid var(--outline);background:var(--ground);color:var(--ink);caret-color:var(--accent);font:700 1.625rem ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.16em;text-align:center}
 input[type=text]::placeholder{color:var(--hint)}
@@ -440,8 +441,9 @@ func renderConsent(w http.ResponseWriter, status int, cat *catalog, d consentDat
 			b.WriteString(`</fieldset>` + "\n")
 		}
 		b.WriteString(pairingField(cat, d.Error, d.Error != ""))
-		b.WriteString(`<label class="remember"><input type="checkbox" name="remember_owner" value="1" aria-describedby="remember-hint"><span>` + esc(cat.T("remember_owner_label")) + `</span></label>
-<p id="remember-hint" class="hint">` + esc(cat.T("remember_owner_hint")) + `</p>
+		// Rarely needed, so folded away: remembering this browser for script approvals.
+		b.WriteString(`<details class="more"><summary>` + esc(cat.T("more_options")) + `</summary><label class="remember"><input type="checkbox" name="remember_owner" value="1" aria-describedby="remember-hint"><span>` + esc(cat.T("remember_owner_label")) + `</span></label>
+<p id="remember-hint" class="hint">` + esc(cat.T("remember_owner_hint")) + `</p></details>
 <button type="submit">` + esc(cat.T("btn_approve")) + `</button>`)
 		if d.UserCode == "" {
 			// One tap on the phone instead of the code (phone_approval.go). It

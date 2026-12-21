@@ -18,7 +18,7 @@ Ask it as multiple choice, in the same message as the picture (section 2). In Cl
 | ChatGPT | `chatgpt` |
 | Claude app (Duet) | `duet` |
 
-Every choice installs the same way, over the cable. For Muse, Pickle, ChatGPT and Duet the command ends with the MCP URL and the steps to add it as a connector in that app.
+Every choice installs the same way, over the cable. For Muse, Pickle, ChatGPT and Duet the command prints the MCP URL; add `--verbose` for the steps to add it as a connector in that app.
 
 ## 2. Show the picture, with the question
 
@@ -43,7 +43,7 @@ npx -y github:sweetheart-dev/secondphone#v0.3.5 setup --usb --agent <agent>
 
 - **No phone found** although the phone charges: the cable may charge only. Ask for the cable that came with the phone or another data cable, plugged straight into the computer (not a hub), and in the phone's USB notification pick **File transfer**. The command prints these steps too.
 - **The phone says unauthorized**: the box in step 4 was missed. Unplug and plug in again; if no box comes, Developer options → **Revoke USB debugging authorizations**, then plug in again.
-- Relay every step the command printed, in order, without dropping any.
+- The command prints three lines: what is ready, the next step, and where to go when stuck. Relay the next step, one at a time. `--verbose` prints every step, the prompts and the saved scripts.
 
 **No cable at all.** Only then, offer Wi-Fi: `setup --wifi --agent <agent>` (Android 11 or newer, phone and computer on the same Wi-Fi; Developer options → **Wireless debugging** → **Pair device with QR code**). It also installs with adb, but whether Play Protect lets that install through has not been checked on a phone yet (확인 필요): if the phone shows the same block, a cable is the way.
 
@@ -61,7 +61,7 @@ The entry name is `secondphone`, unless this computer already has a `secondphone
 - **Claude Code**: `setup --usb --agent claude` registers the phone as an MCP server. **A server added while a Claude Code session is open does not show in that session until it is reloaded.** Do not send the user to a new session. Tell the user: "Type `/reload-plugins` here, then run `/mcp`, choose `<name>`, then Authenticate." `/reload-plugins` is a command only the user can type. The [Claude Code docs](https://code.claude.com/docs/en/commands) describe it for plugins; that it also loads a server added with `claude mcp add` is not documented (확인 필요). Only if `<name>` still does not show in `/mcp`, have them open a new session. If you already have the `mcp__<name>__authenticate` tool, call it and give the user the URL it returns instead. Check the entry with `claude mcp get <name>`.
 - **Codex**: run `codex mcp login <name>`; it opens the consent page. Then open a new Codex session. Check with `codex mcp get <name>`.
 - **agy**: start a new agy session and ask it to call `phone_status`. Check with `agy mcp list`.
-- **Muse, Pickle, ChatGPT, Duet**: relay the connector steps the command printed, with the MCP URL it printed (also on the phone's Home tab).
+- **Muse, Pickle, ChatGPT, Duet**: relay the connector steps one at a time (`connect --agent <agent> --verbose` prints them), with the MCP URL the command printed (also on the phone's Home tab).
 
 Done when a call to `phone_status` answers. Then suggest a first task, such as "open the Calculator and compute 321 × 654".
 

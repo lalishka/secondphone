@@ -12,9 +12,8 @@
     <!-- First-Run Setup -->
     <string name="setup_title">完成设置</string>
     <string name="setup_progress">已完成 %1$d/5</string>
-    <string name="setup_intro">完成以下步骤，即可将这台手机变成独立运行的 MCP 服务器。</string>
-    <string name="setup_restricted_title">先允许受限设置（Android 13+）</string>
-    <string name="setup_restricted_body">Android 会阻止侧载应用使用无障碍和通知使用权。请打开「应用信息」→ 右上角 ⋮ 菜单 →「允许受限制的设置」。如果没有该选项，请先尝试开启一次无障碍，再返回此处。</string>
+    <string name="setup_restricted_title">先允许受限设置</string>
+    <string name="setup_restricted_body">应用信息 → ⋮ →「允许受限制的设置」。</string>
     <string name="setup_restricted_action">打开应用信息</string>
 
     <string name="setup_step_notifications_initial">允许通知</string>
@@ -24,21 +23,21 @@
     <string name="setup_step_tailscale_initial">连接 Tailscale 与 Funnel</string>
 
     <string name="setup_step_notifications_title">通知</string>
-    <string name="setup_step_notifications_desc">显示常驻状态通知，以保持服务器运行。</string>
+    <string name="setup_step_notifications_desc">显示连接状态。</string>
     <string name="setup_step_notifications_action">允许通知</string>
 
     <string name="setup_step_accessibility_title">无障碍服务</string>
-    <string name="setup_step_accessibility_desc">让已连接的智能体读取屏幕并执行点按。请开启「SecondPhone 无障碍」。</string>
+    <string name="setup_step_accessibility_desc">请开启「SecondPhone 无障碍」。</string>
     <string name="setup_step_accessibility_action">打开无障碍设置</string>
 
     <string name="setup_step_notification_access_title">通知使用权</string>
-    <string name="setup_step_notification_access_desc">让智能体读取收到的通知并直接回复。请开启「SecondPhone 通知」。</string>
+    <string name="setup_step_notification_access_desc">请开启「SecondPhone 通知」。</string>
     <string name="setup_step_notification_access_unbound_title">通知使用权未连接</string>
-    <string name="setup_step_notification_access_unbound_desc">通知使用权已开启，但 Android 尚未连接 SecondPhone。如果一直如此，请将「SecondPhone 通知」关闭后再重新开启。</string>
+    <string name="setup_step_notification_access_unbound_desc">请将「SecondPhone 通知」关闭后再重新开启。</string>
     <string name="setup_step_notification_access_action">打开通知使用权设置</string>
 
     <string name="setup_step_battery_title">电池优化</string>
-    <string name="setup_step_battery_desc">防止设备闲置时 Android 冻结服务器。</string>
+    <string name="setup_step_battery_desc">让 SecondPhone 保持运行。</string>
     <string name="setup_step_battery_action">允许后台运行</string>
 
     <string name="setup_tailnet_switch_hint">想改用仅限 Tailnet 的私密访问，而非 Public Funnel？在设置中切换模式 →</string>
@@ -87,7 +86,7 @@
     <string name="action_dismiss">关闭</string>
 
     <string name="banner_paused_title">已暂停</string>
-    <string name="banner_paused_detail">有控制权限的 AI 可以恢复访问。如需彻底断开，请撤销授权。</string>
+    <string name="banner_paused_detail">有控制权限的 AI 可以恢复。撤销授权即可断开。</string>
     <string name="banner_reconnecting_title">离线</string>
     <string name="banner_reconnecting_detail">Tailscale 连接已中断，正在自动重连。</string>
     <string name="banner_live_title">已连接</string>
@@ -126,7 +125,7 @@
     <string name="pairing_reset_required">已输错 10 次，配对已锁定。请在此解锁后重试。</string>
     <string name="client_approved_title">已批准新 AI 连接</string>
     <string name="client_approved_body">请在 SecondPhone 中检查已连接的客户端，撤销未经你批准的连接。</string>
-    <string name="pairing_code_hint">连接 AI 或登录以审批脚本时，请生成一个有效期为 10 分钟的配对码。仅在审批页面输入。</string>
+    <string name="pairing_code_hint">有效期 10 分钟。仅在审批页面输入。</string>
     <string name="pairing_lock_less_than_minute">因输入错误代码，配对已锁定不到一分钟。如果这不是你本人操作，说明有人在猜测配对码。</string>
     <plurals name="pairing_lock_minutes">
         <item quantity="other">因输入错误代码，配对已锁定 %1$d 分钟。如果这不是你本人操作，说明有人在猜测配对码。</item>
@@ -178,7 +177,7 @@
     <string name="overlay_title">操控指示器</string>
     <string name="notification_pause">暂停</string>
     <string name="remote_resume">%1$s 已重新开启 SecondPhone。</string>
-    <string name="overlay_desc">控制时显示边框和光标。长按标签可暂停。点按和滑动会等待光标最多 0.3 秒。</string>
+    <string name="overlay_desc">AI 控制时显示边框和光标。长按标签可暂停。</string>
     <string name="overlay_controlling">%1$s 正在操控</string>
     <string name="overlay_default_agent">智能体</string>
 
@@ -477,7 +476,7 @@
     <string name="update_confirm_title">确认更新 SecondPhone</string>
     <string name="update_confirm_body">由智能体启动，Android 需要你确认。请打开 SecondPhone 并点按「继续」。</string>
     <string name="activity_tool_update">更新 SecondPhone</string>
-    <string name="standalone_ready">现在可以拔下 USB 并关闭无线调试。请保持手机开机并联网，重启后解锁一次。</string>
+    <string name="standalone_ready">可以拔下 USB 数据线。请保持充电和联网，重启后解锁一次。</string>
     <string name="settings_owner_key_title">所有者 Mac 密钥</string>
     <string name="owner_key_desc">在此固定了密钥的 Mac 无需配对码即可批准新的 AI 客户端。请将下方代码与 Mac 上显示的值进行比对。</string>
     <string name="owner_key_none">无</string>

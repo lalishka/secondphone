@@ -149,8 +149,8 @@ ScrollView
 +             Text "3/5 ready · Hide" color=#FF8B4705 size=13
 +           LinearLayout
 +             LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=12
-+               Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
-+               Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
++               Text "Allow restricted settings first" color=#FF8B4705 size=14
++               Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
 +               Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
@@ -182,8 +182,8 @@ ScrollView
 -             Text "3/5 ready · Hide" color=#FF8B4705 size=13
 -           LinearLayout
 -             LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=12
--               Text "Allow restricted settings first (Android 13+)" color=#FF8B4705 size=14
--               Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF162235 size=14 top=4
+-               Text "Allow restricted settings first" color=#FF8B4705 size=14
+-               Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
 -               Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
@@ -228,7 +228,7 @@ ScrollView
 +               LinearLayout
 +                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
 +                 Text "Notification access" color=#FF162235 size=16
-+               Text "Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
++               Text "Turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
 +               Button "Open Settings" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=16 tappable
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
@@ -255,7 +255,7 @@ ScrollView
 -               LinearLayout
 -                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF145BDE/2
 -                 Text "Notification access" color=#FF162235 size=16
--               Text "Notification access is on, but Android has not connected SecondPhone yet. If this stays, turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
+-               Text "Turn SecondPhone Notifications off and on again." color=#FF506076 size=14 top=8
 -               Button "Open Settings" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=16 tappable
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
@@ -415,7 +415,7 @@ ScrollView
 -             Button "Send Test" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
 -           Text "Off. Add a URL to push new notifications as they arrive." color=#FF506076 size=14 top=10
 +             Text "Pairing code" color=#FF162235 size=19
-+           Text "Open a code for 10 minutes to connect an AI or sign in to approve scripts. Only enter it on the approval page." color=#FF506076 size=14 top=6
++           Text "Valid 10 minutes. Enter it only on the approval page." color=#FF506076 size=14 top=6
 +           Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
 +           View bg=#FFE7EBF1 top=16
 +           LinearLayout top=10
@@ -468,7 +468,7 @@ ScrollView
 -               Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF506076 size=14 top=2
 -             Switch "" color=#FF000000 size=14 off desc="Look for new versions"
 +               Text "Control indicator" color=#FF162235 size=16
-+               Text "Show a border and cursor during control. Press and hold the label to pause. Taps and swipes wait up to 0.3 seconds for the cursor." color=#FF506076 size=14 top=2
++               Text "Border and cursor while an AI controls. Hold the label to pause." color=#FF506076 size=14 top=2
 +             Switch "" color=#FF000000 size=14 on desc="Control indicator"
   ...
               LinearLayout

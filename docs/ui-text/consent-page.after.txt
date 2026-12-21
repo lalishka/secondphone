@@ -1,0 +1,44 @@
+== en
+Connect to SecondPhone
+Connect to SecondPhone
+Test Client wants to read and control this phone.
+Name (unverified)
+Test Client
+Returns to
+https://client.example/callback
+Permissions
+phone:read phone:control
+Access to grant
+Read and control phone:read phone:control Screen, apps, notifications and clipboard; tap, type, reply and update. Can resume after a pause.
+Read only phone:read Screen, apps and notifications only. No taps or typing.
+Pairing code
+From Connect a new AI on the phone. Valid 10 minutes.
+More options
+Remember this browser for remote script approvals (30 days)
+Only on your computer or main phone, never on the phone running SecondPhone.
+Approve and connect
+Approve on the phone instead
+Tap Connect a new AI on the phone first.
+OAuth 2.0 · PKCE S256 · Direct on-device TLS
+== ko
+세컨폰에 연결
+세컨폰에 연결
+Test Client 에서 이 폰을 읽고 제어하려고 해요.
+이름 (확인 안 됨)
+Test Client
+돌아갈 주소
+https://client.example/callback
+권한
+phone:read phone:control
+허용할 권한
+읽기 및 제어 phone:read phone:control 화면·앱·알림·클립보드를 읽고 탭, 입력, 답장, 업데이트까지 해요. 일시정지를 풀 수 있어요.
+읽기 전용 phone:read 화면·앱·알림만 읽어요. 탭과 입력은 못 해요.
+페어링 코드
+폰에서 새 AI 연결을 누르면 나와요. 10분 동안 유효해요.
+옵션 더 보기
+원격 스크립트 승인을 위해 이 브라우저 기억하기 (30일)
+PC나 주로 쓰는 폰에서만 켜세요. 세컨폰이 깔린 폰에서는 켜지 마세요.
+승인하고 연결
+코드 대신 폰에서 승인
+먼저 폰에서 새 AI 연결을 누르세요.
+OAuth 2.0 · PKCE S256 · 기기 내 직접 TLS

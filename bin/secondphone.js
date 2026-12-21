@@ -13,6 +13,7 @@ import * as relayAws from '../lib/relay-aws.js';
 import {agentSteps,macSteps,manualSteps} from '../lib/uninstall.js';
 import {approveOverUsb} from '../lib/usb-approval.js';
 import {addToHub,removeFromHub,hubInfo} from '../lib/hub.js';
+import {setupSummary,connectSummary,phoneOnlySummary} from '../lib/summary.js';
 
 let json=process.argv.includes('--json');
 const progress=s=>console.error(s);
@@ -67,8 +68,9 @@ async function main(){
   }
   if(command==='setup'&&options.phoneOnly){
     const result=phoneOnlySteps(options);
-    if(!options.dryRun)result.qrPage=showQrPage(APK_URL,'Scan with your phone camera to install SecondPhone',result.steps,{open:!options.noOpen});
+    if(!options.dryRun)result.qrPage=showQrPage(APK_URL,'Scan to install SecondPhone',result.steps,{open:!options.noOpen});
     const qr=json?'':bigQr(APK_URL);
+    if(!options.verbose)return print(result,'Scan with the phone camera to download SecondPhone\n\n'+qr+'\n\n'+phoneOnlySummary('npx -y github:sweetheart-dev/secondphone setup --usb',result.qrPage));
     return print(result,'Set up SecondPhone on the phone alone. No computer is needed after this.\n'+result.warning+'\n\nScan this with the phone camera. It downloads '+APK_URL+'\n\n'+qr+'\n\n'+
       (result.qrPage?'The same QR code, larger: '+result.qrPage+(options.noOpen?'':' (opened in your browser)')+'\n\n':'')+
       result.steps.map((s,i)=>(i+1)+'. '+s).join('\n')+'\n\nConnect your AI'+agentText(result.agents));
@@ -100,6 +102,7 @@ async function main(){
       else agents.push(await connectAgent(name,url));
     }
     const head=picked?.renamed?picked.renamed+'\n\n':'';
+    if(!options.verbose&&url)return print({url:shown(url),name:picked?.name,renamed:picked?.renamed,agents},connectSummary(agents,picked?.name??'secondphone',url));
     return print({url:url?shown(url):undefined,name:picked?.name,renamed:picked?.renamed,agents},head+agents.map(a=>a.label+': '+a.result+(a.oauth?' · '+a.oauth:'')+'\n'+a.steps.map((s,i)=>'  '+(i+1)+'. '+s).join('\n')+(a.doc?'\n  Guide: '+a.doc:'')).join('\n\n'));
   }
   if(command==='status'){
@@ -232,6 +235,7 @@ async function main(){
   }
   result.recipePrompt=recipePrompt(loadRecipes());
   if(json)return console.log(JSON.stringify(result,null,2));
+  if(!result.dryRun&&result.mcpUrl&&!options.verbose)return console.log(setupSummary(result,setupAgents(options)));
   if(result.dryRun)console.log('DRY RUN (no device changes)');
   for(const action of result.actions)console.log('- '+action);
   if(result.relay)console.log('\n'+result.relay);

@@ -1,0 +1,178 @@
+> open the app
+  starts service: .BridgeService
+== first launch on the relay, nothing allowed
+ScrollView
+  LinearLayout pad=16,12,16,32
+    LinearLayout
+      LinearLayout
+        LinearLayout
+          Image
+          Text "SecondPhone" color=#FF162235 size=22
+          Image desc="Settings" bg=#00000000 pad=12,12,12,12 tappable
+      LinearLayout top=18
+        LinearLayout
+          Text "Set up this phone" color=#FF162235 size=25
+          Text "0 of 5 ready" color=#FF506076 size=14
+        LinearLayout bg=#FFFFFFFF pad=16,14,16,16 top=10
+          LinearLayout bg=#00000000 tappable
+            Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
+            Text "Notifications" color=#FF162235 size=16
+          Text "Shows the connection status." color=#FF506076 size=14 top=8
+          Button "Allow Notifications" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
+        LinearLayout bg=#00000000 pad=16,6,16,6 top=10
+          LinearLayout bg=#00000000 tappable
+            Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
+            Text "Accessibility service" color=#FF506076 size=16
+        LinearLayout bg=#00000000 pad=16,6,16,6 top=10
+          LinearLayout bg=#00000000 tappable
+            Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
+            Text "Notification access" color=#FF506076 size=16
+        LinearLayout bg=#00000000 pad=16,6,16,6 top=10
+          LinearLayout bg=#00000000 tappable
+            Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
+            Text "Battery optimization" color=#FF506076 size=16
+        LinearLayout bg=#00000000 pad=16,6,16,6 top=10
+          LinearLayout bg=#00000000 tappable
+            Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
+            Text "Relay connection" color=#FF506076 size=16
+> android: notifications allowed, accessibility service off, notification access off, battery optimized
+== notifications allowed (changes)
+            Text "Set up this phone" color=#FF162235 size=25
+-           Text "0 of 5 ready" color=#FF506076 size=14
++           Text "1 of 5 ready" color=#FF506076 size=14
++         LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=14
++           Text "Allow restricted settings first" color=#FF8B4705 size=14
++           Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
++           Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
++         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
++           LinearLayout bg=#00000000 tappable
++             Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++             Text "Notifications" color=#FF506076 size=16
+  ...
+              Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
+-             Text "Notifications" color=#FF162235 size=16
+-           Text "Shows the connection status." color=#FF506076 size=14 top=8
+-           Button "Allow Notifications" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
+-         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
+-           LinearLayout bg=#00000000 tappable
+-             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
+-             Text "Accessibility service" color=#FF506076 size=16
++             Text "Accessibility service" color=#FF162235 size=16
++           Text "Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
++           Button "Open Accessibility Settings" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
+> android: notifications allowed, accessibility service on, notification access on, battery optimized
+== only battery left (changes)
+            Text "Set up this phone" color=#FF162235 size=25
+-           Text "1 of 5 ready" color=#FF506076 size=14
+-         LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=14,12,14,14 top=14
+-           Text "Allow restricted settings first" color=#FF8B4705 size=14
+-           Text "App info → ⋮ → Allow restricted settings." color=#FF162235 size=14 top=4
+-           Button "Open App Info" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=10 tappable
++           Text "3 of 5 ready" color=#FF506076 size=14
+  ...
+              Text "Notifications" color=#FF506076 size=16
+-         LinearLayout bg=#FFFFFFFF pad=16,14,16,16 top=10
++         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
+  ...
+            LinearLayout bg=#00000000 tappable
+-             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
+-             Text "Accessibility service" color=#FF162235 size=16
+-           Text "Turn on SecondPhone Accessibility." color=#FF506076 size=14 top=8
+-           Button "Open Accessibility Settings" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
++             Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
++             Text "Accessibility service" color=#FF506076 size=16
+  ...
+            LinearLayout bg=#00000000 tappable
+-             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
++             Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
+  ...
+              Text "Notification access" color=#FF506076 size=16
+-         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
++         LinearLayout bg=#FFFFFFFF pad=16,14,16,16 top=10
+  ...
+            LinearLayout bg=#00000000 tappable
+-             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF7D899C/2
+-             Text "Battery optimization" color=#FF506076 size=16
++             Text "" color=#8A000000 size=11 bg=#00000000 stroke=#FF145BDE/2
++             Text "Battery optimization" color=#FF162235 size=16
++           Text "Keeps SecondPhone running." color=#FF506076 size=14 top=8
++           Button "Allow Background Use" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
+> android: notifications allowed, accessibility service on, notification access on, battery unrestricted
+> state: the relay is live
+  state funnelReady: false -> true
+  state mcpUrl: "" -> "https://k7x2m.sp.log8.kr/mcp"
+  state lastStatus: "Starting…" -> "Serving MCP through the relay."
+  pref setup_completed_once: null -> true
+== all ready: Home
+ScrollView
+  LinearLayout pad=16,12,16,32
+    LinearLayout
+      LinearLayout
+        LinearLayout
+          Image
+          Text "SecondPhone" color=#FF162235 size=22
+          Image desc="Settings" bg=#00000000 pad=12,12,12,12 tappable
+      LinearLayout top=12
+        LinearLayout bg=#FFE6F0FF pad=20,18,20,20
+          LinearLayout
+            Image
+            Text "Connected" color=#FF145BDE size=30
+          Text "Relay · Checking clients… · TLS active\nYou can unplug the USB cable. Keep the phone charged and online; unlock it once after a restart." color=#FF506076 size=14 top=4
+          Button "Pause" color=#FF162235 size=14 plain bg=#FFFFFFFF pad=12,10,12,10 top=14 tappable
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          LinearLayout
+            Text "Pairing code" color=#FF162235 size=19
+          Text "Valid 10 minutes. Enter it only on the approval page." color=#FF506076 size=14 top=6
+          Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
+          View bg=#FFE7EBF1 top=16
+          LinearLayout top=10
+            Text "MCP URL" color=#FF162235 size=17
+            Text "Copy" color=#FF145BDE size=14 desc="MCP URL · Copy" bg=#00000000 pad=10,8,10,8 tappable
+            Text "Share" color=#FF145BDE size=14 desc="MCP URL · Share" bg=#00000000 pad=10,8,2,8 tappable
+          Text "https://k7x2m.sp.log8.kr/mcp" color=#FF162235 size=14 top=2
+          LinearLayout
+            Text "Paste the setup prompt into your AI chat." color=#FF506076 size=14 top=12
+            LinearLayout top=12
+              Button "Copy setup prompt" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=8 tappable
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          LinearLayout
+            LinearLayout
+              Text "Paired AI" color=#FF162235 size=19
+              Text "Checking…" color=#FF506076 size=14 top=2
+            Button "Revoke All" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 disabled alpha=0.4 tappable
+        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
+          Text "Protection & activity" color=#FF162235 size=19
+          LinearLayout top=14
+            LinearLayout
+              Text "Protect sensitive apps" color=#FF162235 size=16
+              Text "Only apps you select are protected" color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 on desc="Protect sensitive apps"
+          LinearLayout top=10
+            LinearLayout
+              Text "Protected apps" color=#FF162235 size=16
+              Text "No apps selected" color=#FF506076 size=14 top=2
+            Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
+          View bg=#FFE7EBF1 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Control indicator" color=#FF162235 size=16
+              Text "Border and cursor while an AI controls. Hold the label to pause." color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 on desc="Control indicator"
+          View bg=#FFE7EBF1 top=14
+          LinearLayout top=14
+            LinearLayout
+              Text "Recent activity" color=#FF162235 size=16
+              Text "See which agent did what on this phone" color=#FF506076 size=14 top=2
+            Text "View" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
+> tap "Connect a new AI"
+  toast: "New pairing code. Existing clients stay connected."
+== a code for a new AI (changes)
+              Text "Pairing code" color=#FF162235 size=19
++             Text "Copy" color=#FF145BDE size=14 desc="Pairing code · Copy" bg=#00000000 pad=10,8,10,8 tappable
++           Text "742 894" color=#FF162235 size=28 top=2
+  ...
+            Text "Valid 10 minutes. Enter it only on the approval page." color=#FF506076 size=14 top=6
+-           Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
+> state: an AI waits for a tap on the phone
+  state phoneApproval: null -> dev.sweetheart.secondphone.BridgeState$PhoneApproval@6b4b9e03
+  dialog: "Approve this AI?" / "" [Decline | ]
