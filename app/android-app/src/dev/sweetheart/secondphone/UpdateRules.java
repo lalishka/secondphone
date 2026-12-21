@@ -19,7 +19,21 @@ final class UpdateRules {
     static final String RELEASES = "https://github.com/sweetheart-dev/secondphone/releases";
     /** Redirects to the latest release that is neither a draft nor a pre-release. Unlike GitHub's API, it has no hourly limit per address. */
     static final String LATEST = RELEASES + "/latest";
-    static final String SUMS_FILE = "SHA256SUMS.txt";
+    /**
+     * The owner's approval of a release ("key 2"), signed on the owner's Mac
+     * and never in CI. Nothing is installed without one: docs/updates.md.
+     */
+    static final String APPROVAL_FILE = "secondphone-approval.json";
+    /** What every approval signature starts with, so a signature made for anything else never fits. lib/approval.js has the same. */
+    static final String APPROVAL_DOMAIN = "secondphone-approval-v1\n";
+    /**
+     * Keys that may approve a release: id, raw Ed25519 public key in base64.
+     * lib/approval.js pins the same (test/approval.test.js compares). A new key
+     * arrives in an update approved by a key here; a key taken off never returns.
+     */
+    static final String[][] APPROVAL_KEYS = {
+        {"k1", "VoZ8hLwh8vLrMkvrGBqBIYEGu+OWKLlG7L+X86FaSw4="},
+    };
 
     /**
      * SHA-256 of the certificate SecondPhone's releases are signed with. Android
@@ -50,6 +64,18 @@ final class UpdateRules {
     /** Android wants the user to confirm in a window of its own. */
     static final String CONFIRM = "waiting_for_confirmation";
 
+    // How the phone takes updates (Settings, Updates).
+    /** Never asks GitHub. The default of a fresh install, so that nothing leaves the phone unasked. */
+    static final String MODE_OFF = "off";
+    /** Tells the owner, who installs with a tap. */
+    static final String MODE_NOTIFY = "notify";
+    /** Installs by itself when the phone is idle; what setup turns on. */
+    static final String MODE_AUTO = "auto";
+
+    static String mode(String raw) {
+        return MODE_AUTO.equals(raw) || MODE_NOTIFY.equals(raw) ? raw : MODE_OFF;
+    }
+
     // Why an update cannot start.
     static final String NOT_OFFICIAL = "update_not_official";
     static final String AGENTS_OFF = "update_agents_off";
@@ -65,11 +91,14 @@ final class UpdateRules {
     static final String DECLINED = "update_declined";
     static final String CANCELLED = "update_cancelled";
     static final String INSTALL_FAILED = "update_install_failed";
+    /** The release has no valid approval from the owner, or it was halted or has expired. */
+    static final String NOT_APPROVED = "update_not_approved";
+    /** A client holds the screen or a script or approval is waiting: try later. */
+    static final String BUSY = "update_busy";
 
     private static final Pattern VERSION = Pattern.compile("(\\d{1,6})\\.(\\d{1,6})\\.(\\d{1,6})");
     private static final Pattern RELEASE_PAGE =
             Pattern.compile(Pattern.quote(RELEASES + "/tag/v") + "(" + VERSION.pattern() + ")");
-    private static final Pattern SUM_LINE = Pattern.compile("([0-9a-fA-F]{64}) [ *](\\S+)");
 
     /** The version of the release page GitHub redirected to, or "" when it is anything else. */
     static String versionOfRelease(String location) {
@@ -100,14 +129,5 @@ final class UpdateRules {
 
     static String downloadUrl(String version, String file) {
         return RELEASES + "/download/v" + version + "/" + file;
-    }
-
-    /** The SHA-256 that a release's SHA256SUMS.txt gives for file, in lower case, or "" when it is not listed. */
-    static String sumOf(String sums, String file) {
-        for (String line : sums.split("\r?\n")) {
-            Matcher m = SUM_LINE.matcher(line.trim());
-            if (m.matches() && m.group(2).equals(file)) return m.group(1).toLowerCase(java.util.Locale.ROOT);
-        }
-        return "";
     }
 }

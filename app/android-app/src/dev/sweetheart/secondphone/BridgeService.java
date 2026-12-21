@@ -328,6 +328,7 @@ public class BridgeService extends Service {
             if (!running) return;
             ControlClient.syncControl(getApplicationContext());
             Updater.checkIfDue(getApplicationContext());
+            Updater.autoIfDue(getApplicationContext());
         }, 1, 5, TimeUnit.MINUTES);
         refreshAlertNotification(this);
     }

@@ -48,6 +48,10 @@ final class ControlClient {
             if (st.optBoolean("paused", false) != want) {
                 control("POST", "/control/pause", new JSONObject().put("paused", want));
             }
+            boolean hub = Prefs.hubUpdatesEnabled(ctx);
+            if (st.optBoolean("hub_updates", false) != hub) {
+                control("POST", "/control/update", new JSONObject().put("action", "policy").put("hub_updates", hub));
+            }
             StringBuilder names = new StringBuilder();
             List<BridgeState.ConnectedClient> list = new ArrayList<>();
             JSONArray clients = st.optJSONArray("clients");
@@ -103,6 +107,7 @@ final class ControlClient {
                 bs.connectedClients = Collections.unmodifiableList(list);
                 bs.clientNames = names.toString();
                 bs.clientCount = st.optInt("client_count", list.size());
+                bs.hubPinCount = st.optInt("hub_pins", 0);
                 bs.ownerSessionCount = st.optInt("owner_session_count", 0);
                 bs.ownerPinPrefix = owner == null ? "" : cleanPinPrefix(owner.optString("pin_prefix", ""));
                 bs.ownerPinnedAt = owner == null ? 0L : owner.optLong("pinned_at", 0L);
@@ -448,6 +453,39 @@ final class ControlClient {
     }
 
     /** A control call that must answer 200. */
+    /**
+     * Asks tsfunnel to stop taking screen work for an update, in the same lock
+     * that hands out the screen: true when it did, false when a client holds
+     * the screen, a script runs or an approval waits. exceptClient's own hold
+     * does not count (it asked for the update); ignoreReads lets a client that
+     * only watches the screen be cut off (after 72 hours of waiting).
+     */
+    static boolean beginUpdate(String exceptClient, boolean ignoreReads) {
+        try {
+            JSONObject res = controlCall("POST", "/control/update", new JSONObject().put("action", "begin")
+                    .put("except_client", exceptClient == null ? "" : exceptClient)
+                    .put("ignore_reads", ignoreReads), 4000);
+            return res.optInt("http_status") == 200 && res.optBoolean("ok", false);
+        } catch (Exception e) {
+            // No tsfunnel listening: no client can be in the middle of anything.
+            for (Throwable t = e; t != null; t = t.getCause()) {
+                if (t instanceof java.net.ConnectException) return true;
+            }
+            return false;
+        }
+    }
+
+    /** Takes screen work again after an update that did not replace the app. */
+    static void endUpdate() {
+        controlPool.execute(() -> {
+            try {
+                controlCall("POST", "/control/update", new JSONObject().put("action", "end"), 4000);
+            } catch (Exception ignored) {
+                // tsfunnel ends the stop by itself after 15 minutes.
+            }
+        });
+    }
+
     private static JSONObject control(String method, String path, JSONObject body) throws Exception {
         JSONObject res = controlCall(method, path, body, 4000);
         int status = res.optInt("http_status", 0);

@@ -115,6 +115,8 @@ final class MainUi {
         boolean webhookConfigured;
         boolean webhookTesting;
         String appVersion;
+        /** When the app last moved to a newer version, formatted, or "". */
+        String lastUpdatedTime = "";
         /** Why the owner cannot install an update now: a code of {@link UpdateRules}, or empty. */
         String updateBlocker;
         /** BridgeState.updateCheckedAt in words. */
@@ -223,6 +225,8 @@ final class MainUi {
     String updateAction;
     Action updateRun;
     String updateStatus;
+    /** Home's last line: the version, and when it was last updated. */
+    String homeVersion;
     Tone updateStatusTone;
     String updateStatusAction;
     Action updateStatusRun;
@@ -545,6 +549,8 @@ final class MainUi {
     }
 
     private void updates(Inputs in, UiStrings s) {
+        homeVersion = in.lastUpdatedTime.isEmpty() ? s.get(UiStrings.Key.HOME_VERSION, in.appVersion)
+                : s.get(UiStrings.Key.HOME_VERSION_UPDATED, in.appVersion, in.lastUpdatedTime);
         boolean official = !UpdateRules.NOT_OFFICIAL.equals(in.updateBlocker);
         updatePermissionMissing = UpdateRules.PERMISSION_MISSING.equals(in.updateBlocker);
         updateVisible = !st.updateLatest.isEmpty();
@@ -615,6 +621,10 @@ final class MainUi {
                 return s.get(UiStrings.Key.UPDATE_ERROR_DECLINED);
             case UpdateRules.CANCELLED:
                 return s.get(UiStrings.Key.UPDATE_ERROR_CANCELLED);
+            case UpdateRules.NOT_APPROVED:
+                return s.get(UiStrings.Key.UPDATE_ERROR_NOT_APPROVED);
+            case UpdateRules.BUSY:
+                return s.get(UiStrings.Key.UPDATE_ERROR_BUSY);
             default:
                 return s.get(UiStrings.Key.UPDATE_ERROR_INSTALL);
         }

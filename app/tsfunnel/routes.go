@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -260,7 +261,7 @@ func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) bool {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		a.serveMCPStream(w, r)
+		a.serveMCPStream(w, r, caller.ClientID)
 		return true
 	case http.MethodPost:
 		a.serveMCPPost(w, r, caller, nil)
@@ -271,7 +272,13 @@ func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) bool {
 
 // serveMCPStream keeps the event stream open until the client goes away.
 // DroidPod has nothing to push on it; the pings keep proxies from closing it.
-func (a *App) serveMCPStream(w http.ResponseWriter, r *http.Request) {
+// A client keeps only its newest streams (streamRegistry), so one that opens
+// a new stream every few seconds cannot use up the public connections.
+func (a *App) serveMCPStream(w http.ResponseWriter, r *http.Request, client string) {
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	remove := a.streams.add(client, cancel)
+	defer remove()
 	setCORS(w)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -285,7 +292,7 @@ func (a *App) serveMCPStream(w http.ResponseWriter, r *http.Request) {
 	defer ticker.Stop()
 	for {
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
 			_, _ = w.Write([]byte(": ping\n\n"))

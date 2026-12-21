@@ -41,7 +41,8 @@
       "current": "<version>",
       "available": false,
       "state": "idle",
-      "auto_check": false
+      "auto_check": false,
+      "mode": "off"
     },
     "last_actions": [],
     "model": "robolectric",
@@ -107,7 +108,8 @@
       "current": "<version>",
       "available": false,
       "state": "idle",
-      "auto_check": false
+      "auto_check": false,
+      "mode": "off"
     },
     "last_actions": [
       {
@@ -186,7 +188,8 @@
       "current": "<version>",
       "available": false,
       "state": "idle",
-      "auto_check": false
+      "auto_check": false,
+      "mode": "off"
     },
     "last_actions": [
       {

@@ -60,6 +60,8 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -159,6 +161,8 @@ public class MainActivity extends Activity {
     private String lastMissingChecksSignature = "";
     private LinearLayout updateCard;
     private TextView updateTitle;
+    /** Home's last line: this version, and when it last moved to a newer one. */
+    private TextView homeVersion;
     private TextView updateDetail;
     private Button updateButton;
     private TextView codeText;
@@ -185,6 +189,8 @@ public class MainActivity extends Activity {
     private TextView guardAppsText;
     private Switch overlaySwitch;
     private Switch hubWindowSwitch;
+    /** The hub window row: only on a phone that a hub may call. */
+    private View hubWindowRow;
     private Button legacyScreenshotButton;
     private long legacyConsentGen;
 
@@ -706,8 +712,9 @@ public class MainActivity extends Activity {
             Prefs.setHubWindow(this, on);
             ControlClient.setHubWindow(on, on);
         });
-        accessCard.addView(settingRow(getString(R.string.hub_window_title),
-                text(getString(R.string.hub_window_desc), 14, secondary, false), hubWindowSwitch), topMargin(10));
+        hubWindowRow = settingRow(getString(R.string.hub_window_title),
+                text(getString(R.string.hub_window_desc), 14, secondary, false), hubWindowSwitch);
+        accessCard.addView(hubWindowRow, topMargin(10));
 
         if (LegacyScreenCapture.isLegacy()) {
             // Android 10 and older: screenshots need MediaProjection consent,
@@ -745,6 +752,10 @@ public class MainActivity extends Activity {
         accessCard.addView(settingRow(getString(R.string.activity_title), activityText, viewActivity), topMargin(14));
 
         container.addView(accessCard, topMargin(14));
+
+        homeVersion = text("", 13, secondary, false);
+        homeVersion.setGravity(Gravity.CENTER_HORIZONTAL);
+        container.addView(homeVersion, topMargin(14));
         return container;
     }
 
@@ -1011,8 +1022,33 @@ public class MainActivity extends Activity {
         card.addView(signerText, topMargin(2));
 
         addDivider(card, 14);
-        card.addView(switchRow(R.string.update_checks_title, R.string.update_checks_desc,
-                Prefs.updateChecksEnabled(this), on -> Prefs.setUpdateChecks(this, on)), topMargin(14));
+        card.addView(text(getString(R.string.update_mode_title), 16, ink, false), topMargin(14));
+        TextView modeDesc = text(getString(R.string.update_mode_desc), 14, secondary, false);
+        modeDesc.setLineSpacing(dp(2), 1f);
+        card.addView(modeDesc, topMargin(2));
+        RadioGroup modes = new RadioGroup(this);
+        String[] modeValues = {UpdateRules.MODE_AUTO, UpdateRules.MODE_NOTIFY, UpdateRules.MODE_OFF};
+        int[] modeLabels = {R.string.update_mode_auto, R.string.update_mode_notify, R.string.update_mode_off};
+        String current = Prefs.updateMode(this);
+        for (int i = 0; i < modeValues.length; i++) {
+            RadioButton b = new RadioButton(this);
+            b.setId(View.generateViewId());
+            b.setText(modeLabels[i]);
+            b.setTextColor(ink);
+            b.setTextSize(15);
+            b.setMinHeight(dp(48));
+            b.setButtonTintList(ColorStateList.valueOf(accent));
+            final String value = modeValues[i];
+            modes.addView(b);
+            if (value.equals(current)) modes.check(b.getId());
+            b.setOnCheckedChangeListener((v, on) -> {
+                if (!on) return;
+                Prefs.setUpdateMode(this, value);
+                if (!UpdateRules.MODE_OFF.equals(value)) Updater.checkNow(this);
+                updateUi();
+            });
+        }
+        card.addView(modes, topMargin(6));
         addDivider(card, 14);
         card.addView(switchRow(R.string.update_agents_title, R.string.update_agents_desc,
                 Prefs.agentUpdatesEnabled(this), on -> Prefs.setAgentUpdates(this, on)), topMargin(14));
@@ -1105,6 +1141,8 @@ public class MainActivity extends Activity {
         in.appVersion = Updater.currentVersion(this);
         in.updateBlocker = Updater.blocker(this, false);
         in.updateCheckedTime = in.st.updateCheckedAt > 0L ? formatDateTime(in.st.updateCheckedAt) : "";
+        long lastUpdate = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).getLong(Prefs.KEY_UPDATE_LAST_AT, 0L);
+        in.lastUpdatedTime = lastUpdate > 0L ? formatDateTime(lastUpdate) : "";
         in.strings = AndroidStrings.of(this);
         return in;
     }
@@ -1255,6 +1293,9 @@ public class MainActivity extends Activity {
         ownerKeyButton.setVisibility(ui.st.ownerPinPrefix.isEmpty() ? View.GONE : View.VISIBLE);
 
         setText(updateStatus, ui.updateStatus);
+        setText(homeVersion, ui.homeVersion);
+        // A hub has nothing to limit on itself; the switch belongs to the phones behind it.
+        hubWindowRow.setVisibility(BridgeState.get().hubPinCount > 0 || Prefs.hubWindowEnabled(this) ? View.VISIBLE : View.GONE);
         updateStatus.setTextColor(textOf(ui.updateStatusTone));
         bindButton(updateStatusButton, ui.updateStatusAction, ui.updateStatusRun);
         updatePermissionRow.setVisibility(ui.updatePermissionMissing ? View.VISIBLE : View.GONE);

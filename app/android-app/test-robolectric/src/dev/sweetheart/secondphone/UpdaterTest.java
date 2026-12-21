@@ -54,6 +54,7 @@ public class UpdaterTest {
         ctx = TestApp.app();
         github = new FakeReleases();
         ReflectionHelpers.setStaticField(Updater.class, "net", github);
+        ReflectionHelpers.setStaticField(Updater.class, "approvalKeys", FakeReleases.KEYS);
         packages = shadowOf(ctx.getPackageManager());
         own = packages.getInternalMutablePackageInfo(ctx.getPackageName());
         own.signingInfo = signedWith(releaseCert());
@@ -62,6 +63,9 @@ public class UpdaterTest {
         packages.setCanRequestPackageInstalls(true);
         ReflectionHelpers.setStaticField(android.os.Build.class, "SUPPORTED_ABIS", new String[] {"arm64-v8a"});
         downloadedApkIs(candidate());
+        github.versionCode = own.getLongVersionCode() + 1;
+        // Notify: the mode in which the app tells the owner of a new version.
+        Prefs.setUpdateMode(ctx, UpdateRules.MODE_NOTIFY);
         github.publish(NEW, APK);
     }
 
@@ -80,7 +84,8 @@ public class UpdaterTest {
         github.publish("99.0.1", APK);
         check();
         assertEquals("SecondPhone 99.0.1 is available", notification());
-        assertEquals("only the address of the latest release is asked for", 1, github.asked.stream().distinct().count());
+        assertEquals("only the latest release and its approval are asked for", 1,
+                github.asked.stream().filter(u -> !u.endsWith(UpdateRules.APPROVAL_FILE)).distinct().count());
     }
 
     @Test
@@ -113,13 +118,13 @@ public class UpdaterTest {
         Prefs.setUpdateChecks(ctx, true);
         due();
         due();
-        assertEquals("one check a day", 1, github.asked.size());
+        assertEquals("one check a day", 1, latestAsked());
         BridgeState.update(bs -> bs.updateCheckedAt -= TimeUnit.HOURS.toMillis(25));
         due();
-        assertEquals("a check that just ran is not repeated at once", 1, github.asked.size());
+        assertEquals("a check that just ran is not repeated at once", 1, latestAsked());
         ReflectionHelpers.setStaticField(Updater.class, "lastTryElapsed", -1L);
         due();
-        assertEquals("and the next one a day later", 2, github.asked.size());
+        assertEquals("and the next one a day later", 2, latestAsked());
     }
 
     @Test
@@ -196,11 +201,171 @@ public class UpdaterTest {
     public void aReleaseWithoutAFileForThisPhoneIsLeftAlone() throws Exception {
         github.files.remove(UpdateRules.downloadUrl(NEW, "secondphone-v" + NEW + ".apk"));
         assertEquals(UpdateRules.NO_APK, updateFails());
-        github.files.put(UpdateRules.downloadUrl(NEW, UpdateRules.SUMS_FILE), "x  y.apk\n".getBytes());
-        assertEquals(UpdateRules.NO_APK, updateFails());
         github.publish(NEW, APK);
         ReflectionHelpers.setStaticField(android.os.Build.class, "SUPPORTED_ABIS", new String[] {"x86_64"});
-        assertEquals(UpdateRules.NO_APK, updateFails());
+        check();
+        assertEquals("the owner approved no file for this phone", "", BridgeState.get().updateLatest);
+    }
+
+    // ---- Key 2: the owner's approval ------------------------------------------------
+
+    @Test
+    public void aReleaseTheOwnerHasNotApprovedIsNotOffered() throws Exception {
+        github.files.remove(UpdateRules.downloadUrl(NEW, UpdateRules.APPROVAL_FILE));
+        check();
+        assertEquals("no approval yet", "", BridgeState.get().updateLatest);
+        assertFalse(BridgeState.get().updateCheckFailed);
+        assertNull(notification());
+        assertEquals(UpdateRules.RUNNING, refusal());
+        assertEquals("nor to a client", "not_sent", call().optString("outcome"));
+        assertEquals(0, sessions().size());
+
+        // Signed by a key the app does not pin, or edited after signing.
+        java.security.KeyPair stranger = FakeReleases.keyPair();
+        String payload = github.payload(NEW, FakeReleases.sha256(APK), false, 0L, 5000);
+        github.files.put(UpdateRules.downloadUrl(NEW, UpdateRules.APPROVAL_FILE), FakeReleases.approval(stranger, "t1", payload));
+        check();
+        assertEquals("another key", "", BridgeState.get().updateLatest);
+        String edited = new String(FakeReleases.approval(FakeReleases.OWNER, "t1", payload)).replace("\"payload\":\"", "\"payload\":\"ew");
+        github.files.put(UpdateRules.downloadUrl(NEW, UpdateRules.APPROVAL_FILE), edited.getBytes());
+        check();
+        assertEquals("an edited one", "", BridgeState.get().updateLatest);
+    }
+
+    @Test
+    public void anApprovalForAnotherFileOrVersionCodeIsRefused() throws Exception {
+        github.approve(NEW, FakeReleases.sha256(new byte[] {1}), false, 0L);
+        assertEquals("the approved checksum is another file's", UpdateRules.VERIFY_FAILED, updateFails());
+        github.versionCode += 1;
+        github.approve(NEW, FakeReleases.sha256(APK), false, 0L);
+        assertEquals("another version code than approved", UpdateRules.VERIFY_FAILED, updateFails());
+    }
+
+    @Test
+    public void aHaltStopsAnUpdateUpToTheLastMoment() throws Exception {
+        github.approve(NEW, FakeReleases.sha256(APK), true, 0L);
+        check();
+        assertEquals("halted: not offered", "", BridgeState.get().updateLatest);
+
+        github.approve(NEW, FakeReleases.sha256(APK), false, 0L);
+        check();
+        assertEquals(NEW, BridgeState.get().updateLatest);
+        // Signed after the check, seen just before the installer gets the file.
+        github.afterwards = () -> github.approve(NEW, FakeReleases.sha256(APK), true, 0L);
+        Updater.start(ctx);
+        TestApp.settle();
+        assertEquals(UpdateRules.NOT_APPROVED, BridgeState.get().updateError);
+        assertEquals(0, sessions().size());
+    }
+
+    @Test
+    public void anOlderApprovalNeverCountsAgain() throws Exception {
+        byte[] before = github.files.get(UpdateRules.downloadUrl(NEW, UpdateRules.APPROVAL_FILE));
+        github.approve(NEW, FakeReleases.sha256(APK), true, 0L);
+        check();
+        // Someone puts the approval from before the halt back.
+        github.files.put(UpdateRules.downloadUrl(NEW, UpdateRules.APPROVAL_FILE), before);
+        check();
+        assertEquals("", BridgeState.get().updateLatest);
+        // The same serial with another content is refused too.
+        String same = github.payload(NEW, FakeReleases.sha256(APK), false, 0L, github.serial);
+        github.files.put(UpdateRules.downloadUrl(NEW, UpdateRules.APPROVAL_FILE), FakeReleases.approval(FakeReleases.OWNER, "t1", same));
+        check();
+        assertEquals("", BridgeState.get().updateLatest);
+    }
+
+    // ---- Automatic updates -------------------------------------------------------------
+
+    @Test
+    public void theAutomaticModeInstallsWhenThePhoneIsIdle() throws Exception {
+        Prefs.setUpdateMode(ctx, UpdateRules.MODE_AUTO);
+        check();
+        assertNull("no notice before: the owner hears of it once it is installed", notification());
+        screenOn(true);
+        auto();
+        assertEquals("in use and not charging: waits", 0, sessions().size());
+        BridgeService.setPaused(ctx, true);
+        screenOn(false);
+        auto();
+        assertEquals("paused: waits", 0, sessions().size());
+        BridgeService.setPaused(ctx, false);
+        auto();
+        assertHandedOver();
+    }
+
+    @Test
+    public void chargingCountsAsIdle() throws Exception {
+        Prefs.setUpdateMode(ctx, UpdateRules.MODE_AUTO);
+        check();
+        screenOn(true);
+        ctx.sendStickyBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(android.os.BatteryManager.EXTRA_PLUGGED, 2));
+        auto();
+        assertHandedOver();
+    }
+
+    @Test
+    public void theAutomaticModeWaitsADayAfterTheApproval() throws Exception {
+        Prefs.setUpdateMode(ctx, UpdateRules.MODE_AUTO);
+        github.approve(NEW, FakeReleases.sha256(APK), false, System.currentTimeMillis() / 1000 + 86_400);
+        check();
+        assertEquals("offered", NEW, BridgeState.get().updateLatest);
+        screenOn(false);
+        auto();
+        assertEquals("not before not_before", 0, sessions().size());
+        Updater.start(ctx);
+        TestApp.settle();
+        assertEquals("the owner's button does not wait", 1, sessions().size());
+    }
+
+    @Test
+    public void onlyTheAutomaticModeInstallsByItself() throws Exception {
+        for (String mode : new String[] {UpdateRules.MODE_NOTIFY, UpdateRules.MODE_OFF}) {
+            Prefs.setUpdateMode(ctx, mode);
+            check();
+            screenOn(false);
+            auto();
+            assertEquals(mode, 0, sessions().size());
+        }
+    }
+
+    @Test
+    public void aBusyPhoneIsNotUpdated() throws Exception {
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
+            tsfunnel.answer("/control/update", 200, "{\"ok\":false,\"reason\":\"screen\"}");
+            check();
+            github.asked.clear();
+            Updater.start(ctx);
+            TestApp.settle();
+            assertEquals(UpdateRules.BUSY, BridgeState.get().updateError);
+            assertFalse("nothing fetched for a busy phone", github.asked.stream().anyMatch(u -> u.endsWith(".apk")));
+            tsfunnel.answer("/control/update", 200, "{\"ok\":true}");
+            Updater.start(ctx);
+            TestApp.settle();
+            assertHandedOver();
+        }
+    }
+
+    @Test
+    public void theNewVersionSaysWhatChanged() throws Exception {
+        check();
+        Updater.start(ctx);
+        TestApp.settle();
+        assertHandedOver();
+        assertEquals("Faster.\nSafer.\nSmaller.", TestApp.prefs().getString(Prefs.KEY_UPDATE_NOTES, ""));
+        TestApp.prefs().edit().putString(Prefs.KEY_UPDATE_FROM, "0.0.1").commit();
+        ReflectionHelpers.setStaticField(Updater.class, "job", null);
+        start();
+        Notification n = shadowOf(notifications()).getNotification(3);
+        assertTrue(String.valueOf(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)).startsWith("Faster.\nSafer.\nSmaller.\n"));
+        assertTrue(TestApp.prefs().getLong(Prefs.KEY_UPDATE_LAST_AT, 0L) > 0L);
+    }
+
+    @Test
+    public void aFreshInstallHasUpdatesOffAndOldSwitchesCarryOver() {
+        TestApp.prefs().edit().clear().commit();
+        assertEquals(UpdateRules.MODE_OFF, Prefs.updateMode(ctx));
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_UPDATE_CHECKS, true).commit();
+        assertEquals("0.3.x on is notify", UpdateRules.MODE_NOTIFY, Prefs.updateMode(ctx));
     }
 
     @Test
@@ -319,6 +484,7 @@ public class UpdaterTest {
     @Test
     public void revokingStopsAnAgentsUpdate() throws Exception {
         try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
+            tsfunnel.answer("/control/update", 200, "{\"ok\":true}");
             Object[][] answers = {
                 {200, "{\"ok\":true}"},
                 // Revoked, but not written to disk.
@@ -341,7 +507,7 @@ public class UpdaterTest {
         assertEquals(how, UpdateRules.CANCELLED, call().optString("error_code"));
         TestApp.settle();
         assertEquals(how, UpdateRules.IDLE, BridgeState.get().updatePhase);
-        assertEquals(how + ": nothing was fetched", 1, github.asked.size());
+        assertEquals(how + ": no APK was fetched", 0, github.asked.stream().filter(u -> u.endsWith(".apk")).count());
         giveAccessBack();
 
         github.midway = takesAccessAway;
@@ -469,6 +635,19 @@ public class UpdaterTest {
     private void check() {
         Updater.checkNow(ctx);
         TestApp.settle();
+    }
+
+    private long latestAsked() {
+        return github.asked.stream().filter(UpdateRules.LATEST::equals).count();
+    }
+
+    private void auto() {
+        Updater.autoIfDue(ctx);
+        TestApp.settle();
+    }
+
+    private void screenOn(boolean on) {
+        shadowOf((android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).setIsInteractive(on);
     }
 
     private void due() {

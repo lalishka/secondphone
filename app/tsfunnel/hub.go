@@ -554,9 +554,6 @@ func (a *App) callRemote(ctx context.Context, name string, args map[string]any, 
 // forwardToRemote answers a tools/call meant for another phone.
 func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec toolSpec, args map[string]any, caller rpcCaller, r hubRemote) map[string]any {
 	noteFrom(ctx).device = r.Name
-	if name == "phone_update" {
-		return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_update", "Update " + r.Name + " on " + r.Name + " itself."})
-	}
 	if name == "phone_resume" {
 		return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_resume",
 			"A paused " + r.Name + " is resumed only on " + r.Name + " itself, not through another phone."})

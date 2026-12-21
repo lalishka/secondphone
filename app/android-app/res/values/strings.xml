@@ -472,6 +472,15 @@
     <string name="update_status_failed">Could not reach GitHub to check for a new version.</string>
     <string name="update_status_current">%1$s is the latest version. Checked %2$s.</string>
     <string name="update_status_never">This phone has %1$s. No check yet.</string>
+    <string name="home_version_updated">SecondPhone %1$s · updated %2$s</string>
+    <string name="home_version">SecondPhone %1$s</string>
+    <string name="update_error_busy">An agent is in the middle of a task on the phone. The update waits and tries again later.</string>
+    <string name="update_error_not_approved">This version is not approved, or its approval was withdrawn, so nothing was installed.</string>
+    <string name="update_mode_off">Off</string>
+    <string name="update_mode_notify">Tell me, I tap Update</string>
+    <string name="update_mode_auto">Automatic (recommended)</string>
+    <string name="update_mode_desc">Automatic installs a new version that the SecondPhone maintainer approved: a day after it is out, while the phone is idle (screen off or charging), never in the middle of an agent task, and tells you afterwards. Security fixes reach you with nothing to do. Off never asks GitHub.</string>
+    <string name="update_mode_title">Updates</string>
     <string name="action_update">Update</string>
     <string name="action_continue">Continue</string>
     <string name="action_retry">Try again</string>
@@ -479,8 +488,6 @@
     <string name="action_release_page">Releases</string>
     <string name="settings_updates_title">Updates</string>
     <string name="update_version_label">SecondPhone version</string>
-    <string name="update_checks_title">Look for new versions</string>
-    <string name="update_checks_desc">Asks GitHub once a day which release is the latest. GitHub sees this phone\'s IP address and nothing else about it.</string>
     <string name="update_agents_title">Let agents update SecondPhone</string>
     <string name="update_agents_desc">An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file.</string>
     <string name="update_permission_title">Permission to install updates</string>
@@ -490,7 +497,7 @@
     <string name="channel_updates_desc">New versions of SecondPhone and finished updates</string>
     <string name="update_available_body">Open SecondPhone to update it.</string>
     <string name="update_done_title">SecondPhone is now %1$s</string>
-    <string name="update_done_body">Pairing, settings and permissions were kept.</string>
+    <string name="update_done_body">Settings and permissions were kept. Something wrong? Settings → Updates → Off, and tell us on GitHub: a fixed version follows (Android cannot go back to an older one).</string>
     <string name="update_confirm_title">Confirm the SecondPhone update</string>
     <string name="update_confirm_body">An agent started it, and Android wants your OK. Open SecondPhone and tap Continue.</string>
     <string name="activity_tool_update">Updated SecondPhone</string>

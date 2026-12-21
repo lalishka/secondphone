@@ -6,11 +6,13 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -38,6 +40,11 @@ import org.json.JSONObject;
 /**
  * Finds out that a newer release exists and installs it over this app.
  *
+ * <p>Two keys: the APK is signed in CI (key 1, which Android checks), and the
+ * owner approves each release on their Mac (key 2, {@link Approval}). Every
+ * way in, the owner's button, phone_update, the automatic update and setup
+ * over adb, needs both: a release without a valid approval is not offered.
+ *
  * <p>The owner starts an update on SecondPhone's own screen, or a paired client
  * with control access starts one with phone_update while the owner allows it.
  * Neither can choose what is installed: it is always the latest release of
@@ -57,7 +64,10 @@ final class Updater {
     /** Longest an install may hold back other inputs. Android normally restarts the app well before. */
     private static final long MAX_INSTALL_MS = TimeUnit.MINUTES.toMillis(3);
     private static final long MAX_APK_BYTES = 300L << 20;
-    private static final int MAX_SUMS_BYTES = 64 << 10;
+    /** Past this, an automatic update no longer waits for a client that only watches the screen. */
+    private static final long MAX_WAIT_MS = TimeUnit.HOURS.toMillis(72);
+    /** The keys an approval may be signed with. A field, so that tests can sign with their own. */
+    private static volatile String[][] approvalKeys = UpdateRules.APPROVAL_KEYS;
 
     /** GitHub, or what stands in for it in a test. */
     interface Net {
@@ -102,15 +112,24 @@ final class Updater {
         final String version;
         /** The client that asked for it, or null when the owner did. */
         final String clientId;
+        final Approval approval;
+        /** Started by the phone itself (automatic updates), not by a person or a client. */
+        final boolean auto;
+        final boolean ignoreReads;
         volatile boolean cancelled;
         volatile int session = -1;
         volatile Intent confirm;
         volatile long installingSince;
+        /** Whether tsfunnel stopped taking screen work for this job. */
+        volatile boolean gated;
 
-        Job(Context ctx, String version, String clientId) {
+        Job(Context ctx, String version, String clientId, Approval approval, boolean auto, boolean ignoreReads) {
             this.ctx = ctx;
             this.version = version;
             this.clientId = clientId;
+            this.approval = approval;
+            this.auto = auto;
+            this.ignoreReads = ignoreReads;
         }
     }
 
@@ -205,6 +224,9 @@ final class Updater {
         if (!blocked.isEmpty()) o.put("blocked_by", blocked);
         if (st.updateCheckedAt > 0L) o.put("checked_at", st.updateCheckedAt);
         if (!Prefs.updateChecksEnabled(ctx)) o.put("auto_check", false);
+        o.put("mode", Prefs.updateMode(ctx));
+        long last = ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).getLong(Prefs.KEY_UPDATE_LAST_AT, 0L);
+        if (last > 0L) o.put("last_updated_at", last);
         return o;
     }
 
@@ -243,8 +265,11 @@ final class Updater {
             sp.edit().remove(Prefs.KEY_UPDATE_FROM).apply();
             if (!from.equals(current)) {
                 Log.i(TAG, "updated from " + from + " to " + current);
-                notify(ctx, ctx.getString(R.string.update_done_title, current),
-                        ctx.getString(R.string.update_done_body));
+                String notes = sp.getString(Prefs.KEY_UPDATE_NOTES, "");
+                sp.edit().putLong(Prefs.KEY_UPDATE_LAST_AT, System.currentTimeMillis())
+                        .remove(Prefs.KEY_UPDATE_NOTES).remove(Prefs.KEY_UPDATE_WAITING_SINCE).apply();
+                String body = ctx.getString(R.string.update_done_body);
+                notify(ctx, ctx.getString(R.string.update_done_title, current), notes.isEmpty() ? body : notes + "\n" + body);
             }
         }
         updatePool.execute(() -> {
@@ -293,26 +318,145 @@ final class Updater {
             });
             return false;
         }
-        String latest = UpdateRules.newer(version, currentVersion(ctx)) ? version : "";
         long now = System.currentTimeMillis();
+        String latest = "";
+        String approvalText = "";
+        if (UpdateRules.newer(version, currentVersion(ctx))) {
+            byte[] bytes;
+            try {
+                bytes = fetchApproval(version);
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "update check failed: approval " + e.getClass().getSimpleName());
+                BridgeState.update(bs -> {
+                    bs.updateChecking = false;
+                    bs.updateCheckFailed = true;
+                });
+                return false;
+            }
+            Approval a = approvalOf(ctx, bytes, version, true);
+            if (a != null && a.holds(now)) {
+                latest = version;
+                approvalText = new String(bytes, StandardCharsets.UTF_8);
+            } else {
+                // Not approved yet, halted or expired: as if there were none.
+                Log.i(TAG, "update check: " + version + " has no approval that holds");
+            }
+        }
+        final String found = latest;
         SharedPreferences sp = ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE);
-        sp.edit().putString(Prefs.KEY_UPDATE_LATEST, latest).putLong(Prefs.KEY_UPDATE_CHECKED_AT, now).apply();
+        sp.edit().putString(Prefs.KEY_UPDATE_LATEST, found).putString(Prefs.KEY_UPDATE_APPROVAL, approvalText)
+                .putLong(Prefs.KEY_UPDATE_CHECKED_AT, now).apply();
         BridgeState.update(bs -> {
             bs.updateChecking = false;
             bs.updateCheckFailed = false;
             bs.updateCheckedAt = now;
-            if (!latest.equals(bs.updateLatest)) {
-                bs.updateLatest = latest;
+            if (!found.equals(bs.updateLatest)) {
+                bs.updateLatest = found;
                 bs.updateError = "";
             }
         });
-        Log.i(TAG, "update check: latest=" + version + " newer=" + !latest.isEmpty());
-        if (!latest.isEmpty() && !latest.equals(sp.getString(Prefs.KEY_UPDATE_NOTIFIED, ""))) {
-            sp.edit().putString(Prefs.KEY_UPDATE_NOTIFIED, latest).apply();
-            notify(ctx, ctx.getString(R.string.update_available_title, latest),
+        Log.i(TAG, "update check: latest=" + version + " newer and approved=" + !found.isEmpty());
+        // In the automatic mode the owner hears of it once it is installed.
+        if (!found.isEmpty() && UpdateRules.MODE_NOTIFY.equals(Prefs.updateMode(ctx))
+                && !found.equals(sp.getString(Prefs.KEY_UPDATE_NOTIFIED, ""))) {
+            sp.edit().putString(Prefs.KEY_UPDATE_NOTIFIED, found).apply();
+            notify(ctx, ctx.getString(R.string.update_available_title, found),
                     ctx.getString(R.string.update_available_body));
         }
         return true;
+    }
+
+    /** The approval file of a release as GitHub serves it, or null when the release has none. */
+    private static byte[] fetchApproval(String version) throws IOException {
+        try (Download d = net.open(UpdateRules.downloadUrl(version, UpdateRules.APPROVAL_FILE))) {
+            if (d == null) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try {
+                copy(d.in, out, Approval.MAX_BYTES, null);
+            } catch (IOException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IOException(e.getClass().getSimpleName());
+            }
+            return out.toByteArray();
+        }
+    }
+
+    /**
+     * The approval in bytes when it is a valid one for version and not older
+     * than one already seen, or null. record keeps its serial as the highest
+     * seen, so that an older approval (one from before a halt) never counts again.
+     */
+    static Approval approvalOf(Context ctx, byte[] bytes, String version, boolean record) {
+        if (bytes == null) return null;
+        Approval a;
+        try {
+            a = Approval.read(bytes, approvalKeys, Build.SUPPORTED_ABIS);
+        } catch (Approval.Invalid e) {
+            Log.w(TAG, "approval refused: " + e.getMessage());
+            return null;
+        }
+        if (!a.version.equals(version)) return null;
+        SharedPreferences sp = ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE);
+        synchronized (LOCK) {
+            long max = sp.getLong(Prefs.KEY_APPROVAL_SERIAL, 0L);
+            if (a.serial < max) return null;
+            if (a.serial == max && !a.payloadSha256.equals(sp.getString(Prefs.KEY_APPROVAL_PAYLOAD, ""))) return null;
+            if (record && a.serial > max) {
+                sp.edit().putLong(Prefs.KEY_APPROVAL_SERIAL, a.serial)
+                        .putString(Prefs.KEY_APPROVAL_PAYLOAD, a.payloadSha256).commit();
+            }
+        }
+        return a;
+    }
+
+    /** The approval kept by the last check for version, when it still holds; else null. */
+    private static Approval keptApproval(Context ctx, String version) {
+        String text = ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).getString(Prefs.KEY_UPDATE_APPROVAL, "");
+        if (text.isEmpty()) return null;
+        Approval a = approvalOf(ctx, text.getBytes(StandardCharsets.UTF_8), version, false);
+        return a != null && a.holds(System.currentTimeMillis()) ? a : null;
+    }
+
+    // ---- Automatic updates ------------------------------------------------------------
+
+    /**
+     * In the automatic mode, starts the approved update once its not_before
+     * has passed, SecondPhone is not paused, and the phone is idle: screen off
+     * or charging. tsfunnel then waits until no client holds the screen, no
+     * script runs and no approval waits ({@link ControlClient#beginUpdate}).
+     * After 72 hours of waiting, a client that only watches the screen
+     * (phone_wait, screenshots) no longer holds it back.
+     */
+    static void autoIfDue(Context context) {
+        Context ctx = context.getApplicationContext();
+        if (!UpdateRules.MODE_AUTO.equals(Prefs.updateMode(ctx)) || job != null) return;
+        String latest = BridgeState.get().updateLatest;
+        if (latest.isEmpty() || !blocker(ctx, false).isEmpty()) return;
+        Approval a = keptApproval(ctx, latest);
+        long now = System.currentTimeMillis();
+        if (a == null || now < a.notBeforeMs) return;
+        SharedPreferences sp = ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE);
+        long since = sp.getLong(Prefs.KEY_UPDATE_WAITING_SINCE, 0L);
+        if (since <= 0L || since > now) {
+            since = now;
+            sp.edit().putLong(Prefs.KEY_UPDATE_WAITING_SINCE, now).apply();
+        }
+        if (Prefs.isPaused(ctx) || !idle(ctx)) return;
+        try {
+            start(ctx, null, true, now - since >= MAX_WAIT_MS);
+        } catch (BridgeException e) {
+            Log.i(TAG, "automatic update not started: " + e.code);
+        }
+    }
+
+    /** Screen off, or charging: nobody is likely to be using the phone by hand. */
+    static boolean idle(Context ctx) {
+        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        if (pm != null && !pm.isInteractive()) return true;
+        Intent battery = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        int plugged = battery == null ? 0 : battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+        return plugged != 0;
     }
 
     // ---- Starting ----------------------------------------------------------------
@@ -360,7 +504,7 @@ final class Updater {
         if (latest.isEmpty()) {
             return new JSONObject().put("outcome", BridgeException.NOT_SENT).put("up_to_date", true).put("current", current);
         }
-        start(ctx, me);
+        start(ctx, me, false, false);
         return new JSONObject().put("outcome", BridgeException.SENT)
                 .put("from", current).put("to", latest).put("state", UpdateRules.DOWNLOADING);
     }
@@ -376,11 +520,11 @@ final class Updater {
 
     /** The owner's "Update": starts the update to the version last found. */
     static void start(Context context) throws BridgeException {
-        start(context.getApplicationContext(), (Asking) null);
+        start(context.getApplicationContext(), null, false, false);
     }
 
     /** by is the client's call that asks for it, or null when the owner does. */
-    private static void start(Context ctx, Asking by) throws BridgeException {
+    private static void start(Context ctx, Asking by, boolean auto, boolean ignoreReads) throws BridgeException {
         String clientId = by == null ? null : by.clientId;
         String blocked = blocker(ctx, by != null);
         Job next;
@@ -395,7 +539,12 @@ final class Updater {
             if (job != null || version.isEmpty()) {
                 throw BridgeException.notSent(UpdateRules.RUNNING, "An update is already in progress, or there is none.");
             }
-            next = new Job(ctx, version, clientId);
+            Approval approval = keptApproval(ctx, version);
+            if (approval == null) {
+                throw BridgeException.notSent(UpdateRules.NOT_APPROVED,
+                        "The owner has not approved this release, or halted it.");
+            }
+            next = new Job(ctx, version, clientId, approval, auto, ignoreReads);
             job = next;
             BridgeState.update(bs -> {
                 bs.updatePhase = UpdateRules.DOWNLOADING;
@@ -403,7 +552,8 @@ final class Updater {
                 bs.updateError = "";
             });
         }
-        Log.i(TAG, "update to " + next.version + " started by " + (clientId == null ? "the owner" : "a client"));
+        Log.i(TAG, "update to " + next.version + " started by "
+                + (auto ? "the phone" : clientId == null ? "the owner" : "a client"));
         updatePool.execute(() -> run(next));
     }
 
@@ -438,6 +588,11 @@ final class Updater {
                 awake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SecondPhone:Update");
                 awake.acquire(MAX_JOB_MS);
             }
+            // Before a byte is fetched: a busy phone costs nothing and is tried again later.
+            code = UpdateRules.BUSY;
+            if (!ControlClient.beginUpdate(j.clientId, j.ignoreReads)) throw new Failure(UpdateRules.BUSY);
+            j.gated = true;
+            code = UpdateRules.DOWNLOAD_FAILED;
             File apk = new File(downloadDir(ctx), "droidpod.apk");
             String sha256 = download(j, apk);
             code = UpdateRules.VERIFY_FAILED;
@@ -459,18 +614,10 @@ final class Updater {
 
     /** Fetches the APK into the app's private storage and returns its SHA-256, which matches the release's list. */
     private static String download(Job j, File apk) throws Exception {
-        String name = UpdateRules.apkName(j.version, Build.SUPPORTED_ABIS);
+        String name = UpdateRules.apkName(j.version, new String[] {j.approval.abi});
         if (name.isEmpty()) throw new Failure(UpdateRules.NO_APK);
-        String sums;
-        try (Download d = net.open(UpdateRules.downloadUrl(j.version, UpdateRules.SUMS_FILE))) {
-            if (d == null) throw new Failure(UpdateRules.NO_APK);
-            ByteArrayOutputStream text = new ByteArrayOutputStream();
-            copy(d.in, text, MAX_SUMS_BYTES, null);
-            sums = new String(text.toByteArray(), StandardCharsets.UTF_8);
-        }
-        String want = UpdateRules.sumOf(sums, name);
-        // A release without the project's key names its files differently, so it ends here too.
-        if (want.isEmpty()) throw new Failure(UpdateRules.NO_APK);
+        // What the owner approved, not what the release page lists next to the file.
+        String want = j.approval.apkSha256;
 
         deleteDownloads(j.ctx);
         File dir = apk.getParentFile();
@@ -496,9 +643,9 @@ final class Updater {
     }
 
     /**
-     * Refuses a file that is not this app, newer, from the same signer. The
-     * list of checksums comes from the same place as the file, so it only
-     * finds a damaged download; the certificate is what proves the origin.
+     * Refuses a file that is not this app, newer, from the same signer, with
+     * the version code the owner approved. The checksum came from the owner's
+     * approval (key 2); the certificate proves the build (key 1).
      */
     @SuppressWarnings("deprecation")
     private static void verify(Job j, File apk) throws Exception {
@@ -512,6 +659,7 @@ final class Updater {
                 : !own.packageName.equals(next.packageName) ? "another package"
                 : next.getLongVersionCode() <= own.getLongVersionCode() ? "not a newer version code"
                 : !j.version.equals(next.versionName) ? "not the version of the release"
+                : next.getLongVersionCode() != j.approval.versionCode ? "not the approved version code"
                 : ownSigners.isEmpty() || !ownSigners.equals(signers(next)) ? "another signer"
                 : null;
         if (problem != null) {
@@ -561,11 +709,23 @@ final class Updater {
                 BridgeState.update(bs -> bs.updatePhase = UpdateRules.INSTALLING);
             });
             // The last look before the point of no return.
-            if (j.cancelled || (j.clientId != null && (Prefs.isPaused(ctx) || !Prefs.agentUpdatesEnabled(ctx)))) {
+            if (j.cancelled || (j.clientId != null && (Prefs.isPaused(ctx) || !Prefs.agentUpdatesEnabled(ctx)))
+                    || (j.auto && (Prefs.isPaused(ctx) || !UpdateRules.MODE_AUTO.equals(Prefs.updateMode(ctx))))) {
                 throw new Failure(UpdateRules.CANCELLED);
             }
+            // The approval is read again: a halt signed since the check stops it here.
+            Approval still;
+            try {
+                still = approvalOf(ctx, fetchApproval(j.version), j.version, true);
+            } catch (IOException e) {
+                still = null;
+            }
+            if (still == null || !still.holds(System.currentTimeMillis()) || !still.apkSha256.equals(sha256)) {
+                throw new Failure(UpdateRules.NOT_APPROVED);
+            }
             ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).edit()
-                    .putString(Prefs.KEY_UPDATE_FROM, currentVersion(ctx)).commit();
+                    .putString(Prefs.KEY_UPDATE_FROM, currentVersion(ctx))
+                    .putString(Prefs.KEY_UPDATE_NOTES, String.join("\n", still.notes)).commit();
             Intent result = new Intent(ctx, UpdateReceiver.class).setPackage(ctx.getPackageName());
             // Android fills in the result, which an immutable one would not let it do.
             int mutable = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
@@ -635,7 +795,9 @@ final class Updater {
                 bs.updateError = code;
             });
         }
-        j.ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).edit().remove(Prefs.KEY_UPDATE_FROM).apply();
+        if (j.gated) ControlClient.endUpdate();
+        j.ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).edit()
+                .remove(Prefs.KEY_UPDATE_FROM).remove(Prefs.KEY_UPDATE_NOTES).apply();
         NotificationManager nm = (NotificationManager) j.ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(NOTIFICATION_ID);
         Log.w(TAG, "update to " + j.version + " ended: " + code);

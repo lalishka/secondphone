@@ -451,6 +451,15 @@
     <string name="update_status_failed">GitHub에 연결하지 못해 새 버전을 확인하지 못했습니다.</string>
     <string name="update_status_current">최신 버전(%1$s)입니다. %2$s에 확인했습니다.</string>
     <string name="update_status_never">지금 버전은 %1$s입니다. 아직 확인하지 않았습니다.</string>
+    <string name="home_version_updated">세컨폰 %1$s · %2$s 업데이트</string>
+    <string name="home_version">세컨폰 %1$s</string>
+    <string name="update_error_busy">에이전트가 폰에서 일하는 중입니다. 업데이트는 기다렸다가 나중에 다시 시도합니다.</string>
+    <string name="update_error_not_approved">승인되지 않았거나 승인이 거둬진 버전이라 설치하지 않았습니다.</string>
+    <string name="update_mode_off">끔</string>
+    <string name="update_mode_notify">알려 주면 내가 누름</string>
+    <string name="update_mode_auto">자동 (권장)</string>
+    <string name="update_mode_desc">자동은 세컨폰 관리자가 승인한 새 버전을 나온 지 하루 뒤, 폰이 쉬고 있을 때(화면 꺼짐이나 충전 중) 설치하고 끝난 뒤 알려 줍니다. 에이전트가 일하는 도중에는 설치하지 않습니다. 보안 수정이 손대지 않아도 들어옵니다. 끔은 GitHub에 묻지도 않습니다.</string>
+    <string name="update_mode_title">업데이트</string>
     <string name="action_update">업데이트</string>
     <string name="action_continue">계속</string>
     <string name="action_retry">다시 시도</string>
@@ -458,8 +467,6 @@
     <string name="action_release_page">릴리스 페이지</string>
     <string name="settings_updates_title">업데이트</string>
     <string name="update_version_label">세컨폰 버전</string>
-    <string name="update_checks_title">새 버전 확인</string>
-    <string name="update_checks_desc">하루에 한 번 GitHub에 최신 릴리스를 묻습니다. GitHub는 이 폰의 IP 주소만 볼 수 있습니다.</string>
     <string name="update_agents_title">에이전트가 업데이트하도록 허용</string>
     <string name="update_agents_desc">폰을 제어할 수 있는 에이전트가 새 버전 소식을 듣고 설치할 수 있습니다. 항상 최신 공식 릴리스만 설치되며, 다른 파일은 고를 수 없습니다.</string>
     <string name="update_permission_title">업데이트 설치 권한</string>
@@ -469,7 +476,7 @@
     <string name="channel_updates_desc">세컨폰 새 버전과 업데이트 완료 알림</string>
     <string name="update_available_body">세컨폰을 열어 업데이트하세요.</string>
     <string name="update_done_title">세컨폰이 %1$s 버전으로 업데이트되었습니다</string>
-    <string name="update_done_body">페어링, 설정, 권한은 그대로 유지됩니다.</string>
+    <string name="update_done_body">설정과 권한은 그대로입니다. 문제가 있으면 설정 → 업데이트 → 끔으로 바꾸고 GitHub에 알려 주세요. 고친 버전이 뒤따릅니다(Android는 이전 버전으로 되돌릴 수 없습니다).</string>
     <string name="update_confirm_title">세컨폰 업데이트를 확인하세요</string>
     <string name="update_confirm_body">에이전트가 시작했으며 Android가 확인을 기다립니다. 세컨폰을 열고 계속을 누르세요.</string>
     <string name="activity_tool_update">세컨폰 업데이트</string>

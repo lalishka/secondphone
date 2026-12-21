@@ -61,6 +61,21 @@ final class Prefs {
     static final String KEY_UPDATE_NOTIFIED = "update_notified";
     /** The version that handed an update to Android's installer, so the next start can say that it worked. */
     static final String KEY_UPDATE_FROM = "update_from";
+    /** off, notify or auto (UpdateRules.MODE_*). Unset: what update_checks said before 0.4.0. */
+    static final String KEY_UPDATE_MODE = "update_mode";
+    /** The owner's approval of the latest release, as GitHub served it (Approval). */
+    static final String KEY_UPDATE_APPROVAL = "update_approval";
+    /** The highest approval serial seen, and the SHA-256 of its payload: approvals never go back. */
+    static final String KEY_APPROVAL_SERIAL = "update_approval_serial";
+    static final String KEY_APPROVAL_PAYLOAD = "update_approval_payload";
+    /** When an automatic update first waited for an idle phone, for the 72-hour limit. */
+    static final String KEY_UPDATE_WAITING_SINCE = "update_waiting_since";
+    /** The approval's notes for the version being installed, shown once it runs. */
+    static final String KEY_UPDATE_NOTES = "update_notes";
+    /** When this phone last moved to a newer version, and which, for Home. */
+    static final String KEY_UPDATE_LAST_AT = "update_last_at";
+    /** Whether the hub may start this phone's update (phone_update through the hub). Off by default. */
+    static final String KEY_HUB_UPDATES = "hub_updates";
     private static volatile Pattern pairingCodePattern;
     /** The saved webhook URL and signing secret, blanked out of SecondPhone's own screen like the code. */
     private static volatile String[] webhookRedactions = new String[0];
@@ -232,13 +247,40 @@ final class Prefs {
         if (!enabled) PhoneAccessibilityService.releaseScreenHold();
     }
 
+    /** Whether the app asks GitHub about new versions at all: any mode but off. */
     static boolean updateChecksEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_UPDATE_CHECKS, false);
+        return !UpdateRules.MODE_OFF.equals(updateMode(ctx));
     }
 
+    /** The switch of 0.3.x: on is notify, off is off. */
     static void setUpdateChecks(Context ctx, boolean enabled) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_UPDATE_CHECKS, enabled).apply();
-        Log.i(TAG, "update_checks=" + enabled);
+        setUpdateMode(ctx, enabled ? UpdateRules.MODE_NOTIFY : UpdateRules.MODE_OFF);
+    }
+
+    /** off (a fresh install), notify, or auto (what setup turns on). */
+    static String updateMode(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String mode = sp.getString(KEY_UPDATE_MODE, null);
+        if (mode != null) return UpdateRules.mode(mode);
+        return sp.getBoolean(KEY_UPDATE_CHECKS, false) ? UpdateRules.MODE_NOTIFY : UpdateRules.MODE_OFF;
+    }
+
+    /** The app's screen and setup over adb (UpdateProvider) call this; no client can. */
+    static void setUpdateMode(Context ctx, String mode) {
+        String m = UpdateRules.mode(mode);
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_UPDATE_MODE, m)
+                .putBoolean(KEY_UPDATE_CHECKS, !UpdateRules.MODE_OFF.equals(m)).commit();
+        Log.i(TAG, "update_mode=" + m);
+    }
+
+    static boolean hubUpdatesEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HUB_UPDATES, false);
+    }
+
+    /** Over adb only (UpdateProvider): which phone may be updated through the hub is the owner's call at the cable. */
+    static void setHubUpdates(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_HUB_UPDATES, enabled).commit();
+        Log.i(TAG, "hub_updates=" + enabled);
     }
 
     static boolean agentUpdatesEnabled(Context ctx) {

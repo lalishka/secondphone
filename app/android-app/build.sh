@@ -9,6 +9,10 @@
 #                                     must match the libtsfunnel.so build
 #   KEYSTORE_PATH, KEYSTORE_PASS,     release signing key; without KEYSTORE_PATH
 #   KEY_ALIAS, KEY_PASS               the APK is signed with a local debug key
+#   BUILD_TOOLS_VERSION, ANDROID_PLATFORM  exact build-tools (36.1.0) and platform
+#                                     (android-36.1) instead of the newest found;
+#                                     release.yml and release-approve.mjs set both,
+#                                     so the owner's Mac rebuilds CI's APK exactly
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -67,11 +71,11 @@ pick_version() {
   return 0
 }
 
-BT_VERSION="$(pick_version "$SDK/build-tools" 36 34)"
+BT_VERSION="${BUILD_TOOLS_VERSION:-$(pick_version "$SDK/build-tools" 36 34)}"
 [ -n "$BT_VERSION" ] || die "No build-tools 34 or newer in $SDK/build-tools. Install one: sdkmanager \"build-tools;36.0.0\""
 BT="$SDK/build-tools/$BT_VERSION"
 
-PLATFORM="$(pick_version "$SDK/platforms" 36 34 android-)"
+PLATFORM="${ANDROID_PLATFORM:-$(pick_version "$SDK/platforms" 36 34 android-)}"
 [ -n "$PLATFORM" ] || die "No platform android-34 or newer in $SDK/platforms. Install one: sdkmanager \"platforms;android-36\""
 ANDROID_JAR="$SDK/platforms/$PLATFORM/android.jar"
 [ -f "$ANDROID_JAR" ] || die "$ANDROID_JAR is missing."

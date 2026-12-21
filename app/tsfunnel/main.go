@@ -69,6 +69,8 @@ func parseMode(raw string) (string, error) {
 }
 
 type App struct {
+	// streams are the open GET /mcp event streams (event_streams.go).
+	streams   *streamRegistry
 	mu        sync.Mutex
 	statePath string
 	state     PersistedState
@@ -104,6 +106,8 @@ type App struct {
 	// Android persists pause. Only recovery and minimal status remain
 	// available to existing MCP clients while it is on.
 	paused atomic.Bool
+	// hubUpdates: the hub may start this phone's update (the app's setting, update_gate.go).
+	hubUpdates atomic.Bool
 
 	webhooks *webhookSender
 	lease    *screenLease
@@ -212,6 +216,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		now:            time.Now,
 		bodyTimeout:    publicBodyTimeout,
 		approvals:      make(map[string]*approvalRequest),
+		streams:        newStreamRegistry(),
 		csrfKey:        make([]byte, 32),
 		runs:           make(map[uint64]activeRun),
 		// A hub call is never sent again to wherever a redirect points.

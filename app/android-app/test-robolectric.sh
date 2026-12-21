@@ -131,6 +131,8 @@ echo "[4/4] running the tests..."
 # Every class named *Test is a test class.
 CLASSES="$(cd "$TESTS/src" && find . -name "*Test.java" | sed -e 's|^\./||' -e 's|\.java$||' -e 's|/|.|g' | sort)"
 [ -n "$CLASSES" ] || die "No *Test.java under $TESTS/src."
+# ONLY=UpdaterTest runs one class while working on it; CI runs them all.
+[ -n "${ONLY:-}" ] && CLASSES="dev.sweetheart.secondphone.$ONLY"
 # android.jar comes last: Robolectric runs the code on its own copy of the
 # framework, and JUnit only needs the SDK's stubs to read the test classes.
 # golden/ holds what the tests recorded the app doing; GOLDEN_UPDATE=1 records

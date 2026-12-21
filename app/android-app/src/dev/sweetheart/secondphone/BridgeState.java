@@ -96,6 +96,8 @@ final class BridgeState {
     final String recentBackgroundKillNotice;
     /** Clients holding a token, as last reported by tsfunnel; -1 while it cannot be asked. */
     final int clientCount;
+    /** Hubs that may call this phone, as last reported by tsfunnel; 0 when none or unknown. */
+    final int hubPinCount;
     /** Display names of those clients, comma separated. */
     final String clientNames;
     /** Browsers signed in to the owner pages (script approvals), as last reported by tsfunnel; -1 while it cannot be asked. */
@@ -172,6 +174,7 @@ final class BridgeState {
         backgroundDataRestricted = e.backgroundDataRestricted;
         recentBackgroundKillNotice = e.recentBackgroundKillNotice;
         clientCount = e.clientCount;
+        hubPinCount = e.hubPinCount;
         clientNames = e.clientNames;
         ownerSessionCount = e.ownerSessionCount;
         ownerPinPrefix = e.ownerPinPrefix;
@@ -224,6 +227,7 @@ final class BridgeState {
         boolean backgroundDataRestricted = false;
         String recentBackgroundKillNotice = "";
         int clientCount = -1;
+        int hubPinCount = 0;
         String clientNames = "";
         int ownerSessionCount = -1;
         String ownerPinPrefix = "";
@@ -277,6 +281,7 @@ final class BridgeState {
             backgroundDataRestricted = s.backgroundDataRestricted;
             recentBackgroundKillNotice = s.recentBackgroundKillNotice;
             clientCount = s.clientCount;
+            hubPinCount = s.hubPinCount;
             clientNames = s.clientNames;
             ownerSessionCount = s.ownerSessionCount;
             ownerPinPrefix = s.ownerPinPrefix;

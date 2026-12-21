@@ -88,6 +88,14 @@ public class UpdateScreenTest {
         Transcript log = new Transcript();
         Screen s = Screen.launch(log);
         packages.setCanRequestPackageInstalls(false);
+        // A release the owner approved (key 2), found by a check.
+        ReflectionHelpers.setStaticField(Updater.class, "approvalKeys", FakeReleases.KEYS);
+        ReflectionHelpers.setStaticField(android.os.Build.class, "SUPPORTED_ABIS", new String[] {"arm64-v8a"});
+        github.versionCode = packages.getInternalMutablePackageInfo(TestApp.app().getPackageName()).getLongVersionCode() + 1;
+        github.publish("99.0.0", new byte[1000]);
+        Updater.checkNow(TestApp.app());
+        TestApp.settle();
+        github.asked.clear();
         s.state("99.0.0 is out", e -> e.updateLatest = "99.0.0");
         s.tap("Update");
         assertTrue(log.text(), log.text().contains("Permission to install updates"));
@@ -111,10 +119,13 @@ public class UpdateScreenTest {
         assertEquals(1, github.asked.size());
         assertFalse(Prefs.updateChecksEnabled(TestApp.app()));
         assertFalse(Prefs.agentUpdatesEnabled(TestApp.app()));
-        s.tap("Look for new versions").tap("Let agents update SecondPhone");
-        assertTrue(Prefs.updateChecksEnabled(TestApp.app()));
+        assertEquals("a fresh install has updates off", UpdateRules.MODE_OFF, Prefs.updateMode(TestApp.app()));
+        s.tap("Automatic (recommended)").tap("Let agents update SecondPhone");
+        assertEquals(UpdateRules.MODE_AUTO, Prefs.updateMode(TestApp.app()));
         assertTrue(Prefs.agentUpdatesEnabled(TestApp.app()));
-        s.tap("Look for new versions").tap("Let agents update SecondPhone");
+        s.tap("Tell me, I tap Update");
+        assertEquals(UpdateRules.MODE_NOTIFY, Prefs.updateMode(TestApp.app()));
+        s.tap("Off").tap("Let agents update SecondPhone");
         assertFalse(Prefs.updateChecksEnabled(TestApp.app()));
         assertFalse(Prefs.agentUpdatesEnabled(TestApp.app()));
     }

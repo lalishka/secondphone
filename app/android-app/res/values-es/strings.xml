@@ -461,6 +461,15 @@
     <string name="update_status_failed">No se pudo conectar con GitHub para buscar una versión nueva.</string>
     <string name="update_status_current">La %1$s es la versión más reciente. Última comprobación: %2$s.</string>
     <string name="update_status_never">Este teléfono tiene la %1$s. Aún no se ha comprobado.</string>
+    <string name="home_version_updated">SecondPhone %1$s · actualizado %2$s</string>
+    <string name="home_version">SecondPhone %1$s</string>
+    <string name="update_error_busy">Un agente está en mitad de una tarea en el teléfono. La actualización espera y lo intenta más tarde.</string>
+    <string name="update_error_not_approved">Esta versión no está aprobada o se retiró su aprobación, así que no se instaló nada.</string>
+    <string name="update_mode_off">Desactivado</string>
+    <string name="update_mode_notify">Avísame y yo toco Actualizar</string>
+    <string name="update_mode_auto">Automático (recomendado)</string>
+    <string name="update_mode_desc">Automático instala una versión nueva aprobada por el responsable de SecondPhone: un día después de publicarse, con el teléfono en reposo (pantalla apagada o cargando), nunca en mitad de una tarea de un agente, y te avisa después. Las correcciones de seguridad te llegan sin hacer nada. Desactivado nunca consulta GitHub.</string>
+    <string name="update_mode_title">Actualizaciones</string>
     <string name="action_update">Actualizar</string>
     <string name="action_continue">Continuar</string>
     <string name="action_retry">Reintentar</string>
@@ -468,8 +477,6 @@
     <string name="action_release_page">Versiones</string>
     <string name="settings_updates_title">Actualizaciones</string>
     <string name="update_version_label">Versión de SecondPhone</string>
-    <string name="update_checks_title">Buscar versiones nuevas</string>
-    <string name="update_checks_desc">Pregunta a GitHub una vez al día cuál es la última versión. GitHub solo ve la dirección IP de este teléfono.</string>
     <string name="update_agents_title">Permitir que los agentes actualicen SecondPhone</string>
     <string name="update_agents_desc">Un agente que puede controlar el teléfono se entera de una versión nueva y puede instalarla. Siempre es la última versión oficial; no puede elegir otro archivo.</string>
     <string name="update_permission_title">Permiso para instalar actualizaciones</string>
@@ -479,7 +486,7 @@
     <string name="channel_updates_desc">Versiones nuevas de SecondPhone y actualizaciones terminadas</string>
     <string name="update_available_body">Abre SecondPhone para actualizarlo.</string>
     <string name="update_done_title">SecondPhone ahora es la %1$s</string>
-    <string name="update_done_body">Se conservaron el emparejamiento, los ajustes y los permisos.</string>
+    <string name="update_done_body">Los ajustes y permisos se mantienen. ¿Algo va mal? Ajustes → Actualizaciones → Desactivado, y avísanos en GitHub: llegará una versión corregida (Android no puede volver a una anterior).</string>
     <string name="update_confirm_title">Confirma la actualización de SecondPhone</string>
     <string name="update_confirm_body">La inició un agente y Android espera tu confirmación. Abre SecondPhone y toca Continuar.</string>
     <string name="activity_tool_update">Actualizó SecondPhone</string>

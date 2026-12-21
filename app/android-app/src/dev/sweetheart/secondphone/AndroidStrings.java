@@ -176,6 +176,10 @@ final class AndroidStrings implements UiStrings {
             case UPDATE_STATUS_FAILED: return R.string.update_status_failed;
             case UPDATE_STATUS_CURRENT: return R.string.update_status_current;
             case UPDATE_STATUS_NEVER: return R.string.update_status_never;
+            case UPDATE_ERROR_NOT_APPROVED: return R.string.update_error_not_approved;
+            case UPDATE_ERROR_BUSY: return R.string.update_error_busy;
+            case HOME_VERSION: return R.string.home_version;
+            case HOME_VERSION_UPDATED: return R.string.home_version_updated;
             case ACTION_UPDATE: return R.string.action_update;
             case ACTION_CONTINUE: return R.string.action_continue;
             case ACTION_RETRY: return R.string.action_retry;

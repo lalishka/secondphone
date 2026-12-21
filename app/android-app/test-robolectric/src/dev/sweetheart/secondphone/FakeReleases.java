@@ -4,7 +4,11 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
+import java.security.Signature;
+import java.util.Base64;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,14 +28,62 @@ final class FakeReleases implements Updater.Net {
     Runnable midway = () -> { };
     /** Runs once the APK has been sent and stored. */
     Runnable afterwards = () -> { };
+    /** The version code the owner approves with the next publish. */
+    long versionCode;
+    /** Approval serials, which only go up, like release-approve.mjs makes them. */
+    long serial = 1000;
+    /** The owner's key 2 in these tests; {@link #keys} is what the app pins for them. */
+    static final KeyPair OWNER = keyPair();
+    static final String[][] KEYS = {{"t1", raw(OWNER)}};
 
-    /** Publishes a release the way the release workflow does. */
+    /** Publishes a release the way the release workflow does, and the owner approves it. */
     void publish(String version, byte[] apk) {
         location = UpdateRules.RELEASES + "/tag/v" + version;
         String name = "secondphone-v" + version + ".apk";
         files.put(UpdateRules.downloadUrl(version, name), apk);
-        files.put(UpdateRules.downloadUrl(version, UpdateRules.SUMS_FILE),
-                (sha256(apk) + "  " + name + "\n").getBytes(StandardCharsets.UTF_8));
+        approve(version, sha256(apk), false, 0L);
+    }
+
+    /** Signs and publishes an approval of version: halted or not, installable notBeforeSec on. */
+    void approve(String version, String apkSha, boolean halt, long notBeforeSec) {
+        files.put(UpdateRules.downloadUrl(version, UpdateRules.APPROVAL_FILE),
+                approval(OWNER, "t1", payload(version, apkSha, halt, notBeforeSec, ++serial)));
+    }
+
+    String payload(String version, String apkSha, boolean halt, long notBeforeSec, long serialNo) {
+        return "{\"format\":1,\"package\":\"dev.sweetheart.secondphone\",\"serial\":" + serialNo
+                + ",\"version\":\"" + version + "\",\"version_code\":" + versionCode
+                + ",\"apk\":{\"arm64-v8a\":\"" + apkSha + "\"},\"npm\":\"" + version + "\",\"approved_at\":1"
+                + ",\"not_before\":" + Math.max(1L, notBeforeSec) + ",\"expires\":4000000000,\"halt\":" + halt
+                + ",\"notes\":[\"Faster.\",\"Safer.\",\"Smaller.\"]}";
+    }
+
+    static byte[] approval(KeyPair key, String id, String payload) {
+        try {
+            byte[] p = payload.getBytes(StandardCharsets.UTF_8);
+            Signature s = Signature.getInstance("Ed25519");
+            s.initSign(key.getPrivate());
+            s.update(UpdateRules.APPROVAL_DOMAIN.getBytes(StandardCharsets.UTF_8));
+            s.update(p);
+            Base64.Encoder b64 = Base64.getEncoder();
+            return ("{\"format\":1,\"key\":\"" + id + "\",\"payload\":\"" + b64.encodeToString(p)
+                    + "\",\"signature\":\"" + b64.encodeToString(s.sign()) + "\"}").getBytes(StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    static KeyPair keyPair() {
+        try {
+            return KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    static String raw(KeyPair kp) {
+        byte[] enc = kp.getPublic().getEncoded();
+        return Base64.getEncoder().encodeToString(java.util.Arrays.copyOfRange(enc, enc.length - 32, enc.length));
     }
 
     @Override

@@ -25,6 +25,11 @@ env:
   # UpdateRules.RELEASE_CERT pin the same value; an APK signed with any other
   # key must never be published.
   RELEASE_CERT: e87b2d11d37119353118ec86b1f15b22dd37236969fa548594af20812290c923
+  # The exact tools the APK is built with. The owner's Mac rebuilds a tag with the
+  # same ones before approving it (app/scripts/release-approve.mjs): another JDK,
+  # build-tools or platform makes another classes.dex.
+  BUILD_TOOLS_VERSION: "36.1.0"
+  ANDROID_PLATFORM: android-36.1
 
 jobs:
   release:
@@ -82,7 +87,7 @@ jobs:
 
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: "platforms;android-36 build-tools;36.0.0"
+          packages: "platforms;android-36.1 build-tools;36.1.0"
 
       - name: Build and sign the APK
         working-directory: app
@@ -103,7 +108,7 @@ jobs:
 
       - name: Refuse any signer but the release certificate
         run: |
-          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
+          apksigner="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           certs="$("$apksigner" verify --print-certs app/android-app/build/secondphone.apk)"
           count="$(printf '%s\n' "$certs" | grep -c 'certificate SHA-256 digest:')"
           digest="$(printf '%s\n' "$certs" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"

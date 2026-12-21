@@ -454,6 +454,15 @@
     <string name="update_status_failed">无法连接 GitHub 检查新版本。</string>
     <string name="update_status_current">%1$s 已是最新版本。检查时间：%2$s。</string>
     <string name="update_status_never">当前版本为 %1$s。尚未检查。</string>
+    <string name="home_version_updated">SecondPhone %1$s · %2$s 更新</string>
+    <string name="home_version">SecondPhone %1$s</string>
+    <string name="update_error_busy">代理正在手机上执行任务。更新会等待并稍后重试。</string>
+    <string name="update_error_not_approved">此版本未获批准或批准已撤回，因此没有安装。</string>
+    <string name="update_mode_off">关闭</string>
+    <string name="update_mode_notify">通知我，由我点更新</string>
+    <string name="update_mode_auto">自动（推荐）</string>
+    <string name="update_mode_desc">自动：在 SecondPhone 维护者批准的新版本发布一天后，于手机空闲时（屏幕关闭或正在充电）安装，绝不在代理执行任务时安装，完成后通知你。安全修复无需你操作即可送达。关闭：从不询问 GitHub。</string>
+    <string name="update_mode_title">更新</string>
     <string name="action_update">更新</string>
     <string name="action_continue">继续</string>
     <string name="action_retry">重试</string>
@@ -461,8 +470,6 @@
     <string name="action_release_page">发布页面</string>
     <string name="settings_updates_title">更新</string>
     <string name="update_version_label">SecondPhone 版本</string>
-    <string name="update_checks_title">检查新版本</string>
-    <string name="update_checks_desc">每天向 GitHub 查询一次最新版本。GitHub 只能看到此手机的 IP 地址。</string>
     <string name="update_agents_title">允许智能体更新 SecondPhone</string>
     <string name="update_agents_desc">可以操控手机的智能体会得知新版本并可安装。安装的始终是最新的官方发布版，无法选择其他文件。</string>
     <string name="update_permission_title">安装更新的权限</string>
@@ -472,7 +479,7 @@
     <string name="channel_updates_desc">SecondPhone 新版本和更新完成通知</string>
     <string name="update_available_body">打开 SecondPhone 进行更新。</string>
     <string name="update_done_title">SecondPhone 已更新到 %1$s</string>
-    <string name="update_done_body">配对、设置和权限均已保留。</string>
+    <string name="update_done_body">设置和权限均已保留。有问题？设置 → 更新 → 关闭，并在 GitHub 告诉我们：修复版本会随后发布（Android 无法退回旧版本）。</string>
     <string name="update_confirm_title">确认更新 SecondPhone</string>
     <string name="update_confirm_body">由智能体启动，Android 需要你确认。请打开 SecondPhone 并点按「继续」。</string>
     <string name="activity_tool_update">更新 SecondPhone</string>

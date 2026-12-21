@@ -35,19 +35,11 @@ final class UpdateRulesTest {
         Check.eq("secondphone-v0.8.0-armeabi-v7a.apk", UpdateRules.apkName("0.8.0", new String[] {"armeabi-v7a", "armeabi"}),
                 "a 32-bit phone gets the 32-bit file");
         Check.eq("", UpdateRules.apkName("0.8.0", new String[] {"x86_64"}), "no file for other processors");
-        Check.eq("https://github.com/sweetheart-dev/secondphone/releases/download/v0.8.0/SHA256SUMS.txt",
-                UpdateRules.downloadUrl("0.8.0", UpdateRules.SUMS_FILE), "where a release's files are");
-
-        String a = repeat('a'), b = repeat('B');
-        String sums = a + "  secondphone-v0.8.0.apk\n" + b + " *secondphone-v0.8.0-armeabi-v7a.apk\r\nshort  x.apk\n";
-        Check.eq(a, UpdateRules.sumOf(sums, "secondphone-v0.8.0.apk"), "the checksum of the file");
-        Check.eq(repeat('b'), UpdateRules.sumOf(sums, "secondphone-v0.8.0-armeabi-v7a.apk"), "binary mode, upper case, CRLF");
-        Check.eq("", UpdateRules.sumOf(sums, "x.apk"), "a line without a whole checksum does not count");
-        Check.eq("", UpdateRules.sumOf(sums, "v0.8.0.apk"), "the name has to match in full");
-        Check.eq("", UpdateRules.sumOf("", "secondphone-v0.8.0.apk"), "an empty list");
-    }
-
-    private static String repeat(char c) {
-        return new String(new char[64]).replace('\0', c);
+        Check.eq("https://github.com/sweetheart-dev/secondphone/releases/download/v0.8.0/secondphone-approval.json",
+                UpdateRules.downloadUrl("0.8.0", UpdateRules.APPROVAL_FILE), "where a release's files are");
+        Check.eq(UpdateRules.MODE_OFF, UpdateRules.mode(null), "no mode is off");
+        Check.eq(UpdateRules.MODE_OFF, UpdateRules.mode("AUTO"), "an unknown mode is off");
+        Check.eq(UpdateRules.MODE_AUTO, UpdateRules.mode("auto"), "auto");
+        Check.eq(UpdateRules.MODE_NOTIFY, UpdateRules.mode("notify"), "notify");
     }
 }

@@ -37,6 +37,9 @@ type controlStatus struct {
 	RegisteredCount int             `json:"registered_count"`
 	Clients         []controlClient `json:"clients"`
 	Paused          bool            `json:"paused"`
+	HubUpdates      bool            `json:"hub_updates"`
+	// HubPins is how many hubs may call this phone (the app shows the hub window switch only then).
+	HubPins int `json:"hub_pins"`
 	// Webhook is the outcome of recent webhook deliveries, for the app's
 	// status line. It holds no URL, secret or notification content.
 	Webhook webhookStatus `json:"webhook"`
@@ -108,6 +111,8 @@ func (a *App) controlStatus() controlStatus {
 		RegisteredCount: len(a.state.Clients),
 		Clients:         []controlClient{},
 		Paused:          a.isPaused(),
+		HubUpdates:      a.hubUpdates.Load(),
+		HubPins:         len(a.state.HubPins),
 		Webhook:         a.webhooks.snapshot(),
 		Activity:        activity,
 	}
@@ -351,6 +356,7 @@ func (a *App) controlHandler() http.Handler {
 	mux.HandleFunc("/control/phone-approval", a.controlPhoneApprovalDecide)
 	mux.HandleFunc("/control/usb-approval", a.controlUsbApproval)
 	mux.HandleFunc("/control/hub-window", a.controlHubWindow)
+	mux.HandleFunc("/control/update", a.controlUpdate)
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
 	mux.HandleFunc("/control/script-policy", a.controlScriptPolicy)
 	mux.HandleFunc("/control/script-update", a.controlScriptUpdate)

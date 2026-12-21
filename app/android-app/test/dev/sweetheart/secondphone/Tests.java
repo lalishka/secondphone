@@ -13,6 +13,7 @@ public final class Tests {
         RulesTest.run();
         RelayTest.run();
         UpdateRulesTest.run();
+        Ed25519Test.run();
         MainUiTest.run();
         SelectorTest.run();
         ListMergeTest.run();

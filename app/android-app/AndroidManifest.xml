@@ -52,6 +52,13 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
 
+        <!-- Update settings over the USB cable (setup, secondphone update): adb shell only, checked by Binder UID as well. -->
+        <provider
+            android:name=".UpdateProvider"
+            android:authorities="dev.sweetheart.secondphone.update"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
         <!-- Approval over the USB cable: adb shell only, checked by Binder UID as well. -->
         <provider
             android:name=".UsbApprovalProvider"

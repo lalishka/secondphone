@@ -74,6 +74,8 @@ type leaseConflict struct {
 	InFlight     bool
 	ActiveTool   string
 	RetryAfterMs int64
+	// Updating: SecondPhone is installing an update and restarts shortly.
+	Updating bool
 }
 
 type leaseSnapshot struct {
@@ -119,6 +121,9 @@ type screenLease struct {
 	expiresAt  time.Time
 	hasControl bool
 	acquired   uint64 // counts acquire calls that got the lease
+	// updatingUntil: no screen work is taken until then, while an update
+	// installs (update_gate.go).
+	updatingUntil time.Time
 }
 
 func newScreenLease(now func() time.Time) *screenLease {
@@ -162,6 +167,11 @@ func (l *screenLease) acquire(caller rpcCaller, tool string, use screenUse) (fun
 	now := l.now()
 	l.expireIfIdleLocked(now)
 
+	if wait := l.updatingLocked(now); wait > 0 {
+		// The app restarts within a minute or so; a retry after that finds the new version.
+		retry := min(wait, time.Minute)
+		return nil, 0, &leaseConflict{Updating: true, RetryAfterMs: retry.Milliseconds()}
+	}
 	if l.ownerID != "" && l.ownerID != caller.ClientID {
 		var retryMs int64
 		if l.inFlight > 0 {

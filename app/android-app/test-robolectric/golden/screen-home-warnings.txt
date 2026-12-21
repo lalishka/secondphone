@@ -50,11 +50,6 @@ ScrollView
               Text "Protected apps" color=#FF162235 size=16
               Text "No apps selected" color=#FF506076 size=14 top=2
             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
-          LinearLayout top=10
-            LinearLayout
-              Text "Hub calls: 1 hour after opening" color=#FF162235 size=16
-              Text "Off: whenever the hub calls" color=#FF506076 size=14 top=2
-            Switch "" color=#FF000000 size=14 off desc="Hub calls: 1 hour after opening"
           View bg=#FFE7EBF1 top=14
           LinearLayout top=14
             LinearLayout
@@ -67,6 +62,7 @@ ScrollView
               Text "Recent activity" color=#FF162235 size=16
               Text "See which agent did what on this phone" color=#FF506076 size=14 top=2
             Text "View" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
+        Text "SecondPhone <version>" color=#FF506076 size=13 top=14
 > android: notifications allowed, accessibility service on, notification access on, battery optimized
 == battery optimization is back on (changes)
             Button "Pause" color=#FF162235 size=14 plain bg=#FFFFFFFF pad=12,10,12,10 top=14 tappable

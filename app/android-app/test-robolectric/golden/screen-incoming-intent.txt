@@ -79,11 +79,12 @@ ScrollView
           Text "Signing certificate (SHA-256)" color=#FF162235 size=16 top=14
           Text "Unknown\nNot the official signature. This copy cannot update itself." color=#FF8B4705 size=14 top=2
           View bg=#FFE7EBF1 top=14
-          LinearLayout top=14
-            LinearLayout
-              Text "Look for new versions" color=#FF162235 size=16
-              Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF506076 size=14 top=2
-            Switch "" color=#FF000000 size=14 off desc="Look for new versions"
+          Text "Updates" color=#FF162235 size=16 top=14
+          Text "Automatic installs a new version that the SecondPhone maintainer approved: a day after it is out, while the phone is idle (screen off or charging), never in the middle of an agent task, and tells you afterwards. Security fixes reach you with nothing to do. Off never asks GitHub." color=#FF506076 size=14 top=2
+          RadioGroup top=6
+            RadioButton "Automatic (recommended)" color=#FF162235 size=15 off
+            RadioButton "Tell me, I tap Update" color=#FF162235 size=15 off
+            RadioButton "Off" color=#FF162235 size=15 on
           View bg=#FFE7EBF1 top=14
           LinearLayout top=14
             LinearLayout
