@@ -9,7 +9,7 @@ How SecondPhone reaches phones, how a release is made, and how anyone can check 
 | **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** | The one address to share. It redirects to `releases/latest/download/secondphone.apk`. The page is [`site/`](../site), published by [`pages.yml`](../.github/workflows/pages.yml) |
 | **GitHub Releases** | The source of every APK. Each release holds `secondphone-vX.Y.Z.apk` (the name installed apps and `setup` look for), the same file as `secondphone.apk`, and `SHA256SUMS.txt` |
 | **`npx … setup`** | Downloads from GitHub Releases and refuses any APK whose checksum or signer does not match (`lib/apk.js`) |
-| **npm: [`secondphone`](https://www.npmjs.com/package/secondphone)** | The same CLI as `npx github:…`: `npx -y secondphone@X.Y.Z setup`. 0.3.1 was published by hand by the maintainer; later versions are published by [`npm-publish.yml`](../.github/workflows/npm-publish.yml) with provenance when a release is published. Before it can run, the maintainer adds `sweetheart-dev/secondphone` with `npm-publish.yml` and environment `npm` as a trusted publisher on npmjs.com (package Settings, Trusted Publisher) |
+| **npm: [`secondphone`](https://www.npmjs.com/package/secondphone)** | The same CLI as `npx github:…`: `npx -y secondphone@X.Y.Z setup`. 0.3.1 was published by hand by the maintainer; later versions are published by [`npm-publish.yml`](../.github/workflows/npm-publish.yml) with provenance after `release.yml` publishes a release. Before it can run, the maintainer adds `sweetheart-dev/secondphone` with `npm-publish.yml` and environment `npm` as a trusted publisher on npmjs.com (package Settings, Trusted Publisher) |
 | **Obtainium** | Works today: add `https://github.com/sweetheart-dev/secondphone`. Nothing to submit |
 | **IzzyOnDroid** | Not submitted. See [below](#izzyondroid) |
 | **F-Droid** | Not submitted. See [below](#f-droid) |
@@ -37,7 +37,7 @@ Releases are made by [`release.yml`](../.github/workflows/release.yml) and nothi
 1. In one commit on `main`, set the version: `python3 app/scripts/bump-version.py <patch|minor|X.Y.Z>` (Android manifest, `tsfunnel/mcp.go`, `server.json`, the MCP contract), then the root `package.json`, `package-lock.json`, `lib/core.js`, `app/tests/test_branding.py` and the `#vX.Y.Z` in `README.md`, `README.ko.md` and `SKILL.md`. Add `docs/releases/vX.Y.Z.md`; it becomes the release notes. Add a one-line `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for `en-US` and `ko-KR`.
 2. Wait for CI to pass on that commit.
 3. `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. When the release is published, `npm-publish.yml` publishes the same version to npm with provenance. It skips a version npm already has.
+4. When `release.yml` has published the release, `npm-publish.yml` publishes the same version to npm with provenance. It skips a version npm already has.
 
 The workflow then:
 
