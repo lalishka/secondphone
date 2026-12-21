@@ -41,13 +41,21 @@ launchctl print "gui/$(id -u)/dev.sweetheart.secondphone-mac"
 Enable this only if the approved clients should also be allowed to start work as the owner in Orca. Existing write grants will apply to both destinations. Configure the bot named `오루나` and a local Orca workspace first. Add the following to the local LaunchAgent's ProgramArguments array before loading it, using absolute paths.
 
 ```xml
-<string>-orca</string><string>/absolute/path/to/orca</string>
+<string>-orca</string><string>/Applications/Orca.app/Contents/Resources/bin/orca</string>
 <string>-orca-workspace</string><string>/absolute/path/to/existing/workspace</string>
 ```
 
 Reload the LaunchAgent and refresh the connector's tools in ChatGPT plugin settings. Try `send(to="오루나", text="테스트입니다. 받았음 이라고만 답해 주세요")`, then `read_reply(to="오루나")` while pending. A read with only a delivery ID works for either bot. Without parameters it still checks Muse.
 
-The first send opens a persistent **Dot · 오루나** terminal tab in Orca. Leave it running. The agent sends the message through a user-private Unix socket. The terminal bridge posts one handoff to the fixed bot via stdin. Only a reply matching the original pane, bot session and message ID is returned. The agent reads the latest matching answer among the last 200 messages in that pane. A later poll can pick up a follow-up answer. If the pane closes, a subsequent send can reopen it. Close it when upgrading the bridge or disabling the integration.
+Point `-orca` at the CLI inside Orca.app, not at a wrapper on your `PATH`: launchd starts the agent with only `/usr/bin:/bin:/usr/sbin:/sbin`, and a wrapper that needs a newer interpreter fails there.
+
+No terminal stays open. The agent itself sends from an Orca Run mailbox it owns. Orca keeps that mailbox, and the bot's replies in it, without a live pane. Only creating the mailbox needs a live terminal: on the first start the agent opens a short **SecondPhone 오루나 우편함 만들기** pane, which saves the Run ID to `oruna-mailbox` in the state directory and is closed again. Delete that file to make a new mailbox.
+
+- `send(to="오루나")` writes the message to `oruna-outbox.json` (private, in the state directory) and returns a delivery that reads `pending` until Orca takes it. The text is removed from the file once Orca has it; delivered entries are dropped after two hours. At most 50 messages wait.
+- A background loop hands queued messages to Orca one at a time. While the Orca runtime is not running it waits 2 s, then doubles up to one minute; with nothing queued it checks once a minute. A queue left by a restart or crash is sent when the agent starts again.
+- Every message carries its own `--retry-request` ID. When a send fails after Orca may already have taken it, the retry repeats that ID and Orca replays the first message instead of sending a second one.
+- Only a reply matching the Run mailbox, bot session and message ID is returned, the latest among the last 200 messages in the mailbox. A later poll can pick up a follow-up answer.
+- The log (`secondphone-mac.log`) records `oruna queued`, `oruna delivered`, `oruna Orca connected` and `oruna Orca disconnected: …`. `mac-agent status` prints one line: connected or not, how many messages wait, the last delivery and the last check. "응답 없음" means the agent has not checked for three minutes.
 
 ## Operation
 

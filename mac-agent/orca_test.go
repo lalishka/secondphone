@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,90 +115,195 @@ func TestOrunaCorrelatesOnlyActualBotAnswers(t *testing.T) {
 	}
 }
 
-func TestOrcaCLIUsesOnlyFixedDestinationAndStdin(t *testing.T) {
-	dir := t.TempDir()
-	cli := filepath.Join(dir, "orca")
+const testRun = "run_0123456789ab"
+const testRunMail = "run:" + testRun + "/" + testBot + "/msg_abcdef123456"
+
+// fakeOrca acts like the Orca CLI. The runtime is up only while $dir/up
+// exists. A send with $dir/failonce present is taken by Orca but reports an
+// error, as when the reply is lost; a retry with the same request replays.
+func fakeOrca(t *testing.T) (dir, cli string) {
+	dir = t.TempDir()
+	cli = filepath.Join(dir, "orca")
 	script := `#!/bin/sh
 set -eu
-case "$2" in
- send)
-   test "$*" = "orchestration send --to bot:오루나 --type handoff --subject 오루나에게 전달한 요청입니다. 이 메일에 결과를 답해 주세요. --body-file - --json --full"
-   cat > "$0.input"
-   echo '{"ok":true,"result":{"message":{"id":"msg_abcdef123456","from_handle":"` + testPane + `","to_handle":"` + testBot + `"}}}'
+d=$(dirname "$0")
+case "$1 ${2-}" in
+ "status --json")
+   test -f "$d/up" || exit 1
+   echo '{"ok":true,"result":{"runtime":{"reachable":true}}}'
    ;;
- inbox)
-   test "$*" = "orchestration inbox --terminal ` + testPane + ` --limit 200 --full --json"
-   echo '{"ok":true,"result":{"messages":[{"thread_id":"msg_abcdef123456","from_handle":"` + testBot + `","to_handle":"` + testPane + `","sequence":42,"body":"받았음"}]}}'
+ "orchestration send")
+   test -f "$d/up" || exit 1
+   echo "$*" >> "$d/sends"
+   cat > "$d/input"
+   if test -f "$d/failonce"; then rm "$d/failonce"; exit 1; fi
+   echo '{"ok":true,"result":{"message":{"id":"msg_abcdef123456","from_handle":"run:` + testRun + `","to_handle":"` + testBot + `"}}}'
+   ;;
+ "orchestration inbox")
+   test "$*" = "orchestration inbox --terminal run:` + testRun + ` --limit 200 --full --json"
+   echo '{"ok":true,"result":{"messages":[{"thread_id":"msg_abcdef123456","from_handle":"` + testBot + `","to_handle":"run:` + testRun + `","sequence":42,"body":"받았음"}]}}'
+   ;;
+ "terminal create")
+   echo "$*" >> "$d/terminals"
+   printf '` + testRun + `\n' > "$FAKE_STATE/oruna-mailbox"
+   echo '{"ok":true,"result":{"terminal":{"handle":"` + testPane + `"}}}'
+   ;;
+ "terminal close")
+   echo "$*" >> "$d/closed"
+   echo '{"ok":true,"result":{}}'
    ;;
  *) exit 1;;
 esac`
 	if err := os.WriteFile(cli, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	b := &orcaBridge{cli: cli, state: dir}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	text := "[Dot 이 전한 말] hello $() --to bot:other\n' *"
-	res, err := b.post(ctx, testPane, text)
-	if err != nil || res != testMail {
-		t.Fatal("post", err)
+	return dir, cli
+}
+
+func startBridge(t *testing.T, cli, state string) (*orcaBridge, context.CancelFunc) {
+	b := newOrcaBridge(cli, state, state)
+	b.minWait, b.maxWait = 10*time.Millisecond, 40*time.Millisecond
+	if err := b.load(); err != nil {
+		t.Fatal(err)
 	}
-	input, err := os.ReadFile(cli + ".input")
-	if err != nil || string(input) != text {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { b.run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	return b, cancel
+}
+
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for range 500 {
+		if ok() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal(what)
+}
+
+func TestOrunaWaitsForOrcaThenDelivers(t *testing.T) {
+	dir, cli := fakeOrca(t)
+	state := t.TempDir()
+	os.WriteFile(filepath.Join(state, "oruna-mailbox"), []byte(testRun+"\n"), 0600)
+	b, _ := startBridge(t, cli, state)
+	ctx := context.Background()
+	text := "[Dot 이 전한 말] hello $() --to bot:other\n' *"
+	receipt, err := b.send(ctx, text)
+	if err != nil || !receipt.Pending || !orcaRef.MatchString(receipt.URL) || !strings.HasPrefix(receipt.URL, "queued:") {
+		t.Fatal("not queued", receipt, err)
+	}
+	eventually(t, "status not written", func() bool {
+		return strings.Contains(statusLine(state, time.Now()), "끊김") && strings.Contains(statusLine(state, time.Now()), "대기 1건")
+	})
+	if reply, err := b.read(ctx, receipt.URL); err != nil || !reply.Pending || reply.URL != receipt.URL {
+		t.Fatal("queued read", reply, err)
+	}
+	os.WriteFile(filepath.Join(dir, "up"), nil, 0600)
+	b.kick()
+	eventually(t, "not delivered after Orca came back", func() bool {
+		reply, err := b.read(ctx, receipt.URL)
+		return err == nil && reply.Text == "받았음" && reply.URL == receipt.URL
+	})
+	sends, _ := os.ReadFile(filepath.Join(dir, "sends"))
+	if strings.Count(string(sends), "\n") != 1 || !strings.HasPrefix(string(sends), "orchestration send --from run:"+testRun+" --to bot:오루나 --type handoff --subject "+orunaSubject+" --retry-request ") {
+		t.Fatal("wrong command", string(sends))
+	}
+	if input, _ := os.ReadFile(filepath.Join(dir, "input")); string(input) != text {
 		t.Fatal("lost stdin")
 	}
-	if _, err := b.post(ctx, "", text); err == nil {
-		t.Fatal("no terminal accepted")
+	if line := statusLine(state, time.Now()); !strings.Contains(line, "연결됨") || !strings.Contains(line, "대기 0건") || strings.Contains(line, "마지막 전달 없음") {
+		t.Fatal(line)
 	}
-	if _, err := b.post(ctx, testPane, ""); err == nil {
-		t.Fatal("empty message")
+	if raw, _ := os.ReadFile(filepath.Join(state, "oruna-outbox.json")); strings.Contains(string(raw), "hello") {
+		t.Fatal("delivered text kept on disk")
 	}
 	if _, err := b.read(ctx, "--terminal other"); err == nil {
 		t.Fatal("unsafe ref")
 	}
-	if reply, err := b.read(ctx, res); err != nil || reply.Text != "받았음" {
-		t.Fatal("read", err)
+	if _, err := b.send(ctx, " "); err == nil {
+		t.Fatal("empty message")
 	}
 }
 
-func TestOrcaBridgeSocket(t *testing.T) {
-	dir, err := os.MkdirTemp("", "mac-")
+func TestOrunaQueueSurvivesRestartAndRetriesWithSameRequest(t *testing.T) {
+	dir, cli := fakeOrca(t)
+	state := t.TempDir()
+	os.WriteFile(filepath.Join(state, "oruna-mailbox"), []byte(testRun+"\n"), 0600)
+	first := newOrcaBridge(cli, state, state)
+	receipt, err := first.send(context.Background(), "[Dot 이 전한 말] 재시작 시험")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &orcaBridge{state: dir}
-	ln, err := net.Listen("unix", b.socket())
-	if err != nil {
-		t.Fatal(err)
+	// The agent stops before delivering. Orca then takes the first attempt
+	// but the answer is lost, so the queue must retry with the same request.
+	os.WriteFile(filepath.Join(dir, "up"), nil, 0600)
+	os.WriteFile(filepath.Join(dir, "failonce"), nil, 0600)
+	b, _ := startBridge(t, cli, state)
+	eventually(t, "not delivered after restart", func() bool {
+		reply, err := b.read(context.Background(), receipt.URL)
+		return err == nil && reply.Text == "받았음"
+	})
+	sends, _ := os.ReadFile(filepath.Join(dir, "sends"))
+	lines := strings.Split(strings.TrimSpace(string(sends)), "\n")
+	if len(lines) != 2 || lines[0] != lines[1] {
+		t.Fatal("retry must repeat the same request", lines)
 	}
-	defer ln.Close()
-	text := "[Dot 이 전한 말] test"
-	go func() {
-		c, err := ln.Accept()
-		if err != nil {
-			return
-		}
-		defer c.Close()
-		b.serveConn(c, func(_ context.Context, body string) (string, error) {
-			if text != body {
-				t.Error("message changed")
-			}
-			return testMail, nil
-		})
-	}()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	reply, err := b.send(ctx, text)
-	if err != nil || reply.URL != testMail {
-		t.Fatal("socket", err)
+	time.Sleep(100 * time.Millisecond)
+	if sends2, _ := os.ReadFile(filepath.Join(dir, "sends")); string(sends2) != string(sends) {
+		t.Fatal("sent again after delivery")
+	}
+}
+
+func TestOrunaCreatesMailboxOnceAndClosesItsPane(t *testing.T) {
+	dir, cli := fakeOrca(t)
+	state := t.TempDir()
+	t.Setenv("FAKE_STATE", state)
+	os.WriteFile(filepath.Join(dir, "up"), nil, 0600)
+	b, _ := startBridge(t, cli, state)
+	receipt, _ := b.send(context.Background(), "[Dot 이 전한 말] 우편함")
+	eventually(t, "no delivery", func() bool { return b.refOf(receipt.URL) == testRunMail })
+	terminals, _ := os.ReadFile(filepath.Join(dir, "terminals"))
+	closed, _ := os.ReadFile(filepath.Join(dir, "closed"))
+	if strings.Count(string(terminals), "\n") != 1 || !strings.Contains(string(terminals), "-orca-mailbox -state") || strings.Contains(string(terminals), "우편함\n") {
+		t.Fatal("mailbox pane", string(terminals))
+	}
+	if string(closed) != "terminal close --terminal "+testPane+" --json\n" {
+		t.Fatal("pane left open", string(closed))
+	}
+}
+
+func TestOrunaStatusLine(t *testing.T) {
+	state := t.TempDir()
+	if line := statusLine(state, time.Now()); !strings.Contains(line, "상태 없음") {
+		t.Fatal(line)
+	}
+	b := newOrcaBridge("/bin/false", state, "")
+	b.mu.Lock()
+	b.writeStatusLocked(time.Now().Add(-time.Hour))
+	b.mu.Unlock()
+	if line := statusLine(state, time.Now()); !strings.Contains(line, "응답 없음") {
+		t.Fatal(line)
+	}
+}
+
+func TestMakeMailboxNeedsOrcaTerminal(t *testing.T) {
+	t.Setenv("ORCA_TERMINAL_HANDLE", "")
+	if err := makeMailbox("/bin/false", t.TempDir()); err == nil {
+		t.Fatal("outside Orca")
 	}
 }
 
 func TestOrcaOptions(t *testing.T) {
 	base := []string{"-domain", "example.org", "-account", "u0:profile", "-aside", "/bin/echo"}
-	for _, extra := range [][]string{{"-orca", "/bin/echo"}, {"-orca-workspace", "/tmp"}, {"-orca", "relative", "-orca-workspace", "/tmp"}, {"-orca-bridge"}} {
+	for _, extra := range [][]string{{"-orca", "/bin/echo"}, {"-orca-workspace", "/tmp"}, {"-orca", "relative", "-orca-workspace", "/tmp"}, {"-orca-mailbox"}} {
 		if _, err := parseConfig(append(base, extra...)); err == nil {
 			t.Fatal("invalid config", extra)
 		}
+	}
+	if _, err := parseConfig([]string{"-orca-mailbox", "-orca", "/bin/echo"}); err != nil {
+		t.Fatal("mailbox mode", err)
 	}
 }

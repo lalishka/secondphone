@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -25,7 +26,7 @@ import (
 type config struct {
 	domain, account, aside, dir string
 	orca, workspace             string
-	bridge                      bool
+	mailbox                     bool
 }
 
 func parseConfig(args []string) (config, error) {
@@ -40,19 +41,19 @@ func parseConfig(args []string) (config, error) {
 	f.StringVar(&c.aside, "aside", "", "absolute path to Aside CLI")
 	f.StringVar(&c.orca, "orca", "", "absolute path to Orca CLI (optional)")
 	f.StringVar(&c.workspace, "orca-workspace", "", "absolute path to an existing Orca workspace")
-	f.BoolVar(&c.bridge, "orca-bridge", false, "run the local send bridge inside Orca")
+	f.BoolVar(&c.mailbox, "orca-mailbox", false, "create the Orca mailbox (run inside an Orca terminal)")
 	f.StringVar(&c.dir, "state", filepath.Join(home, "Library", "Application Support", "SecondPhoneMac"), "private state directory")
 	if err := f.Parse(args); err != nil {
 		return c, err
 	}
-	if c.bridge || c.orca != "" || c.workspace != "" {
+	if c.mailbox || c.orca != "" || c.workspace != "" {
 		if f.NArg() != 0 || !filepath.IsAbs(c.orca) || !filepath.IsAbs(c.dir) || strings.ContainsAny(c.orca+c.dir, "\r\n") {
 			return c, errors.New("invalid Orca options")
 		}
 		if _, err := exec.LookPath(c.orca); err != nil {
 			return c, err
 		}
-		if c.bridge {
+		if c.mailbox {
 			return c, nil
 		}
 		if st, err := os.Stat(c.workspace); !filepath.IsAbs(c.workspace) || err != nil || !st.IsDir() {
@@ -139,9 +140,8 @@ func run(c config) error {
 	if !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return errors.New("state must be a private directory (0700)")
 	}
-	orca := &orcaBridge{cli: c.orca, state: c.dir, workspace: c.workspace}
-	if c.bridge {
-		return orca.serve()
+	if c.mailbox {
+		return makeMailbox(c.orca, c.dir)
 	}
 	lock, err := os.Open(c.dir)
 	if err != nil {
@@ -176,7 +176,12 @@ func run(c config) error {
 	s.muse.activePath = filepath.Join(home, ".local", "state", "orca-tools", "phone-desk", "muse-active.json")
 	s.muse.inspect = asideReadMode(c.aside, c.account, true)
 	if c.orca != "" {
+		orca := newOrcaBridge(c.orca, c.dir, c.workspace)
+		if err := orca.load(); err != nil {
+			return err
+		}
 		s.enableOruna(orca.send, orca.read)
+		go orca.run(context.Background())
 	}
 	if err := s.muse.resume(filepath.Join(c.dir, "threads.json"), asideRead(c.aside, c.account), time.Now()); err != nil {
 		return err
@@ -192,6 +197,14 @@ func main() {
 		if err := ownerCLI(os.Args[1:], os.Stdout); err != nil {
 			log.Fatal(err)
 		}
+		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == "status" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println(statusLine(filepath.Join(home, "Library", "Application Support", "SecondPhoneMac"), time.Now()))
 		return
 	}
 	c, err := parseConfig(os.Args[1:])
