@@ -5,6 +5,8 @@
 # SecondPhone
 
 **Give your AI a second phone.**
+
+When managing several devices, use example names such as `sp1` and `sp2` for second phones and `mp1` and `mp2` for main phones.
 Let your AI assistant see and use an Android phone you choose: open apps, read the screen, tap, type, and reply to notifications.
 
 No root. No PC left running. No Tailscale account.

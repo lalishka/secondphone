@@ -61,6 +61,8 @@ Done when a call to `phone_status` answers. Then suggest a first task, such as "
 
 ## Rules
 
+- For multiple phones, use example labels `sp1`, `sp2` (second phones) and `mp1`, `mp2` (main phones). Confirm the selected device before issuing a command. Use the owner’s permission for each main-phone test.
+
 - Use only a phone the user owns or may use; a spare phone is best. Point them to [Know the risks](README.md#know-the-risks) once.
 - Never type, read back or store the pairing code, tokens or the owner link yourself. The user approves on the phone.
 - Do not turn off Android protections beyond what the steps name, and do not install anything else on the phone.
