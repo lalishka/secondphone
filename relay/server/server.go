@@ -25,6 +25,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hashicorp/yamux"
@@ -39,6 +40,11 @@ const (
 	DefaultMaxStreamsPerIP        = 8
 	DefaultMaxConnections         = 4096
 	DefaultMaxConnectionsPerIP    = 64
+	DefaultPhoneWait              = 10 * time.Second
+	DefaultStartGrace             = time.Minute
+	// drainQuiet is how long every forwarded connection must stay idle
+	// before Shutdown considers the calls finished.
+	drainQuiet = 500 * time.Millisecond
 )
 
 type Config struct {
@@ -58,7 +64,14 @@ type Config struct {
 	MaxConnectionsPerIP    int
 	MaxStreamsPerPhone     int
 	HelloTimeout           time.Duration
-	Logf                   func(format string, args ...any)
+	// PhoneWait holds a public connection for a phone that is not online yet,
+	// so a call made while the phone reconnects (after a relay restart, for
+	// one) waits instead of failing. Only phones seen offline in the last
+	// StartGrace, or any phone during the first StartGrace after start, are
+	// waited for. Negative disables.
+	PhoneWait  time.Duration
+	StartGrace time.Duration
+	Logf       func(format string, args ...any)
 	// Contacts shown on the info pages and in security.txt.
 	AbuseEmail    string
 	SecurityEmail string
@@ -72,7 +85,16 @@ type Server struct {
 	connections   slots
 	registrations registrations
 	denied        map[string]struct{}
+	lns           []net.Listener
+	draining      bool
+	started       time.Time
+	onlineCh      chan struct{}        // closed and replaced whenever a phone comes online
+	offline       map[string]time.Time // when each phone last went offline
+	conns         map[*activity]struct{}
 }
+
+// activity records the last byte in each direction on a forwarded connection.
+type activity struct{ up, down atomic.Int64 } // unix nanoseconds
 
 // slots is protected by Server.mu. Remove IPs as soon as their last slot is free.
 type slots struct {
@@ -137,6 +159,12 @@ func New(cfg Config) *Server {
 	if cfg.HelloTimeout == 0 {
 		cfg.HelloTimeout = 10 * time.Second
 	}
+	if cfg.PhoneWait == 0 {
+		cfg.PhoneWait = DefaultPhoneWait
+	}
+	if cfg.StartGrace <= 0 {
+		cfg.StartGrace = DefaultStartGrace
+	}
 	if cfg.Logf == nil {
 		cfg.Logf = log.Printf
 	}
@@ -152,14 +180,24 @@ func New(cfg Config) *Server {
 		t.NextProtos = protos
 		cfg.TLS = t
 	}
-	return &Server{cfg: cfg, phones: map[string]*phone{}}
+	return &Server{cfg: cfg, phones: map[string]*phone{}, started: time.Now(),
+		onlineCh: make(chan struct{}), offline: map[string]time.Time{}, conns: map[*activity]struct{}{}}
 }
 
 // Serve accepts connections until ln is closed.
 func (s *Server) Serve(ln net.Listener) error {
+	s.mu.Lock()
+	s.lns = append(s.lns, ln)
+	s.mu.Unlock()
 	for {
 		c, err := ln.Accept()
 		if err != nil {
+			s.mu.Lock()
+			draining := s.draining
+			s.mu.Unlock()
+			if draining {
+				return nil
+			}
 			return err
 		}
 		ip := remoteIP(c)
@@ -170,13 +208,20 @@ func (s *Server) Serve(ln net.Listener) error {
 			c.Close()
 			continue
 		}
+		// Shutdown waits for it from here: it may be a call for a phone.
+		act := &activity{}
+		act.up.Store(time.Now().UnixNano())
+		s.mu.Lock()
+		s.conns[act] = struct{}{}
+		s.mu.Unlock()
 		go func() {
 			defer func() {
 				s.mu.Lock()
 				s.connections.release(ip)
+				delete(s.conns, act)
 				s.mu.Unlock()
 			}()
-			s.handle(c, ip)
+			s.handle(c, ip, act)
 		}()
 	}
 }
@@ -189,7 +234,7 @@ func (s *Server) Online(id string) bool {
 	return p != nil && p.sess != nil && !p.sess.IsClosed()
 }
 
-func (s *Server) handle(c net.Conn, ip netip.Addr) {
+func (s *Server) handle(c net.Conn, ip netip.Addr, act *activity) {
 	sni, _, raw, err := proto.PeekClientHello(c, s.cfg.HelloTimeout)
 	if err != nil {
 		c.Close()
@@ -197,30 +242,29 @@ func (s *Server) handle(c net.Conn, ip netip.Addr) {
 	}
 	sni = strings.ToLower(strings.TrimSuffix(sni, "."))
 	pc := proto.NewPrefixConn(c, raw)
+	id, phoneHost := strings.CutSuffix(sni, "."+s.cfg.Domain)
+	phoneHost = phoneHost && sni != s.cfg.ControlHost && !strings.Contains(id, ".")
+	if !phoneHost {
+		// Tunnels and info pages do not hold up Shutdown.
+		s.mu.Lock()
+		delete(s.conns, act)
+		s.mu.Unlock()
+	}
 	switch {
 	case sni == s.cfg.ControlHost:
 		s.handleControl(pc, ip, true)
 	case sni == s.cfg.Domain:
 		s.handleControl(pc, ip, false)
-	case strings.HasSuffix(sni, "."+s.cfg.Domain):
-		id := strings.TrimSuffix(sni, "."+s.cfg.Domain)
-		if strings.Contains(id, ".") {
-			c.Close()
-			return
-		}
-		s.forward(id, pc, ip)
+	case phoneHost:
+		s.forward(id, pc, ip, act)
 	default:
 		c.Close()
 	}
 }
 
-func (s *Server) forward(id string, c net.Conn, ip netip.Addr) {
-	s.mu.Lock()
-	p := s.phones[id]
-	_, denied := s.denied[id]
-	ok := !denied && p != nil && p.sess != nil && !p.sess.IsClosed() && p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
-	s.mu.Unlock()
-	if !ok {
+func (s *Server) forward(id string, c net.Conn, ip netip.Addr, act *activity) {
+	p := s.admit(id, ip)
+	if p == nil {
 		c.Close()
 		return
 	}
@@ -234,7 +278,106 @@ func (s *Server) forward(id string, c net.Conn, ip netip.Addr) {
 		c.Close()
 		return
 	}
-	pipe(c, st, s.cfg.IdleTimeout)
+	pipe(c, st, s.cfg.IdleTimeout, act)
+}
+
+// admit returns the phone with a stream slot taken, or nil. A phone that may be
+// reconnecting is waited for, up to PhoneWait, unless the relay is shutting down.
+func (s *Server) admit(id string, ip netip.Addr) *phone {
+	deadline := time.Now().Add(s.cfg.PhoneWait)
+	for {
+		s.mu.Lock()
+		p := s.phones[id]
+		_, denied := s.denied[id]
+		if denied {
+			s.mu.Unlock()
+			return nil
+		}
+		if p != nil && p.sess != nil && !p.sess.IsClosed() {
+			ok := p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
+			s.mu.Unlock()
+			if !ok {
+				return nil
+			}
+			return p
+		}
+		left := time.Until(deadline)
+		if left <= 0 || s.draining || !s.mayReturn(id) {
+			s.mu.Unlock()
+			return nil
+		}
+		ch := s.onlineCh
+		s.mu.Unlock()
+		t := time.NewTimer(left)
+		select {
+		case <-ch:
+		case <-t.C:
+		}
+		t.Stop()
+	}
+}
+
+// mayReturn reports whether phone id is likely to come back soon. Server.mu held.
+func (s *Server) mayReturn(id string) bool {
+	now := time.Now()
+	if now.Sub(s.started) < s.cfg.StartGrace || s.phones[id] != nil {
+		return true
+	}
+	t, ok := s.offline[id]
+	return ok && now.Sub(t) < s.cfg.StartGrace
+}
+
+// Shutdown stops accepting, lets calls in flight finish (until every forwarded
+// connection is idle, or ctx ends), then closes every tunnel so phones
+// reconnect to the next relay. Idle keep-alive connections and event streams
+// do not hold it up. Use it with a listening socket that outlives the process
+// (systemd socket activation): connections arriving meanwhile wait in the
+// socket's queue for the next relay.
+func (s *Server) Shutdown(ctx context.Context) error {
+	s.mu.Lock()
+	s.draining = true
+	lns := s.lns
+	s.mu.Unlock()
+	for _, ln := range lns {
+		ln.Close()
+	}
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	err := ctx.Err()
+	for err == nil && !s.idle(time.Now()) {
+		select {
+		case <-tick.C:
+		case <-ctx.Done():
+			err = ctx.Err()
+		}
+	}
+	var drop []*yamux.Session
+	s.mu.Lock()
+	for id, p := range s.phones {
+		delete(s.phones, id)
+		if p.sess != nil {
+			drop = append(drop, p.sess)
+		}
+	}
+	s.mu.Unlock()
+	for _, sess := range drop {
+		sess.Close()
+	}
+	return err
+}
+
+// idle reports whether no forwarded connection is waiting for an answer
+// (the client spoke last) or has carried bytes in the last drainQuiet.
+func (s *Server) idle(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for a := range s.conns {
+		up, down := a.up.Load(), a.down.Load()
+		if up > down || now.UnixNano()-down < int64(drainQuiet) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) handleControl(c net.Conn, ip netip.Addr, tunnels bool) {
@@ -282,6 +425,8 @@ func (s *Server) handleControl(c net.Conn, ip netip.Addr, tunnels bool) {
 		return
 	}
 	p.sess = sess
+	close(s.onlineCh)
+	s.onlineCh = make(chan struct{})
 	s.mu.Unlock()
 	s.cfg.Logf("phone online %s", short(id))
 	// Only the relay may initiate streams. Accept also unblocks on shutdown.
@@ -405,26 +550,28 @@ type activityReader struct {
 	io.Reader
 	timer   *time.Timer
 	timeout time.Duration
+	last    *atomic.Int64
 }
 
 func (r activityReader) Read(buf []byte) (int, error) {
 	n, err := r.Reader.Read(buf)
 	if n > 0 {
 		r.timer.Reset(r.timeout)
+		r.last.Store(time.Now().UnixNano())
 	}
 	return n, err
 }
 
-func pipe(public, stream net.Conn, timeout time.Duration) {
+func pipe(public, stream net.Conn, timeout time.Duration, act *activity) {
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	done := make(chan struct{}, 2)
-	copyTo := func(dst, src net.Conn) {
-		_, _ = io.Copy(dst, activityReader{src, timer, timeout})
+	copyTo := func(dst, src net.Conn, last *atomic.Int64) {
+		_, _ = io.Copy(dst, activityReader{src, timer, timeout, last})
 		done <- struct{}{}
 	}
-	go copyTo(public, stream)
-	go copyTo(stream, public)
+	go copyTo(public, stream, &act.down)
+	go copyTo(stream, public, &act.up)
 	remaining := 2
 	select {
 	case <-timer.C:

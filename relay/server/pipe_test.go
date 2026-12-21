@@ -16,7 +16,7 @@ func TestForwardIdleRequiresSilenceInBothDirections(t *testing.T) {
 		defer phone.Close()
 		done := make(chan struct{})
 		go func() {
-			pipe(a, b, New(Config{}).cfg.IdleTimeout)
+			pipe(a, b, New(Config{}).cfg.IdleTimeout, &activity{})
 			close(done)
 		}()
 		synctest.Wait()

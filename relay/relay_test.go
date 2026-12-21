@@ -114,6 +114,9 @@ func startRelayWith(t *testing.T, cfg server.Config) *harness {
 		cfg.AbuseEmail = "abuse@" + domain
 	}
 	cfg.Logf = quietAfter(t)
+	if cfg.PhoneWait == 0 {
+		cfg.PhoneWait = -1 // refuse at once; restart_test.go covers waiting
+	}
 	h := &harness{srv: server.New(cfg), ca: ca}
 	return h.listen(t, "127.0.0.1:0")
 }

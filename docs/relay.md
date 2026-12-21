@@ -39,7 +39,42 @@ Then:
 3. `secondphone relay status` shows the instance state and whether `relay.<domain>` answers. The relay obtains its own certificate on the first connection.
 4. Connect your AIs to the new address: `secondphone connect --agent <name>`.
 
-The boot script builds from `main`. To pin a version, deploy, then on the instance re-run `go install github.com/sweetheart-dev/secondphone/relay/cmd/secondphone-relay@<commit>` and restart the service.
+The boot script builds from `main`. To pin a version, or to update later, use `relay/deploy/deploy.sh` (next section).
+
+## Update a running relay without dropping calls
+
+```sh
+relay/deploy/deploy.sh deploy   ubuntu@relay.sp.example.com -i ~/.ssh/key.pem   # build here, install, restart once
+relay/deploy/deploy.sh rollback ubuntu@relay.sp.example.com -i ~/.ssh/key.pem   # back to the binary it replaced
+```
+
+`deploy` builds the relay from this checkout for the host's architecture, keeps the running binary as `/usr/local/bin/secondphone-relay.prev-<UTC time>`, installs [`secondphone-relay.socket`](../relay/deploy/secondphone-relay.socket) and the drop-in [`socket.conf`](../relay/deploy/socket.conf), restarts the service once and prints the relay's log from that restart (drain time, phones back online). `rollback` restores the newest backup; if that binary predates socket activation it removes the socket unit again so the old binary can bind port 443.
+
+What a restart looks like with the socket unit:
+
+1. systemd holds port 443, so the kernel queues new connections while the relay is down instead of refusing them.
+2. On SIGTERM the relay stops accepting and waits, up to `-drain` (default 10s), until no forwarded connection is waiting for an answer: the client spoke last, or bytes moved in the last half second. Idle keep-alive connections and `GET /mcp` event streams do not hold it up and are closed; clients open them again.
+3. It closes the phone tunnels and exits. The next relay takes the queued connections.
+4. Phones reconnect after their first back-off step (1 second). A call for a phone that is not back yet waits for it, up to `-phone-wait` (default 10s), for any phone in the relay's first minute and for a phone that went offline less than a minute ago. Unknown names are still refused at once after that first minute.
+
+Measured on 2026-12-21 with the real binaries on one machine (a phone stand-in, a call every 50 ms on a new connection, a 1-second call in flight at SIGTERM):
+
+| | Calls failed | Call in flight | Slowest call | Phone back after |
+| --- | --- | --- | --- | --- |
+| Before (relay binds 443 itself, exits on SIGTERM) | 21 of 94 (about 1 s of calls) | Failed (EOF) | 21 ms | 1.0 s |
+| After (socket unit, drain, wait for phone) | 0 of 105 to 109, five runs | Finished | 1.75 s | 1.0 s after the drain |
+
+The production journals agree with the "before" row: on 2026-12-18 `sp.log8.kr` restarted at 07:57:34.84 and its phone was online again at 07:57:35.97.
+
+The first `deploy` onto a host without the socket unit hands port 443 from the running relay to systemd, so that one restart behaves like the "before" row. Two instances never run at once, so the certificate cache (`-cache`) is never written by two processes.
+
+## Which app versions a relay accepts
+
+The relay speaks one tunnel protocol: ALPN `secondphone-tunnel/1` and handshake version `1` (`relay/internal/proto`). It refuses any other version with `unsupported version or key`. Every release so far (v0.1.0 to v0.3.3) and the Mac connector use exactly this, so any relay works with any released app, and updating the relay never needs an app update. The relay never sees MCP, OAuth or tools: those live on the phone and change only with the app.
+
+If the protocol ever changes, the relay must keep accepting version 1 (and the old ALPN) for as long as phones that speak it are in use, and the app should offer the new ALPN first and fall back to the old one. Ship the relay first, then the app.
+
+App updates themselves (how a phone gets a new version, and what it keeps) are described in [updates.md](updates.md).
 
 ## Remove
 
@@ -52,4 +87,4 @@ Set phones back to `relay.sp.log8.kr:443` first, and delete the DNS records afte
 
 ## Other hosts
 
-Any Linux host with a public IP and port 443 works: run `secondphone-relay -domain <domain>` (see `relay/cmd/secondphone-relay`) and create the same three DNS records.
+Any Linux host with a public IP and port 443 works: run `secondphone-relay -domain <domain>` (see `relay/cmd/secondphone-relay`) and create the same three DNS records. With systemd, add the socket unit and drop-in from `relay/deploy/` so restarts drop no calls.

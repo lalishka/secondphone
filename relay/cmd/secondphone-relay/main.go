@@ -3,15 +3,24 @@
 //	secondphone-relay -domain sp.example.com -control relay.sp.example.com -listen :443 -cache /var/lib/secondphone-relay
 //
 // DNS: point <domain>, relay.<domain> and *.<domain> at this host (no proxying CDN).
+//
+// Under systemd socket activation (one ListenStream socket) the relay uses that
+// socket and ignores -listen. On SIGTERM it stops accepting, lets calls in
+// flight finish for up to -drain, then closes the phone tunnels. Connections
+// that arrive meanwhile wait in the socket's queue for the next relay process,
+// and calls for a phone that is reconnecting wait for it, so a restart loses
+// no call. See relay/deploy.
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
 	"log"
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -35,6 +44,8 @@ func main() {
 	denyFile := flag.String("deny-file", "", "file of blocked device IDs, one per line; reloaded on SIGHUP and every 30s")
 	abuseEmail := flag.String("abuse-email", "", "abuse contact shown on the info page and in security.txt")
 	securityEmail := flag.String("security-email", "", "security contact for security.txt")
+	drain := flag.Duration("drain", 10*time.Second, "on SIGTERM, wait up to this long for calls in flight")
+	phoneWait := flag.Duration("phone-wait", server.DefaultPhoneWait, "hold a call this long for a phone that is reconnecting (negative: refuse at once)")
 	flag.Parse()
 	if *domain == "" {
 		log.Fatal("-domain is required")
@@ -61,6 +72,7 @@ func main() {
 		MaxPhones:              *maxPhones,
 		RegistrationsPerIPHour: *regsPerIP,
 		IdleTimeout:            *idle,
+		PhoneWait:              *phoneWait,
 		AbuseEmail:             *abuseEmail,
 		SecurityEmail:          *securityEmail,
 	})
@@ -70,12 +82,45 @@ func main() {
 		}
 		go reloadDenyFile(srv, *denyFile)
 	}
-	ln, err := net.Listen("tcp", *listen)
+	ln, from, err := listener(*listen)
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Printf("secondphone relay: control=%s phones=*.%s listen=%s", *control, *domain, *listen)
-	log.Fatal(srv.Serve(ln))
+	log.Printf("secondphone relay: control=%s phones=*.%s listen=%s", *control, *domain, from)
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(ln) }()
+	term := make(chan os.Signal, 1)
+	signal.Notify(term, syscall.SIGTERM, syscall.SIGINT)
+	select {
+	case err := <-served:
+		log.Fatal(err)
+	case sig := <-term:
+		start := time.Now()
+		log.Printf("%v: draining for up to %v", sig, *drain)
+		ctx, cancel := context.WithTimeout(context.Background(), *drain)
+		err := srv.Shutdown(ctx)
+		cancel()
+		if err != nil {
+			log.Printf("stopped after %v with calls still open", time.Since(start).Round(time.Millisecond))
+		} else {
+			log.Printf("stopped after %v", time.Since(start).Round(time.Millisecond))
+		}
+	}
+}
+
+// listener returns the socket systemd passed (LISTEN_FDS=1), or listens on addr.
+func listener(addr string) (net.Listener, string, error) {
+	if os.Getenv("LISTEN_PID") == strconv.Itoa(os.Getpid()) && os.Getenv("LISTEN_FDS") == "1" {
+		f := os.NewFile(3, "systemd-socket")
+		ln, err := net.FileListener(f)
+		f.Close()
+		if err != nil {
+			return nil, "", err
+		}
+		return ln, ln.Addr().String() + " (systemd socket)", nil
+	}
+	ln, err := net.Listen("tcp", addr)
+	return ln, addr, err
 }
 
 func reloadDenyFile(srv *server.Server, path string) {

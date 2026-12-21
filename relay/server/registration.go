@@ -83,6 +83,15 @@ func (s *Server) unregister(id string, p *phone) {
 	defer s.mu.Unlock()
 	if s.phones[id] == p {
 		delete(s.phones, id)
+		now := time.Now()
+		s.offline[id] = now
+		if len(s.offline) > s.cfg.MaxPhones {
+			for k, t := range s.offline {
+				if now.Sub(t) >= s.cfg.StartGrace {
+					delete(s.offline, k)
+				}
+			}
+		}
 	}
 }
 

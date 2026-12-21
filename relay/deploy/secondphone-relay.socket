@@ -1,0 +1,10 @@
+# systemd holds port 443 so connections queue while the relay restarts.
+[Unit]
+Description=SecondPhone relay socket
+
+[Socket]
+ListenStream=443
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target
