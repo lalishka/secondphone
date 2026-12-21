@@ -1,6 +1,6 @@
 ---
 name: secondphone-uninstall
-description: Use when the user wants to remove, uninstall, disconnect or clean up SecondPhone, its app, its permissions, its AI connector registrations, the Mac agent LaunchAgent, or a self-hosted relay. Triggers include "세컨폰 지워줘", "공폰 연결 끊어", "remove SecondPhone", "uninstall the phone app", "커넥터 다 지워".
+description: Use when the user wants to remove, uninstall, disconnect or clean up SecondPhone, its app, its permissions, its AI connector registrations, or a self-hosted relay. Triggers include "세컨폰 지워줘", "공폰 연결 끊어", "remove SecondPhone", "uninstall the phone app", "커넥터 다 지워".
 ---
 
 # Remove SecondPhone
@@ -10,7 +10,7 @@ Removing the app deletes the phone's key. A reinstall gets a new address and eve
 ## Steps
 
 1. Show the plan first, always: `secondphone uninstall [--agents] [--phone] [--relay] --dry-run`.
-   - `--agents`: Claude Code, Codex and agy entries, and the Mac agent LaunchAgent (stopped, plist moved aside; its key stays).
+   - `--agents`: Claude Code, Codex and agy entries.
    - `--phone`: over adb, switches off the accessibility service (other services stay on), withdraws notification access and the battery exemption, then `pm uninstall`. Without adb, it prints the taps for the phone.
    - `--relay`: the Lightsail relay that `secondphone relay deploy` recorded on this computer.
    - No target flag means `--agents` and `--phone`.
@@ -18,4 +18,4 @@ Removing the app deletes the phone's key. A reinstall gets a new address and eve
 3. Run it after the user agrees: `secondphone uninstall ...` asks before removing; `--yes` skips the question. Pass `--yes` only when the user said to remove exactly that.
 4. Several phones over adb: add `--serial`. Confirm with the user which phone it is before `--phone`.
 
-Never delete `~/Library/Application Support/SecondPhoneMac` or clear app data on your own. Details: docs/uninstall.md.
+Never clear app data on your own. Details: docs/uninstall.md.

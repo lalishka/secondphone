@@ -1,0 +1,1 @@
+Setup installs its own version. Cable approval waits 30 minutes. Claude Code: /reload-plugins, no new session.

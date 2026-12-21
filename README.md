@@ -5,26 +5,36 @@
 # SecondPhone
 
 **Give your AI a second phone.**
-
-When managing several devices, use example names such as `sp1` and `sp2` for second phones and `mp1` and `mp2` for main phones.
-Let your AI assistant see and use an Android phone you choose: open apps, read the screen, tap, type, and reply to notifications.
+Your AI sees and uses an Android phone you choose: open apps, read the screen, tap, type, reply.
 
 No root. No PC left running. No Tailscale account.
 
-<a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="docs/images/get-qr.png" width="150" alt="QR code: sweetheart-dev.github.io/secondphone/get"></a>
-
-**Get the app: [sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)**
-It downloads the latest signed APK from GitHub Releases. **Set it up over a USB cable** ([Option A](#option-a-usb-one-command-recommended)): on most phones with Google Play, Play Protect blocks installing it from the phone's browser. See [Verify your download](#verify-your-download).
-
-[한국어 안내](README.ko.md) · [How it works](#how-it-works) · [Which phone?](#which-phone) · [Install](#install) · [Connect your AI](#connect-your-ai) · [Know the risks](#know-the-risks) · [Stay in control](#stay-in-control)
+[한국어](README.ko.md) · [Start](#start-usb-in-5-minutes) · [Connect other AIs](#connect-your-ai) · [Several phones](#several-phones-the-first-phone-is-the-hub) · [Know the risks](#know-the-risks) · [Stay in control](#stay-in-control)
 
 </div>
 
 ---
 
-## The easy way: ask your AI
+## Start: USB in 5 minutes
 
-Give your AI assistant (Claude Code, Codex, agy) this repository's link and say "I want to set this up". It reads [AGENTS.md](AGENTS.md), asks one question (which AI), shows you this picture, walks you through plugging the phone in with USB debugging on, and runs one command.
+You need an Android 9+ phone, a USB data cable, and a Mac or Linux computer with [Node.js](https://nodejs.org) 20+.
+
+1. **Developer options.** Settings → About phone (Galaxy: → Software information) → tap **Build number** 7 times.
+2. **USB debugging.** Settings → **Developer options** (Pixel: under System) → **USB debugging** on.
+3. **Plug in and allow.** Unlock the phone, tick **Always allow from this computer**, tap **Allow**.
+4. **Run:**
+
+   ```sh
+   npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude
+   ```
+
+   For another AI use `codex`, `agy`, `muse`, `pickle`, `chatgpt` or `duet`.
+5. **Approve.** In Claude Code type `/reload-plugins`, then `/mcp` → **secondphone** → **Authenticate**. (Not listed? Open a new session.) On the page that opens, press **Approve on the phone instead**: the cable approves it. Keep the cable in until then (30 minutes).
+6. **Try it:** "Open the Calculator and compute 321 × 654."
+
+Stuck? `npx -y github:sweetheart-dev/secondphone#v0.3.6 doctor` (read-only). Phone not found though it charges: use a data cable straight into the computer and pick **File transfer** on the phone.
+
+Or give your AI this repository's link and say "set this up": it follows [AGENTS.md](AGENTS.md).
 
 <img src="docs/images/setup-flow.jpg" width="420" alt="SecondPhone setup flow: plug the phone in by USB; pick the relay; the phone gets an MCP address; pick the AI; approve once; the AI uses the phone">
 
@@ -62,14 +72,14 @@ Any **arm64 Android phone running Android 9 or newer** that you own or are autho
 - **Your everyday phone works too.** Read [Know the risks](#know-the-risks) first, and put the apps you want kept out of reach under **Protected apps** (see [Stay in control](#stay-in-control)).
 - **Nothing is bypassed or hidden.** SecondPhone uses the permissions Android shows you, and the setup command can switch them on only after you turn on USB or wireless debugging and tap **Allow** on the phone. It does not unlock the phone or get around another app's protections. While it is serving, Android shows its notification, and **Recent activity** lists what each assistant did.
 
-## Install
+## Install in detail
 
-### Option A: USB, one command (recommended)
+### USB (recommended)
 
-On a Mac or Linux computer you need [Node.js](https://nodejs.org) 20 or newer. Plug the phone in with USB debugging on, then run:
+The [Start](#start-usb-in-5-minutes) steps, in detail. With USB debugging on and the phone plugged in:
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.6 setup
+npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude
 ```
 
 That one command:
@@ -79,12 +89,13 @@ That one command:
 - turns on every permission over USB: notifications, restricted settings, accessibility, notification access and the battery exemption, so you don't tap through Android settings
 - checks that accessibility is really bound, not just switched on
 - opens the app if needed, waits until the phone is live on the relay, and prints its MCP address
-- registers the phone with Claude Code in user scope as `secondphone`
-- prints a setup prompt you can paste into a chat agent
+- registers the phone with the AI you named (`--agent`; Claude Code by default) as `secondphone`
+- arms approval over the cable for 30 minutes
+- prints three lines: what is ready, the next step, and where to go when stuck (`--verbose` prints every step and the setup prompt for a chat agent)
 
 When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay charged and connected to the internet. After the phone restarts, unlock it once: Android starts apps such as SecondPhone again only after the first unlock following a reboot. How long it then takes to come back has not been measured yet.
 
-[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx github:sweetheart-dev/secondphone#v0.3.6 doctor` at any time to see what is working. It only reads; it changes nothing.
+[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx -y github:sweetheart-dev/secondphone#v0.3.6 doctor` at any time to see what is working. It only reads; it changes nothing.
 
 > **Turn on USB debugging**
 >
@@ -98,7 +109,9 @@ Options:
 
 | Option | Command | What it does |
 |---|---|---|
-| `--wifi` | `setup` | Pairs over Wi-Fi with a QR code instead of a USB cable. See Option B |
+| `--agent NAME` | `setup`, `connect` | The AI to connect: `claude`, `codex`, `agy`, `muse`, `pickle`, `chatgpt`, `duet`. Repeat it or use commas |
+| `--wifi` | `setup` | Pairs over Wi-Fi with a QR code instead of a USB cable. See [Wi-Fi](#advanced-wi-fi-instead-of-a-cable) |
+| `--verbose` | `setup`, `connect` | Prints every step, the prompts and the saved scripts |
 | `--dry-run` | `setup` | Lists what setup would do. Changes nothing on the phone or the computer: no download, no QR code, no pairing |
 | `--no-claude` | `setup` | Skips Claude Code registration: the `claude` command is not run and nothing is written to Claude Code. **Use it if Claude Code is not installed**, otherwise setup stops with an error at that last step |
 | `--apk FILE` | `setup` | Installs a local APK instead of downloading. A `SHA256SUMS.txt` next to it is checked if present. The file must be signed with the SecondPhone release certificate; an APK you built and signed yourself is refused, so install that one with `adb install` |
@@ -108,20 +121,20 @@ Options:
 | `--url URL` | both | Supplies the MCP address when it can no longer be read from the phone's log |
 | `--json` | `setup`, `doctor`, `resume` | Prints machine-readable output |
 
-### Option B: Wi-Fi, scan a QR code (no cable)
+### Advanced: Wi-Fi instead of a cable
 
-Use this only when there is no cable. It needs **Android 11 or newer**, and the phone and the computer on the same Wi-Fi network. It installs with adb like Option A; whether Play Protect lets an install over wireless debugging through has not been checked on a phone yet. If the phone shows **App blocked to protect your device**, use a cable.
+Use this only when there is no cable. It needs **Android 11 or newer**, and the phone and the computer on the same Wi-Fi network. It installs with adb like the USB way; whether Play Protect lets an install over wireless debugging through has not been checked on a phone yet. If the phone shows **App blocked to protect your device**, use a cable.
 
 1. On the phone, open Settings → Developer options and turn on **Wireless debugging**. (Developer options appear after you tap **Build number** 7 times, as in the note above.)
 2. On the computer, run:
 
    ```sh
-   npx github:sweetheart-dev/secondphone#v0.3.6 setup --wifi
+   npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --wifi --agent claude
    ```
 
 3. A QR code appears in the terminal. On the phone, tap **Wireless debugging** → **Pair device with QR code** and scan it.
 
-Setup then continues exactly as in Option A, over Wi-Fi. Every other option works with `--wifi`.
+Setup then continues as over USB, but over Wi-Fi. Approve with the code from **Connect a new AI** or a tap on the phone. Every other option works with `--wifi`.
 
 - The QR code holds a one-time random name and password. They are made fresh on each run and are never printed as text.
 - Setup pairs only with the phone that scanned this QR code, and connects only to that phone. Other phones on the network and devices already connected to `adb` are left alone. Pairing adds this computer to the phone's paired devices; to undo it, choose **Forget** under Wireless debugging.
@@ -143,7 +156,7 @@ If it is not, `setup` downloads the official [Android Platform-Tools](https://de
 
 | Step | What happens | Skip or undo |
 |---|---|---|
-| Running `npx github:sweetheart-dev/secondphone#v0.3.6` | npm fetches this repository at the tag `v0.3.6` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of `v0.3.4` pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
+| Running `npx github:sweetheart-dev/secondphone#v0.3.6` | npm fetches this repository at the tag `v0.3.6` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of the tag pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
 | `adb` | An `adb` on your `PATH` is used as it is. If there is none, the official Android Platform-Tools are downloaded from `dl.google.com` into `~/.secondphone/` after a size and SHA-1 check. See [About adb](#about-adb) | Install `adb` yourself. Delete `~/.secondphone` |
 | The app | Setup asks GitHub for the release of its own version (or the latest with `--latest`), downloads the APK and `SHA256SUMS.txt`, and installs only if the SHA-256 matches **and** the APK is signed with the SecondPhone release certificate (SHA-256 `e87b2d11…2290c923`, in full in [docs/security.md](docs/security.md)). An installed copy of the same or a newer version is kept | `--apk FILE` for a file you downloaded. Uninstall the app |
 | Reading the phone | Android version, CPU type, the app's package state, the accessibility and notification settings, the process list, the notification list (only SecondPhone's own entry is used) and SecondPhone's own log lines. Apart from the MCP address (below), none of it is stored or sent | — |
@@ -160,14 +173,17 @@ Setup does not turn on Developer options or debugging, change your `PATH`, unins
 
 **Pairing stays yours.** Registering the address with Claude Code gives it no access. Every assistant, Claude Code included, has to be approved by you: on the consent page, with the cable in (USB), or with a code or a tap on the phone. See [Connect your AI](#connect-your-ai).
 
-### Option C: No computer (advanced, not recommended)
+### Advanced: no computer (not recommended)
 
-> **Google Play Protect blocks this on most phones with Google Play, Galaxy included.** It stops installing, from a browser, messaging app or file manager, an app that asks for accessibility or notification access, and shows **App blocked to protect your device** with only **OK** ([Google's developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance), [enhanced fraud protection](https://security.googleblog.com/2024/02/piloting-new-ways-to-protect-Android-users-from%20financial-fraud.html), now in 185 markets per [Google, 2025](https://blog.google/security/keeping-google-play-android-app-ecosystem-safe-2025/)). Installing over USB (Option A) is not blocked. Use this option only on a phone without Play Protect.
+> **Google Play Protect blocks this on most phones with Google Play, Galaxy included.** It stops installing, from a browser, messaging app or file manager, an app that asks for accessibility or notification access, and shows **App blocked to protect your device** with only **OK** ([Google's developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance), [enhanced fraud protection](https://security.googleblog.com/2024/02/piloting-new-ways-to-protect-Android-users-from%20financial-fraud.html), now in 185 markets per [Google, 2025](https://blog.google/security/keeping-google-play-android-app-ecosystem-safe-2025/)). Installing over USB is not blocked. Use this option only on a phone without Play Protect.
 
 No Developer options and no USB debugging. Every permission SecondPhone needs has its own screen in Android settings, and the app opens each one for you.
 
 0. **Samsung phones:** if **Settings → Security and privacy → Auto Blocker** is on, it blocks apps installed from a file. Turn it off for the install; you can turn it back on afterwards.
-1. On the phone, open **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** (or scan the QR code at the top). It downloads the latest APK from [GitHub Releases](https://github.com/sweetheart-dev/secondphone/releases/latest). Install it; Android asks you to allow your browser to install apps.
+1. On the phone, open **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)**, or scan this QR code. It downloads the latest APK from [GitHub Releases](https://github.com/sweetheart-dev/secondphone/releases/latest). Install it; Android asks you to allow your browser to install apps.
+
+   <a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="docs/images/get-qr.png" width="120" alt="QR code: sweetheart-dev.github.io/secondphone/get"></a>
+
 2. Open SecondPhone. The **Finish setup** screen lists five items: **Notifications**, **Accessibility service**, **Notification access**, **Battery optimization** and **Relay connection**. Tap the button on each of the first four and switch the setting on. The relay connects by itself.
 3. On Android 13 or newer, Android blocks accessibility and notification access for apps installed from a file. Tap **Open App Info**, then the **⋮** menu at the top right, then **Allow restricted settings**, and go back to step 2.
 4. Wait for the Home tab to show **Live · Relay**. The first certificate can take a minute. The **MCP URL** and the **Connect a new AI** button appear below it.
@@ -198,7 +214,8 @@ The Home tab shows your phone's **MCP URL**: `https://<phone-id>.sp.log8.kr/mcp`
 
 | Assistant | How |
 |---|---|
-| **Claude Code** | `setup` registers it. To do it by hand: `secondphone connect --agent claude --url <MCP URL>`. Then type `/reload-plugins` in the open Claude Code session (a server added while a session is open does not show in it until then; no new session is needed) and run `/mcp` → **secondphone** → **Authenticate**. Check the entry with `claude mcp get secondphone`. A second phone gets its own name, such as `secondphone-2`; the command prints it |
+| **Claude Code** | `setup` registers it. To do it by hand: `secondphone connect --agent claude --url <MCP URL>`. Then type `/reload-plugins` in the open Claude Code session (a server added while a session is open does not show in it until then) and run `/mcp` → **secondphone** → **Authenticate**. If it is still not listed, open a new session. Check the entry with `claude mcp get secondphone`. A second phone gets its own name, such as `secondphone-2`; the command prints it |
+| **Codex**, **agy** | `--agent codex` or `--agent agy` registers it. Codex: `codex mcp login secondphone`, then a new session. agy: a new session |
 | **An assistant with custom connectors** (Meta Muse and others) | Add a remote MCP connector with the MCP URL and approve it on the consent page. The connector belongs to your account, so you can then chat from any device, for example Muse on the web at muse.ai, and the phone does the work |
 | **A chat agent** (Pickle and others) | On the Home tab tap **Copy setup prompt** and paste it into the chat. `setup` prints the same kind of prompt. The agent connects and shows you a link to approve |
 
@@ -215,6 +232,9 @@ Every new connection opens a consent page in a browser, and that page asks for a
 
 Each AI keeps one connection, to the first phone (the hub). The hub reaches the others through the relay.
 
+- **The hub is a phone that is always on:** a spare phone, charged and online. Call it `sp1`; more spare phones `sp2`, …
+- **Do not use your main phone as the hub.** Add it behind the hub as `mp1`.
+
 ![Several phones through the first one](docs/images/phone-hub.jpg)
 
 ```sh
@@ -224,7 +244,9 @@ npx -y github:sweetheart-dev/secondphone#v0.3.6 hub add --serial <phone> --hub-s
 - Plug in both phones once. The phone pins the hub's key over the cable; no approval afterwards.
 - `device` left out = the hub. `device: "mp1"` = mp1. Exact names only, no wildcard. `phone_list` shows the names.
 - The phone logs each call as "Muse via sp1". `phone_resume` never goes through a hub.
+- Only while you are around: on that phone, Home → **Access & Protection** → **Hub calls: 1 hour after opening**. Then it takes hub calls only for an hour after you open SecondPhone. Off by default.
 - Cut it off on the phone: Connected clients → "sp1 (hub)" → Revoke.
+- Linked with 0.3.4 or 0.3.5? Run `hub add` again so the phone knows its own name.
 
 ## Know the risks
 

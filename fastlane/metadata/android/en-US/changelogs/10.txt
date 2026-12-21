@@ -1,0 +1,1 @@
+Less text on screen and in setup. A linked phone shows its own name. Optional: take hub calls only for an hour after opening.

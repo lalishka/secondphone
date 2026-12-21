@@ -67,7 +67,7 @@ Done when a call to `phone_status` answers. Then suggest a first task, such as "
 
 ## Rules
 
-- **Several phones: the first phone is the hub.** Connect the AI to the first phone only. Plug in the next phone and the hub together and run `npx -y github:sweetheart-dev/secondphone#v0.3.6 hub add --serial <phone> --hub-serial <hub> --name <name>`; then pass `device: "<name>"` to reach it (`phone_list` shows the names). Without `device` a call stays on the hub.
+- **Several phones: the first phone is the hub.** The hub is an always-on spare phone, never the owner's main phone. Connect the AI to the hub only. Plug in the next phone and the hub together and run `npx -y github:sweetheart-dev/secondphone#v0.3.6 hub add --serial <phone> --hub-serial <hub> --name <name>`; then pass `device: "<name>"` to reach it (`phone_list` shows the names). Without `device` a call stays on the hub. A phone with **Hub calls: 1 hour after opening** on refuses hub calls (`hub_window_closed`) except for an hour after SecondPhone is opened on it: ask the owner, do not retry.
 - For multiple phones, use example labels `sp1`, `sp2` (second phones) and `mp1`, `mp2` (main phones). Confirm the selected device before issuing a command. Use the owner’s permission for each main-phone test.
 
 - Use only a phone the user owns or may use; a spare phone is best. Point them to [Know the risks](README.md#know-the-risks) once.

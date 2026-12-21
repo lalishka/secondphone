@@ -3,13 +3,12 @@
 ```sh
 secondphone uninstall --dry-run            # what would be removed, and what only you can do
 secondphone uninstall                       # agents and phone; asks before removing
-secondphone uninstall --agents --yes        # only AI registrations and the Mac agent, no question
+secondphone uninstall --agents --yes        # only AI registrations, no question
 ```
 
 | Target | Flag | What happens |
 | --- | --- | --- |
 | Claude Code, Codex, agy | `--agents` | `claude mcp remove secondphone -s user`, `codex mcp remove secondphone`, `agy mcp remove secondphone`, for each that has an entry |
-| Mac agent | `--agents` | `launchctl bootout gui/<uid>/dev.sweetheart.secondphone-mac`, and the plist in `~/Library/LaunchAgents` is renamed `.removed-<date>` so it does not start at login. Its key in `~/Library/Application Support/SecondPhoneMac` stays |
 | Phone app and permissions | `--phone` | Over adb: SecondPhone's accessibility service is switched off (others stay on), notification access and the battery exemption are withdrawn, then `pm uninstall dev.sweetheart.secondphone`. The address saved on the computer is set aside |
 | Relay | `--relay` | The Lightsail relay recorded by `secondphone relay deploy`: see [relay.md](relay.md#remove) |
 

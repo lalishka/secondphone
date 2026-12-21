@@ -157,7 +157,7 @@ test('every README section that the CLI and the docs link to exists in both lang
   const {version}=JSON.parse(readFileSync('package.json','utf8'));
   assert.equal(VERSION,version);
   for(const text of [en,ko,readFileSync('SKILL.md','utf8'),readFileSync('skills/secondphone-setup/SKILL.md','utf8')]){
-    assert.ok(text.includes('npx github:sweetheart-dev/secondphone#v'+version+' setup'));
+    assert.ok(text.includes('npx -y github:sweetheart-dev/secondphone#v'+version+' setup'));
     assert.match(text,/phone_resume/);
     assert.match(text,/secondphone resume/);
     assert.match(text,/--no-claude/);

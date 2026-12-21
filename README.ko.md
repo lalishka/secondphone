@@ -5,28 +5,40 @@
 # SecondPhone 세컨폰
 
 **AI에게 두 번째 폰을.**
-내가 고른 안드로이드 폰 한 대를 AI 비서가 보고 쓸 수 있게 합니다. 앱 열기, 화면 읽기, 누르기, 글자 입력, 알림 답장까지 됩니다.
+내가 고른 안드로이드 폰을 AI가 보고 씁니다. 앱 열기, 화면 읽기, 누르기, 입력, 답장.
 
 루팅 없음 · 켜 둘 PC 없음 · Tailscale 가입 없음
 
-<a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="docs/images/get-qr.png" width="150" alt="QR 코드: sweetheart-dev.github.io/secondphone/get"></a>
-
-**앱 받기: [sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)**
-GitHub 릴리스의 최신 서명 APK 가 내려받아집니다. **설치는 USB 케이블로 하세요**([방법 A](#방법-a-usb-꽂고-명령어-하나-추천)). Google Play 가 있는 폰은 대부분 폰 브라우저로 받은 설치를 Play 프로텍트가 막습니다. [내 앱이 진짜인지 확인하기](#내-앱이-진짜인지-확인하기)도 보세요.
-
-[English](README.md) · [원리](#원리) · [어떤 폰을 쓰나](#어떤-폰을-쓰나) · [설치](#설치) · [AI 연결](#ai-연결) · [위험 알아 두기](#위험-알아-두기) · [내 손으로 통제하기](#내-손으로-통제하기)
+[English](README.md) · [시작](#시작-usb로-5분) · [다른 AI 연결](#ai-연결) · [폰 여러 대](#폰-여러-대-첫-폰이-허브) · [위험 알아 두기](#위험-알아-두기) · [내 손으로 통제하기](#내-손으로-통제하기)
 
 </div>
 
 ---
 
-## 가장 쉬운 길: AI 에게 맡기기
+## 시작: USB로 5분
 
-쓰는 AI(Claude Code, Codex, agy)에게 이 저장소 링크를 주고 "이거 하고 싶어"라고 하세요. AI 가 [AGENTS.md](AGENTS.md)를 읽고 질문 하나(어떤 AI 인지)를 묻고, 아래 그림을 보여 준 뒤, 폰을 USB 로 꽂고 USB 디버깅을 켜는 길을 안내하고 명령 한 줄을 실행합니다.
+안드로이드 9 이상 폰, 데이터 USB 케이블, [Node.js](https://nodejs.org) 20 이상이 깔린 맥이나 리눅스 컴퓨터가 필요합니다.
+
+1. **개발자 옵션.** 설정 → 휴대전화 정보(갤럭시: → 소프트웨어 정보) → **빌드번호**를 7번 누릅니다.
+2. **USB 디버깅.** 설정 → **개발자 옵션**(픽셀: 시스템 안) → **USB 디버깅** 켜기.
+3. **꽂고 허용.** 잠금을 풀고 **이 컴퓨터에서 항상 허용**에 체크, **허용**.
+4. **실행:**
+
+   ```sh
+   npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude
+   ```
+
+   다른 AI는 `codex`, `agy`, `muse`, `pickle`, `chatgpt`, `duet`.
+5. **승인.** Claude Code에 `/reload-plugins`, 그다음 `/mcp` → **secondphone** → **Authenticate**. (목록에 없으면 새 세션을 엽니다.) 열린 화면에서 **코드 대신 폰에서 승인**을 누르면 케이블이 승인합니다. 그때까지 케이블을 꽂아 두세요(30분).
+6. **시켜 보기:** "계산기 열고 321 × 654 계산해 줘."
+
+막히면 `npx -y github:sweetheart-dev/secondphone#v0.3.6 doctor`(읽기만 함). 충전은 되는데 폰을 못 찾으면 데이터 케이블을 컴퓨터에 바로 꽂고 폰에서 **파일 전송**을 고릅니다.
+
+AI에게 이 저장소 링크를 주고 "이거 하고 싶어"라고 해도 됩니다. [AGENTS.md](AGENTS.md)를 따라 합니다.
 
 <img src="docs/images/setup-flow.jpg" width="420" alt="SecondPhone 설치·연결 흐름: 폰을 USB 로 꽂기, 중계기 고르기, 폰에 생기는 MCP 주소, AI 고르기, 처음 한 번 승인, 폰 조작">
 
-> 이 문서는 [영어 README](README.md)와 같은 내용입니다. 둘이 다르면 영어 쪽이 기준입니다. 화면 이름은 폰 언어가 한국어일 때 보이는 이름으로 적었습니다.
+> 영어 [README](README.md)와 같은 내용입니다. 둘이 다르면 영어 쪽이 기준입니다. 화면 이름은 폰 언어가 한국어일 때 이름입니다.
 
 ## 무엇을 하나
 
@@ -58,18 +70,18 @@ GitHub 릴리스의 최신 서명 APK 가 내려받아집니다. **설치는 USB
 
 내 것이거나 내가 쓸 권한이 있는 **안드로이드 9 이상, arm64 폰**이면 됩니다. 어느 폰을 쓸지는 직접 정합니다.
 
-- **공폰이나 전용 폰을 권합니다.** 폰에 로그인한 계정과 개인 정보가 적을수록, 연결된 AI가 보고 할 수 있는 일도 줄어듭니다. 초기화한 공폰이 가장 간단합니다. 여러 기기를 관리할 때는 AI용 폰에 `sp1`, `sp2`처럼 이름을 붙이고, 평소 사용하는 폰에는 `mp1`, `mp2`처럼 이름을 붙이면 구별하기 쉽습니다.
+- **공폰이나 전용 폰을 권합니다.** 폰에 로그인한 계정과 개인 정보가 적을수록, 연결된 AI가 보고 할 수 있는 일도 줄어듭니다. 초기화한 공폰이 가장 간단합니다.
 - **평소 쓰는 폰도 됩니다.** 먼저 [위험 알아 두기](#위험-알아-두기)를 읽고, AI가 닿지 않았으면 하는 앱은 **보호하는 앱**에 넣으세요([내 손으로 통제하기](#내-손으로-통제하기) 참고).
 - **우회하거나 숨기는 것은 없습니다.** SecondPhone은 안드로이드가 화면에 보여 주는 권한만 씁니다. 설치 명령은 USB 디버깅이나 무선 디버깅을 직접 켜고 폰에서 **허용**을 누른 뒤에만 그 권한을 켤 수 있습니다. 폰 잠금을 풀거나 다른 앱의 보호 장치를 피해 가지 않습니다. 동작하는 동안에는 안드로이드가 SecondPhone 알림을 띄우고, **최근 활동**에 AI마다 한 일이 남습니다.
 
-## 설치
+## 설치 자세히
 
-### 방법 A: USB 꽂고 명령어 하나 (추천)
+### USB (추천)
 
-맥이나 리눅스 컴퓨터에 [Node.js](https://nodejs.org) 20 이상이 있으면 됩니다. USB 디버깅을 켠 폰을 꽂고 아래를 실행합니다.
+[시작](#시작-usb로-5분) 단계를 자세히 적은 것입니다. USB 디버깅을 켠 폰을 꽂고:
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.6 setup
+npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude
 ```
 
 이 명령 하나가 아래를 다 합니다.
@@ -79,12 +91,13 @@ npx github:sweetheart-dev/secondphone#v0.3.6 setup
 - 권한을 전부 USB로 켭니다. 알림, 제한된 설정, 접근성, 알림 접근, 배터리 예외까지라 폰 설정을 뒤질 일이 없습니다.
 - 접근성이 켜져만 있는 게 아니라 실제로 연결됐는지 검사합니다.
 - 필요하면 앱을 열고, 폰이 중계에 붙을 때까지 기다렸다가 MCP 주소를 알려 줍니다.
-- Claude Code에 사용자 범위로 `secondphone`이라는 이름으로 등록합니다.
-- 대화형 AI에 붙여 넣을 설정 프롬프트를 출력합니다.
+- 고른 AI(`--agent`, 없으면 Claude Code)에 `secondphone`이라는 이름으로 등록합니다.
+- 30분 동안 케이블 승인을 켜 둡니다.
+- 세 줄을 출력합니다: 준비된 것, 다음 할 일, 막힐 때 갈 곳(`--verbose`면 모든 단계와 대화형 AI용 설정 프롬프트).
 
 끝나면 USB를 뽑으면 됩니다. 케이블은 앱을 설치하고 권한을 켜는 데만 필요했습니다. 그 뒤로는 AI가 중계 서버를 거쳐 폰에 닿으므로, 폰은 충전돼 있고 인터넷에 연결돼 있기만 하면 됩니다. 폰이 다시 시작되면 잠금을 한 번 풀어 주세요. 안드로이드는 재부팅 뒤 처음 잠금을 풀어야 SecondPhone 같은 앱을 다시 시작합니다. 그 뒤 다시 연결되기까지 걸리는 시간은 아직 재지 않았습니다.
 
-이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx github:sweetheart-dev/secondphone#v0.3.6 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
+이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx -y github:sweetheart-dev/secondphone#v0.3.6 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
 
 > **USB 디버깅 켜는 법**
 >
@@ -98,7 +111,9 @@ npx github:sweetheart-dev/secondphone#v0.3.6 setup
 
 | 옵션 | 명령 | 하는 일 |
 |---|---|---|
-| `--wifi` | `setup` | USB 케이블 대신 QR 코드로 Wi-Fi 페어링합니다. 방법 B를 보세요 |
+| `--agent 이름` | `setup`, `connect` | 연결할 AI: `claude`, `codex`, `agy`, `muse`, `pickle`, `chatgpt`, `duet`. 여러 번 쓰거나 쉼표로 잇습니다 |
+| `--wifi` | `setup` | USB 케이블 대신 QR 코드로 Wi-Fi 페어링합니다. [Wi-Fi](#고급-케이블-대신-wi-fi)를 보세요 |
+| `--verbose` | `setup`, `connect` | 모든 단계, 프롬프트, 저장된 스크립트를 출력합니다 |
 | `--dry-run` | `setup` | setup이 할 일을 나열만 합니다. 폰도 컴퓨터도 바뀌지 않습니다. 내려받기, QR 코드, 페어링 모두 하지 않습니다 |
 | `--no-claude` | `setup` | Claude Code 등록을 건너뜁니다. `claude` 명령을 실행하지 않고 Claude Code에 아무것도 쓰지 않습니다. **Claude Code가 깔려 있지 않으면 꼭 붙이세요.** 안 붙이면 마지막 단계에서 오류로 멈춥니다 |
 | `--apk 파일` | `setup` | 내려받지 않고 내 컴퓨터의 APK를 설치합니다. 같은 폴더에 `SHA256SUMS.txt`가 있으면 대조합니다. SecondPhone 릴리스 인증서로 서명된 파일만 받습니다. 직접 빌드해 서명한 APK는 거절하니 `adb install`로 설치하세요 |
@@ -108,20 +123,20 @@ npx github:sweetheart-dev/secondphone#v0.3.6 setup
 | `--url 주소` | 둘 다 | 폰 로그에서 MCP 주소를 더 읽을 수 없을 때 직접 알려 줍니다 |
 | `--json` | `setup`, `doctor`, `resume` | 기계가 읽기 좋은 형식으로 출력합니다 |
 
-### 방법 B: Wi-Fi로 QR 코드 찍기 (케이블 없이)
+### 고급: 케이블 대신 Wi-Fi
 
-케이블이 정말 없을 때만 씁니다. **안드로이드 11 이상**이어야 하고, 폰과 컴퓨터가 같은 Wi-Fi에 있어야 합니다. 방법 A 처럼 adb 로 설치하지만, 무선 디버깅 설치를 Play 프로텍트가 통과시키는지는 아직 실기에서 확인하지 않았습니다(확인 필요). 폰에 **기기 보호를 위해 앱 차단됨**이 뜨면 케이블을 쓰세요.
+케이블이 정말 없을 때만 씁니다. **안드로이드 11 이상**이어야 하고, 폰과 컴퓨터가 같은 Wi-Fi에 있어야 합니다. USB 처럼 adb 로 설치하지만, 무선 디버깅 설치를 Play 프로텍트가 통과시키는지는 아직 실기에서 확인하지 않았습니다(확인 필요). 폰에 **기기 보호를 위해 앱 차단됨**이 뜨면 케이블을 쓰세요.
 
 1. 폰에서 설정 → 개발자 옵션으로 가서 **무선 디버깅**을 켭니다. (개발자 옵션은 위 안내처럼 **빌드번호**를 7번 누르면 나타납니다.)
 2. 컴퓨터에서 아래를 실행합니다.
 
    ```sh
-   npx github:sweetheart-dev/secondphone#v0.3.6 setup --wifi
+   npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --wifi --agent claude
    ```
 
 3. 터미널에 QR 코드가 뜹니다. 폰에서 **무선 디버깅** → **QR 코드로 기기 페어링**을 눌러 그 코드를 찍습니다.
 
-그 뒤는 방법 A와 똑같이 Wi-Fi로 진행됩니다. 다른 옵션은 모두 `--wifi`와 함께 쓸 수 있습니다.
+그 뒤는 USB 와 같고 Wi-Fi로 진행됩니다. 승인은 **새 AI 연결**의 코드나 폰에서 누르기로 합니다. 다른 옵션은 모두 `--wifi`와 함께 쓸 수 있습니다.
 
 - QR 코드에는 한 번만 쓰는 무작위 이름과 비밀번호가 들어 있습니다. 실행할 때마다 새로 만들고, 글자로는 출력하지 않습니다.
 - setup은 이 QR 코드를 찍은 폰하고만 페어링하고, 그 폰에만 연결합니다. 같은 네트워크의 다른 폰이나 이미 `adb`에 연결된 기기는 건드리지 않습니다. 페어링하면 이 컴퓨터가 폰의 페어링된 기기 목록에 들어갑니다. 되돌리려면 무선 디버깅 화면에서 **삭제**를 고르면 됩니다.
@@ -143,7 +158,7 @@ npx github:sweetheart-dev/secondphone#v0.3.6 setup
 
 | 단계 | 일어나는 일 | 건너뛰기·되돌리기 |
 |---|---|---|
-| `npx github:sweetheart-dev/secondphone#v0.3.6` 실행 | npm이 이 저장소의 `v0.3.6` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. `v0.3.4` 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
+| `npx github:sweetheart-dev/secondphone#v0.3.6` 실행 | npm이 이 저장소의 `v0.3.6` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
 | `adb` | `PATH`에 `adb`가 있으면 그대로 씁니다. 없으면 공식 Android Platform-Tools를 `dl.google.com`에서 받아 크기와 SHA-1을 확인한 뒤 `~/.secondphone/`에 풉니다. [adb에 대해](#adb에-대해) 참고 | `adb`를 직접 설치하세요. `~/.secondphone`을 삭제하면 지워집니다 |
 | 앱 | GitHub에 자기 버전의 릴리스(`--latest`면 최신 릴리스)를 물어 APK와 `SHA256SUMS.txt`를 받고, SHA-256이 맞고 **동시에** SecondPhone 릴리스 인증서(SHA-256 `e87b2d11…2290c923`, 전체 값은 [docs/security.md](docs/security.md))로 서명된 APK만 설치합니다. 같거나 더 새 버전이 깔려 있으면 그대로 둡니다 | 직접 받은 파일은 `--apk 파일`. 앱을 삭제하면 지워집니다 |
 | 폰 상태 읽기 | 안드로이드 버전, CPU 종류, 앱의 패키지 상태, 접근성·알림 설정, 프로세스 목록, 알림 목록(SecondPhone 자신의 항목만 씁니다), SecondPhone 자신의 로그를 읽습니다. 아래의 MCP 주소 말고는 저장하거나 보내지 않습니다 | — |
@@ -160,14 +175,17 @@ setup은 개발자 옵션이나 디버깅을 대신 켜지 않고, `PATH`를 바
 
 **승인은 내가 합니다.** Claude Code에 주소를 등록해도 접근 권한은 생기지 않습니다. Claude Code를 포함해 모든 AI는 내가 승인해야 합니다. 동의 화면에서 케이블이 꽂힌 채(USB) 누르거나, 폰의 코드나 숫자로 승인합니다. [AI 연결](#ai-연결)을 보세요.
 
-### 방법 C: 컴퓨터 없이 (고급, 비추천)
+### 고급: 컴퓨터 없이 (비추천)
 
-> **Google Play 가 있는 폰은 대부분, 갤럭시도 포함해 Play 프로텍트가 이 설치를 막습니다.** 브라우저·메신저·파일 관리자로 받은 앱이 접근성이나 알림 접근 권한을 요청하면 설치를 막고 **기기 보호를 위해 앱 차단됨** 창에 **확인** 버튼만 보여 줍니다([Google 개발자 안내](https://developers.google.com/android/play-protect/warning-dev-guidance), [강화된 사기 방지](https://security.googleblog.com/2024/02/piloting-new-ways-to-protect-Android-users-from%20financial-fraud.html), [Google 2025 발표](https://blog.google/security/keeping-google-play-android-app-ecosystem-safe-2025/) 기준 185개 시장). USB 설치(방법 A)는 막히지 않습니다. Play 프로텍트가 없는 폰에서만 이 방법을 쓰세요.
+> **Google Play 가 있는 폰은 대부분, 갤럭시도 포함해 Play 프로텍트가 이 설치를 막습니다.** 브라우저·메신저·파일 관리자로 받은 앱이 접근성이나 알림 접근 권한을 요청하면 설치를 막고 **기기 보호를 위해 앱 차단됨** 창에 **확인** 버튼만 보여 줍니다([Google 개발자 안내](https://developers.google.com/android/play-protect/warning-dev-guidance), [강화된 사기 방지](https://security.googleblog.com/2024/02/piloting-new-ways-to-protect-Android-users-from%20financial-fraud.html), [Google 2025 발표](https://blog.google/security/keeping-google-play-android-app-ecosystem-safe-2025/) 기준 185개 시장). USB 설치는 막히지 않습니다. Play 프로텍트가 없는 폰에서만 이 방법을 쓰세요.
 
 개발자 옵션도 USB 디버깅도 필요 없습니다. SecondPhone 에 필요한 권한은 모두 안드로이드 설정에 자기 화면이 있고, 앱이 그 화면을 하나씩 열어 줍니다.
 
 0. **삼성 폰:** **설정 → 보안 및 개인정보 보호 → 자동 차단**이 켜져 있으면 파일로 받은 앱 설치를 막습니다. 설치하는 동안 끄고, 끝나면 다시 켜도 됩니다.
-1. 폰에서 **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** 을 엽니다(맨 위 QR 코드를 찍어도 됩니다). [GitHub 릴리스](https://github.com/sweetheart-dev/secondphone/releases/latest)의 최신 APK 가 내려받아집니다. 설치할 때 안드로이드가 브라우저의 앱 설치를 허용할지 묻습니다.
+1. 폰에서 **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** 을 엽니다. 아래 QR 코드를 찍어도 됩니다. [GitHub 릴리스](https://github.com/sweetheart-dev/secondphone/releases/latest)의 최신 APK 가 내려받아집니다. 설치할 때 안드로이드가 브라우저의 앱 설치를 허용할지 묻습니다.
+
+   <a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="docs/images/get-qr.png" width="120" alt="QR 코드: sweetheart-dev.github.io/secondphone/get"></a>
+
 2. SecondPhone을 엽니다. **설정 완료하기** 화면에 다섯 항목이 나옵니다: **알림**, **접근성 서비스**, **알림 접근**, **배터리 최적화**, **중계 연결**. 앞의 네 개는 각 항목의 버튼을 눌러 설정을 켭니다. 중계는 알아서 연결됩니다.
 3. 안드로이드 13 이상은 파일로 설치한 앱의 접근성과 알림 접근을 막아 둡니다. **앱 정보 열기**를 누르고, 오른쪽 위 **⋮** 메뉴에서 **제한된 설정 허용**을 고른 뒤 2번으로 돌아갑니다.
 4. 홈 탭에 **실행 중 · 중계**가 뜰 때까지 기다립니다. 첫 인증서 발급은 1분쯤 걸릴 수 있습니다. 그 아래에 **MCP URL**과 **새 AI 연결** 버튼이 보입니다.
@@ -198,7 +216,8 @@ SHA-256  E8:7B:2D:11:D3:71:19:35:31:18:EC:86:B1:F1:5B:22:DD:37:23:69:69:FA:54:85
 
 | AI | 방법 |
 |---|---|
-| **Claude Code** | `setup`이 등록합니다. 손으로 하려면 `secondphone connect --agent claude --url <MCP URL>`. 그다음 열려 있는 Claude Code 세션에 `/reload-plugins` 를 입력하고(세션이 열려 있는 동안 추가한 서버는 이걸 하기 전까지 안 보입니다. 새 세션은 필요 없습니다) `/mcp` → **secondphone** → **Authenticate**. 등록 확인은 `claude mcp get secondphone`. 두 번째 폰은 `secondphone-2` 같은 자기 이름을 받고, 명령이 그 이름을 출력합니다 |
+| **Claude Code** | `setup`이 등록합니다. 손으로 하려면 `secondphone connect --agent claude --url <MCP URL>`. 그다음 열려 있는 Claude Code 세션에 `/reload-plugins` 를 입력하고(세션이 열려 있는 동안 추가한 서버는 이걸 하기 전까지 안 보입니다) `/mcp` → **secondphone** → **Authenticate**. 그래도 목록에 없으면 새 세션을 엽니다. 등록 확인은 `claude mcp get secondphone`. 두 번째 폰은 `secondphone-2` 같은 자기 이름을 받고, 명령이 그 이름을 출력합니다 |
+| **Codex**, **agy** | `--agent codex` 나 `--agent agy` 가 등록합니다. Codex: `codex mcp login secondphone` 뒤 새 세션. agy: 새 세션 |
 | **커넥터를 추가할 수 있는 AI** (Meta Muse 등) | MCP URL로 원격 MCP 커넥터를 추가하고 동의 화면에서 승인합니다. 커넥터는 계정에 붙으므로 그다음부터는 어느 기기에서 대화해도 됩니다. 예를 들어 컴퓨터 브라우저의 Muse 웹(muse.ai)에서 시키면 폰이 움직입니다 |
 | **대화형 AI** (피클 등) | 홈 탭에서 **설정 프롬프트 복사**를 눌러 대화창에 붙여 넣습니다. `setup`도 같은 종류의 프롬프트를 출력합니다. AI가 연결하고 승인 링크를 보여 줍니다 |
 
@@ -213,7 +232,10 @@ SHA-256  E8:7B:2D:11:D3:71:19:35:31:18:EC:86:B1:F1:5B:22:DD:37:23:69:69:FA:54:85
 
 ## 폰 여러 대: 첫 폰이 허브
 
-AI 는 첫 폰(허브) 하나에만 연결한다. 허브가 중계기로 나머지 폰에 닿는다.
+AI 는 첫 폰(허브) 하나에만 연결합니다. 허브가 중계를 거쳐 나머지 폰에 닿습니다.
+
+- **허브는 늘 켜져 있는 폰입니다.** 충전되고 인터넷에 붙어 있는 공폰. 이름은 `sp1`, 공폰을 더 두면 `sp2`, …
+- **본폰(평소 쓰는 폰)은 허브로 쓰지 않습니다.** 허브 뒤에 `mp1` 로 붙입니다.
 
 ![첫 폰을 거쳐 여러 폰으로](docs/images/phone-hub.jpg)
 
@@ -221,10 +243,12 @@ AI 는 첫 폰(허브) 하나에만 연결한다. 허브가 중계기로 나머�
 npx -y github:sweetheart-dev/secondphone#v0.3.6 hub add --serial <폰> --hub-serial <허브> --name mp1
 ```
 
-- 두 폰을 한 번 같이 꽂는다. 폰이 케이블로 허브 키를 핀하고, 그 뒤로는 승인이 없다.
-- `device` 없음 = 허브. `device: "mp1"` = mp1. 정확한 이름만, 와일드카드 없음. 이름은 `phone_list` 로 본다.
-- 폰 기록에 "Muse via sp1" 처럼 남는다. `phone_resume` 은 허브를 거치지 않는다.
-- 끊기: 그 폰의 연결된 클라이언트 → "sp1 (hub)" → 해제.
+- 두 폰을 한 번 같이 꽂습니다. 폰이 케이블로 허브 키를 고정하고, 그 뒤로는 승인이 없습니다.
+- `device` 없음 = 허브. `device: "mp1"` = mp1. 정확한 이름만, 와일드카드 없음. 이름은 `phone_list` 로 봅니다.
+- 폰 기록에 "Muse via sp1" 처럼 남습니다. `phone_resume` 은 허브를 거치지 않습니다.
+- 내가 있을 때만: 그 폰에서 홈 → **접근 및 보호** → **허브 호출: 앱 연 뒤 1시간만**. SecondPhone 을 연 뒤 1시간만 허브 호출을 받습니다. 기본은 꺼짐.
+- 끊기: 그 폰의 **연결된 클라이언트** → "sp1 (hub)" → **연결 해제**.
+- 0.3.4·0.3.5 로 연결했으면 `hub add` 를 한 번 더 실행해 폰이 자기 이름을 알게 합니다.
 
 ## 위험 알아 두기
 

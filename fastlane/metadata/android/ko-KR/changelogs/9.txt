@@ -1,0 +1,1 @@
+setup 이 자기 버전을 설치. 케이블 승인은 30분. Claude Code 는 /reload-plugins, 새 세션 필요 없음.

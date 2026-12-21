@@ -2,16 +2,18 @@
 
 > Give your AI a second phone: an Android app that lets an AI assistant see and use a phone you choose, over MCP with OAuth. No root, no computer left running.
 
-If a user gives you this repository and wants to set it up, follow AGENTS.md: ask one multiple-choice question (which AI), show docs/images/setup-flow.jpg, walk the user through plugging the phone in with USB debugging on, run one command, then finish the connection in a new session.
+If a user gives you this repository and wants to set it up, follow AGENTS.md: ask one multiple-choice question (which AI), show docs/images/setup-flow.jpg, walk the user through plugging the phone in with USB debugging on, and run one command. In Claude Code the user then types /reload-plugins and /mcp (a new session only if that does not work); in Codex and agy, open a new session.
 
 - [AGENTS.md](https://github.com/sweetheart-dev/secondphone/blob/main/AGENTS.md): setup steps for an AI assistant
 - [Setup flow picture](https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/docs/images/setup-flow.jpg)
-- [README](https://github.com/sweetheart-dev/secondphone/blob/main/README.md): what it does, install options, risks
+- [README](https://github.com/sweetheart-dev/secondphone/blob/main/README.md): what it does, install, risks
 - [Security model](https://github.com/sweetheart-dev/secondphone/blob/main/docs/security.md)
 - [Latest APK](https://github.com/sweetheart-dev/secondphone/releases/latest/download/secondphone.apk)
 
 ## Commands
 
-- `npx -y github:sweetheart-dev/secondphone#v0.3.3 setup --usb --agent claude`: install over USB and register Claude Code
-- `npx -y github:sweetheart-dev/secondphone#v0.3.3 setup --wifi --agent claude`: only when there is no cable, pair over Wi-Fi (Android 11+)
-- `npx -y github:sweetheart-dev/secondphone#v0.3.3 connect --agent claude --url <MCP URL>`: register an AI with the phone's address
+- `npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude`: install over USB and register Claude Code (the default way)
+- `npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --wifi --agent claude`: only when there is no cable, pair over Wi-Fi (Android 11+)
+- `npx -y github:sweetheart-dev/secondphone#v0.3.6 connect --agent claude --url <MCP URL>`: register an AI with the phone's address
+- `npx -y github:sweetheart-dev/secondphone#v0.3.6 hub add --serial <phone> --hub-serial <hub> --name <name>`: reach another phone through the hub
+- `npx -y github:sweetheart-dev/secondphone#v0.3.6 doctor`: read-only check over USB

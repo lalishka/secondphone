@@ -20,9 +20,9 @@ Set the phone up over a USB cable. Every command has `-h`; `secondphone -h` list
 **Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.6 doctor                         # read-only: what is missing
-npx github:sweetheart-dev/secondphone#v0.3.6 setup --dry-run                # what setup would do, no changes
-npx github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude     # install, permissions, wait until live, register the AI
+npx -y github:sweetheart-dev/secondphone#v0.3.6 doctor                         # read-only: what is missing
+npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --dry-run                # what setup would do, no changes
+npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude     # install, permissions, wait until live, register the AI
 ```
 
 - `--agent` takes `claude`, `codex`, `agy` (registered for the user) and `muse`, `pickle`, `chatgpt`, `duet` (setup prints the steps to add a connector). Repeat it or use commas. Without `--agent`, setup registers Claude Code as before.
@@ -37,7 +37,7 @@ npx github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude     # in
 - Several phones plugged in: add `--serial <serial>`.
 - Show the user the `--dry-run` plan if they ask what setup changes. "What setup does" in the README lists every change on the computer and the phone, and how to undo each.
 - After setup succeeds, adb is no longer needed: the user can unplug USB, or turn Wireless debugging off after `setup --wifi`. The phone is reached through the relay and must stay charged and connected to the internet. After a reboot the user has to unlock the phone once before Android starts SecondPhone again; don't promise how quickly it reconnects.
-- With Claude Code installed, setup registers the phone in user scope as `secondphone` (`claude mcp add --transport http secondphone <url> -s user`). If `secondphone` already holds another phone, it is never overwritten: setup asks for a name, or uses `secondphone-2` (then `-3`, …) with no one at the terminal, and prints the name it used. The user then types `/reload-plugins` in the open Claude Code session and runs `/mcp`: a server added while a session is open does not show in it until reloaded, and no new session is needed. `--no-claude` skips that: the `claude` command is not run and nothing is written to Claude Code. Use it when the user doesn't want the registration or Claude Code is not installed; without it, a missing Claude Code stops setup with an error at its last step.
+- With Claude Code installed, setup registers the phone in user scope as `secondphone` (`claude mcp add --transport http secondphone <url> -s user`). If `secondphone` already holds another phone, it is never overwritten: setup asks for a name, or uses `secondphone-2` (then `-3`, …) with no one at the terminal, and prints the name it used. The user then types `/reload-plugins` in the open Claude Code session and runs `/mcp`: a server added while a session is open does not show in it until reloaded. Only if it still does not show, a new session. `--no-claude` skips that: the `claude` command is not run and nothing is written to Claude Code. Use it when the user doesn't want the registration or Claude Code is not installed; without it, a missing Claude Code stops setup with an error at its last step.
 - Registration gives no access. Pairing is always done by the user with a code from the phone (see below).
 - `setup` installs the release of its own version (`#v0.3.6` installs 0.3.6; `--latest` takes the latest release), only when the phone has none or an older one, after checking it against `SHA256SUMS.txt` and checking that it is signed with the SecondPhone release certificate. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present, and the same signer check applies.
 - If `adb devices` shows `unauthorized`, ask the user to tap **Allow** on the phone. If it still fails, restart adb with `adb kill-server; adb start-server`.
@@ -53,12 +53,19 @@ npx github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude     # in
 
 The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/mcp`. Adding or changing an AI is skill secondphone-connect (`secondphone connect --agent <name>`). In short:
 
-- Claude Code: `secondphone connect --agent claude` (runs `claude mcp add --transport http secondphone <url> -s user`), then in a **new** Claude Code session `/mcp` → **secondphone** (or the name the command printed) → **Authenticate**.
+- Claude Code: `secondphone connect --agent claude` (runs `claude mcp add --transport http secondphone <url> -s user`), then `/reload-plugins` in the open Claude Code session (a new session only if it still does not show) and `/mcp` → **secondphone** (or the name the command printed) → **Authenticate**.
 - Assistants with custom connectors: add a remote MCP connector with the URL.
 - Chat agents: the user taps **Copy setup prompt** on the Home tab and pastes it into the chat. `setup` prints a similar prompt.
 - Over USB, `setup --usb` approves the sign-in itself: the user presses **Approve on the phone instead** on the consent page, and the command answers over adb (no code, no tap). It stays armed 30 minutes; `secondphone approve` arms it again. If it reports approval over USB is not available, use the code or the number as below. `--wifi` and `--phone-only` always use them.
 - Otherwise approval happens on a browser consent page and needs the pairing code or a tap on the number. The user taps **Connect a new AI** (새 AI 연결) on the phone's Home tab; the code is shown and valid for 10 minutes only. If it expired or the app restarted, they tap the button again. After 10 wrong codes pairing locks until the user unlocks it on the phone. Clients that are already connected stay connected. A script approval or owner sign-in page that asks for a code uses the same button. The user enters the code; never print it or store it.
 - Request `phone:read` first and `phone:control` only when the user wants the phone operated. The user can approve a client as read-only.
+
+## Several phones: the hub
+
+- Every AI connects to one phone, the hub. The hub is an always-on spare phone (`sp1`), never the owner's main phone; a main phone joins behind it as `mp1`.
+- Link a phone: plug in both, then `npx -y github:sweetheart-dev/secondphone#v0.3.6 hub add --serial <phone> --hub-serial <hub> --name <name>`. Both need 0.3.4+; phones linked with 0.3.4 or 0.3.5 need `hub add` again.
+- Reach it with `device: "<name>"`; no `device` = the hub. `phone_list` shows the names. `phone_resume` never goes through the hub.
+- **Hub calls: 1 hour after opening** (Home → Access & Protection, on that phone, off by default) lets the hub reach it only for an hour after SecondPhone is opened; otherwise calls fail with `hub_window_closed`. Ask the owner to open the app; do not retry.
 
 ## Use the phone well
 
