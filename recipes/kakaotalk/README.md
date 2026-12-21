@@ -12,6 +12,8 @@ The earlier marked self-chat path was live-tested on KakaoTalk 26.11.0 (Korean i
 
 The owner must expressly enable KakaoTalk recipes in SecondPhone. Approval of the saved script alone is insufficient.
 
+To install one, an AI saves the file's exact code under its own name with `phone_scripts` (`save`). That always asks the owner, whatever the scripting policy: the owner reviews the code at the `approval_url` and saves it. The saved recipe starts off; the owner opens it in SecondPhone (Settings → Scripts), taps **Enable** and confirms the warning. Code that differs from the release, or the same code under another name, is refused (`recipe_unverified`).
+
 ## Room selection and privacy
 
 The recipes only inspect the main Chats tab for a visible self-chat row. They require both the separate self label in folded accessibility text and a matching marked row description, then check the exact title after opening. If a row is missing, ambiguous, unmarked, or the app's layout changes, they stop. They do not search, scroll, open general or Open Chat rooms, or fall back to other automation. An ordinary room could otherwise imitate a row description, so the double check is intentional.

@@ -17,7 +17,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
 public class RecipeRiskTest {
     @Test public void recipeActivityUsesTheExistingLocalizedScriptLabels() throws Exception {
         TestApp.reset();
-        for (String name : new String[]{"phone_recipes", "phone_recipe_run", "kakao_send", "kakao_read"}) {
+        for (String name : new String[]{"phone_recipes", "phone_recipe_run", "kakao_send", "kakao_read", "kakao_share_send"}) {
             JSONObject result = new JSONObject("{entries:[{kind:'call',tool:'" + name + "'}]}");
             int expected = name.equals("phone_recipes")
                     ? R.string.activity_tool_read_scripts : R.string.activity_tool_run_script;
@@ -49,6 +49,35 @@ public class RecipeRiskTest {
             assertTrue(requests.contains("\"code_hash\":\"shown\""));
             assertTrue(requests.contains("\"enabled\":true"));
             assertFalse(requests.contains("\"approved\""));
+        }
+    }
+
+    @Test public void anIntentReadsAsOpeningAnApp() throws Exception {
+        TestApp.reset();
+        JSONObject result = new JSONObject("{entries:[{kind:'call',tool:'phone_intent'}]}");
+        assertEquals(TestApp.app().getString(R.string.activity_tool_open_app),
+                ActivityLog.title(TestApp.app(), ActivityLog.parse(result).get(0)));
+    }
+
+    @Test public void enablingShareAsksAboutTheRiskFirst() throws Exception {
+        TestApp.reset();
+        try (FakeTsfunnel bridge = new FakeTsfunnel()) {
+            bridge.answer("/control/script-get", 200,
+                    "{\"ok\":true,\"script\":{\"name\":\"kakao_share_send\",\"code\":\"return true;\"},\"code_hash\":\"shown\"}");
+            bridge.answer("/control/script-update", 200, "{\"ok\":true}");
+            Transcript log = new Transcript(bridge);
+            Screen screen = Screen.launch(log);
+            BridgeState.SavedScript saved = new BridgeState.SavedScript(
+                    "kakao_share_send", "", "", true, false, 0, 0, "shown");
+            ReflectionHelpers.callInstanceMethod(screen.activity, "showScript",
+                    ClassParameter.from(BridgeState.SavedScript.class, saved));
+            screen.then("code loaded");
+            log.dialog().getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+            screen.then("risk warning");
+            assertFalse(bridge.takeRequests().contains("/control/script-update"));
+            log.dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            TestApp.settle();
+            assertTrue(bridge.takeRequests().contains("\"enabled\":true"));
         }
     }
 

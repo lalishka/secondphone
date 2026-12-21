@@ -20,6 +20,17 @@ func retiredKakaoDigest(hash string) bool {
 	return false
 }
 
+// currentKakaoRecipe: code is a KakaoTalk recipe's current, verified code under its own name.
+func (a *App) currentKakaoRecipe(name, code string) bool {
+	hash := codeHash(code)
+	for _, spec := range a.recipes {
+		if spec.Name == name && isKakaoRecipe(name) && spec.Verified && spec.SHA256 == hash && !retiredKakaoDigest(hash) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *App) knownKakaoCode(code string) bool {
 	hash := codeHash(code)
 	if retiredKakaoDigest(hash) {

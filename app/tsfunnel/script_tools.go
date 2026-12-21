@@ -437,7 +437,10 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 
 	if action == "save" {
 		code, _ := args["code"].(string)
-		if a.knownKakaoCode(code) {
+		// A KakaoTalk recipe is saved only as itself, current code under its
+		// own name, and only by the owner's approval (below), whatever the policy.
+		kakao := a.knownKakaoCode(code)
+		if kakao && !a.currentKakaoRecipe(name, code) {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "Kakao recipes must run through their verified saved entry."})
 		}
 		if err := validateScriptCode(code); err != nil {
@@ -454,7 +457,7 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 				return scriptToolResult(id, map[string]any{"saved": true, "script": s.summary()})
 			}
 		}
-		if pol != scriptPolicyFull {
+		if pol != scriptPolicyFull || kakao {
 			req.Reason = "script_policy_blocked"
 			return a.blockedScript(id, "script_policy_blocked",
 				"saving a script needs the owner's approval under the "+pol+" policy", "owner approval to save, or the full policy", req, approvalID)

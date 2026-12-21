@@ -2222,7 +2222,8 @@ public class MainActivity extends Activity {
         box.addView(code);
         // The hash of the code on screen; until it loads, the one in the list.
         final String[] shownHash = {sc.codeHash};
-        boolean confirmRisk = !sc.enabled && ("kakao_send".equals(sc.name) || "kakao_read".equals(sc.name));
+        boolean confirmRisk = !sc.enabled && ("kakao_send".equals(sc.name) || "kakao_read".equals(sc.name)
+                || "kakao_share_send".equals(sc.name));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(sc.name)
                 .setView(box)

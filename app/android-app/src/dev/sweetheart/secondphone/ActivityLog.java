@@ -120,6 +120,7 @@ final class ActivityLog {
             case "phone_global_action":
                 return ctx.getString(R.string.activity_tool_global_action);
             case "phone_open_app":
+            case "phone_intent":
                 return ctx.getString(R.string.activity_tool_open_app);
             case "phone_open_url":
                 return ctx.getString(R.string.activity_tool_open_url);
@@ -136,6 +137,7 @@ final class ActivityLog {
             case "phone_recipe_run":
             case "kakao_send":
             case "kakao_read":
+            case "kakao_share_send":
                 return ctx.getString(R.string.activity_tool_run_script);
             case "phone_recipes":
             case "phone_scripts":
