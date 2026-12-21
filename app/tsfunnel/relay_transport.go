@@ -147,6 +147,13 @@ type relayLifecycle struct {
 	pub               ed25519.PublicKey
 }
 
+// ready says the relay has the phone online and its certificate is issued.
+func (r *relayLifecycle) ready() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.online && r.certified
+}
+
 func (r *relayLifecycle) onState(state string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -229,6 +236,16 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 	defer public.Close()
 	go func() { lifecycle.errors <- newPublicServer(app).Serve(public) }()
 	go warmRelayCert(tlsCfg, host, lifecycle, app.net.certWakeCh())
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	go func() {
+		if err := watchSelf(ctx, probeOwnHealth(host), lifecycle.ready, selfProbeEvery, selfProbeLimit); err != nil {
+			select {
+			case lifecycle.errors <- err:
+			default:
+			}
+		}
+	}()
 	return <-lifecycle.errors
 }
 
