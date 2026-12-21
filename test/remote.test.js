@@ -61,8 +61,8 @@ test('connect registers Claude Code, Codex and agy with their own commands, and 
       'agy mcp add --type http secondphone '+URL1]);
     const again=JSON.parse(s.run(['connect','--agent','claude,codex,agy','--url',URL1,'--json']).stdout);
     assert.deepEqual(again.agents.map(a=>a.result),['Already registered','Already registered','Already registered']);
-    // A server added during a session does not show in that session's /mcp: every CLI agent says to open a new one.
-    assert.match(out.agents[0].steps[0],/new Claude Code session.*\/mcp.*secondphone.*Authenticate/);
+    // A server added during a session does not show in that session at first: Claude Code loads it with /reload-plugins, Codex and agy need a new session.
+    assert.match(out.agents[0].steps[0],/\/reload-plugins.*\/mcp.*secondphone.*Authenticate/);
     assert.match(out.agents[1].steps.join(' '),/new Codex session/);
     assert.match(out.agents[2].steps[0],/new agy session/);
     const status=JSON.parse(s.run(['status','--json']).stdout);
@@ -245,7 +245,7 @@ test('setup --phone-only prints the install page, a QR code and the phone steps 
     // Play Protect blocks a browser install of an app that asks for accessibility: say so first, and what to do.
     assert.match(r.stdout.split('Scan this')[0],/Play Protect.*--usb/s);
     assert.match(r.stdout,/App blocked to protect your device.*only OK.*setup --usb/s);
-    assert.match(r.stdout,/new Claude Code session/);
+    assert.match(r.stdout,/\/reload-plugins/);
     assert.deepEqual(s.calls().filter(c=>!/^(open|xdg-open|cmd) /.test(c)),[]);
     const page=readFileSync(join(s.home,'.secondphone','install-qr.html'),'utf8');
     assert.match(page,/<svg[^>]*>.*<path d="M/s);

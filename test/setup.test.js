@@ -9,7 +9,7 @@ import {PKG, ACCESS, LISTENER, VERSION} from '../lib/core.js';
 const URL_MCP='https://device.sp.log8.kr/mcp';
 
 /** A phone that already has SecondPhone installed, every permission on and the relay live. @param {string[]} calls */
-function readyPhone(calls) {
+function readyPhone(calls,version=VERSION) {
   /** @param {string[]} args */
   const shell=args=>{
     const a=args.join(' ');
@@ -17,7 +17,7 @@ function readyPhone(calls) {
     if(a.includes('ro.build.version.sdk'))return '37';
     if(a.includes('ro.build.version.release'))return '17';
     if(a.includes('ro.product.cpu.abi'))return 'arm64-v8a';
-    if(a.startsWith('dumpsys package'))return 'versionName='+VERSION+'\nUser 0: installed=true\n android.permission.POST_NOTIFICATIONS: granted=true';
+    if(a.startsWith('dumpsys package'))return 'versionName='+version+'\nUser 0: installed=true\n android.permission.POST_NOTIFICATIONS: granted=true';
     if(a.includes('get secure enabled_accessibility_services'))return ACCESS;
     if(a.includes('get secure enabled_notification_listeners'))return LISTENER;
     if(a.includes('get secure accessibility_enabled'))return '1';
@@ -63,16 +63,16 @@ process.exit(1);
 }
 
 /** @param {{noClaude?:boolean}} options */
-async function runSetup(options) {
+async function runSetup(options,version,requests=[]) {
   const dir=mkdtempSync(join(tmpdir(),'secondphone-setup-'));
   const saved={PATH:process.env.PATH,XDG_CONFIG_HOME:process.env.XDG_CONFIG_HOME,fetch:globalThis.fetch};
-  const calls=[], requests=[];
+  const calls=[];
   try {
     const log=fakeClaude(dir);
     process.env.PATH=dir+':'+saved.PATH;
     process.env.XDG_CONFIG_HOME=dir;
     globalThis.fetch=fakeFetch(requests);
-    const result=await setup(readyPhone(calls),{...options,url:URL_MCP},()=>{});
+    const result=await setup(readyPhone(calls,version),{...options,url:URL_MCP},()=>{});
     return {result,calls,requests,claude:existsSync(log)?readFileSync(log,'utf8').trim().split('\n'):[]};
   } finally {
     process.env.PATH=saved.PATH;
@@ -117,4 +117,33 @@ test('doctor shows the resume command when paused', async () => {
   const relay=result.checks.find(row=>row.name==='Relay / LIVE');
   assert.equal(relay.ok,false);
   assert.match(relay.detail,/Paused.*secondphone resume/);
+});
+
+const TAG_API='https://api.github.com/repos/sweetheart-dev/secondphone/releases/tags/v'+VERSION;
+
+test('setup asks GitHub for the release of its own version, not the latest one', async () => {
+  const {requests,result}=await runSetup({noClaude:true});
+  assert.ok(requests.includes(TAG_API),requests.join('\n'));
+  assert.ok(!requests.some(u=>u.endsWith('/releases/latest')),requests.join('\n'));
+  assert.equal(result.version,VERSION);
+});
+
+test('setup --latest asks for the latest release instead', async () => {
+  const {requests}=await runSetup({noClaude:true,latest:true});
+  assert.ok(requests.includes('https://api.github.com/repos/sweetheart-dev/secondphone/releases/latest'),requests.join('\n'));
+  assert.ok(!requests.includes(TAG_API));
+});
+
+test('an older app on the phone is replaced with the APK of this version', async () => {
+  // The fake GitHub answers no download, so the install stops there; what matters is which file it asked for.
+  const requests=[];
+  await assert.rejects(runSetup({noClaude:true},'0.0.1',requests),/Could not reach GitHub/);
+  const base='https://github.com/sweetheart-dev/secondphone/releases/download/v'+VERSION+'/';
+  assert.ok(requests.includes(base+'secondphone-v'+VERSION+'.apk'),requests.join('\n'));
+});
+
+test('a newer app on the phone is kept, and setup says so', async () => {
+  const {result,calls}=await runSetup({noClaude:true},'99.0.0');
+  assert.ok(result.actions.includes('SecondPhone 99.0.0 on the phone is newer than this setup ('+VERSION+'): kept'),result.actions.join('\n'));
+  assert.ok(!calls.some(c=>/install/.test(c)));
 });

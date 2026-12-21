@@ -118,9 +118,8 @@ public final class UsbApprovalProvider extends ContentProvider {
             } else {
                 // Arming is the owner's Connect a new AI, done from the cable:
                 // the one-tap rules all need that window open.
-                if ("arm".equals(method) && Prefs.getPairingCode(getContext()).isEmpty()) {
-                    Prefs.rotatePairingCode(getContext());
-                }
+                // It stays open as long as the arm (usbArmTTL in tsfunnel/usb_approval.go).
+                if ("arm".equals(method)) Prefs.keepPairingOpen(getContext(), Prefs.USB_PAIRING_WINDOW_MS);
                 out = control.post(body);
                 out.remove("http_status");
                 if (out.optBoolean("approved", false)) BridgeState.update(bs -> bs.phoneApproval = null);

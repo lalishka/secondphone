@@ -26,7 +26,9 @@ import (
 //     the one waiting, and that request must have started after the arm.
 //   - One arm approves one request. Pause, Revoke All and expiry end it.
 
-const usbArmTTL = 10 * time.Minute
+// Long enough to add a connector in a web app (Muse and others). The app keeps
+// the pairing window open as long (UsbApprovalProvider).
+const usbArmTTL = 30 * time.Minute
 
 func (a *App) controlUsbApproval(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

@@ -170,7 +170,7 @@ async function main(){
   }
   if(command==='approve'){
     if(!adb.path)throw new Error('adb was not found. Approval over USB needs the cable and adb; otherwise tap the number the consent page shows on the phone.');
-    const r=await approveOverUsb(connectDevice(options.serial),{arm:true,timeoutMs:(options.timeout??600)*1000});
+    const r=await approveOverUsb(connectDevice(options.serial),{arm:true,timeoutMs:(options.timeout??1800)*1000});
     if(!r.approved)process.exitCode=1;
     return print(r,r.message);
   }

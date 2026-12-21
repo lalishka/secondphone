@@ -17,6 +17,7 @@ FLAGS
   --fast                Set all three Android animation scales to 0
   --no-claude           Skip Claude Code MCP registration; nothing is written to Claude Code
   --no-open             With --phone-only: do not open the QR code page in the browser
+  --latest              Install the latest release instead of the one matching this setup's version
   --dry-run             Show what would happen; change nothing
   --json                Print machine-readable JSON
   -h, --help            Show help for this command
@@ -32,7 +33,7 @@ NOTES
   adb: used from PATH when present. Otherwise setup downloads the official Android Platform-Tools from dl.google.com into ~/.secondphone, after checking the size and SHA-1 digest that Google publishes.
   Use any Android phone you own or are authorized to use; a dedicated phone is recommended.
   A second phone gets its own entry: when secondphone already holds another phone, setup and connect ask for a name, or use secondphone-2 when no one is at the terminal. An existing entry is never overwritten.
-  An MCP server added while an AI session is open does not show in that session: open a new session, then /mcp in Claude Code.
+  An MCP server added while an AI session is open does not show in that session at first. In Claude Code type /reload-plugins, then /mcp; in Codex and agy open a new session.
   Over USB, setup approves the AI's sign-in over the cable once you press Approve on the phone instead on the consent page (secondphone approve). With --wifi or --phone-only, approve on the phone: the code from Connect a new AI or one tap on the matching number.
 
 LEARN MORE

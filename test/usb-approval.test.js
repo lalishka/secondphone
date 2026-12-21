@@ -130,9 +130,18 @@ test('setup --wifi keeps the one tap on the number: nothing is armed', async () 
   assert.ok(!calls.some(c=>c.includes(USB_URI)));
 });
 
+test('approval over USB waits up to 30 minutes by default', async () => {
+  let t=0;
+  const r=await approveOverUsb(phone({pending:Array(2000).fill({ok:true,armed:true})}),{pollMs:60000,sleep:async ms=>{t+=ms;},now:()=>t});
+  assert.equal(r.approved,false);
+  assert.equal(t,1800000);
+});
+
 test('approve is a command, and takes --serial and --timeout', () => {
   assert.deepEqual(parseArgs(['approve','--serial','abc','--timeout','30']),{command:'approve',options:{serial:'abc',timeout:30}});
   assert.throws(()=>parseArgs(['approve','--timeout','0']),/--timeout/);
+  assert.equal(parseArgs(['approve','--timeout','1800']).options.timeout,1800);
+  assert.throws(()=>parseArgs(['approve','--timeout','1801']),/--timeout/);
 });
 
 test('setup --phone-only --name keeps the name in the connect line', () => {

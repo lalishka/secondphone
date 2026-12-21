@@ -22,6 +22,9 @@ func TestUsbApprovalApprovesTheOneRequestAfterArm(t *testing.T) {
 	ctl := newControlServer(t, app)
 	if status, out := usb(t, app, map[string]string{"action": "arm"}); status != http.StatusOK || out["ok"] != true {
 		t.Fatalf("arm: status %d body %v", status, out)
+	} else if out["expires_in_ms"] != float64(30*time.Minute/time.Millisecond) {
+		// Adding a connector in a web app (Muse and others) can take longer than 10 minutes.
+		t.Fatalf("arm lasts %v ms, want 30 minutes", out["expires_in_ms"])
 	}
 	client := registerClient(t, srv, testRedirect)
 	waitID, _ := askPhone(t, srv.URL, client)

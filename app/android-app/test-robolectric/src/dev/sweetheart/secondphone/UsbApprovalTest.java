@@ -55,6 +55,23 @@ public class UsbApprovalTest {
         assertEquals("arm", sent.get(0).getString("action"));
     }
 
+    /** The cable keeps the window open for 30 minutes, also one the owner opened; a tap on the phone still opens 10. */
+    @Test public void shellArmKeepsThePairingWindowOpenFor30Minutes() throws Exception {
+        ShadowBinder.setCallingUid(2000);
+        answer = new JSONObject().put("ok", true).put("http_status", 200);
+        String owners = Prefs.rotatePairingCode(TestApp.app());
+        resolver.call(URI, "arm", null, null);
+        assertEquals("an open window keeps its code", owners, Prefs.getPairingCode(TestApp.app()));
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(29));
+        assertEquals(owners, Prefs.getPairingCode(TestApp.app()));
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(2));
+        assertTrue(Prefs.getPairingCode(TestApp.app()).isEmpty());
+
+        Prefs.rotatePairingCode(TestApp.app());
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(11));
+        assertTrue("the owner's own tap still lasts 10 minutes", Prefs.getPairingCode(TestApp.app()).isEmpty());
+    }
+
     @Test public void shellApproveForwardsTheNamedRequest() throws Exception {
         ShadowBinder.setCallingUid(2000);
         answer = new JSONObject().put("ok", true).put("approved", true).put("http_status", 200);

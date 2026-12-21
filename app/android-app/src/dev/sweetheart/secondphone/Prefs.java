@@ -88,6 +88,16 @@ final class Prefs {
         return code;
     }
 
+    /** How long approval over the cable keeps the pairing window open; tsfunnel's usbArmTTL is the same. */
+    static final long USB_PAIRING_WINDOW_MS = 30 * 60_000L;
+
+    /** Called only by UsbApprovalProvider for the adb shell: opens the window, or keeps an open one, for at least ms. */
+    static synchronized void keepPairingOpen(Context ctx, long ms) {
+        if (getPairingCode(ctx).isEmpty()) rotatePairingCode(ctx);
+        DroidPodApplication app = (DroidPodApplication) ctx.getApplicationContext();
+        app.pairingExpiresAt = Math.max(app.pairingExpiresAt, SystemClock.elapsedRealtime() + ms);
+    }
+
     static synchronized void closePairing(Context ctx) {
         DroidPodApplication app = (DroidPodApplication) ctx.getApplicationContext();
         app.pairingCode = "";

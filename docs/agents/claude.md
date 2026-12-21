@@ -5,7 +5,7 @@
 Recommended: works from any network, signs in once, refreshes by itself.
 
 1. Register: `secondphone connect --agent claude` (or with `--url <MCP URL>`). It runs `claude mcp add --transport http secondphone <url> -s user` and checks the phone's OAuth metadata.
-2. Open a **new** Claude Code session (a server added while a session is open does not show in that session), run `/mcp`, choose **secondphone** (or the name `connect` printed, such as `secondphone-2` for a second phone), then **Authenticate**. Check the entry with `claude mcp get secondphone`. _[screenshot: claude-mcp-authenticate]_ <!-- capture: claude-mcp-authenticate -->
+2. In the open Claude Code session type `/reload-plugins` (a server added while a session is open does not show in it until then; no new session is needed), then run `/mcp`, choose **secondphone** (or the name `connect` printed, such as `secondphone-2` for a second phone), then **Authenticate**. Check the entry with `claude mcp get secondphone`. _[screenshot: claude-mcp-authenticate]_ <!-- capture: claude-mcp-authenticate -->
 3. Your browser opens the phone's consent page. On the phone's Home tab tap **Connect a new AI** and type the code it shows into the consent page. The code lasts 10 minutes; never paste it into a chat. _[screenshot: consent-page]_ <!-- capture: consent-page -->
 4. Back in Claude Code: `claude mcp list` shows secondphone as connected. Ask: *Call phone_status*.
 
