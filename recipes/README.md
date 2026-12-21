@@ -5,7 +5,7 @@ A recipe is a saved script: one `phone_run_script` call does a whole task on the
 | Folder | Recipes |
 |---|---|
 | [`instagram/`](instagram/README.md) | `ig_schedule_carousel` (Mac runner, dry run by default) |
-| [`kakaotalk/`](kakaotalk/README.md) | `kakao_send`, `kakao_read` |
+| [`kakaotalk/`](kakaotalk/README.md) | `kakao_send`, `kakao_read`, `kakao_share_send` |
 | [`system/`](system/README.md) | `notification_summary` |
 | [`_template/`](_template/README.md) | Starting point for a new recipe |
 

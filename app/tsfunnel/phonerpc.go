@@ -108,8 +108,12 @@ func (a *App) callPhoneRPCBudget(ctx context.Context, action string, params map[
 	// DroidPod's own pages (/approve, /oauth) are the owner's: an
 	// agent opening them in the phone's browser, which may hold the owner
 	// cookie, could approve its own requests. The phone checks this too.
-	if action == "open_url" {
-		if raw, _ := params["url"].(string); a.isSelfHostURL(raw) {
+	if action == "open_url" || action == "intent" {
+		key := "url"
+		if action == "intent" {
+			key = "data"
+		}
+		if raw, _ := params[key].(string); a.isSelfHostURL(raw) {
 			return nil, &phoneError{outcomeNotSent, "protected_ui", "SecondPhone's own pages cannot be opened on the phone by an agent"}
 		}
 	}

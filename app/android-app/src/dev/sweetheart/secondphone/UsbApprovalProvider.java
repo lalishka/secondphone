@@ -40,6 +40,9 @@ import org.json.JSONObject;
  *   hub_add --arg '{"name":N,"host":H[,"key":K][,"self":S]}'
  *                                as the hub, reach the phone at H as N
  *   hub_remove --arg '{"name":N}'
+ *   hub_rename --arg '{"name":N,"to":M}'
+ *                                call N by M here: this phone, a phone it
+ *                                reaches, or a hub pinned on it
  *
  * Each answers one string extra, "json", so a client name holding commas or
  * braces cannot be misread from the shell's printout.
@@ -60,6 +63,7 @@ public final class UsbApprovalProvider extends ContentProvider {
         HUB_FIELDS.put("hub_unpin", java.util.Collections.singleton("name"));
         HUB_FIELDS.put("hub_add", new java.util.HashSet<>(java.util.Arrays.asList("name", "host", "key", "self")));
         HUB_FIELDS.put("hub_remove", java.util.Collections.singleton("name"));
+        HUB_FIELDS.put("hub_rename", new java.util.HashSet<>(java.util.Arrays.asList("name", "to")));
     }
 
     @Override public boolean onCreate() { return true; }

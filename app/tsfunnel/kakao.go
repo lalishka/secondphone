@@ -5,7 +5,9 @@ import (
 	"unicode/utf16"
 )
 
-func isKakaoRecipe(name string) bool { return name == "kakao_send" || name == "kakao_read" }
+func isKakaoRecipe(name string) bool {
+	return name == "kakao_send" || name == "kakao_read" || name == kakaoShareRecipe
+}
 
 // These previously published versions can open global search. Even a saved
 // copy under another name cannot inherit trust from the self-only catalog.
@@ -35,6 +37,7 @@ func (a *App) knownKakaoCode(code string) bool {
 // Both navigate the phone. Even opening a room may send a read receipt.
 var kakaoTools = []map[string]any{
 	kakaoTool("kakao_send", "Run the approved kakao_send recipe. Opens only the marked chat with yourself and sends a message. Never retry automatically.", "text", map[string]any{"type": "string", "minLength": 1, "maxLength": 2000, "description": "Message to send, up to 2000 UTF-16 units."}),
+	kakaoShareTool(),
 	kakaoTool("kakao_read", "Run the approved kakao_read recipe. Opens only the marked chat with yourself, marks messages as read and returns recent visible messages.", "n", map[string]any{"type": "integer", "minimum": 1, "maximum": 50, "description": "Number of recent messages to read."}),
 }
 
@@ -46,6 +49,17 @@ func kakaoTool(name, description, value string, field map[string]any) map[string
 	})
 	input["additionalProperties"] = false
 	return map[string]any{"name": name, "description": description, "inputSchema": input,
+		"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true}}
+}
+
+// kakaoShareTool: KakaoTalk's own share screen, one exact friend, one message.
+func kakaoShareTool() map[string]any {
+	input := schema([]string{"to", "text"}, map[string]any{
+		"to":   map[string]any{"type": "string", "minLength": 1, "maxLength": 100, "description": "Exact name of one friend or chat as KakaoTalk's share list shows it, or the chat with yourself."},
+		"text": map[string]any{"type": "string", "minLength": 1, "maxLength": 2000, "description": "Message to send, up to 2000 UTF-16 units."},
+	})
+	input["additionalProperties"] = false
+	return map[string]any{"name": kakaoShareRecipe, "description": "Run the approved kakao_share_send recipe: shares text through KakaoTalk's share screen to one exactly named recipient and taps \"1 보내기\" once. Stops if the name is not exactly one row. If the result is unclear, do not send again.", "inputSchema": input,
 		"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": true}}
 }
 
@@ -80,6 +94,9 @@ func fitsRecipeString(s string, maxUnits int) bool {
 // The saved recipes use JS String.length (UTF-16 units). No normalizing room
 // names or message text, and no implicit type conversions.
 func validateKakaoArgs(name string, args map[string]any) string {
+	if name == kakaoShareRecipe {
+		return validateKakaoShareArgs(args)
+	}
 	room, ok := args["room"].(string)
 	if !ok || room == "" || strings.TrimSpace(room) != room || !fitsRecipeString(room, 100) {
 		return "room must be an exact room name of 1 to 100 characters without surrounding whitespace."

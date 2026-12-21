@@ -704,6 +704,14 @@ public class MainActivity extends Activity {
         accessCard.addView(settingRow(getString(R.string.guard_apps_title), guardAppsText, changeGuardApps),
                 topMargin(10));
 
+        // phone_intent's blocked kinds of target. Only here: SecondPhone's own
+        // screens refuse every remote input, so no agent can lift them.
+        TextView changeIntentUnlocks = inlineAction(getString(R.string.action_change), accent, true);
+        changeIntentUnlocks.setOnClickListener(v -> showIntentUnlocks());
+        accessCard.addView(settingRow(getString(R.string.intent_unlocks_title),
+                text(getString(R.string.intent_unlocks_desc), 14, secondary, false), changeIntentUnlocks),
+                topMargin(10));
+
         hubWindowSwitch = labeledSwitch(getString(R.string.hub_window_title));
         hubWindowSwitch.setChecked(Prefs.hubWindowEnabled(this));
         hubWindowSwitch.setOnCheckedChangeListener((v, on) -> {
@@ -3044,6 +3052,35 @@ public class MainActivity extends Activity {
     }
 
     /** Shows a question whose yes takes something away; that button is red. */
+    private void showIntentUnlocks() {
+        String[] keys = IntentPolicy.UNLOCKABLE.toArray(new String[0]);
+        int[] labels = {R.string.intent_unlock_call, R.string.intent_unlock_settings, R.string.intent_unlock_payment,
+                R.string.intent_unlock_device_admin, R.string.intent_unlock_installer,
+                R.string.intent_unlock_custom_scheme};
+        String[] names = new String[keys.length];
+        boolean[] on = new boolean[keys.length];
+        java.util.Set<String> now = IntentTool.unlocks(this);
+        for (int i = 0; i < keys.length; i++) {
+            names[i] = getString(labels[i]);
+            on[i] = now.contains(keys[i]);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.intent_unlocks_title)
+                .setMultiChoiceItems(names, on, (d, which, checked) -> on[which] = checked)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    StringBuilder saved = new StringBuilder();
+                    for (int i = 0; i < keys.length; i++) {
+                        if (!on[i]) continue;
+                        if (saved.length() > 0) saved.append(',');
+                        saved.append(keys[i]);
+                    }
+                    getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit()
+                            .putString(IntentTool.KEY_UNLOCKS, saved.toString()).apply();
+                })
+                .show();
+    }
+
     private AlertDialog askDanger(AlertDialog.Builder question) {
         AlertDialog dialog = question.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(danger);

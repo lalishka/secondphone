@@ -124,8 +124,8 @@ func (a *App) controlUsbApproval(w http.ResponseWriter, r *http.Request) {
 	// Hub actions (hub.go). Looking and taking access away work while
 	// paused; adding access does not.
 	switch body.Action {
-	case "hub_info", "hub_unpin", "hub_remove", "hub_pin", "hub_add":
-		if a.isPaused() && (body.Action == "hub_pin" || body.Action == "hub_add") {
+	case "hub_info", "hub_unpin", "hub_remove", "hub_pin", "hub_add", "hub_rename":
+		if a.isPaused() && (body.Action == "hub_pin" || body.Action == "hub_add" || body.Action == "hub_rename") {
 			writeControlJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "paused"})
 			return
 		}

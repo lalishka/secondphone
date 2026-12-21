@@ -33,6 +33,7 @@ var (
 		"list_apps":          keySet("query"),
 		"open_app":           keySet("app", "timeout_ms", "return_tree", "settle"),
 		"open_url":           keySet("url", "allow_deep_link", "wait_package", "timeout_ms", "return_tree", "settle"),
+		"intent":             keySet("action", "package", "component", "type", "data", "text", "subject", "timeout_ms", "return_tree", "settle"),
 		"release":            keySet(),
 		"get_notifications":  keySet("package_filter", "limit", "only_replyable"),
 		"reply_notification": keySet("reply_key", "message", "operation_id", "allow_duplicate"),
@@ -46,6 +47,7 @@ var (
 		"phone_recipe_run": keySet("name", "args"),
 		"kakao_send":       keySet("room", "text", "self"),
 		"kakao_read":       keySet("room", "n", "self"),
+		"kakao_share_send": keySet("to", "text"),
 		"phone_script":     keySet("code", "args", "timeout_ms", "approval_id"),
 		"phone_run_script": keySet("name", "args", "timeout_ms", "approval_id"),
 		"phone_scripts":    keySet("action", "name", "description", "code", "approval_id"),
@@ -311,7 +313,7 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 		}
 		name, _ := args["name"].(string)
 		return validateRecipeInput(name, recipeArgs)
-	case "kakao_send", "kakao_read":
+	case "kakao_send", "kakao_read", kakaoShareRecipe:
 		return validateKakaoArgs(toolName, args)
 	case "phone_script":
 		if _, _, msg := checkString(args, "code"); msg != "" {
@@ -964,6 +966,29 @@ func checkActionArgs(action, ctx string, m map[string]any) string {
 		}
 		if !ok || strings.TrimSpace(app) == "" {
 			return "app is required."
+		}
+		if n, ok, msg := checkInt(m, "timeout_ms"); msg != "" {
+			return msg
+		} else if ok && n < 0 {
+			return "timeout_ms must be 0 or more."
+		}
+		if _, _, msg := checkBool(m, "return_tree"); msg != "" {
+			return msg
+		}
+
+	case "intent":
+		if _, ok, msg := checkEnum(m, "action", intentActions...); msg != "" {
+			return msg
+		} else if !ok {
+			return "action is required."
+		}
+		for _, k := range []string{"package", "component", "type", "data", "text", "subject"} {
+			if _, _, msg := checkString(m, k); msg != "" {
+				return msg
+			}
+		}
+		if pkg, _, _ := checkString(m, "package"); strings.TrimSpace(pkg) == "" {
+			return "package is required."
 		}
 		if n, ok, msg := checkInt(m, "timeout_ms"); msg != "" {
 			return msg

@@ -27,6 +27,7 @@ phone_key | key | yes | control
 phone_global_action | global_action | yes | control
 phone_open_app | open_app | yes | control
 phone_open_url | open_url | yes | control
+phone_intent | intent | yes | control
 phone_release | release | no | none
 phone_reply_notification | reply_notification | yes | none
 phone_read_list | read_list | yes | control
@@ -38,4 +39,5 @@ phone_recipes | - | no | none
 phone_recipe_run | - | yes | control
 kakao_send | - | yes | control
 kakao_read | - | yes | control
+kakao_share_send | - | yes | control
 phone_list | - | no | none

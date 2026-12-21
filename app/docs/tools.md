@@ -23,7 +23,8 @@ line per node.
 | `phone_global_action` | `back`, `home`, `recents`, `notifications`, `quick_settings`, `dismiss_notifications` (Android 12+), `wake`, `lock`. See [the lock screen](#the-lock-screen) |
 | `phone_list_apps` | Installed launchable apps, optionally filtered by `query` |
 | `phone_open_app` | Launch by package or display name and wait for it, up to `timeout_ms` (default 8 s, max 10 s); `launched` reports whether it reached the foreground |
-| `phone_open_url` | Open an `http(s)` URL (app schemes need `allow_deep_link: true`; `intent:`, `file:`, `content:` are refused). `wait_package` names the app the link should end in. See [Opening apps and links](#opening-apps-and-links) |
+| `phone_intent` | Start one intent in a named app: SEND/SEND_MULTIPLE text, VIEW a web, map or mail link, DIAL a number (filled in, not called). Calls, settings, payment, device admin, app stores and other app links stay blocked until the owner allows them on the phone. See [Intents](#intents) |
+| `phone_open_url` | Open an `http(s)` URL (app schemes need `allow_deep_link: true`, and, other than `geo:`, `google.navigation:` and `mailto:`, the owner allowing app links on the phone; `tel:`, `intent:`, `file:`, `content:` are refused). `wait_package` names the app the link should end in. See [Opening apps and links](#opening-apps-and-links) |
 | `phone_release` | Give up the screen when the task is done. See [One client at a time](#one-client-at-a-time) |
 | `phone_notifications` | Notifications captured in real time, screen on or off; replyable ones carry a `reply_key` |
 | `phone_reply_notification` | Answer through a notification's inline reply without opening the app; `operation_id`, `allow_duplicate` |
@@ -55,7 +56,7 @@ Only one input runs at a time; a concurrent one gets `not_sent` / `busy` at once
 
 A link to an app often opens the browser first, which then hands over to the app. `phone_open_url` cannot
 know that, and returns on the first screen that settles. Name the app the link should end in and the call
-waits for it instead: `{"url": "https://open.kakao.com/o/…", "wait_package": "com.kakao.talk"}`. `launched`
+waits for it instead: `{"url": "https://naver.me/…", "wait_package": "com.nhn.android.nmap"}`. `launched`
 then says whether that app came to the front within `timeout_ms` (default 8 s, max 10 s) and stayed there
 while the screen settled. The wait ends as soon as it has. If `launched` is `false`, the attached screen shows
 what came up instead.
@@ -435,3 +436,26 @@ the answer of a `phone_update` whose access ended while it asked GitHub.
   HTTP, `503 server_paused` are refusals by design. `phone_open_url` (and a script's `openUrl`) to
   DroidPod's own address is `protected_ui` too: an agent cannot open the owner pages on the phone. Each `hint` says how to move on; none of them can be
   switched off through MCP.
+
+## Intents
+
+`phone_intent` starts one intent that SecondPhone builds itself: never a raw `intent:` URL, a selector, flags,
+a ClipData or extras beyond `text` and `subject`. The app must be named (`package`), and the activity is one
+Android lists as taking that very intent in that app, exported and needing no permission. When several do,
+the call returns `ambiguous_target` with the candidates; pass one as `component`.
+
+| Action | Takes | Notes |
+|---|---|---|
+| `android.intent.action.SEND`, `SEND_MULTIPLE` | `type: "text/plain"`, `text`, optional `subject` | Opens the app's share screen with the text filled in. Sending is a further tap |
+| `android.intent.action.VIEW` | `data`: `http(s)`, `geo:`, `google.navigation:`, `mailto:` (no attachments) | Only activities that take web links (`BROWSABLE`). SecondPhone's own pages are refused |
+| `android.intent.action.DIAL` | `data: "tel:…"` digits, `+`, spaces, `()`, `-` | Fills the number in; never `*`, `#`, `,` or `;` |
+| `android.intent.action.CALL` | as DIAL | Blocked until the owner allows calls |
+
+Blocked by default, and allowed only by the owner in the app (Settings, **Opening other apps**): calls,
+settings, payment, banking, identity and crypto apps, device admin apps, app stores, and other app links.
+Never started: SecondPhone itself, installers and permission screens, nearby and cross-device sharing.
+KakaoTalk is opened only inside its approved recipes (`kakao_share_send` shares; `phone_open_app` and
+`phone_open_url` refuse it with `recipe_only` too). If the start lands in an app it could not have started,
+SecondPhone goes home and answers `blocked_app`. These blocks guard the way in; the boundary for what an
+agent may see is still **Protected apps**.
+

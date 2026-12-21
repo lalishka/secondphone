@@ -487,4 +487,12 @@
     <string name="hub_window_desc">关闭时：中心随时可调用</string>
     <string name="remote_resume_title">允许 AI 恢复</string>
     <string name="remote_resume_desc">关闭时：只能在这里或通过 USB 数据线恢复</string>
+    <string name="intent_unlocks_title">打开其他应用</string>
+    <string name="intent_unlocks_desc">智能体可以分享文本、打开链接和地图、填入要拨打的号码。拨打电话、设置、支付和银行应用、设备管理应用、应用商店和应用链接在你于此处允许之前保持阻止。</string>
+    <string name="intent_unlock_call">拨打电话</string>
+    <string name="intent_unlock_settings">设置</string>
+    <string name="intent_unlock_payment">支付、银行和身份验证应用</string>
+    <string name="intent_unlock_device_admin">设备管理应用</string>
+    <string name="intent_unlock_installer">应用商店</string>
+    <string name="intent_unlock_custom_scheme">应用链接（其他协议）</string>
 </resources>

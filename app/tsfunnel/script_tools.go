@@ -121,7 +121,7 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 		return a.toolRunScript(ctx, id, args, caller, hasCaller, control, false)
 	case "phone_recipes":
 		return scriptToolResult(id, map[string]any{"recipes": a.recipeList(caller, hasCaller, false)})
-	case "phone_recipe_run", "kakao_send", "kakao_read":
+	case "phone_recipe_run", "kakao_send", "kakao_read", kakaoShareRecipe:
 		if !hasCaller || !control {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope", "Named recipes require phone:control."})
 		}

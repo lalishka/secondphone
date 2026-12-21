@@ -79,6 +79,38 @@
     "args": {
       "additionalProperties": false,
       "properties": {
+        "text": {
+          "description": "Message text, 1 to 2000 characters",
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "to": {
+          "description": "Exact name as the share list shows it, or 나에게 for yourself",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "text"
+      ],
+      "type": "object"
+    },
+    "default_enabled": false,
+    "description": "Share one message through KakaoTalk's share screen to one exactly named friend or chat, or to yourself (나에게). One send tap, never retried.",
+    "mock_only": true,
+    "name": "kakao_share_send",
+    "sha256": "aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e",
+    "verification_note": "Selectors (share screen, search, friend and chat rows, selection chip, 1 보내기, 나에게) were read on a real phone without sending. timing_ms is opening the share screen only (5 runs over adb); the whole run waits longer for search and confirmation.",
+    "verified": true,
+    "version": 1
+  },
+  {
+    "args": {
+      "additionalProperties": false,
+      "properties": {
         "limit": {
           "description": "How many notifications to look at, 1 to 50 (default 50)",
           "maximum": 50,

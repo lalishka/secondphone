@@ -105,7 +105,7 @@ func (a *App) instructions(caller rpcCaller, hasCaller bool) string {
 
 func validateRecipeInput(name string, args map[string]any) string {
 	switch name {
-	case "kakao_read", "kakao_send":
+	case "kakao_read", "kakao_send", kakaoShareRecipe:
 		return validateLocalToolArgs(name, args)
 	case "notification_summary":
 		if msg := rejectUnknownKeys(name, args, keySet("package", "limit"), nil); msg != "" {

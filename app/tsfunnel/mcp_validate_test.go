@@ -46,7 +46,7 @@ func TestSchemaMatchesValidator(t *testing.T) {
 			checkKeys("tool "+name+".target", target["properties"].(map[string]any), selectorKeys)
 		}
 		for _, selField := range []string{"from", "to"} {
-			if sel, ok := props[selField].(map[string]any); ok {
+			if sel, ok := props[selField].(map[string]any); ok && sel["properties"] != nil {
 				checkKeys("tool "+name+"."+selField, sel["properties"].(map[string]any), selectorKeys)
 			}
 		}

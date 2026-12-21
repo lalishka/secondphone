@@ -966,6 +966,7 @@ func (s *scriptRun) install() error {
 			s.mergeOpts("openUrl", true, p, s.objArg("openUrl", true, call.Argument(1)))
 			return p
 		}, nil),
+		"intent": phone("intent", "intent", true, s.intentParams, nil),
 		"apps": phone("apps", "list_apps", false, func(call goja.FunctionCall) map[string]any {
 			return s.selectorArg("apps", false, call.Argument(0), "query", false)
 		}, nil),
@@ -1230,6 +1231,10 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 		}
 		s.throw(name, pe.Code, outcome, pe.Msg, m)
 		return nil
+	}
+	switch action {
+	case "open_app", "open_url", "intent":
+		params = s.withRecipe(params)
 	}
 	left := time.Until(s.end) - scriptStepReserve
 	if left < 200*time.Millisecond {

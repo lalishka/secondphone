@@ -116,3 +116,67 @@ test('names: the next free spN, and a suggestion for one that breaks the rule', 
   assert.equal(suggestName('My_Phone 2'),'my-phone-2');
   assert.ok(PHONE_NAME.test(suggestName('__')));
 });
+
+test('rename renames the phone on every phone plugged in, after checking the new name is free on all', async () => {
+  const {renamePhone}=await import('../lib/hub.js');
+  const h=sp1(), p=phone('MP1',{hub_info:{ok:true,key:'MPKEY',host:'m1.sp.log8.kr',name:'mp1',remotes:[],pins:[{name:'sp1'}]},hub_rename:{ok:true,renamed:true}});
+  h.got.length=0;
+  const hub=phone('SP1',{hub_info:{ok:true,key:'HUBKEY',host:'h1.sp.log8.kr',name:'sp1',remotes:[{name:'mp1',host:'m1'}],pins:[]},hub_rename:{ok:true,renamed:true}});
+  const r=renamePhone([hub,p],'mp1','mp2');
+  assert.deepEqual(hub.got.filter(c=>c.method==='hub_rename').map(c=>c.arg),[{name:'mp1',to:'mp2'}]);
+  assert.deepEqual(p.got.filter(c=>c.method==='hub_rename').map(c=>c.arg),[{name:'mp1',to:'mp2'}]);
+  assert.deepEqual(r.renamed,['SP1','MP1']);
+});
+
+test('rename refuses a name in use and changes nothing', async () => {
+  const {renamePhone}=await import('../lib/hub.js');
+  const hub=phone('SP1',{hub_info:{ok:true,name:'sp1',remotes:[{name:'mp1'},{name:'sp2'}],pins:[]},hub_rename:{ok:true,renamed:true}});
+  assert.throws(()=>renamePhone([hub],'mp1','sp2'),/sp2 is already a phone name on SP1/);
+  assert.throws(()=>renamePhone([hub],'nobody','x1'),/No plugged-in phone knows nobody/);
+  assert.equal(hub.got.filter(c=>c.method==='hub_rename').length,0);
+});
+
+test('rename parses two names and checks the name rule', () => {
+  assert.deepEqual(parseArgs(['rename','mp1','mp2']),{command:'rename',options:{from:'mp1',to:'mp2'}});
+  assert.deepEqual(parseArgs(['rename','--serial','ABC123','mp1','mp2']),{command:'rename',options:{serial:'ABC123',from:'mp1',to:'mp2'}});
+  assert.throws(()=>parseArgs(['rename','mp1','kitchen']),/main phone/);
+  assert.throws(()=>parseArgs(['rename','mp1','Phone 2']),/lowercase letters, digits and -/);
+  assert.throws(()=>parseArgs(['rename','mp1']),/rename needs the old name and the new name/);
+  assert.throws(()=>parseArgs(['rename','mp1','mp1']),/the same/);
+  assert.match(helpText('rename'),/secondphone rename OLD NEW/);
+});
+
+test('secondphone rename runs over adb on both phones and needs no AI entry', async () => {
+  const {mkdtempSync,writeFileSync,readFileSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {spawnSync}=await import('node:child_process');
+  const dir=mkdtempSync(join(tmpdir(),'secondphone-rename-'));
+  try{
+    const log=join(dir,'log');
+    writeFileSync(join(dir,'adb'),`#!/usr/bin/env node
+const fs=require('node:fs');
+const a=process.argv.slice(2);const s=a.join(' ');
+if(s==='version')console.log('Android Debug Bridge version 1.0.41');
+else if(s==='devices'||s==='devices -l')console.log('List of devices attached\\nSP1\\tdevice\\nMP1\\tdevice');
+else if(s.includes('get-current-user'))console.log('0');
+else if(s.includes('hub_info')){const sp=a[1]==='SP1';console.log('Result: Bundle[{json='+JSON.stringify(sp?{ok:true,name:'sp1',remotes:[{name:'mp1'}],pins:[]}:{ok:true,name:'mp1',remotes:[],pins:[{name:'sp1'}]})+'}]');}
+else if(s.includes('hub_rename')){fs.appendFileSync(process.env.LOG,a[1]+' '+s.slice(s.indexOf('--arg'))+'\\n');console.log('Result: Bundle[{json={"ok":true,"renamed":true}}]');}
+else console.log('');
+`,{mode:0o755});
+    const r=spawnSync(process.execPath,['bin/secondphone.js','rename','mp1','mp2'],{encoding:'utf8',
+      env:{...process.env,PATH:dir+':'+process.execPath.replace(/\/node$/,'')+':/usr/bin:/bin',LOG:log,XDG_CONFIG_HOME:dir,HOME:dir}});
+    assert.equal(r.status,0,r.stderr);
+    assert.match(r.stdout,/mp1 is now mp2 on SP1, MP1\. Use device "mp2"/);
+    assert.equal(readFileSync(log,'utf8').trim().split('\n').length,2);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('rename skips a phone that does not know the name, and fails only when none does', async () => {
+  const {renamePhone}=await import('../lib/hub.js');
+  const hub=phone('SP1',{hub_info:{ok:true,name:'sp1',host:'h1',remotes:[{name:'sp2',host:'s2'}],pins:[]},hub_rename:{ok:true,renamed:true}});
+  const fresh=phone('NEW',{hub_info:{ok:true,name:'sp1',host:'n1',remotes:[],pins:[]},hub_rename:{ok:false,error:'not_found'}});
+  const r=renamePhone([hub,fresh],'sp2','sp3');
+  assert.deepEqual(r.renamed,['SP1']); assert.deepEqual(r.hosts,['s2']);
+  assert.throws(()=>renamePhone([fresh],'sp1','home'),/No plugged-in phone knows sp1/);
+});

@@ -671,6 +671,7 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 		Key      string `json:"key"`
 		Host     string `json:"host"`
 		Self     string `json:"self"`
+		To       string `json:"to"`
 		ReadOnly bool   `json:"read_only"`
 	}
 	if len(raw) > 0 {
@@ -843,6 +844,73 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 		}
 		log.Printf("[Control] hub: %s added", name)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name, "self": selfName})
+	case "hub_rename":
+		// Every name for the old one on this phone becomes the new one: its
+		// own name, a phone it reaches, a hub pinned on it. Keys, addresses
+		// and scopes stay; only the cable reaches this.
+		to := cleanDeviceName(body.To)
+		if !hubNamePattern.MatchString(name) || !hubNamePattern.MatchString(to) || name == to {
+			refuse(http.StatusBadRequest, "invalid_name")
+			return
+		}
+		// mp marks a main phone: no hub updates, never the hub. A rename keeps it.
+		if strings.HasPrefix(name, "mp") != strings.HasPrefix(to, "mp") {
+			refuse(http.StatusBadRequest, "main_phone_prefix")
+			return
+		}
+		a.mu.Lock()
+		hubBefore, pinsBefore := a.state.Hub, slices.Clone(a.state.HubPins)
+		selfName := a.hubSelfNameLocked()
+		taken := selfName == to
+		var next hubState
+		if a.state.Hub != nil {
+			next = *a.state.Hub
+			next.Remotes = slices.Clone(next.Remotes)
+		}
+		for _, r := range next.Remotes {
+			taken = taken || r.Name == to
+		}
+		for _, p := range a.state.HubPins {
+			taken = taken || p.Name == to
+		}
+		if taken {
+			a.mu.Unlock()
+			refuse(http.StatusBadRequest, "name_taken")
+			return
+		}
+		// Only a name the phone was given is its own: the default sp1 is not.
+		found := false
+		if next.Name == name {
+			next.Name, found = to, true
+		}
+		for i := range next.Remotes {
+			if next.Remotes[i].Name == name {
+				next.Remotes[i].Name, found = to, true
+			}
+		}
+		pins := slices.Clone(a.state.HubPins)
+		for i := range pins {
+			if pins[i].Name == name {
+				pins[i].Name, found = to, true
+			}
+		}
+		if !found {
+			a.mu.Unlock()
+			refuse(http.StatusNotFound, "not_found")
+			return
+		}
+		a.state.Hub, a.state.HubPins = &next, pins
+		err := a.saveStateLocked()
+		if err != nil {
+			a.state.Hub, a.state.HubPins = hubBefore, pinsBefore
+		}
+		a.mu.Unlock()
+		if err != nil {
+			refuse(http.StatusInternalServerError, "persist_failed")
+			return
+		}
+		log.Printf("[Control] hub: %s renamed %s", name, to)
+		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "renamed": true, "name": to})
 	case "hub_remove":
 		removed := false
 		a.mu.Lock()

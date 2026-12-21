@@ -529,4 +529,12 @@
     <string name="hub_window_desc">Off: whenever the hub calls</string>
     <string name="remote_resume_title">Resume by an AI</string>
     <string name="remote_resume_desc">Off: a pause ends only here or over the USB cable</string>
+    <string name="intent_unlocks_title">Opening other apps</string>
+    <string name="intent_unlocks_desc">Agents may share text, open links and maps, and fill in a number to dial. Calls, settings, payment and banking apps, device admin apps, app stores and app links stay blocked until you allow them here.</string>
+    <string name="intent_unlock_call">Place calls</string>
+    <string name="intent_unlock_settings">Settings</string>
+    <string name="intent_unlock_payment">Payment, banking and identity apps</string>
+    <string name="intent_unlock_device_admin">Device admin apps</string>
+    <string name="intent_unlock_installer">App stores</string>
+    <string name="intent_unlock_custom_scheme">App links (other schemes)</string>
 </resources>

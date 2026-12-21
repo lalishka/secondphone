@@ -21,7 +21,7 @@ func useMockRecipeHashes(a *App) {
 func installKakaoFixtures(t *testing.T, a *App) {
 	useMockRecipeHashes(a)
 	t.Helper()
-	for _, name := range []string{"kakao_send", "kakao_read"} {
+	for _, name := range []string{"kakao_send", "kakao_read", "kakao_share_send"} {
 		if _, err := a.scripts.put(name, "", mockCode(name), "Owner", true, true); err != nil {
 			t.Fatal(err)
 		}

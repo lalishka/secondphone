@@ -40,7 +40,7 @@ func TestRecipeCatalogParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, r := range m.Recipes {
-			if r.Name != "kakao_send" && r.Name != "kakao_read" && r.Name != "notification_summary" {
+			if r.Name != "kakao_send" && r.Name != "kakao_read" && r.Name != kakaoShareRecipe && r.Name != "notification_summary" {
 				continue
 			}
 			if r.File != filepath.Base(r.File) || !strings.HasSuffix(r.File, ".js") {
@@ -52,7 +52,7 @@ func TestRecipeCatalogParity(t *testing.T) {
 			}
 			props := map[string]any{}
 			var required []string
-			for _, k := range []string{"room", "text", "n", "self", "package", "limit"} {
+			for _, k := range []string{"to", "room", "text", "n", "self", "package", "limit"} {
 				p, ok := r.Args[k]
 				if !ok {
 					continue
@@ -62,7 +62,7 @@ func TestRecipeCatalogParity(t *testing.T) {
 				case "n", "limit":
 					spec["minimum"] = 1
 					spec["maximum"] = 50
-				case "room":
+				case "room", "to":
 					spec["minLength"] = 1
 					spec["maxLength"] = 100
 				case "text":
@@ -98,7 +98,7 @@ func TestRecipeCatalogParity(t *testing.T) {
 			published = append(published, entry)
 		}
 	}
-	if len(published) != 3 {
+	if len(published) != 4 {
 		t.Fatal("missing catalog entry")
 	}
 	want, err := json.MarshalIndent(published, "", "  ")
@@ -192,8 +192,8 @@ func TestRecipeVersionsAndEvidence(t *testing.T) {
 	installKakaoFixtures(t, a)
 	for _, entry := range a.recipeList(fullCaller, true, false) {
 		name := entry["name"].(string)
-		if name == "notification_summary" {
-			if entry["version"] != 1 {
+		if name == "notification_summary" || name == kakaoShareRecipe {
+			if entry["version"] != 1 || (name == kakaoShareRecipe && (entry["default_enabled"] != false || entry["installed_match"] != true)) {
 				t.Error("missing published version")
 			}
 			continue

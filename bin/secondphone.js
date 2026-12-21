@@ -6,13 +6,13 @@ import {connectDevice,doctor,pause,resume,setup,plan,useAdb,adbRun,phoneUrl,save
 import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
 import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
 import {loadRecipes} from '../lib/recipes.js';
-import {AGENTS,chooseName,connectAgent,connectPlan,registered,shown,useName} from '../lib/agents.js';
+import {AGENTS,chooseName,connectAgent,connectPlan,registered,renameEntries,shown,useName} from '../lib/agents.js';
 import {phoneOnlySteps,relayStep,APK_URL} from '../lib/guide.js';
 import {bigQr,showQrPage} from '../lib/qr.js';
 import * as relayAws from '../lib/relay-aws.js';
 import {agentSteps,manualSteps} from '../lib/uninstall.js';
 import {approveOverUsb,disarmUsbApproval} from '../lib/usb-approval.js';
-import {addToHub,removeFromHub,hubInfo} from '../lib/hub.js';
+import {addToHub,removeFromHub,hubInfo,renamePhone} from '../lib/hub.js';
 import {setUpdates,updatePhone} from '../lib/update.js';
 import {setupSummary,connectSummary,phoneOnlySummary,DOCTOR} from '../lib/summary.js';
 
@@ -212,6 +212,19 @@ async function main(){
     if(!phone&&!hub)throw new Error('hub remove needs --serial (the phone), --hub-serial (the hub), or both.');
     const r=removeFromHub(phone,hub,{name:options.phoneName,hubName:options.hubName});
     return print(r,r.removed.length?r.removed.join('\n'):'Nothing to remove.');
+  }
+  if(command==='rename'){
+    if(!adb.path)throw new Error('adb was not found. rename works over the USB cable.');
+    const serials=[options.serial,options.hubSerial].filter(Boolean);
+    // With no serial, every phone that is plugged in and ready.
+    const ready=adbRun(['devices']).split(/\r?\n/).map(l=>l.match(/^(\S+)\tdevice$/)?.[1]).filter(Boolean);
+    const devices=(serials.length?serials:ready).map(s=>connectDevice(s));
+    const r=renamePhone(devices,options.from,options.to);
+    const entries=renameEntries(options.from,options.to,r.hosts);
+    const lines=[r.from+' is now '+r.to+' on '+r.renamed.join(', ')+'. Use device "'+r.to+'".'];
+    if(entries.moved.length)lines.push('Moved secondphone-'+r.from+' to secondphone-'+r.to+' in '+entries.moved.join(', ')+': sign in to it once more.');
+    if(entries.skipped.length)lines.push(entries.skipped.join(', ')+' already '+(entries.skipped.length>1?'have':'has')+' secondphone-'+r.to+'; secondphone-'+r.from+' was left as it is.');
+    return print({...r,entries},lines.join('\n'));
   }
   if(command==='update'){
     if(!adb.path)throw new Error('adb was not found. update works over the USB cable; on the phone, Settings → Updates.');

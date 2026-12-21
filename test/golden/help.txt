@@ -16,6 +16,7 @@ EVERY DAY
   resume          Let AI access the phone again (over adb)
   recipes         List the saved scripts that ship with SecondPhone
   hub             Reach more phones through the first one (the hub)
+  rename          Call a phone by another name
 
 REMOVE OR SELF-HOST
   uninstall       Remove SecondPhone from the phone, your AIs and this Mac

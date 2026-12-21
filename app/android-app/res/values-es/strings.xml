@@ -494,4 +494,12 @@
     <string name="hub_window_desc">Desactivado: siempre que el hub llame</string>
     <string name="remote_resume_title">Reanudar desde una IA</string>
     <string name="remote_resume_desc">Desactivado: la pausa solo termina aquí o por el cable USB</string>
+    <string name="intent_unlocks_title">Abrir otras apps</string>
+    <string name="intent_unlocks_desc">Los agentes pueden compartir texto, abrir enlaces y mapas y escribir un número para marcar. Las llamadas, los ajustes, las apps de pago y banca, las de administración del dispositivo, las tiendas de apps y los enlaces de apps siguen bloqueados hasta que los permitas aquí.</string>
+    <string name="intent_unlock_call">Hacer llamadas</string>
+    <string name="intent_unlock_settings">Ajustes</string>
+    <string name="intent_unlock_payment">Apps de pago, banca e identidad</string>
+    <string name="intent_unlock_device_admin">Apps de administración del dispositivo</string>
+    <string name="intent_unlock_installer">Tiendas de apps</string>
+    <string name="intent_unlock_custom_scheme">Enlaces de apps (otros esquemas)</string>
 </resources>

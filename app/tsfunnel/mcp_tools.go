@@ -40,6 +40,8 @@ var toolActions = map[string]toolSpec{
 	"phone_global_action":      {"global_action", true, screenControl, false},
 	"phone_open_app":           {"open_app", true, screenControl, false},
 	"phone_open_url":           {"open_url", true, screenControl, false},
+	"phone_intent":             {"intent", true, screenControl, false},
+	"kakao_share_send":         {"", true, screenControl, true},
 	"phone_release":            {"release", false, screenNone, false},
 	"phone_reply_notification": {"reply_notification", true, screenNone, false},
 	"phone_read_list":          {"read_list", true, screenControl, false},
@@ -52,6 +54,9 @@ var toolActions = map[string]toolSpec{
 	// Answered by the hub itself (hub.go).
 	"phone_list": {"", false, screenNone, true},
 }
+
+var intentActions = []string{"android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE",
+	"android.intent.action.VIEW", "android.intent.action.DIAL", "android.intent.action.CALL"}
 
 // readOnlyTools is the tool list for a token without the control scope.
 func readOnlyTools() []map[string]any {
@@ -338,7 +343,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_open_url",
-		"description": "Open http(s) URL and return the settled tree. If the link ends in an app, pass wait_package: it may pass through a browser first, and the call then waits for that app (launched), so no phone_wait or phone_get_tree is needed after it. App schemes need allow_deep_link:true; intent:/file:/content: and SecondPhone's own host are refused.",
+		"description": "Open http(s) URL and return the settled tree. If the link ends in an app, pass wait_package: it may pass through a browser first, and the call then waits for that app (launched), so no phone_wait or phone_get_tree is needed after it. App schemes need allow_deep_link:true; other than geo:, google.navigation: and mailto:, they open only after the owner allows app links on the phone. tel:, intent:/file:/content: and SecondPhone's own host are refused.",
 		"inputSchema": schema([]string{"url"}, map[string]any{
 			"url":             prop("string", ""),
 			"allow_deep_link": prop("boolean", ""),
@@ -347,6 +352,26 @@ var mcpTools = []map[string]any{
 			"return_tree":     returnTreeProp,
 			"settle":          settleProp,
 		}),
+	},
+	{
+		"name":        "phone_intent",
+		"description": "Start one intent in a named app and return the settled tree. SEND/SEND_MULTIPLE take type text/plain with text (and subject); VIEW takes data (http(s), geo:, google.navigation:, mailto:); DIAL takes tel: digits and only fills them in. Blocked by default (the owner allows them on the phone only): CALL, settings, payment apps, device admin apps, app stores, other app links. Never: other apps' private screens, SecondPhone, installers, nearby sharing. KakaoTalk only through kakao_share_send. Pass component when the answer is ambiguous_target.",
+		"inputSchema": func() map[string]any {
+			s := schema([]string{"action", "package"}, map[string]any{
+				"action":      map[string]any{"type": "string", "enum": intentActions},
+				"package":     prop("string", "Exact package of the app to start."),
+				"component":   prop("string", "Activity in that package, from the candidates of ambiguous_target."),
+				"type":        prop("string", "text/plain for SEND."),
+				"data":        prop("string", "URL for VIEW, tel: number for DIAL."),
+				"text":        prop("string", "Text to share (SEND)."),
+				"subject":     prop("string", "Subject to share (SEND)."),
+				"timeout_ms":  prop("integer", "Longest wait for the app. Default 8000 (max 10000)."),
+				"return_tree": returnTreeProp,
+				"settle":      settleProp,
+			})
+			s["additionalProperties"] = false
+			return s
+		}(),
 	},
 	{
 		"name":        "phone_release",

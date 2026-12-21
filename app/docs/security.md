@@ -129,7 +129,12 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
 - **Password masking.** Password fields are flagged `password` and their contents are never read back, not
   even their length. Agents can still type into them.
 - **Narrow launch surface.** `phone_open_url` opens `http(s)` only unless a deep link is explicitly allowed,
-  and never `intent:`, `file:` or `content:` URLs.
+  and never `intent:`, `file:` or `content:` URLs. `phone_intent` builds its intent from fixed parts and
+  starts only an exported activity that takes it in the named app. `phone_intent`, `phone_open_app` and
+  `phone_open_url` share one rule on which app may be started: calls, settings, payment apps, device
+  admin apps and app stores only after the owner allows them on the phone; KakaoTalk only inside its
+  approved recipes. This is a second line, not the boundary: an agent that reaches such an app another
+  way (a link that hands over later, taps) is stopped only by Protected apps.
 - **The lock screen holds.** DroidPod stores no PIN, pattern or password and never enters one, so a phone that
   asks for a credential stays locked until you open it. A client with control access can open a lock screen
   that asks for nothing (set to Swipe, while Extend Unlock holds the phone open, or right after your face or

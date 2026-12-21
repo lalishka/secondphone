@@ -36,10 +36,10 @@ final class RpcDispatcher {
     static final String PARAM_CALLER_ID = "_caller_id";
     private static final Set<String> MUTATING = new HashSet<>(Arrays.asList(
             "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action", "open_app", "open_url",
-            "reply_notification", "read_list", "update", "resume"));
+            "intent", "reply_notification", "read_list", "update", "resume"));
     private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
             "get_tree", "screenshot", "wait", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
-            "open_app", "open_url", "read_list", "update"));
+            "open_app", "open_url", "intent", "read_list", "update"));
 
     /** Actions that capture or touch whatever is on screen right now. */
     private static final Set<String> SCREEN_INPUTS = new HashSet<>(Arrays.asList(
@@ -53,9 +53,9 @@ final class RpcDispatcher {
     private static final Set<String> NO_KEYS = java.util.Collections.emptySet();
     private static final Set<String> LIST_APPS_KEYS = new HashSet<>(Arrays.asList("query"));
     private static final Set<String> OPEN_APP_KEYS = new HashSet<>(Arrays.asList(
-            "app", "timeout_ms", "return_tree", "settle"));
+            "app", "recipe", "timeout_ms", "return_tree", "settle"));
     private static final Set<String> OPEN_URL_KEYS = new HashSet<>(Arrays.asList(
-            "url", "allow_deep_link", "wait_package", "timeout_ms", "return_tree", "settle"));
+            "url", "allow_deep_link", "wait_package", "recipe", "timeout_ms", "return_tree", "settle"));
     private static final Set<String> RELEASE_KEYS = java.util.Collections.emptySet();
     /**
      * How long open_app and open_url wait for an app to come up. A cold start
@@ -372,6 +372,9 @@ final class RpcDispatcher {
                 Uri u = Uri.parse(p.optString("url"));
                 return String.valueOf(u.getScheme()) + "://" + (u.getHost() == null ? "" : u.getHost());
             }
+            case "intent":
+                // Which app and action only; never the text, subject or URL.
+                return p.optString("action").replace("android.intent.action.", "") + " " + p.optString("package");
             case "reply_notification":
                 return p.optString("message").length() + " chars"
                         + (p.has("operation_id") ? " op=" + shorten(p.optString("operation_id")) : "");
@@ -490,6 +493,11 @@ final class RpcDispatcher {
         if ("open_url".equals(action)) {
             PhoneAccessibilityService.rejectUnknownKeys(p, OPEN_URL_KEYS, true, "phone_open_url", null);
             return openUrl(p, deadline);
+        }
+
+        if ("intent".equals(action)) {
+            Integer timeoutMs = PhoneAccessibilityService.strictInt(p, "timeout_ms", true);
+            return IntentTool.start(ctx, p, this::requireUsableScreen, openWaitEnd(p, timeoutMs, deadline));
         }
 
         if ("release".equals(action)) {
@@ -694,6 +702,35 @@ final class RpcDispatcher {
         return Math.max(0, end - SystemClock.uptimeMillis());
     }
 
+    private static final Set<String> RESOLVERS = new HashSet<>(Arrays.asList(
+            "android", "com.android.intentresolver", "com.google.android.intentresolver"));
+
+    /**
+     * F-02: open_app and open_url start no app phone_intent could not start:
+     * settings, payment apps, stores and device admin apps until the owner
+     * allows them on the phone, KakaoTalk only inside its approved recipes.
+     */
+    private void requireTarget(String pkg, JSONObject p) throws BridgeException {
+        String recipe = p.isNull("recipe") ? null : p.optString("recipe", null);
+        boolean guard = Prefs.sensitiveGuardEnabled(ctx);
+        SensitiveApps protectedApps = guard ? Prefs.sensitiveApps(ctx) : SensitiveApps.of("");
+        IntentPolicy.Verdict v = IntentPolicy.target(pkg, recipe, null, IntentTool.unlocks(ctx), protectedApps,
+                IntentTool.deviceAdmins(ctx).contains(pkg));
+        if (v == null) return;
+        if ("blocked_app".equals(v.code)) throw BridgeException.blockedApp(pkg);
+        throw BridgeException.notSent(v.code, v.message);
+    }
+
+    /** Where open_app or open_url ended up, after the screen settled (F-05). */
+    private void checkLanded(PhoneAccessibilityService ax, String previous, long started, String target, JSONObject p)
+            throws BridgeException {
+        String recipe = p.isNull("recipe") ? null : p.optString("recipe", null);
+        boolean guard = Prefs.sensitiveGuardEnabled(ctx);
+        IntentTool.landed(ax, previous, target, recipe, IntentTool.unlocks(ctx),
+                guard ? Prefs.sensitiveApps(ctx) : SensitiveApps.of(""), IntentTool.deviceAdmins(ctx),
+                started + IntentTool.LAND_WATCH_MS);
+    }
+
     private JSONObject openApp(JSONObject p, long deadline) throws Exception {
         PhoneAccessibilityService.parseSettle(p, true);
         Integer timeoutMs = PhoneAccessibilityService.strictInt(p, "timeout_ms", true);
@@ -709,6 +746,7 @@ final class RpcDispatcher {
         if (guard && Prefs.sensitiveApps(ctx).covers(targetPkg)) {
             throw BridgeException.blockedApp(targetPkg);
         }
+        requireTarget(targetPkg, p);
         Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(targetPkg);
         if (launch == null) {
             throw BridgeException.notSent("app_not_found", "No launchable app matches \"" + appQuery + "\".");
@@ -717,6 +755,8 @@ final class RpcDispatcher {
 
         PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
         PhoneAccessibilityService.Snapshot before = ax != null ? ax.snapshot() : null;
+        String previous = ax != null ? ax.foregroundPackage() : null;
+        long started = SystemClock.uptimeMillis();
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
             ctx.startActivity(launch);
@@ -731,6 +771,7 @@ final class RpcDispatcher {
             // startActivity only queues the launch; say whether the app really came up.
             out.put("launched", ax.waitForForeground(targetPkg, until(openWaitEnd(p, timeoutMs, deadline))));
             ax.finishAction(out, before, SystemClock.uptimeMillis(), p);
+            checkLanded(ax, previous, started, targetPkg, p);
         }
         return out;
     }
@@ -783,11 +824,19 @@ final class RpcDispatcher {
         if (handlerPkg != null && Prefs.sensitiveGuardEnabled(ctx) && Prefs.sensitiveApps(ctx).covers(handlerPkg)) {
             throw BridgeException.blockedApp(handlerPkg);
         }
+        // The same rule phone_intent's VIEW follows: no tel: or attachments, app links only if the owner allows them.
+        if (!web) {
+            IntentPolicy.Verdict v = IntentPolicy.link(url, IntentTool.unlocks(ctx));
+            if (!v.ok) throw BridgeException.notSent(v.code, v.message);
+        }
+        // A link that more than one app takes resolves to the chooser, which names no app yet.
+        if (handlerPkg != null && !RESOLVERS.contains(handlerPkg)) requireTarget(handlerPkg, p);
         if (waitPkg != null) {
             // Refused like open_app refuses it, so the wait never tells when a protected app is up.
             if (Prefs.sensitiveGuardEnabled(ctx) && Prefs.sensitiveApps(ctx).covers(waitPkg)) {
                 throw BridgeException.blockedApp(waitPkg);
             }
+            requireTarget(waitPkg, p);
             // Launchable apps only, as phone_list_apps lists them: whether any
             // other package is installed is nothing a client can ask.
             if (ctx.getPackageManager().getLaunchIntentForPackage(waitPkg) == null) {
@@ -799,6 +848,8 @@ final class RpcDispatcher {
 
         PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
         PhoneAccessibilityService.Snapshot before = ax != null ? ax.snapshot() : null;
+        String previous = ax != null ? ax.foregroundPackage() : null;
+        long started = SystemClock.uptimeMillis();
         try {
             ctx.startActivity(view);
         } catch (ActivityNotFoundException e) {
@@ -820,6 +871,7 @@ final class RpcDispatcher {
                 if (waitChange) ax.waitForChange(before, PhoneAccessibilityService.changeWaitMs(settleMode));
                 ax.finishAction(out, before, SystemClock.uptimeMillis(), p);
             }
+            checkLanded(ax, previous, started, waitPkg != null ? waitPkg : handlerPkg, p);
         }
         return out;
     }

@@ -8,6 +8,7 @@ The earlier marked self-chat path was live-tested on KakaoTalk 26.11.0 (Korean i
 |---|---|---|---|
 | `kakao_send` | [`send.js`](send.js) | `room`, `text`, `self: true` | Attempts one message to the exact marked chat with yourself |
 | `kakao_read` | [`read.js`](read.js) | `room`, `n` (1–50), `self: true` | Reads the last visible messages in the exact marked chat with yourself; opening a room marks it read |
+| `kakao_share_send` | [`share.js`](share.js) | `to`, `text` | Shares one message through KakaoTalk's share screen to one exactly named friend or chat, or to yourself with `to: "나에게"` |
 
 The owner must expressly enable KakaoTalk recipes in SecondPhone. Approval of the saved script alone is insufficient.
 
@@ -28,3 +29,17 @@ Only fixed stage names, timestamps and room category are recorded in the app's r
 | `read` | The visible messages and notification count were returned |
 
 The current revision has no new speed measurement. Earlier live timings do not predict current behavior.
+
+## Sharing (`kakao_share_send`)
+
+The recipe starts KakaoTalk's own share screen with `intent()` (SecondPhone 0.4.1 or later), so no chat is opened to type in. It types `to` into the share screen's search and takes a friend row whose whole label is `to`; with no such friend, one chat of exactly that name. Two or more friends of that name, or several chats and no friend, stop with `recipient_not_unique` and nothing is chosen. After the tap it checks that exactly one recipient is chosen, that it is `to`, and that the button reads "1 보내기". Only then does it tap that button, once. `to: "나에게"` uses the share screen's own button for yourself. The recipe leaves with Home, never Back, because Back can land in whichever chat was open before.
+
+If the result is unclear, do not send again: look at the chat first.
+
+| Status | Meaning |
+|---|---|
+| `share_screen_not_found` | The share screen did not come up; nothing was chosen |
+| `recipient_not_found`, `recipient_not_unique` | No single exact recipient (a friend whose row also shows the name with a status counts too); group, team and open chats are never picked; nothing was chosen |
+| `selection_mismatch` | The chosen recipient or the button did not read back as asked; nothing was sent |
+| `sent` | One send tap, and the share screen closed |
+| `unknown` | The send tap ran but the share screen did not close within five seconds, or the second tap for yourself failed partway; do not send again before looking |

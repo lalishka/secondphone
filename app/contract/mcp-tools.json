@@ -906,7 +906,7 @@
         "name": "phone_open_app"
       },
       {
-        "description": "Open http(s) URL and return the settled tree. If the link ends in an app, pass wait_package: it may pass through a browser first, and the call then waits for that app (launched), so no phone_wait or phone_get_tree is needed after it. App schemes need allow_deep_link:true; intent:/file:/content: and SecondPhone's own host are refused.",
+        "description": "Open http(s) URL and return the settled tree. If the link ends in an app, pass wait_package: it may pass through a browser first, and the call then waits for that app (launched), so no phone_wait or phone_get_tree is needed after it. App schemes need allow_deep_link:true; other than geo:, google.navigation: and mailto:, they open only after the owner allows app links on the phone. tel:, intent:/file:/content: and SecondPhone's own host are refused.",
         "inputSchema": {
           "properties": {
             "allow_deep_link": {
@@ -947,6 +947,75 @@
           "type": "object"
         },
         "name": "phone_open_url"
+      },
+      {
+        "description": "Start one intent in a named app and return the settled tree. SEND/SEND_MULTIPLE take type text/plain with text (and subject); VIEW takes data (http(s), geo:, google.navigation:, mailto:); DIAL takes tel: digits and only fills them in. Blocked by default (the owner allows them on the phone only): CALL, settings, payment apps, device admin apps, app stores, other app links. Never: other apps' private screens, SecondPhone, installers, nearby sharing. KakaoTalk only through kakao_share_send. Pass component when the answer is ambiguous_target.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "android.intent.action.SEND",
+                "android.intent.action.SEND_MULTIPLE",
+                "android.intent.action.VIEW",
+                "android.intent.action.DIAL",
+                "android.intent.action.CALL"
+              ],
+              "type": "string"
+            },
+            "component": {
+              "description": "Activity in that package, from the candidates of ambiguous_target.",
+              "type": "string"
+            },
+            "data": {
+              "description": "URL for VIEW, tel: number for DIAL.",
+              "type": "string"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
+            "package": {
+              "description": "Exact package of the app to start.",
+              "type": "string"
+            },
+            "return_tree": {
+              "description": "Default true.",
+              "type": "boolean"
+            },
+            "settle": {
+              "description": "Settle wait: normal (default), fast, or none.",
+              "enum": [
+                "normal",
+                "fast",
+                "none"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "description": "Subject to share (SEND).",
+              "type": "string"
+            },
+            "text": {
+              "description": "Text to share (SEND).",
+              "type": "string"
+            },
+            "timeout_ms": {
+              "description": "Longest wait for the app. Default 8000 (max 10000).",
+              "type": "integer"
+            },
+            "type": {
+              "description": "text/plain for SEND.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "package"
+          ],
+          "type": "object"
+        },
+        "name": "phone_intent"
       },
       {
         "description": "Give up the phone screen when the task is done, so another connected client can use it at once instead of after 30 s without a call. Not needed between steps.",

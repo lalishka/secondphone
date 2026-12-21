@@ -73,6 +73,38 @@
       "default_enabled": false,
       "verification_note": "The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements.",
       "mock_only": true
+    },
+    {
+      "name": "kakao_share_send",
+      "file": "share.js",
+      "description": "Share one message through KakaoTalk's share screen to one exactly named friend or chat, or to yourself (나에게). One send tap, never retried.",
+      "args": {
+        "to": {
+          "type": "string",
+          "required": true,
+          "description": "Exact name as the share list shows it, or 나에게 for yourself"
+        },
+        "text": {
+          "type": "string",
+          "required": true,
+          "description": "Message text, 1 to 2000 characters"
+        }
+      },
+      "verified": true,
+      "tested_with": {
+        "app_version": "26.11.0",
+        "android": "17",
+        "device": "SM-S926N",
+        "date": "2026-12-21"
+      },
+      "timing_ms": {
+        "median": 245,
+        "n": 5
+      },
+      "version": 1,
+      "default_enabled": false,
+      "verification_note": "Selectors (share screen, search, friend and chat rows, selection chip, 1 보내기, 나에게) were read on a real phone without sending. timing_ms is opening the share screen only (5 runs over adb); the whole run waits longer for search and confirmation.",
+      "mock_only": true
     }
   ]
 }

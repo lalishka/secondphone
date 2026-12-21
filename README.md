@@ -25,14 +25,14 @@ You need an Android 9+ phone, a USB data cable, and a Mac or Linux computer with
 4. **Run:**
 
    ```sh
-   npx -y github:sweetheart-dev/secondphone#v0.4.0 setup --usb --agent claude
+   npx -y github:sweetheart-dev/secondphone#v0.4.1 setup --usb --agent claude
    ```
 
    For another AI use `codex`, `agy`, `muse`, `pickle`, `chatgpt` or `duet`.
 5. **Approve.** In Claude Code type `/reload-plugins`, then `/mcp` → **secondphone** → **Authenticate**. (Not listed? Open a new session.) On the page that opens, press **Approve on the phone instead**: the cable approves it. Keep the cable in until then (30 minutes).
 6. **Try it:** "Open the Calculator and compute 321 × 654."
 
-Stuck? `npx -y github:sweetheart-dev/secondphone#v0.4.0 doctor` (read-only). Phone not found though it charges: use a data cable straight into the computer and pick **File transfer** on the phone.
+Stuck? `npx -y github:sweetheart-dev/secondphone#v0.4.1 doctor` (read-only). Phone not found though it charges: use a data cable straight into the computer and pick **File transfer** on the phone.
 
 Or give your AI this repository's link and say "set this up": it follows [AGENTS.md](AGENTS.md).
 
@@ -79,13 +79,13 @@ Any **arm64 Android phone running Android 9 or newer** that you own or are autho
 The [Start](#start-usb-in-5-minutes) steps, in detail. With USB debugging on and the phone plugged in:
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.0 setup --usb --agent claude
+npx -y github:sweetheart-dev/secondphone#v0.4.1 setup --usb --agent claude
 ```
 
 That one command:
 
 - finds `adb`, or downloads it if your computer has none (see [About adb](#about-adb))
-- downloads the APK of the release that matches its own version (`#v0.4.0` installs 0.3.6; `--latest` takes the latest release), checks it against the release's `SHA256SUMS.txt` and checks that it is signed with the SecondPhone release certificate, then installs it (the same or a newer version on the phone is kept as it is)
+- downloads the APK of the release that matches its own version (`#v0.4.1` installs 0.4.1; `--latest` takes the latest release), checks it against the release's `SHA256SUMS.txt` and checks that it is signed with the SecondPhone release certificate, then installs it (the same or a newer version on the phone is kept as it is)
 - turns on every permission over USB: notifications, restricted settings, accessibility, notification access and the battery exemption, so you don't tap through Android settings
 - checks that accessibility is really bound, not just switched on
 - opens the app if needed, waits until the phone is live on the relay, and prints its MCP address
@@ -95,7 +95,7 @@ That one command:
 
 When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay charged and connected to the internet. After the phone restarts, unlock it once: Android starts apps such as SecondPhone again only after the first unlock following a reboot. How long it then takes to come back has not been measured yet.
 
-[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx -y github:sweetheart-dev/secondphone#v0.4.0 doctor` at any time to see what is working. It only reads; it changes nothing.
+[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx -y github:sweetheart-dev/secondphone#v0.4.1 doctor` at any time to see what is working. It only reads; it changes nothing.
 
 > **Turn on USB debugging**
 >
@@ -129,7 +129,7 @@ Use this only when there is no cable. It needs **Android 11 or newer**, and the 
 2. On the computer, run:
 
    ```sh
-   npx -y github:sweetheart-dev/secondphone#v0.4.0 setup --wifi --agent claude
+   npx -y github:sweetheart-dev/secondphone#v0.4.1 setup --wifi --agent claude
    ```
 
 3. A QR code appears in the terminal. On the phone, tap **Wireless debugging** → **Pair device with QR code** and scan it.
@@ -156,7 +156,7 @@ If it is not, `setup` downloads the official [Android Platform-Tools](https://de
 
 | Step | What happens | Skip or undo |
 |---|---|---|
-| Running `npx github:sweetheart-dev/secondphone#v0.4.0` | npm fetches this repository at the tag `v0.4.0` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of the tag pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
+| Running `npx github:sweetheart-dev/secondphone#v0.4.1` | npm fetches this repository at the tag `v0.4.0` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of the tag pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
 | `adb` | An `adb` on your `PATH` is used as it is. If there is none, the official Android Platform-Tools are downloaded from `dl.google.com` into `~/.secondphone/` after a size and SHA-1 check. See [About adb](#about-adb) | Install `adb` yourself. Delete `~/.secondphone` |
 | The app | Setup asks GitHub for the release of its own version (or the latest with `--latest`), downloads the APK and `SHA256SUMS.txt`, and installs only if the SHA-256 matches **and** the APK is signed with the SecondPhone release certificate (SHA-256 `e87b2d11…2290c923`, in full in [docs/security.md](docs/security.md)). An installed copy of the same or a newer version is kept | `--apk FILE` for a file you downloaded. Uninstall the app |
 | Reading the phone | Android version, CPU type, the app's package state, the accessibility and notification settings, the process list, the notification list (only SecondPhone's own entry is used) and SecondPhone's own log lines. Apart from the MCP address (below), none of it is stored or sent | — |
@@ -250,7 +250,7 @@ Each AI keeps one connection, to the first phone (the hub). The hub reaches the 
 ![Several phones through the first one](docs/images/phone-hub.jpg)
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.0 hub add --serial <phone> --hub-serial <hub> --name mp1
+npx -y github:sweetheart-dev/secondphone#v0.4.1 hub add --serial <phone> --hub-serial <hub> --name mp1
 ```
 
 - Plug in both phones once. The phone pins the hub's key over the cable; no approval afterwards.
@@ -260,6 +260,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.0 hub add --serial <phone> --hub-s
 - Pause on the hub stops the phones behind it too.
 - Cut it off on the phone: Connected clients → "sp1 (hub)" → Revoke.
 - Linked with 0.3.4 or 0.3.5? Run `hub add` again so the phone knows its own name.
+- Another name: `secondphone rename sp2 kitchen` with the phone and the hub plugged in (0.4.1 or newer). Keys and approvals stay.
 
 ## Know the risks
 
@@ -268,7 +269,7 @@ Read this once before you connect an assistant.
 - **What the permissions allow.** The accessibility service can read what is on the screen and tap, type and swipe in any app. Notification access can read notifications and answer them. That is how SecondPhone works, and it is everything an approved assistant works with.
 - **What a connected assistant can do.** An assistant you approve with control can see and change app state and send messages from the accounts signed in on the phone, in every app you have not protected. A read-only approval lets it look but not act. Text on the screen or in a notification can try to give the assistant instructions.
 - **App terms and responsibility.** Some apps' terms restrict automated use. What an assistant does on the phone is done from your accounts, and following each app's terms is up to you.
-- **KakaoTalk recipes.** They send messages from your account, so they are off by default and you turn them on in the app. They accept only a visibly marked chat with yourself, without search. The current revision was tested with mocks only.
+- **KakaoTalk recipes.** They send messages from your account, so they are off by default and you turn them on in the app. `kakao_send` and `kakao_read` accept only a visibly marked chat with yourself, without search. `kakao_share_send` shares one text to one friend or chat whose name matches exactly, or to yourself, through KakaoTalk's share screen. If a result is unclear, they do not send again.
 - **Other automation tools.** Android cannot run SecondPhone's accessibility service while another tool holds UiAutomation, as a mobile-mcp helper or `uiautomator` does while it runs. Tools that do not hold it are unaffected. `doctor` shows whether one is holding it; you decide which tool to stop.
 - **The relay.** The relay cannot read requests, screens, messages, tokens or pairing codes. Its operator can see IP addresses, the phone's hostname and the timing and size of traffic, can drop connections, and controls the domain the phone's name lives under. [docs/security.md](docs/security.md) states exactly where that trust ends; to avoid it, [self-host the relay](#self-host-the-relay).
 - **How to stop.** An assistant with control access can resume after **Pause**. To block it completely, use **Revoke** in the app. **Revoke All** disconnects every assistant. For details, see [Stay in control](#stay-in-control).
@@ -375,7 +376,7 @@ Documents under `app/` come from DroidPod and still describe its Tailscale trans
 
 ## Roadmap
 
-- One-shot recipes for popular apps. The first ones are in [`recipes/`](recipes/README.md): `kakao_send` and `kakao_read` in `recipes/kakaotalk/`, `notification_summary` in `recipes/system/`. The earlier self-chat path and notification recipe were checked on one phone (Galaxy S24+, Android 17, KakaoTalk 26.11.0 with the Korean interface). The restricted KakaoTalk revision is disabled by default and mock-tested only; historical timings are in [`docs/benchmarks.md`](docs/benchmarks.md). `secondphone recipes install` lists them and how to save one; it installs nothing. Opening a link in an app is still planned. Saved scripts (`phone_scripts`, `phone_run_script`) work today
+- One-shot recipes for popular apps. The first ones are in [`recipes/`](recipes/README.md): `kakao_send`, `kakao_read` and `kakao_share_send` in `recipes/kakaotalk/`, `notification_summary` in `recipes/system/`. The earlier self-chat path and notification recipe were checked on one phone (Galaxy S24+, Android 17, KakaoTalk 26.11.0 with the Korean interface). The restricted KakaoTalk revision is disabled by default and mock-tested only; historical timings are in [`docs/benchmarks.md`](docs/benchmarks.md). `secondphone recipes install` lists them and how to save one; it installs nothing. Opening a link or sharing into an app: `phone_intent`. Saved scripts (`phone_scripts`, `phone_run_script`) work today
 - Volume-key emergency stop
 - Approve new connections with a button on the phone (no code to type)
 - Faster screen reading and an optional Shizuku mode

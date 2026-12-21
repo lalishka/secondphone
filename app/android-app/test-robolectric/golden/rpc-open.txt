@@ -43,9 +43,8 @@
   answers: {"outcome":"not_sent","error_code":"deep_link_not_allowed","error":"Only http and https open by default; tel: needs allow_deep_link."}
   journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"tel:\/\/","error_code":"deep_link_not_allowed","took_ms":<took_ms>}
 > open_url {"url":"tel:+15550100","allow_deep_link":true}
-  answers: {"outcome":"sent"}
-  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"sent","summary":"tel:\/\/","took_ms":<took_ms>}
-  opens: android.intent.action.VIEW tel:+15550100
+  answers: {"outcome":"not_sent","error_code":"scheme_blocked","error":"The tel: scheme is never opened."}
+  journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"not_sent","summary":"tel:\/\/","error_code":"scheme_blocked","took_ms":<took_ms>}
 > open_url {"url":"  HTTPS://Example.com/Path?q=1#top  "}
   answers: {"outcome":"sent"}
   journal: {"tool":"phone_open_url","ts":<ts>,"outcome":"sent","summary":"  HTTPS:\/\/Example.com","took_ms":<took_ms>}

@@ -38,7 +38,7 @@ Walk the user through these, one at a time, and wait for each:
 Then run (needs Node.js 20 or newer; do not clone this repository, and never pipe a script into a shell):
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.0 setup --usb --agent <agent>
+npx -y github:sweetheart-dev/secondphone#v0.4.1 setup --usb --agent <agent>
 ```
 
 - **No phone found** although the phone charges: the cable may charge only. Ask for the cable that came with the phone or another data cable, plugged straight into the computer (not a hub), and in the phone's USB notification pick **File transfer**. The command prints these steps too.
@@ -53,7 +53,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.0 setup --usb --agent <agent>
 
 Every AI is approved on the phone once.
 
-- **Approval over the cable is automatic.** `setup --usb` arms approval over the cable for 30 minutes. A short page opens in this computer's browser; on the consent page, in the same browser, the user presses **Approve on the phone instead**, and the command approves that one request over adb: no code and no tap on the phone. Keep the cable in until the AI is approved. If the 30 minutes run out, run `npx -y github:sweetheart-dev/secondphone#v0.4.0 approve` and press the button again. If the command says approval over USB is not available, or the page keeps waiting, fall back to the next item.
+- **Approval over the cable is automatic.** `setup --usb` arms approval over the cable for 30 minutes. A short page opens in this computer's browser; on the consent page, in the same browser, the user presses **Approve on the phone instead**, and the command approves that one request over adb: no code and no tap on the phone. Keep the cable in until the AI is approved. If the 30 minutes run out, run `npx -y github:sweetheart-dev/secondphone#v0.4.1 approve` and press the button again. If the command says approval over USB is not available, or the page keeps waiting, fall back to the next item.
 - **Wi-Fi, or as a fallback**: the consent page offers two ways: type the 6-digit code from **Connect a new AI** on the phone, or press **Approve on the phone instead** and tap the number the page shows. Tell the user to tap **Connect a new AI** on the phone's Home tab first.
 
 The entry name is `secondphone`. For a second phone, see Rules: it goes behind the hub and needs no entry of its own. With `--no-hub` it gets `secondphone-<name>` (`--name sp2`), or `secondphone-2` when no name is given, and the command prints the name it used: use that name below. It never overwrites an entry.
@@ -73,4 +73,4 @@ Done when a call to `phone_status` answers. Then suggest a first task, such as "
 - Use only a phone the user owns or may use; a spare phone is best. Point them to [Know the risks](README.md#know-the-risks) once.
 - Never type, read back or store the pairing code or tokens yourself. The user approves on the phone.
 - Do not turn off Android protections beyond what the steps name, and do not install anything else on the phone.
-- Stuck: `npx -y github:sweetheart-dev/secondphone#v0.4.0 doctor` (USB) and the skills in [skills/](skills/): `secondphone-setup`, `secondphone-connect`, `secondphone-uninstall`, `secondphone-relay`. Every command: `secondphone -h`.
+- Stuck: `npx -y github:sweetheart-dev/secondphone#v0.4.1 doctor` (USB) and the skills in [skills/](skills/): `secondphone-setup`, `secondphone-connect`, `secondphone-uninstall`, `secondphone-relay`. Every command: `secondphone -h`.
