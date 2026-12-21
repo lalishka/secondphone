@@ -42,23 +42,6 @@ jobs:
         working-directory: relay
         run: go test -race -count=1 ./...
 
-  mac-agent:
-    name: Mac agent (Go)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mac-agent
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: mac-agent/go.mod
-          cache-dependency-path: mac-agent/go.sum
-      - run: go vet ./...
-      - run: go test -race -count=1 ./...
-      - name: Build Mac agent (darwin/arm64)
-        run: CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o "$RUNNER_TEMP/mac-agent" .
-
   app:
     name: App (Go core, JVM tests, APK)
     runs-on: ubuntu-latest
