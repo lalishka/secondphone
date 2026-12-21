@@ -65,7 +65,8 @@ The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/m
 - Every AI connects to one phone, the hub. The hub is an always-on spare phone (`sp1`), never the owner's main phone; a main phone joins behind it as `mp1`.
 - Link a phone: plug in both, then `npx -y github:sweetheart-dev/secondphone#v0.3.6 hub add --serial <phone> --hub-serial <hub> --name <name>`. Both need 0.3.4+; phones linked with 0.3.4 or 0.3.5 need `hub add` again.
 - Reach it with `device: "<name>"`; no `device` = the hub. `phone_list` shows the names. `phone_resume` never goes through the hub.
-- **Hub calls: 1 hour after opening** (Home → Access & Protection, on that phone, off by default) lets the hub reach it only for an hour after SecondPhone is opened; otherwise calls fail with `hub_window_closed`. Ask the owner to open the app; do not retry.
+- **Hub calls: 1 hour after opening** (Home → Access & Protection, on that phone, off by default) lets the hub reach it only for an hour after SecondPhone is opened; otherwise calls fail with `hub_window_closed`. Ask the owner to open the app; do not retry. The switch does nothing on the hub itself.
+- A paused hub refuses calls for the phones behind it too (`server_paused`); `phone_status` still answers with `paused: true`. Resume on the hub itself.
 
 ## Use the phone well
 
