@@ -6,7 +6,7 @@ Developers changing this repository: read [CONTRIBUTING.md](CONTRIBUTING.md) and
 
 ## 1. Ask two questions, nothing else
 
-Ask both at once, as multiple choice. In Claude Code, use the AskUserQuestion tool; in other tools, a short numbered list. Do not ask anything else first: no phone model, no Android version, no relay.
+Ask both at once, as multiple choice, in the same message as the picture (section 2). In Claude Code, use the AskUserQuestion tool; in other tools, a short numbered list. Do not ask anything else first: no phone model, no Android version, no relay.
 
 **Q1. How will the phone connect?**
 
@@ -25,9 +25,9 @@ Ask both at once, as multiple choice. In Claude Code, use the AskUserQuestion to
 | ChatGPT | `chatgpt` |
 | Claude app (Duet) | `duet` |
 
-## 2. Show the picture
+## 2. Show the picture, with the questions
 
-Show [docs/images/setup-flow.jpg](docs/images/setup-flow.jpg) (open it, or give the link) so the user sees the whole path: phone, connection, relay, AI, one approval, then the AI uses the phone.
+Show [docs/images/setup-flow.jpg](docs/images/setup-flow.jpg) (https://github.com/sweetheart-dev/secondphone/blob/main/docs/images/setup-flow.jpg) (open it, or give the link) so the user sees the whole path: phone, connection, relay, AI, one approval, then the AI uses the phone.
 
 ## 3. Run one command
 
@@ -42,7 +42,7 @@ npx -y github:sweetheart-dev/secondphone#v0.3.1 setup --phone-only --agent <agen
 ```
 
 - **Phone only** prints a large QR code and also opens it in the browser as a page (`~/.secondphone/install-qr.html`). Tell the user: **"Scan the QR code on your screen with your phone camera."** Scanning downloads the app straight from GitHub Releases. Your tool output may be folded away from the user, so point them to the browser page, or give them the file path.
-- Then relay the numbered steps the command printed. The app's **Finish setup** screen walks the user through the rest (Samsung Auto Blocker, Allow restricted settings, four switches). What only a person can do: allow the browser to install apps, and the taps inside Android settings.
+- Then relay every numbered step the command printed, in order, without dropping any. Keep the Samsung **Auto Blocker** step: on a Galaxy phone it silently blocks the install. The app's **Finish setup** screen walks the user through the rest (Samsung Auto Blocker, Allow restricted settings, four switches). What only a person can do: allow the browser to install apps, and the taps inside Android settings.
 - **USB cable**: if the command says no phone is found, tell the user to switch on USB debugging (Settings, About phone, tap Build number 7 times, then Developer options, USB debugging) and tap **Allow** on the phone. Then run it again.
 
 ## 4. Finish the connection yourself when the AI is you
