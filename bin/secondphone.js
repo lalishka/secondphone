@@ -6,7 +6,7 @@ import {connectDevice,doctor,resume,setup,plan,useAdb,adbRun,phoneUrl,savedUrls,
 import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
 import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
 import {loadRecipes} from '../lib/recipes.js';
-import {AGENTS,connectAgent,connectPlan,registered,shown,useName} from '../lib/agents.js';
+import {AGENTS,chooseName,connectAgent,connectPlan,registered,shown,useName} from '../lib/agents.js';
 import {phoneOnlySteps,relayStep,APK_URL} from '../lib/guide.js';
 import {bigQr,showQrPage} from '../lib/qr.js';
 import * as relayAws from '../lib/relay-aws.js';
@@ -39,6 +39,13 @@ async function resolveUrl(o){
   return undefined;
 }
 
+/** A free-text answer, or undefined when no person is at the terminal. @param {string} question */
+async function ask(question){
+  if(!process.stdin.isTTY||json)return undefined;
+  const rl=createInterface({input:process.stdin,output:process.stderr});
+  try{return await rl.question(question);}finally{rl.close();}
+}
+
 /** @param {string} question */
 async function confirm(question){
   if(!process.stdin.isTTY)return false;
@@ -61,7 +68,7 @@ async function main(){
     const result=phoneOnlySteps(options);
     if(!options.dryRun)result.qrPage=showQrPage(APK_URL,'Scan with your phone camera to install SecondPhone',result.steps,{open:!options.noOpen});
     const qr=json?'':bigQr(APK_URL);
-    return print(result,'Set up SecondPhone on the phone alone. No computer is needed after this.\n\nScan this with the phone camera. It downloads '+APK_URL+'\n\n'+qr+'\n\n'+
+    return print(result,'Set up SecondPhone on the phone alone. No computer is needed after this.\n'+result.warning+'\n\nScan this with the phone camera. It downloads '+APK_URL+'\n\n'+qr+'\n\n'+
       (result.qrPage?'The same QR code, larger: '+result.qrPage+(options.noOpen?'':' (opened in your browser)')+'\n\n':'')+
       result.steps.map((s,i)=>(i+1)+'. '+s).join('\n')+'\n\nConnect your AI'+agentText(result.agents));
   }
@@ -85,12 +92,14 @@ async function main(){
       const r={dryRun:true,url:url?shown(url):undefined,actions:options.agents.flatMap(n=>connectPlan(n,target))};
       return print(r,'DRY RUN (nothing registered)\n'+r.actions.map(a=>'- '+a).join('\n'));
     }
+    const picked=url?await chooseName(options.agents,url,{explicit:Boolean(options.name),ask}):undefined;
     const agents=[];
     for(const name of options.agents){
       if(AGENTS[name].kind==='app'&&!url)agents.push({agent:name,label:AGENTS[name].label,result:'Steps to add the connector',steps:AGENTS[name].signIn(target)});
       else agents.push(await connectAgent(name,url));
     }
-    return print({url:url?shown(url):undefined,agents},agents.map(a=>a.label+': '+a.result+(a.oauth?' · '+a.oauth:'')+'\n'+a.steps.map((s,i)=>'  '+(i+1)+'. '+s).join('\n')+(a.doc?'\n  Guide: '+a.doc:'')).join('\n\n'));
+    const head=picked?.renamed?picked.renamed+'\n\n':'';
+    return print({url:url?shown(url):undefined,name:picked?.name,renamed:picked?.renamed,agents},head+agents.map(a=>a.label+': '+a.result+(a.oauth?' · '+a.oauth:'')+'\n'+a.steps.map((s,i)=>'  '+(i+1)+'. '+s).join('\n')+(a.doc?'\n  Guide: '+a.doc:'')).join('\n\n'));
   }
   if(command==='status'){
     /** @type {Record<string,any>} */
@@ -194,7 +203,7 @@ async function main(){
       serial=await pairOverWifi({adb:adbRun,progress,showQr:payload=>process.stderr.write('\n'+renderQr(payload)+'\n'),signal:cancel.signal,expectSerial:options.serial});
     }
     if(options.relay==='self'&&!options.dryRun)progress(relayStep(relayAws.readState()?.domain));
-    result=await setup(connectDevice(serial),options,progress);
+    result=await setup(connectDevice(serial),options,progress,{ask});
     if(options.wifi)result.actions.unshift('Paired and connected over Wi-Fi');
     if(adb.source==='downloaded')result.actions.unshift('Android Platform-Tools '+adb.version+' downloaded into ~/.secondphone (official SHA-1 checked)');
   }

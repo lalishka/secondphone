@@ -4,9 +4,9 @@ USAGE
   secondphone setup [--usb | --wifi | --phone-only] [--agent NAME ...] [--relay public|self] [flags]
 
 FLAGS
-  --usb                 Set up over a USB cable with USB debugging on (the default)
-  --wifi                Pair over Wi-Fi by scanning a QR code with Android 11+ wireless debugging (no USB cable)
-  --phone-only          No USB debugging: print the install page, a QR code and the taps to do on the phone
+  --usb                 Set up over a USB cable with USB debugging on (the default, and the recommended way)
+  --wifi                Only when there is no cable: pair over Wi-Fi by scanning a QR code with Android 11+ wireless debugging
+  --phone-only          Advanced, not recommended: a QR code that downloads the APK in the phone's browser, and the taps to do. Google Play Protect blocks that install on most phones with Google Play; then use --usb
   --agent NAME          AI to connect: muse, pickle, claude, codex, agy, chatgpt, duet. Repeat it or use commas
   --relay public|self   public uses sp.log8.kr (the default); self uses your own relay (see secondphone relay -h)
   --name NAME           Entry name in Claude Code, Codex and agy (default secondphone); give each phone its own
@@ -23,14 +23,16 @@ FLAGS
 
 EXAMPLES
   $ secondphone setup --usb --agent claude
+  $ secondphone setup --usb --agent muse
   $ secondphone setup --wifi --agent claude,codex
-  $ secondphone setup --phone-only --agent muse
   $ secondphone setup --dry-run
 
 NOTES
   Without --agent, setup registers Claude Code as before; --no-claude skips it.
   adb: used from PATH when present. Otherwise setup downloads the official Android Platform-Tools from dl.google.com into ~/.secondphone, after checking the size and SHA-1 digest that Google publishes.
   Use any Android phone you own or are authorized to use; a dedicated phone is recommended.
+  A second phone gets its own entry: when secondphone already holds another phone, setup and connect ask for a name, or use secondphone-2 when no one is at the terminal. An existing entry is never overwritten.
+  An MCP server added while an AI session is open does not show in that session: open a new session, then /mcp in Claude Code.
   Over USB, setup approves the AI's sign-in over the cable once you press Approve on the phone instead on the consent page (secondphone approve). With --wifi or --phone-only, approve on the phone: the code from Connect a new AI or one tap on the matching number.
 
 LEARN MORE

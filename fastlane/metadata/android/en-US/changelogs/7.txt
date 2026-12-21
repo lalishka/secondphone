@@ -1,0 +1,1 @@
+Set up over USB: Play Protect blocks browser installs. Shows the name SecondPhone, and a second phone gets its own entry.

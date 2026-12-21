@@ -9,7 +9,7 @@ test('explicit device selection refuses missing and unauthorized devices', () =>
   const devices = 'List of devices attached\nabc\tdevice product:one\ndef\tdevice product:two\nusb\tunauthorized\n';
   assert.throws(() => selectDevice(devices), /--serial/);
   assert.equal(selectDevice(devices, 'def'), 'def');
-  assert.throws(() => selectDevice(devices, 'usb'), /unauthorized/);
+  assert.throws(() => selectDevice(devices, 'usb'), /not allowed this computer/);
   assert.throws(() => selectDevice(devices, 'missing'), /connected/);
   assert.equal(selectDevice('List of devices attached\nabc\tdevice\n'), 'abc');
 });
@@ -111,4 +111,12 @@ test('the note after setup tells the user what to disconnect and what the phone 
     assert.doesNotMatch(afterSetup(wifi),/\d+ ?(seconds|minutes|s\b)/);
     assert.match(afterSetup(wifi),/Know the risks.*https:\/\/github\.com\/sweetheart-dev\/secondphone#know-the-risks/);
   }
+});
+
+test('no phone or an unallowed one gets the USB debugging steps, cable included', () => {
+  assert.throws(() => selectDevice('List of devices attached\n'),
+    e => /Build number 7 times/.test(e.message) && /Software information/.test(e.message) && /System, Developer options/.test(e.message)
+      && /USB debugging/.test(e.message) && /Allow/.test(e.message) && /charge/.test(e.message) && /File transfer/.test(e.message));
+  assert.throws(() => selectDevice('List of devices attached\nabc\tunauthorized\n'),
+    e => /Allow USB debugging\?/.test(e.message) && /Always allow from this computer/.test(e.message) && /Revoke USB debugging authorizations/.test(e.message));
 });

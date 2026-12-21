@@ -28,7 +28,7 @@ Every permission the app needs is one the owner can grant in Android settings, a
 
 On Android 10 and older, screenshots use MediaProjection, which the owner enables once in the app; no `adb` is involved.
 
-Two things stand in the way on a phone without a computer: Samsung's **Auto Blocker** blocks installing a file (turn it off for the install), and Android 13+ hides accessibility from apps installed from a file until **Allow restricted settings** is chosen. Both are in the README's Option C.
+Three things stand in the way on a phone without a computer. **Google Play Protect blocks the install itself** on most phones with Google Play: an app downloaded from a browser, messaging app or file manager that asks for accessibility or notification access is refused with "App blocked to protect your device" and only OK ([Google's developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance); seen on a Galaxy on 2026-12-21, while the same APK installed over USB). Samsung's **Auto Blocker** blocks installing a file (turn it off for the install). Android 13+ hides accessibility from apps installed from a file until **Allow restricted settings** is chosen. So the recommended install is over USB (`setup --usb`), and the README's Option C is marked advanced. Turning off Play Protect's app scanning, and installing through Obtainium, have not been checked on a phone.
 
 ## Making a release
 

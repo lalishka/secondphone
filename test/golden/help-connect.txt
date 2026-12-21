@@ -22,6 +22,8 @@ NOTES
   claude, codex and agy are registered for you. muse, pickle, chatgpt and duet get the steps to add a connector.
   The URL comes from --url, the phone over adb, or the address saved by an earlier setup.
   Registering gives no access: the AI still signs in once on the phone's consent page.
+  An entry that holds another phone is never overwritten: you are asked for a name, or secondphone-2 is used when no one is at the terminal. A taken --name stops with an error. Check entries with claude mcp get NAME, codex mcp get NAME, agy mcp list.
+  Open a new session after connecting: a server added while a session is open does not show in it (Claude Code: then /mcp).
 
 LEARN MORE
   Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks

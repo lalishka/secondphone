@@ -92,7 +92,8 @@ test('setup --no-claude never runs the claude command and says that registration
 
 test('setup without --no-claude registers the phone in Claude Code user scope and verifies it', async () => {
   const {result,claude}=await runSetup({});
-  assert.deepEqual(claude,['mcp get secondphone','mcp add --transport http secondphone '+URL_MCP+' -s user','mcp get secondphone']);
+  // The first get checks that the name is not another phone's.
+  assert.deepEqual(claude,['mcp get secondphone','mcp get secondphone','mcp add --transport http secondphone '+URL_MCP+' -s user','mcp get secondphone']);
   assert.ok(result.actions.includes('Claude Code: Registered in user scope'),result.actions.join('\n'));
 });
 

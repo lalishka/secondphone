@@ -15,25 +15,29 @@ SecondPhone turns an Android phone into a remote MCP server. The phone connects 
 
 ## Set up a phone
 
-Pick the path from what the user has. Every command has `-h`; `secondphone -h` lists them all.
+Set the phone up over a USB cable. Every command has `-h`; `secondphone -h` lists them all.
 
-**Phone plugged in over USB (preferred, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
+**Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.2 doctor                         # read-only: what is missing
-npx github:sweetheart-dev/secondphone#v0.3.2 setup --dry-run                # what setup would do, no changes
-npx github:sweetheart-dev/secondphone#v0.3.2 setup --usb --agent claude     # install, permissions, wait until live, register the AI
+npx github:sweetheart-dev/secondphone#v0.3.3 doctor                         # read-only: what is missing
+npx github:sweetheart-dev/secondphone#v0.3.3 setup --dry-run                # what setup would do, no changes
+npx github:sweetheart-dev/secondphone#v0.3.3 setup --usb --agent claude     # install, permissions, wait until live, register the AI
 ```
 
 - `--agent` takes `claude`, `codex`, `agy` (registered for the user) and `muse`, `pickle`, `chatgpt`, `duet` (setup prints the steps to add a connector). Repeat it or use commas. Without `--agent`, setup registers Claude Code as before.
-- **No USB debugging, or no computer at the phone:** `setup --phone-only --agent <name>` prints the install page, a QR code and the taps to do on the phone. Read the steps to the user one at a time. Once the Home tab shows **Live · Relay** and the MCP URL, connect CLI agents with `secondphone connect --agent <name> --url <MCP URL>` (skill secondphone-connect).
+- **USB debugging off:** walk the user through it one step at a time. Developer options: Galaxy: Settings → About phone → Software information → tap **Build number** 7 times; Pixel and most others: Settings → About phone → tap **Build number** 7 times. Then USB debugging: Galaxy: Settings → **Developer options** (at the bottom) → **USB debugging**; Pixel: Settings → System → **Developer options** → **USB debugging**. On the phone, in **Allow USB debugging?**, tick **Always allow from this computer** and tap **Allow**. When setup finds no phone it prints the same steps.
+- **The phone charges but is not found and no box appears:** the cable may charge only. Ask for the cable that came with the phone or another data cable, plugged straight into the computer, and **File transfer** in the phone's USB notification.
+- **No cable at all:** `setup --wifi` (Android 11+, same Wi-Fi). Whether Play Protect lets an install over wireless debugging through is not confirmed on a phone yet.
+- **`setup --phone-only` is advanced and not recommended.** It prints a QR code that downloads the APK in the phone's browser, but Google Play Protect blocks that install on most phones with Google Play (Galaxy included): "App blocked to protect your device", with only OK, because the app asks for accessibility ([Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)). An install over USB is not blocked. Offer it only for a phone without Play Protect.
+- **Muse, Pickle, ChatGPT, Duet:** install over USB the same way with `--agent <name>`; setup ends with the MCP URL and the connector steps for that app.
 - **Own relay:** `--relay self` adds the step to set Settings → Network → Relay address on the phone. Deploying a relay is skill secondphone-relay.
 - `secondphone status` shows the phone, its address, and which CLI agents are registered, without changing anything.
 
 - Several phones plugged in: add `--serial <serial>`.
 - Show the user the `--dry-run` plan if they ask what setup changes. "What setup does" in the README lists every change on the computer and the phone, and how to undo each.
 - After setup succeeds, adb is no longer needed: the user can unplug USB, or turn Wireless debugging off after `setup --wifi`. The phone is reached through the relay and must stay charged and connected to the internet. After a reboot the user has to unlock the phone once before Android starts SecondPhone again; don't promise how quickly it reconnects.
-- With Claude Code installed, setup registers the phone in user scope as `secondphone` (`claude mcp add --transport http secondphone <url> -s user`). `--no-claude` skips that: the `claude` command is not run and nothing is written to Claude Code. Use it when the user doesn't want the registration or Claude Code is not installed; without it, a missing Claude Code stops setup with an error at its last step.
+- With Claude Code installed, setup registers the phone in user scope as `secondphone` (`claude mcp add --transport http secondphone <url> -s user`). If `secondphone` already holds another phone, it is never overwritten: setup asks for a name, or uses `secondphone-2` (then `-3`, …) with no one at the terminal, and prints the name it used. The user then opens a **new** Claude Code session and runs `/mcp`: a server added while a session is open does not show in that session. `--no-claude` skips that: the `claude` command is not run and nothing is written to Claude Code. Use it when the user doesn't want the registration or Claude Code is not installed; without it, a missing Claude Code stops setup with an error at its last step.
 - Registration gives no access. Pairing is always done by the user with a code from the phone (see below).
 - `setup` installs the latest release after checking it against `SHA256SUMS.txt` and checking that it is signed with the SecondPhone release certificate. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present, and the same signer check applies.
 - If `adb devices` shows `unauthorized`, ask the user to tap **Allow** on the phone. If it still fails, restart adb with `adb kill-server; adb start-server`.
@@ -43,13 +47,13 @@ npx github:sweetheart-dev/secondphone#v0.3.2 setup --usb --agent claude     # in
 - If the MCP address can't be read from the phone any more, pass the known one with `--url https://<phone-id>.sp.log8.kr/mcp`.
 - Don't uninstall the app or clear its data on your own. That deletes the phone's key, so the phone gets a new address and every client must pair again. If the user asks to remove SecondPhone, follow skill secondphone-uninstall.
 
-**No computer:** send the user `secondphone-v<version>.apk` from https://github.com/sweetheart-dev/secondphone/releases/latest. In the app's **Finish setup** screen they switch on **Notifications**, **Accessibility service**, **Notification access** and **Battery optimization**. On Android 13+ they first need **Open App Info** → **⋮** → **Allow restricted settings**. Then they wait for **Live · Relay** on the Home tab.
+**No computer (advanced, not recommended; Play Protect usually blocks it):** send the user `secondphone-v<version>.apk` from https://github.com/sweetheart-dev/secondphone/releases/latest. In the app's **Finish setup** screen they switch on **Notifications**, **Accessibility service**, **Notification access** and **Battery optimization**. On Android 13+ they first need **Open App Info** → **⋮** → **Allow restricted settings**. Then they wait for **Live · Relay** on the Home tab.
 
 ## Connect an assistant
 
 The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/mcp`. Adding or changing an AI is skill secondphone-connect (`secondphone connect --agent <name>`). In short:
 
-- Claude Code: `secondphone connect --agent claude` (runs `claude mcp add --transport http secondphone <url> -s user`), then `/mcp` → **secondphone** → **Authenticate**.
+- Claude Code: `secondphone connect --agent claude` (runs `claude mcp add --transport http secondphone <url> -s user`), then in a **new** Claude Code session `/mcp` → **secondphone** (or the name the command printed) → **Authenticate**.
 - Assistants with custom connectors: add a remote MCP connector with the URL.
 - Chat agents: the user taps **Copy setup prompt** on the Home tab and pastes it into the chat. `setup` prints a similar prompt.
 - Over USB, `setup --usb` approves the sign-in itself: the user presses **Approve on the phone instead** on the consent page, and the command answers over adb (no code, no tap). It stays armed 10 minutes; `secondphone approve` arms it again. If it reports approval over USB is not available, use the code or the number as below. `--wifi` and `--phone-only` always use them.

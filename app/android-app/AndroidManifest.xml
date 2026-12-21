@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.sweetheart.secondphone"
-    android:versionCode="6"
-    android:versionName="0.3.2">
+    android:versionCode="7"
+    android:versionName="0.3.3">
 
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
 
@@ -28,13 +28,17 @@
     <!-- No backups: the app's data is credentials (node key, token hashes,
          pairing code, webhook secret). allowBackup covers Android 11 and
          older and cloud backup; device-to-device transfer on Android 12+
-         ignores it and is switched off by the rules file. -->
+         ignores it and is switched off by the rules file.
+         The label is plain text, not @string: Play Protect reads it from an
+         APK it has not installed, where a resource label cannot be resolved
+         and Android shows the class name instead. MainActivity carries the
+         translated name for the launcher. -->
     <application
         android:name=".DroidPodApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:localeConfig="@xml/locales_config"
-        android:label="@string/app_name"
+        android:label="SecondPhone"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:extractNativeLibs="true"
@@ -57,6 +61,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:label="@string/app_name"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">

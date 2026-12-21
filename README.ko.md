@@ -12,7 +12,7 @@
 <a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="docs/images/get-qr.png" width="150" alt="QR 코드: sweetheart-dev.github.io/secondphone/get"></a>
 
 **앱 받기: [sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)**
-폰에서 열거나 QR 코드를 찍으세요. GitHub 릴리스의 최신 서명 APK 가 내려받아집니다. 개발자 옵션도 USB 디버깅도 필요 없습니다. [방법 C](#방법-c-컴퓨터-없이)와 [내 앱이 진짜인지 확인하기](#내-앱이-진짜인지-확인하기)를 보세요.
+GitHub 릴리스의 최신 서명 APK 가 내려받아집니다. **설치는 USB 케이블로 하세요**([방법 A](#방법-a-usb-꽂고-명령어-하나-추천)). Google Play 가 있는 폰은 대부분 폰 브라우저로 받은 설치를 Play 프로텍트가 막습니다. [내 앱이 진짜인지 확인하기](#내-앱이-진짜인지-확인하기)도 보세요.
 
 [English](README.md) · [원리](#원리) · [어떤 폰을 쓰나](#어떤-폰을-쓰나) · [설치](#설치) · [AI 연결](#ai-연결) · [위험 알아 두기](#위험-알아-두기) · [내 손으로 통제하기](#내-손으로-통제하기)
 
@@ -22,9 +22,9 @@
 
 ## 가장 쉬운 길: AI 에게 맡기기
 
-쓰는 AI(Claude Code, Codex, agy)에게 이 저장소 링크를 주고 "이거 하고 싶어"라고 하세요. AI 가 [AGENTS.md](AGENTS.md)를 읽고 질문 두 개(USB 케이블인지 폰만인지, 어떤 AI 인지)를 묻고, 아래 그림을 보여 준 뒤 명령 한 줄을 실행합니다. 폰만으로 하면 화면의 QR 을 폰 카메라로 찍는 순간 앱이 내려받아집니다.
+쓰는 AI(Claude Code, Codex, agy)에게 이 저장소 링크를 주고 "이거 하고 싶어"라고 하세요. AI 가 [AGENTS.md](AGENTS.md)를 읽고 질문 하나(어떤 AI 인지)를 묻고, 아래 그림을 보여 준 뒤, 폰을 USB 로 꽂고 USB 디버깅을 켜는 길을 안내하고 명령 한 줄을 실행합니다.
 
-<img src="docs/images/setup-flow.jpg" width="420" alt="SecondPhone 설치·연결 흐름: USB·Wi-Fi·폰 단독 중 연결, 중계기 고르기, 폰에 생기는 MCP 주소, AI 고르기, 처음 한 번 승인, 폰 조작">
+<img src="docs/images/setup-flow.jpg" width="420" alt="SecondPhone 설치·연결 흐름: 폰을 USB 로 꽂기, 중계기 고르기, 폰에 생기는 MCP 주소, AI 고르기, 처음 한 번 승인, 폰 조작">
 
 > 이 문서는 [영어 README](README.md)와 같은 내용입니다. 둘이 다르면 영어 쪽이 기준입니다. 화면 이름은 폰 언어가 한국어일 때 보이는 이름으로 적었습니다.
 
@@ -69,7 +69,7 @@
 맥이나 리눅스 컴퓨터에 [Node.js](https://nodejs.org) 20 이상이 있으면 됩니다. USB 디버깅을 켠 폰을 꽂고 아래를 실행합니다.
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.2 setup
+npx github:sweetheart-dev/secondphone#v0.3.3 setup
 ```
 
 이 명령 하나가 아래를 다 합니다.
@@ -84,9 +84,15 @@ npx github:sweetheart-dev/secondphone#v0.3.2 setup
 
 끝나면 USB를 뽑으면 됩니다. 케이블은 앱을 설치하고 권한을 켜는 데만 필요했습니다. 그 뒤로는 AI가 중계 서버를 거쳐 폰에 닿으므로, 폰은 충전돼 있고 인터넷에 연결돼 있기만 하면 됩니다. 폰이 다시 시작되면 잠금을 한 번 풀어 주세요. 안드로이드는 재부팅 뒤 처음 잠금을 풀어야 SecondPhone 같은 앱을 다시 시작합니다. 그 뒤 다시 연결되기까지 걸리는 시간은 아직 재지 않았습니다.
 
-이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx github:sweetheart-dev/secondphone#v0.3.2 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
+이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx github:sweetheart-dev/secondphone#v0.3.3 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
 
-> **USB 디버깅 켜는 법:** 설정 → 휴대전화 정보 → 소프트웨어 정보에서 **빌드번호**를 7번 누릅니다. 그다음 설정 → 개발자 옵션에서 **USB 디버깅**을 켜고, 폰이 물으면 **허용**을 누릅니다.
+> **USB 디버깅 켜는 법**
+>
+> 1. **개발자 옵션 켜기.** 갤럭시: 설정 → 휴대전화 정보 → 소프트웨어 정보 → **빌드번호**를 7번 누릅니다. 픽셀과 그 밖의 폰: 설정 → 휴대전화 정보 → **빌드 번호**를 7번 누릅니다. PIN 을 물으면 넣습니다.
+> 2. **USB 디버깅 켜기.** 갤럭시: 설정 → 맨 아래 **개발자 옵션** → **USB 디버깅**. 픽셀: 설정 → 시스템 → **개발자 옵션** → **USB 디버깅**.
+> 3. **허용.** 폰을 꽂고 잠금을 풉니다. **USB 디버깅을 허용하시겠습니까?** 창에서 **이 컴퓨터에서 항상 허용**에 체크하고 **허용**을 누릅니다.
+>
+> **충전은 되는데 폰을 못 찾고 허용 창도 안 뜨면** 충전 전용 케이블일 수 있습니다. 폰과 함께 온 케이블이나 다른 데이터 케이블을 허브 없이 컴퓨터에 바로 꽂고, 폰의 USB 알림에서 **파일 전송**을 고르세요. **"unauthorized"** 가 뜨면 케이블을 뺐다 다시 꽂고, 그래도 창이 안 뜨면 개발자 옵션 → **USB 디버깅 권한 승인 취소** 뒤 다시 꽂습니다. 폰을 못 찾으면 `setup` 도 이 단계를 출력합니다.
 
 옵션:
 
@@ -104,13 +110,13 @@ npx github:sweetheart-dev/secondphone#v0.3.2 setup
 
 ### 방법 B: Wi-Fi로 QR 코드 찍기 (케이블 없이)
 
-**안드로이드 11 이상**이어야 하고, 폰과 컴퓨터가 같은 Wi-Fi에 있어야 합니다.
+케이블이 정말 없을 때만 씁니다. **안드로이드 11 이상**이어야 하고, 폰과 컴퓨터가 같은 Wi-Fi에 있어야 합니다. 방법 A 처럼 adb 로 설치하지만, 무선 디버깅 설치를 Play 프로텍트가 통과시키는지는 아직 실기에서 확인하지 않았습니다(확인 필요). 폰에 **기기 보호를 위해 앱 차단됨**이 뜨면 케이블을 쓰세요.
 
 1. 폰에서 설정 → 개발자 옵션으로 가서 **무선 디버깅**을 켭니다. (개발자 옵션은 위 안내처럼 **빌드번호**를 7번 누르면 나타납니다.)
 2. 컴퓨터에서 아래를 실행합니다.
 
    ```sh
-   npx github:sweetheart-dev/secondphone#v0.3.2 setup --wifi
+   npx github:sweetheart-dev/secondphone#v0.3.3 setup --wifi
    ```
 
 3. 터미널에 QR 코드가 뜹니다. 폰에서 **무선 디버깅** → **QR 코드로 기기 페어링**을 눌러 그 코드를 찍습니다.
@@ -137,14 +143,14 @@ npx github:sweetheart-dev/secondphone#v0.3.2 setup
 
 | 단계 | 일어나는 일 | 건너뛰기·되돌리기 |
 |---|---|---|
-| `npx github:sweetheart-dev/secondphone#v0.3.2` 실행 | npm이 이 저장소의 `v0.3.2` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. `v0.3.2` 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
+| `npx github:sweetheart-dev/secondphone#v0.3.3` 실행 | npm이 이 저장소의 `v0.3.3` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. `v0.3.3` 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
 | `adb` | `PATH`에 `adb`가 있으면 그대로 씁니다. 없으면 공식 Android Platform-Tools를 `dl.google.com`에서 받아 크기와 SHA-1을 확인한 뒤 `~/.secondphone/`에 풉니다. [adb에 대해](#adb에-대해) 참고 | `adb`를 직접 설치하세요. `~/.secondphone`을 삭제하면 지워집니다 |
 | 앱 | GitHub에 최신 릴리스를 물어 APK와 `SHA256SUMS.txt`를 받고, SHA-256이 맞고 **동시에** SecondPhone 릴리스 인증서(SHA-256 `e87b2d11…2290c923`, 전체 값은 [docs/security.md](docs/security.md))로 서명된 APK만 설치합니다. 이미 최신이면 그대로 둡니다 | 직접 받은 파일은 `--apk 파일`. 앱을 삭제하면 지워집니다 |
 | 폰 상태 읽기 | 안드로이드 버전, CPU 종류, 앱의 패키지 상태, 접근성·알림 설정, 프로세스 목록, 알림 목록(SecondPhone 자신의 항목만 씁니다), SecondPhone 자신의 로그를 읽습니다. 아래의 MCP 주소 말고는 저장하거나 보내지 않습니다 | — |
 | `adb`로 켜는 권한 | 꺼져 있는 것만 켭니다. 알림 권한과 **제한된 설정 허용**(안드로이드 13 이상), 접근성 서비스에 SecondPhone 추가(이미 켜진 서비스는 그대로 둡니다), 알림 접근, 배터리 최적화 예외입니다. 켠 뒤 다시 읽어 확인합니다 | 안드로이드 설정에서 끄거나 앱을 삭제하세요 |
 | 앱 실행 | 폰이 아직 연결돼 있지 않으면 SecondPhone을 열고, 중계 연결을 기다린 뒤 폰 자신의 주소에 `/health`를 요청합니다 | — |
 | 컴퓨터에 남는 파일 | 폰의 MCP 주소를 `~/.config/secondphone/devices/`에 저장합니다. 토큰이나 코드는 들어 있지 않습니다 | 파일을 삭제하세요 |
-| Claude Code | `claude mcp add --transport http secondphone <MCP URL> -s user`를 실행해 Claude Code 사용자 설정에 항목 하나를 추가합니다. 같은 항목이 이미 있으면 그대로 두고, 다른 항목이 있으면 setup이 멈춥니다 | `--no-claude`. 되돌리려면 `claude mcp remove secondphone -s user` |
+| Claude Code | `claude mcp add --transport http secondphone <MCP URL> -s user`를 실행해 Claude Code 사용자 설정에 항목 하나를 추가합니다. 같은 항목이 이미 있으면 그대로 둡니다. 다른 폰의 항목은 절대 덮어쓰지 않습니다. 다른 이름을 묻거나, 터미널에 사람이 없으면 `secondphone-2`(그다음 `-3`, …)를 쓰고 그 이름을 출력합니다. `--name` 으로 직접 정할 수도 있습니다 | `--no-claude`. 되돌리려면 `claude mcp remove <이름> -s user` |
 | USB 승인 | `--wifi`가 아니면 adb로 폰의 페어링 창을 열고 `secondphone approve`를 최대 10분 동안 띄워 둡니다. 동의 화면에서 **코드 대신 폰에서 승인**을 누르면 그 요청 하나를 케이블로 승인합니다. 결과는 `~/.secondphone/usb-approval.log`에 남습니다 | 케이블을 뽑거나 폰에서 일시정지 |
 | `--wifi` (선택) | 이 컴퓨터를 폰의 무선 디버깅에 페어링합니다 | 무선 디버깅 화면에서 **삭제** |
 | `--fast` (선택) | 안드로이드 애니메이션 배율 세 개를 0으로 맞춥니다 | 개발자 옵션에서 1x로 되돌리세요 |
@@ -154,7 +160,9 @@ setup은 개발자 옵션이나 디버깅을 대신 켜지 않고, `PATH`를 바
 
 **승인은 내가 합니다.** Claude Code에 주소를 등록해도 접근 권한은 생기지 않습니다. Claude Code를 포함해 모든 AI는 내가 승인해야 합니다. 동의 화면에서 케이블이 꽂힌 채(USB) 누르거나, 폰의 코드나 숫자로 승인합니다. [AI 연결](#ai-연결)을 보세요.
 
-### 방법 C: 컴퓨터 없이
+### 방법 C: 컴퓨터 없이 (고급, 비추천)
+
+> **Google Play 가 있는 폰은 대부분, 갤럭시도 포함해 Play 프로텍트가 이 설치를 막습니다.** 브라우저·메신저·파일 관리자로 받은 앱이 접근성이나 알림 접근 권한을 요청하면 설치를 막고 **기기 보호를 위해 앱 차단됨** 창에 **확인** 버튼만 보여 줍니다([Google 개발자 안내](https://developers.google.com/android/play-protect/warning-dev-guidance), [강화된 사기 방지](https://security.googleblog.com/2024/02/piloting-new-ways-to-protect-Android-users-from%20financial-fraud.html), [Google 2025 발표](https://blog.google/security/keeping-google-play-android-app-ecosystem-safe-2025/) 기준 185개 시장). USB 설치(방법 A)는 막히지 않습니다. Play 프로텍트가 없는 폰에서만 이 방법을 쓰세요.
 
 개발자 옵션도 USB 디버깅도 필요 없습니다. SecondPhone 에 필요한 권한은 모두 안드로이드 설정에 자기 화면이 있고, 앱이 그 화면을 하나씩 열어 줍니다.
 
@@ -190,7 +198,7 @@ SHA-256  E8:7B:2D:11:D3:71:19:35:31:18:EC:86:B1:F1:5B:22:DD:37:23:69:69:FA:54:85
 
 | AI | 방법 |
 |---|---|
-| **Claude Code** | `setup`이 등록합니다. 손으로 하려면 `claude mcp add --transport http secondphone <MCP URL> -s user`. 그다음 Claude Code에서 `/mcp` → **secondphone** → **Authenticate** |
+| **Claude Code** | `setup`이 등록합니다. 손으로 하려면 `secondphone connect --agent claude --url <MCP URL>`. 그다음 **새** Claude Code 세션을 열고(세션이 열려 있는 동안 추가한 서버는 그 세션에 안 보입니다) `/mcp` → **secondphone** → **Authenticate**. 등록 확인은 `claude mcp get secondphone`. 두 번째 폰은 `secondphone-2` 같은 자기 이름을 받고, 명령이 그 이름을 출력합니다 |
 | **커넥터를 추가할 수 있는 AI** (Meta Muse 등) | MCP URL로 원격 MCP 커넥터를 추가하고 동의 화면에서 승인합니다. 커넥터는 계정에 붙으므로 그다음부터는 어느 기기에서 대화해도 됩니다. 예를 들어 컴퓨터 브라우저의 Muse 웹(muse.ai)에서 시키면 폰이 움직입니다 |
 | **대화형 AI** (피클 등) | 홈 탭에서 **설정 프롬프트 복사**를 눌러 대화창에 붙여 넣습니다. `setup`도 같은 종류의 프롬프트를 출력합니다. AI가 연결하고 승인 링크를 보여 줍니다 |
 
