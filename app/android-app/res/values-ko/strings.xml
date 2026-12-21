@@ -514,4 +514,14 @@
     <string name="update_signer_official">공식 릴리스 서명</string>
     <string name="update_signer_not_official">공식 서명이 아닙니다. 이 앱은 스스로 업데이트할 수 없습니다.</string>
     <string name="update_signer_unknown">알 수 없음</string>
+    <string name="action_decline">거절</string>
+    <string name="phone_approval_title">이 AI 를 승인할까요?</string>
+    <string name="phone_approval_message">%1$s 이(가) 연결을 요청합니다(요청한 쪽이 붙인 이름, 확인 안 됨).\n돌아갈 곳: %2$s\n권한: %3$s\n\n브라우저에 보이는 숫자를 누르세요. 브라우저에 이 숫자들이 없거나 내가 시작한 요청이 아니면 거절을 누르세요.</string>
+    <string name="phone_approval_unknown_client">이름 없는 AI</string>
+    <string name="phone_approval_scope_control">읽기와 조작</string>
+    <string name="phone_approval_scope_read">읽기만</string>
+    <string name="toast_phone_approved">승인했습니다. 브라우저가 저절로 넘어갑니다.</string>
+    <string name="toast_phone_declined">거절했습니다.</string>
+    <string name="toast_phone_wrong_number">숫자가 맞지 않아 요청을 거절했습니다.</string>
+    <string name="toast_phone_approval_gone">이 요청은 더 이상 기다리지 않습니다. 브라우저에서 다시 시작하세요.</string>
 </resources>

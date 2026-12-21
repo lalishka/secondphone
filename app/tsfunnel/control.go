@@ -60,6 +60,8 @@ type controlStatus struct {
 	Activity activitySummary `json:"activity"`
 	// Owner is the pinned owner key and its policy, absent when none is pinned.
 	Owner *controlOwner `json:"owner,omitempty"`
+	// PhoneApproval is a consent waiting for the owner's tap, absent when none.
+	PhoneApproval *controlPhoneApproval `json:"phone_approval,omitempty"`
 }
 
 type controlPairing struct {
@@ -108,6 +110,7 @@ func (a *App) controlStatus() controlStatus {
 		st.Tailscale = wd.snapshot()
 	}
 	st.Pairing = a.pairingStatusLocked()
+	st.PhoneApproval = a.phoneApprovalStatusLocked()
 	pol := a.scriptPolicyLocked()
 	st.ScriptPolicy = pol.Policy
 	st.EffectiveScriptPolicy = pol.EffectivePolicy
@@ -162,6 +165,7 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	// So does the owner key: no policy signed before this is accepted again.
 	a.state.Owner = nil
 	clear(a.approvals)
+	a.phoneApproval = nil
 	err = a.saveStateLocked()
 	a.mu.Unlock()
 	a.cancelRuns("")
@@ -328,6 +332,7 @@ func (a *App) controlHandler() http.Handler {
 		}
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "removed": removed})
 	})
+	mux.HandleFunc("/control/phone-approval", a.controlPhoneApprovalDecide)
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
 	mux.HandleFunc("/control/script-policy", a.controlScriptPolicy)
 	mux.HandleFunc("/control/script-update", a.controlScriptUpdate)

@@ -116,6 +116,8 @@ final class BridgeState {
     final long pairingLockedUntilElapsed;
     /** Wrong pairing codes tsfunnel is counting at the moment. */
     final int pairingFailures;
+    /** A consent waiting for the owner's tap on this phone, or null (tsfunnel phone_approval.go). */
+    final PhoneApproval phoneApproval;
     /** The last webhook delivery in words, for the app's status line; empty before the first one. */
     final String webhookLast;
     final boolean webhookLastOk;
@@ -180,6 +182,7 @@ final class BridgeState {
         connectedClients = e.connectedClients;
         pairingLockedUntilElapsed = e.pairingLockedUntilElapsed;
         pairingFailures = e.pairingFailures;
+        phoneApproval = e.phoneApproval;
         webhookLast = e.webhookLast;
         webhookLastOk = e.webhookLastOk;
         legacyScreenshotReady = e.legacyScreenshotReady;
@@ -231,6 +234,7 @@ final class BridgeState {
         List<ConnectedClient> connectedClients = Collections.<ConnectedClient>emptyList();
         long pairingLockedUntilElapsed = 0L;
         int pairingFailures = 0;
+        PhoneApproval phoneApproval = null;
         String webhookLast = "";
         boolean webhookLastOk = true;
         boolean legacyScreenshotReady = false;
@@ -283,6 +287,7 @@ final class BridgeState {
             connectedClients = s.connectedClients;
             pairingLockedUntilElapsed = s.pairingLockedUntilElapsed;
             pairingFailures = s.pairingFailures;
+            phoneApproval = s.phoneApproval;
             webhookLast = s.webhookLast;
             webhookLastOk = s.webhookLastOk;
             legacyScreenshotReady = s.legacyScreenshotReady;
@@ -331,6 +336,23 @@ final class BridgeState {
             BridgeState next = new BridgeState(e);
             current = next;
             return next;
+        }
+    }
+
+    /** One consent request the owner answers by tapping the number the browser shows. */
+    static final class PhoneApproval {
+        final String ref;
+        final String clientName;
+        final String returnsTo;
+        final String scope;
+        final List<String> choices;
+
+        PhoneApproval(String ref, String clientName, String returnsTo, String scope, List<String> choices) {
+            this.ref = ref;
+            this.clientName = clientName;
+            this.returnsTo = returnsTo;
+            this.scope = scope;
+            this.choices = Collections.unmodifiableList(new java.util.ArrayList<>(choices));
         }
     }
 }

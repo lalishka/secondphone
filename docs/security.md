@@ -28,6 +28,23 @@ Knowing the address is therefore not enough to operate the phone.
 - Tokens stay on the phone as hashes and with the client. The relay never sees them.
 - **Owner policy (optional, off by default).** The owner can pin an Ed25519 public key on the phone, which takes the pairing code. After that, a policy signed with that key can approve some clients without the code: a client that still holds a token and reconnects with no more than the scope it had, or one that registered through the owner's private link and matches an allow rule on both its name and its redirect host. A policy needs a higher serial than the last one and expires. Anything else still waits for the pairing code. Pause refuses pinning and new policies, and **Revoke All** forgets the key and the policy. Details: [docs/design/owner-auto-approval.md](design/owner-auto-approval.md).
 
+## One-tap approval on the phone
+
+Since 0.3.1 the consent page also has **Approve on the phone instead**. The browser shows two digits; SecondPhone on the phone shows the request (client name, return host, access) with three two-digit numbers, and the owner taps the one the browser shows. The 6-digit code still works and stays the fallback. Code: `app/tsfunnel/phone_approval.go`, tests in `phone_approval_test.go` and `PhoneApprovalTest.java`.
+
+Threats and what stops each:
+
+| Threat | What stops it |
+|---|---|
+| Anyone who knows the phone's address (it is in public certificate logs) floods the owner with approval prompts | A request is taken only while the owner's pairing window is open: the owner tapped **Connect a new AI** in the last 10 minutes. Outside it the page answers "tap Connect a new AI first" and nothing reaches the phone |
+| A stranger races the owner inside the window, hoping the owner taps without looking | One request waits at a time. A second request while one waits drops both and turns phone approval off for 10 minutes, so the owner's browser says so and the owner falls back to the code. The prompt also names the return host, which a stranger cannot fake: PKCE sends the code only to a redirect the client registered, which is its own |
+| A careless tap approves the wrong request | The owner must tap the number the browser shows, out of three. A wrong number declines the request and counts as a wrong pairing code (the same lock as wrong codes) |
+| An AI that already controls the phone approves a new client, or its own wider access | The prompt is a dialog in SecondPhone's own window. The accessibility service refuses to read or tap SecondPhone's screens for a remote client (`protected_ui`), the window is `FLAG_SECURE`, and every button ignores taps passed through an overlay (`filterTouchesWhenObscured`). The answer reaches tsfunnel only over the loopback control API sealed with the per-launch secret. An AI also cannot open the window: only the owner's tap on **Connect a new AI** does |
+| A link preview, or another page, approves by loading a URL | Nothing approves on GET. The browser holds a secret wait id; the app answers with a different reference it never shows the browser |
+| A stale approval is used later | A request expires after 3 minutes; an approved one can be collected for one more minute, once. Approving closes the pairing window. Pause, Revoke All and a closed window all refuse the answer |
+
+What it does not stop: an owner who taps whichever number matches without reading the client name or the return host. The fallback is the 6-digit code, which proves the person at the browser can see the phone.
+
 ## What the relay can and cannot do
 
 The relay accepts TCP on port 443 and looks only at the server name (SNI) in the TLS ClientHello.

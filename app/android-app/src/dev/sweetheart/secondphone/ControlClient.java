@@ -66,6 +66,7 @@ final class ControlClient {
             }
             JSONObject owner = st.optJSONObject("owner");
             JSONObject pairing = st.optJSONObject("pairing");
+            BridgeState.PhoneApproval phoneApproval = parsePhoneApproval(st.optJSONObject("phone_approval"));
             long lockedForMs = pairing == null ? 0L : pairing.optLong("locked_for_ms", 0L);
             List<BridgeState.SavedScript> scripts = new ArrayList<>();
             JSONArray saved = st.optJSONArray("scripts");
@@ -109,6 +110,7 @@ final class ControlClient {
                 bs.ownerPolicyExpires = owner == null ? 0L : owner.optLong("policy_expires", 0L);
                 bs.ownerPolicyOn = owner != null && owner.optBoolean("auto_approve", false);
                 bs.pairingFailures = pairing == null ? 0 : pairing.optInt("failures", 0);
+                bs.phoneApproval = phoneApproval;
                 bs.pairingLockedUntilElapsed = pairing != null && pairing.optBoolean("owner_reset_required")
                         ? Long.MAX_VALUE : lockedForMs > 0 ? SystemClock.elapsedRealtime() + lockedForMs : 0L;
                 bs.scriptPolicy = st.optString("script_policy", "");
@@ -230,6 +232,35 @@ final class ControlClient {
             bs.ownerPolicyExpires = 0L;
             bs.ownerPolicyOn = false;
         });
+    }
+
+    /** The waiting consent in /control/status, or null when there is none or it is malformed. */
+    static BridgeState.PhoneApproval parsePhoneApproval(JSONObject p) {
+        if (p == null) return null;
+        String ref = p.optString("ref", "").trim();
+        JSONArray raw = p.optJSONArray("choices");
+        List<String> choices = new ArrayList<>();
+        for (int i = 0; raw != null && i < raw.length(); i++) {
+            String c = raw.optString(i, "");
+            if (c.matches("[1-9][0-9]")) choices.add(c);
+        }
+        if (ref.isEmpty() || choices.size() != 3) return null;
+        return new BridgeState.PhoneApproval(ref, p.optString("client_name", "").trim(),
+                p.optString("returns_to", "").trim(), p.optString("scope", "").trim(), choices);
+    }
+
+    /**
+     * Answers a waiting consent: pick is the number the owner tapped, or "" to decline.
+     * Returns whether tsfunnel approved it. Blocking; call it off the main thread.
+     */
+    public static boolean decidePhoneApproval(String ref, String pick) throws Exception {
+        JSONObject res = control("POST", "/control/phone-approval",
+                new JSONObject().put("ref", ref).put("pick", pick));
+        BridgeState.update(bs -> bs.phoneApproval = null);
+        if (!res.optBoolean("ok", false)) {
+            throw new IOException("phone-approval failed: " + res.optString("error", "unknown"));
+        }
+        return res.optBoolean("approved", false);
     }
 
     /**

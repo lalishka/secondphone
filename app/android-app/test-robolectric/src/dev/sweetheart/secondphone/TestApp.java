@@ -158,7 +158,7 @@ final class TestApp {
     private static final String[] ACTIVITY_THREADS = {
         "droidpod-owner-unpin", "droidpod-revoke-one", "droidpod-revoke", "droidpod-pairing-unlock", "droidpod-webhook-test",
         "droidpod-script-policy", "droidpod-script-code", "droidpod-script-update", "droidpod-script-delete",
-        "droidpod-activity", "droidpod-activity-clear", "droidpod-guard-apps"
+        "droidpod-activity", "droidpod-activity-clear", "droidpod-guard-apps", "droidpod-phone-approval"
     };
 
     /**

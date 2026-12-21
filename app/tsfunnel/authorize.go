@@ -112,6 +112,12 @@ func (a *App) tryPairingCode(input string) (result pairingResult, wait time.Dura
 		return pairingOK, 0, ""
 	}
 
+	return a.countPairingFailureLocked(now)
+}
+
+// countPairingFailureLocked counts one wrong answer: a wrong code, or a wrong
+// number picked on the phone. The caller holds a.mu.
+func (a *App) countPairingFailureLocked(now time.Time) (result pairingResult, wait time.Duration, counted string) {
 	a.pairFailures++
 	a.pairLastFailure = now
 	if a.pairFailures >= pairingHardLimit {
@@ -437,6 +443,13 @@ func renderConsent(w http.ResponseWriter, status int, cat *catalog, d consentDat
 		b.WriteString(`<label class="remember"><input type="checkbox" name="remember_owner" value="1" aria-describedby="remember-hint"><span>` + esc(cat.T("remember_owner_label")) + `</span></label>
 <p id="remember-hint" class="hint">` + esc(cat.T("remember_owner_hint")) + `</p>
 <button type="submit">` + esc(cat.T("btn_approve")) + `</button>`)
+		if d.UserCode == "" {
+			// One tap on the phone instead of the code (phone_approval.go). It
+			// comes after the main button, which Enter in the code field presses.
+			b.WriteString(`<button class="secondary" name="ask_phone" value="1" formnovalidate aria-describedby="phone-hint">` + esc(cat.T("btn_phone_approve")) + `</button>
+<p id="phone-hint" class="hint">` + esc(cat.T("phone_approve_hint")) + `</p>
+`)
+		}
 		if d.UserCode != "" {
 			b.WriteString(`<button class="secondary" name="deny" value="1" formnovalidate>` + esc(cat.T("btn_decline")) + `</button>`)
 		}
@@ -651,6 +664,11 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 	d.ReadOnly = scopeAllowsControl(d.Scope) && granted == scopeRead
 
+	if r.PostForm.Get("ask_phone") == "1" {
+		// One tap on the phone instead of the 6-digit code (phone_approval.go).
+		a.startPhoneApproval(w, cat, gen, d, granted)
+		return
+	}
 	if !a.approvePairing(w, cat, d, r.PostForm.Get("pairing_code")) {
 		return
 	}

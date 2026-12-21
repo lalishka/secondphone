@@ -232,9 +232,15 @@ test('setup --phone-only prints the install page, a QR code and the phone steps 
     assert.match(r.stdout,/Allow restricted settings/);
     assert.match(r.stdout,/Relay address \(host:port\)/);
     assert.match(r.stdout,/secondphone connect --agent claude --url/);
-    assert.deepEqual(s.calls(),[]);
-    const j=JSON.parse(s.run(['setup','--phone-only','--json']).stdout);
+    assert.match(r.stdout,/releases\/latest\/download\/secondphone\.apk/);
+    assert.match(r.stdout,/Approve on the phone instead/);
+    assert.deepEqual(s.calls().filter(c=>!/^(open|xdg-open|cmd) /.test(c)),[]);
+    const page=readFileSync(join(s.home,'.secondphone','install-qr.html'),'utf8');
+    assert.match(page,/<svg[^>]*>.*<path d="M/s);
+    assert.match(page,/releases\/latest\/download\/secondphone\.apk/);
+    const j=JSON.parse(s.run(['setup','--phone-only','--json','--no-open']).stdout);
     assert.equal(j.agents[0].agent,'muse');
+    assert.equal(j.apkUrl,'https://github.com/sweetheart-dev/secondphone/releases/latest/download/secondphone.apk');
   } finally {s.done();}
 });
 

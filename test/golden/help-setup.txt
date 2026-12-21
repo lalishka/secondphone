@@ -16,6 +16,7 @@ FLAGS
   --fix                 Stop known UiAutomation processes preventing accessibility binding
   --fast                Set all three Android animation scales to 0
   --no-claude           Skip Claude Code MCP registration; nothing is written to Claude Code
+  --no-open             With --phone-only: do not open the QR code page in the browser
   --dry-run             Show what would happen; change nothing
   --json                Print machine-readable JSON
   -h, --help            Show help for this command
@@ -30,7 +31,7 @@ NOTES
   Without --agent, setup registers Claude Code as before; --no-claude skips it.
   adb: used from PATH when present. Otherwise setup downloads the official Android Platform-Tools from dl.google.com into ~/.secondphone, after checking the size and SHA-1 digest that Google publishes.
   Use any Android phone you own or are authorized to use; a dedicated phone is recommended.
-  setup never pairs an AI: each assistant needs the code you get by tapping Connect a new AI on the phone.
+  setup never pairs an AI: each assistant is approved on the phone, with the code from Connect a new AI or one tap on the matching number.
 
 LEARN MORE
   Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks

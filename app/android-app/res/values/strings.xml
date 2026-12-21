@@ -526,4 +526,14 @@
     <string name="update_signer_official">Official release signature</string>
     <string name="update_signer_not_official">Not the official signature. This copy cannot update itself.</string>
     <string name="update_signer_unknown">Unknown</string>
+    <string name="action_decline">Decline</string>
+    <string name="phone_approval_title">Approve this AI?</string>
+    <string name="phone_approval_message">%1$s asks to connect (name given by the requester, unverified).\nReturns to: %2$s\nAccess: %3$s\n\nTap the number your browser shows. If the browser shows none of these, or you did not start this, tap Decline.</string>
+    <string name="phone_approval_unknown_client">An unnamed AI</string>
+    <string name="phone_approval_scope_control">read and control</string>
+    <string name="phone_approval_scope_read">read only</string>
+    <string name="toast_phone_approved">Approved. The browser continues by itself.</string>
+    <string name="toast_phone_declined">Declined.</string>
+    <string name="toast_phone_wrong_number">That number did not match, so the request was declined.</string>
+    <string name="toast_phone_approval_gone">This request is no longer waiting. Start again from the browser.</string>
 </resources>

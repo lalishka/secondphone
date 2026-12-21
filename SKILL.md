@@ -14,4 +14,4 @@ Pick the skill for the task and read it. All four live in `skills/` of https://g
 | Remove the app, permissions, connectors, Mac agent or relay | `skills/secondphone-uninstall/SKILL.md` |
 | Public relay or your own on AWS Lightsail | `skills/secondphone-relay/SKILL.md` |
 
-Quick reference: `npx github:sweetheart-dev/secondphone#v0.3.0 setup --usb --agent claude` sets up a phone over USB (`--no-claude` skips Claude Code), `--phone-only` prints the taps for a phone without USB debugging, `secondphone resume` or the `phone_resume` tool resumes after Pause, and `secondphone -h` lists every command.
+Quick reference: `npx github:sweetheart-dev/secondphone#v0.3.1 setup --usb --agent claude` sets up a phone over USB (`--no-claude` skips Claude Code), `--phone-only` prints the taps for a phone without USB debugging, `secondphone resume` or the `phone_resume` tool resumes after Pause, and `secondphone -h` lists every command.

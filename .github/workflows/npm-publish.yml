@@ -1,0 +1,44 @@
+name: Publish to npm
+
+# Publishes the secondphone CLI to npm with provenance when a release is
+# published. It uses npm trusted publishing (OIDC): no npm token is stored in
+# this repository. Before the first run, add this repository and this workflow
+# file as a trusted publisher of the secondphone package on npmjs.com
+# (Package settings, Trusted Publisher). See docs/distribution.md.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Tag and package version agree
+        if: github.event_name == 'release'
+        run: |
+          want="v$(node -p 'require("./package.json").version')"
+          [ "$want" = "${GITHUB_REF_NAME}" ] || { echo "package.json is $want, the release is ${GITHUB_REF_NAME}"; exit 1; }
+      - run: npm ci
+      - run: npm test
+      - name: Skip a version that is already on npm
+        id: check
+        run: |
+          v="$(node -p 'require("./package.json").version')"
+          if npm view "secondphone@$v" version >/dev/null 2>&1; then echo "published=yes" >> "$GITHUB_OUTPUT"; fi
+      # Trusted publishing needs npm 11.5 or newer.
+      - if: steps.check.outputs.published != 'yes'
+        run: npx -y npm@11 publish --provenance --access public

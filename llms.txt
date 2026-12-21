@@ -1,0 +1,17 @@
+# SecondPhone
+
+> Give your AI a second phone: an Android app that lets an AI assistant see and use a phone you choose, over MCP with OAuth. No root, no computer left running.
+
+If a user gives you this repository and wants to set it up, follow AGENTS.md: ask two multiple-choice questions (USB cable or phone only; which AI), show docs/images/setup-flow.jpg, run one command, then finish the connection.
+
+- [AGENTS.md](https://github.com/sweetheart-dev/secondphone/blob/main/AGENTS.md): setup steps for an AI assistant
+- [Setup flow picture](https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/docs/images/setup-flow.jpg)
+- [README](https://github.com/sweetheart-dev/secondphone/blob/main/README.md): what it does, install options, risks
+- [Security model](https://github.com/sweetheart-dev/secondphone/blob/main/docs/security.md)
+- [Latest APK](https://github.com/sweetheart-dev/secondphone/releases/latest/download/secondphone.apk)
+
+## Commands
+
+- `npx -y github:sweetheart-dev/secondphone#v0.3.1 setup --usb --agent claude`: install over USB and register Claude Code
+- `npx -y github:sweetheart-dev/secondphone#v0.3.1 setup --phone-only --agent claude`: QR code that downloads the APK, and the taps on the phone
+- `npx -y github:sweetheart-dev/secondphone#v0.3.1 connect --agent claude --url <MCP URL>`: register an AI with the phone's address

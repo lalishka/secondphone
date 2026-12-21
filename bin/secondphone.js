@@ -7,7 +7,8 @@ import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
 import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
 import {loadRecipes} from '../lib/recipes.js';
 import {AGENTS,connectAgent,connectPlan,registered,shown,useName} from '../lib/agents.js';
-import {phoneOnlySteps,relayStep,INSTALL_PAGE} from '../lib/guide.js';
+import {phoneOnlySteps,relayStep,APK_URL} from '../lib/guide.js';
+import {bigQr,showQrPage} from '../lib/qr.js';
 import * as relayAws from '../lib/relay-aws.js';
 import {agentSteps,macSteps,manualSteps} from '../lib/uninstall.js';
 
@@ -57,8 +58,10 @@ async function main(){
   }
   if(command==='setup'&&options.phoneOnly){
     const result=phoneOnlySteps(options);
-    const qr=json?'':renderQr(INSTALL_PAGE);
-    return print(result,'Set up SecondPhone on the phone alone. No computer is needed after this.\n\nInstall page: '+INSTALL_PAGE+'\n'+qr+'\n'+
+    if(!options.dryRun)result.qrPage=showQrPage(APK_URL,'Scan with your phone camera to install SecondPhone',result.steps,{open:!options.noOpen});
+    const qr=json?'':bigQr(APK_URL);
+    return print(result,'Set up SecondPhone on the phone alone. No computer is needed after this.\n\nScan this with the phone camera. It downloads '+APK_URL+'\n\n'+qr+'\n\n'+
+      (result.qrPage?'The same QR code, larger: '+result.qrPage+(options.noOpen?'':' (opened in your browser)')+'\n\n':'')+
       result.steps.map((s,i)=>(i+1)+'. '+s).join('\n')+'\n\nConnect your AI'+agentText(result.agents));
   }
   if(command==='relay'){

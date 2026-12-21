@@ -117,6 +117,11 @@ type App struct {
 	updates updateNotices
 	// approvals are script actions waiting for the owner (memory only).
 	approvals map[string]*approvalRequest
+	// phoneApproval is the one consent waiting for the owner's tap on the
+	// phone; phoneApprovalBlockedUntil ends the fallback to the code after a
+	// contested request (phone_approval.go).
+	phoneApproval             *phoneApproval
+	phoneApprovalBlockedUntil time.Time
 	// csrfKey signs the forms of the owner pages; it lives as long as the
 	// process, so a page from an earlier run cannot be posted.
 	csrfKey []byte
@@ -327,6 +332,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/oauth/token":
 		a.handleToken(w, r)
+		return
+	case "/oauth/phone-wait":
+		a.handlePhoneWait(w, r)
 		return
 	case "/mcp":
 		if a.handleMCP(w, r) {

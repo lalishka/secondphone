@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
             // The client count lives in tsfunnel; ask for it every few seconds.
             if (refreshTick++ % 3 == 0) ControlClient.pollControl(MainActivity.this);
             updateUi();
+            showPhoneApproval();
             handler.postDelayed(this, 1000);
         }
     };
@@ -2316,6 +2317,85 @@ public class MainActivity extends Activity {
                 updateUi();
             });
         }, "droidpod-script-delete").start();
+    }
+
+    private AlertDialog phoneApprovalDialog;
+    private String phoneApprovalRef = "";
+
+    /**
+     * Shows a consent waiting for the owner's tap: three numbers, one of which
+     * the browser shows. It lives in SecondPhone's own window, which the
+     * accessibility service refuses to tap for a remote AI, and no window drawn
+     * over it can pass a tap on. Approving closes the pairing window.
+     */
+    private void showPhoneApproval() {
+        BridgeState.PhoneApproval p = BridgeState.get().phoneApproval;
+        if (p == null || !p.ref.equals(phoneApprovalRef)) {
+            if (phoneApprovalDialog != null) {
+                phoneApprovalDialog.dismiss();
+                phoneApprovalDialog = null;
+            }
+            phoneApprovalRef = "";
+        }
+        if (p == null || phoneApprovalDialog != null || isFinishing()) return;
+        phoneApprovalRef = p.ref;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        String name = p.clientName.isEmpty() ? getString(R.string.phone_approval_unknown_client) : p.clientName;
+        box.addView(text(getString(R.string.phone_approval_message, name, p.returnsTo,
+                p.scope.contains("phone:control") ? getString(R.string.phone_approval_scope_control)
+                        : getString(R.string.phone_approval_scope_read)), 15, ink, false));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        final AlertDialog[] holder = new AlertDialog[1];
+        for (String choice : p.choices) {
+            Button b = button(choice, false);
+            b.setTextSize(26);
+            b.setFilterTouchesWhenObscured(true);
+            b.setOnClickListener(v -> answerPhoneApproval(holder[0], p.ref, choice));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(72), 1f);
+            lp.setMargins(dp(4), dp(16), dp(4), 0);
+            row.addView(b, lp);
+        }
+        box.addView(row);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.phone_approval_title)
+                .setView(box)
+                .setCancelable(false)
+                .setNegativeButton(R.string.action_decline, (d, which) -> answerPhoneApproval(null, p.ref, ""))
+                .create();
+        holder[0] = dialog;
+        if (dialog.getWindow() != null) secure(dialog.getWindow());
+        dialog.setOnDismissListener(d -> {
+            if (phoneApprovalDialog == d) phoneApprovalDialog = null;
+        });
+        dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setFilterTouchesWhenObscured(true);
+        Button decline = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        if (decline != null) decline.setFilterTouchesWhenObscured(true);
+        phoneApprovalDialog = dialog;
+    }
+
+    private void answerPhoneApproval(AlertDialog dialog, String ref, String pick) {
+        if (dialog != null) dialog.dismiss();
+        new Thread(() -> {
+            String message;
+            try {
+                boolean approved = ControlClient.decidePhoneApproval(ref, pick);
+                if (approved) Prefs.closePairing(this);
+                message = getString(approved ? R.string.toast_phone_approved
+                        : pick.isEmpty() ? R.string.toast_phone_declined : R.string.toast_phone_wrong_number);
+            } catch (Exception e) {
+                message = getString(R.string.toast_phone_approval_gone);
+            }
+            final String toast = message;
+            runOnUiThread(() -> {
+                Toast.makeText(this, toast, Toast.LENGTH_LONG).show();
+                ControlClient.pollControl(this);
+                updateUi();
+            });
+        }, "droidpod-phone-approval").start();
     }
 
     private void unlockPairing() {

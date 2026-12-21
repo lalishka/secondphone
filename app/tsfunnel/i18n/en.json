@@ -101,5 +101,16 @@
   "remember_owner_label": "Remember this browser for remote script approvals (30 days)",
   "remember_owner_hint": "Use this only on your computer or main phone. Never enable it on the phone running SecondPhone.",
   "label_args": "Arguments",
-  "owner_err_scripts_off": "Scripting is off. Decline this request, or change the script policy first."
+  "owner_err_scripts_off": "Scripting is off. Decline this request, or change the script policy first.",
+  "btn_phone_approve": "Approve on the phone instead",
+  "phone_approve_hint": "No code to type: tap Connect a new AI in SecondPhone first, then press this. The phone shows three numbers; tap the one this page shows.",
+  "err_phone_no_window": "Open SecondPhone on the phone and tap Connect a new AI first, then try again.",
+  "err_phone_contested": "Another request arrived at the same time, so approving on the phone is off for 10 minutes. Enter the 6-digit code instead. If the other request was not yours, tap Revoke All in SecondPhone.",
+  "err_phone_gone": "This request is no longer waiting. Go back to the app you are connecting and start again.",
+  "err_phone_declined": "The request was declined on the phone. Go back to the app you are connecting and start again.",
+  "phone_wait_heading": "Approve on the phone",
+  "phone_wait_intro": "SecondPhone on the phone now shows three numbers. Tap this one:",
+  "phone_wait_digits_label": "Number to tap on the phone",
+  "phone_wait_hint": "This page continues by itself once you tap it. If the phone shows a different app name or none of the numbers match, tap Decline.",
+  "btn_phone_check": "Check now"
 }
