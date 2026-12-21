@@ -20,9 +20,9 @@ Set the phone up over a USB cable. Every command has `-h`; `secondphone -h` list
 **Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.4 doctor                         # read-only: what is missing
-npx github:sweetheart-dev/secondphone#v0.3.4 setup --dry-run                # what setup would do, no changes
-npx github:sweetheart-dev/secondphone#v0.3.4 setup --usb --agent claude     # install, permissions, wait until live, register the AI
+npx github:sweetheart-dev/secondphone#v0.3.5 doctor                         # read-only: what is missing
+npx github:sweetheart-dev/secondphone#v0.3.5 setup --dry-run                # what setup would do, no changes
+npx github:sweetheart-dev/secondphone#v0.3.5 setup --usb --agent claude     # install, permissions, wait until live, register the AI
 ```
 
 - `--agent` takes `claude`, `codex`, `agy` (registered for the user) and `muse`, `pickle`, `chatgpt`, `duet` (setup prints the steps to add a connector). Repeat it or use commas. Without `--agent`, setup registers Claude Code as before.

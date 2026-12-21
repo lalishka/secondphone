@@ -7,6 +7,8 @@ import {setup, plan, doctor} from '../lib/device.js';
 import {PKG, ACCESS, LISTENER, VERSION} from '../lib/core.js';
 
 const URL_MCP='https://device.sp.log8.kr/mcp';
+/** One patch below this CLI: the release GitHub still called latest. */
+const OLDER=VERSION.replace(/\d+$/,n=>String(Math.max(0,Number(n)-1)));
 
 /** A phone that already has SecondPhone installed, every permission on and the relay live. @param {string[]} calls */
 function readyPhone(calls,version=VERSION) {
@@ -36,7 +38,8 @@ function fakeFetch(seen) {
     const url=String(input);
     seen.push(url);
     if(url.startsWith('https://api.github.com/')){
-      const tag='v'+VERSION, base='https://github.com/sweetheart-dev/secondphone/releases/download/'+tag+'/';
+      // As on 2026-12-21: the CLI of v0.3.4 ran while releases/latest still named v0.3.3, and 0.3.3 was installed.
+      const tag=url.endsWith('/releases/latest')?'v'+OLDER:'v'+VERSION, base='https://github.com/sweetheart-dev/secondphone/releases/download/'+tag+'/';
       return Response.json({tag_name:tag,assets:['secondphone-'+tag+'.apk','SHA256SUMS.txt'].map(name=>({name,browser_download_url:base+name}))});
     }
     if(url==='https://device.sp.log8.kr/health')return Response.json({ok:true,service:'secondphone'});
@@ -132,6 +135,13 @@ test('setup --latest asks for the latest release instead', async () => {
   const {requests}=await runSetup({noClaude:true,latest:true});
   assert.ok(requests.includes('https://api.github.com/repos/sweetheart-dev/secondphone/releases/latest'),requests.join('\n'));
   assert.ok(!requests.includes(TAG_API));
+});
+
+test('with the latest release one behind, a phone that has it gets this version, not the latest', async () => {
+  const requests=[];
+  await assert.rejects(runSetup({noClaude:true},OLDER,requests),/Could not reach GitHub/);
+  assert.ok(requests.includes('https://github.com/sweetheart-dev/secondphone/releases/download/v'+VERSION+'/secondphone-v'+VERSION+'.apk'),requests.join('\n'));
+  assert.ok(!requests.some(u=>u.includes('/v'+OLDER+'/')),requests.join('\n'));
 });
 
 test('an older app on the phone is replaced with the APK of this version', async () => {
