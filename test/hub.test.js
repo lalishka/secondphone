@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {addToHub, removeFromHub, hubInfo} from '../lib/hub.js';
+import {USB_URI} from '../lib/usb-approval.js';
+import {parseArgs, helpText} from '../lib/commands.js';
+
+/** A phone whose provider answers hub actions from `replies` and records what it got. */
+function phone(serial, replies) {
+  const got=[];
+  const shell=args=>{
+    if(!(args[0]==='content'&&args.includes(USB_URI)))return '';
+    const method=args[args.indexOf('--method')+1];
+    const i=args.indexOf('--arg');
+    const arg=i>=0?JSON.parse(args[i+1]):undefined;
+    got.push({method,arg});
+    const r=typeof replies[method]==='function'?replies[method](arg):replies[method];
+    return r===undefined?'':'Result: Bundle[{json='+JSON.stringify(r)+'}]';
+  };
+  return {serial,id:serial,user:'0',shell,adb:()=>'',got};
+}
+
+const sp1=()=>phone('SP1',{hub_info:{ok:true,key:'HUBKEY',host:'h1.sp.log8.kr',name:'sp1',remotes:[],pins:[]},
+  hub_add:{ok:true,name:'mp1',self:'sp1'},hub_remove:{ok:true,removed:true}});
+const mp1=()=>phone('MP1',{hub_info:{ok:true,key:'MPKEY',host:'m1.sp.log8.kr',name:'sp1',remotes:[],pins:[]},
+  hub_pin:{ok:true,scope:'phone:read phone:control'},hub_unpin:{ok:true,removed:true}});
+
+test('hub add pins the hub key on the phone and registers the phone on the hub', () => {
+  const p=mp1(), h=sp1();
+  const r=addToHub(p,h,{name:'MP1'});
+  assert.deepEqual(p.got.find(c=>c.method==='hub_pin').arg,{name:'sp1',key:'HUBKEY',host:'h1.sp.log8.kr'});
+  assert.deepEqual(h.got.find(c=>c.method==='hub_add').arg,{name:'mp1',host:'m1.sp.log8.kr',key:'MPKEY',self:'sp1'});
+  assert.match(r.message,/device "mp1"/);
+  assert.ok(r.message.split('\n').length<=3);
+});
+
+test('hub add --read-only asks for a read-only pin', () => {
+  const p=mp1(), h=sp1();
+  addToHub(p,h,{name:'mp1',readOnly:true});
+  assert.equal(p.got.find(c=>c.method==='hub_pin').arg.read_only,true);
+});
+
+test('hub add keeps nothing when the hub refuses the phone', () => {
+  const p=mp1(), h=phone('SP1',{hub_info:{ok:true,key:'HUBKEY',host:'h1.sp.log8.kr',name:'sp1'},hub_add:{ok:false,error:'invalid_host'}});
+  assert.throws(()=>addToHub(p,h,{name:'mp1'}),/invalid_host.*Nothing was kept/);
+  const stuck=phone('MP1',{hub_info:{ok:true,key:'MPKEY',host:'m1.sp.log8.kr'},hub_pin:{ok:true}});
+  assert.throws(()=>addToHub(stuck,h,{name:'mp1'}),/may remain/);
+  assert.deepEqual(p.got.at(-1),{method:'hub_unpin',arg:{name:'sp1'}});
+});
+
+test('hub add on an old app says which phone needs 0.3.4', () => {
+  const old=phone('MP1',{});
+  assert.throws(()=>addToHub(old,sp1(),{name:'mp1'}),/0\.3\.4 or newer on MP1/);
+  assert.throws(()=>hubInfo(old),/0\.3\.4/);
+});
+
+test('hub add refuses one phone as both ends, and a hub not yet online', () => {
+  assert.throws(()=>addToHub(mp1(),phone('MP1',{}),{name:'mp1'}),/two different phones/);
+  const offline=phone('SP1',{hub_info:{ok:true,key:'',host:'',name:'sp1'}});
+  assert.throws(()=>addToHub(mp1(),offline,{name:'mp1'}),/not online/);
+});
+
+test('hub remove undoes it on whichever phone is plugged in', () => {
+  const p=mp1(), h=sp1();
+  const r=removeFromHub(p,h,{name:'mp1'});
+  assert.deepEqual(h.got.find(c=>c.method==='hub_remove').arg,{name:'mp1'});
+  assert.deepEqual(p.got.find(c=>c.method==='hub_unpin').arg,{name:'sp1'});
+  assert.equal(r.removed.length,2);
+  const only=phone('MP1',{hub_info:{ok:true,name:'sp1',pins:[{name:'hub-a'}]},hub_unpin:{ok:true,removed:true}});
+  assert.equal(removeFromHub(only,undefined,{name:'mp1'}).removed.length,1);
+  assert.deepEqual(only.got.at(-1),{method:'hub_unpin',arg:{name:'hub-a'}});
+  const two=phone('MP1',{hub_info:{ok:true,pins:[{name:'a'},{name:'b'}]}});
+  assert.throws(()=>removeFromHub(two,undefined,{name:'mp1'}),/--hub-name/);
+});
+
+test('hub command flags', () => {
+  assert.deepEqual(parseArgs(['hub','add','--serial','MP1','--hub-serial','SP1','--name','MP1']),
+    {command:'hub',sub:'add',options:{serial:'MP1',hubSerial:'SP1',phoneName:'mp1'}});
+  assert.throws(()=>parseArgs(['hub','add','--serial','MP1','--name','mp1']),/both phones/);
+  assert.throws(()=>parseArgs(['hub','add','--serial','A','--hub-serial','A','--name','mp1']),/two different/);
+  assert.throws(()=>parseArgs(['hub','remove','--serial','A']),/needs --name/);
+  assert.throws(()=>parseArgs(['hub','add','--serial','A','--hub-serial','B','--name','*']),/--name takes/);
+  assert.equal(parseArgs(['hub','info','--serial','A']).sub,'info');
+  assert.match(helpText('hub'),/no wildcard/);
+});

@@ -1,6 +1,6 @@
 {
   "name": "secondphone",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Give your AI a second phone: let an AI assistant see and use an Android phone you choose, over MCP.",
   "type": "module",
   "bin": {

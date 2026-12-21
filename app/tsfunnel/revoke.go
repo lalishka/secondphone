@@ -66,6 +66,14 @@ func scriptsOffContext(ctx context.Context) bool {
 // came with is gone (Revoke on its client) or has expired. A caller that did
 // not come with a token (an internal call, a test) is never revoked here.
 func (a *App) callerRevoked(c rpcCaller) bool {
+	if c.HubID != "" {
+		if c.AuthGen != a.authGen.Load() {
+			return true
+		}
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return !a.hubPinnedLocked(c.HubID)
+	}
 	if c.TokenHash == "" {
 		return false
 	}

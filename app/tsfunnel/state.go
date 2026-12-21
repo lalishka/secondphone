@@ -37,6 +37,10 @@ type PersistedState struct {
 	// Owner is the owner's pinned key and the policy signed with it (see
 	// owner_policy.go). It is absent until the owner pins a key.
 	Owner *ownerState `json:"owner,omitempty"`
+	// Hub is this phone's name and the other phones it reaches as a hub;
+	// HubPins are the hubs whose calls this phone accepts (hub.go).
+	Hub     *hubState `json:"hub,omitempty"`
+	HubPins []hubPin  `json:"hub_pins,omitempty"`
 }
 
 type OAuthClient struct {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"testing"
 )
@@ -34,7 +35,9 @@ func TestSchemaMatchesValidator(t *testing.T) {
 		if allowed == nil {
 			t.Fatalf("validator missing allowed keys for tool %s", name)
 		}
-		props := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)
+		props := maps.Clone(tool["inputSchema"].(map[string]any)["properties"].(map[string]any))
+		// device picks the phone and is taken out before validation (hub.go).
+		delete(props, "device")
 		checkKeys("tool "+name, props, allowed)
 		if crop, ok := props["crop"].(map[string]any); ok {
 			checkKeys("tool "+name+".crop", crop["properties"].(map[string]any), screenshotCropKeys)

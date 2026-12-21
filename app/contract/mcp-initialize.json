@@ -11,7 +11,7 @@
         "listChanged": false
       }
     },
-    "instructions": "SecondPhone 0.3.3 controls a real Android phone. Inputs report `sent` (once), `not_sent` (fix the error first) or `unknown` (check phone_status.last_actions before retrying). Use the latest node_id only (stale_node otherwise). Inputs return a settled tree unless return_tree is false. Use phone_wait, phone_read_list, and phone_reply_notification with a unique operation_id. Call phone_release when done. Use phone_recipes and phone_recipe_run for approved recipes. Check mock_only before use. With cached tools, check phone_scripts list or phone_status before phone_run_script. Respect Pause, protected apps and approvals. See the `secondphone` skill, droidpod://guide and droidpod://script-api.",
+    "instructions": "SecondPhone 0.3.4 controls a real Android phone. Inputs report `sent` (once), `not_sent` (fix the error first) or `unknown` (check phone_status.last_actions before retrying). Use the latest node_id only (stale_node otherwise). Inputs return a settled tree unless return_tree is false. Use phone_wait, phone_read_list, and phone_reply_notification with a unique operation_id. Call phone_release when done. Use phone_recipes and phone_recipe_run for approved recipes. Check mock_only before use. With cached tools, check phone_scripts list or phone_status before phone_run_script. Respect Pause, protected apps and approvals. See the `secondphone` skill, droidpod://guide and droidpod://script-api.",
     "protocolVersion": "2025-03-26",
     "serverInfo": {
       "description": "Turn a spare Android phone into a remote MCP server. Read screens, operate apps, reply to alerts.",
@@ -26,7 +26,7 @@
       ],
       "name": "secondphone",
       "title": "SecondPhone",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "websiteUrl": "https://github.com/sweetheart-dev/secondphone"
     }
   }

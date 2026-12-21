@@ -12,6 +12,7 @@ import {bigQr,showQrPage} from '../lib/qr.js';
 import * as relayAws from '../lib/relay-aws.js';
 import {agentSteps,macSteps,manualSteps} from '../lib/uninstall.js';
 import {approveOverUsb} from '../lib/usb-approval.js';
+import {addToHub,removeFromHub,hubInfo} from '../lib/hub.js';
 
 let json=process.argv.includes('--json');
 const progress=s=>console.error(s);
@@ -172,6 +173,22 @@ async function main(){
     const r=await approveOverUsb(connectDevice(options.serial),{arm:true,timeoutMs:(options.timeout??600)*1000});
     if(!r.approved)process.exitCode=1;
     return print(r,r.message);
+  }
+  if(command==='hub'){
+    if(!adb.path)throw new Error('adb was not found. The hub is set up over the USB cable.');
+    if(sub==='info'){
+      const r=hubInfo(connectDevice(options.serial));
+      return print(r,'This phone: '+r.name+'\nReaches: '+(r.remotes.map(x=>x.name).join(', ')||'none')+'\nAccepts calls from hubs: '+(r.pins.map(x=>x.name+' ('+x.scope+')').join(', ')||'none'));
+    }
+    const phone=options.serial?connectDevice(options.serial):undefined;
+    const hub=options.hubSerial?connectDevice(options.hubSerial):undefined;
+    if(sub==='add'){
+      const r=addToHub(phone,hub,{name:options.phoneName,hubName:options.hubName,readOnly:options.readOnly});
+      return print(r,r.message);
+    }
+    if(!phone&&!hub)throw new Error('hub remove needs --serial (the phone), --hub-serial (the hub), or both.');
+    const r=removeFromHub(phone,hub,{name:options.phoneName,hubName:options.hubName});
+    return print(r,r.removed.length?r.removed.join('\n'):'Nothing to remove.');
   }
   if(command==='doctor'||command==='resume'){
     if(!adb.path)throw new Error('adb was not found on PATH or in ~/.secondphone. Run secondphone setup to download the official Android Platform-Tools from dl.google.com (checked against the SHA-1 digest Google publishes), or install adb yourself.');

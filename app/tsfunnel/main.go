@@ -143,6 +143,11 @@ type App struct {
 	runSeq   uint64
 	net      *networkManager
 	watchdog atomic.Pointer[tsWatchdog]
+	// hub is the signing key and memory of calls between phones (hub.go);
+	// hubClient sends them and hubURL, set by tests, says where.
+	hub       hubRuntime
+	hubClient *http.Client
+	hubURL    func(host string) string
 }
 
 func randomB64(n int) string {
@@ -209,6 +214,8 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		approvals:      make(map[string]*approvalRequest),
 		csrfKey:        make([]byte, 32),
 		runs:           make(map[uint64]activeRun),
+		// A hub call is never sent again to wherever a redirect points.
+		hubClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 	a.authGen.Store(1)
 	_, _ = rand.Read(a.csrfKey)

@@ -197,6 +197,8 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 		return fmt.Errorf("load relay identity: %w", err)
 	}
 	pub := key.Public().(ed25519.PublicKey)
+	// The same key signs this phone's calls to the phones it is a hub for.
+	app.setHubKey(key)
 	lifecycle := &relayLifecycle{errors: make(chan error, 1), pub: pub}
 	l, err := client.Listen(client.Options{RelayAddr: address, Key: key, OnState: lifecycle.onState})
 	if err != nil {

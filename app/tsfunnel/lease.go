@@ -40,6 +40,9 @@ type rpcCaller struct {
 	// empty for callers that did not come through authenticateBearer.
 	TokenHash string
 	AuthGen   uint64
+	// HubID is set for a call another phone (a hub) signed and sent on
+	// (hub.go). It names the pinned hub, so removing that pin revokes it.
+	HubID string
 }
 
 func (c rpcCaller) displayName() string {
@@ -277,6 +280,18 @@ func (l *screenLease) clearOwner(clientID string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.ownerID == clientID {
+		l.resetLocked()
+	}
+}
+
+// clearHub drops the lease when one of the hub's callers holds it.
+func (l *screenLease) clearHub(hubID string) {
+	if hubID == "" {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if strings.HasPrefix(l.ownerID, hubID+"-") {
 		l.resetLocked()
 	}
 }

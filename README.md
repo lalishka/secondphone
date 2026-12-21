@@ -69,7 +69,7 @@ Any **arm64 Android phone running Android 9 or newer** that you own or are autho
 On a Mac or Linux computer you need [Node.js](https://nodejs.org) 20 or newer. Plug the phone in with USB debugging on, then run:
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.3 setup
+npx github:sweetheart-dev/secondphone#v0.3.4 setup
 ```
 
 That one command:
@@ -84,7 +84,7 @@ That one command:
 
 When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay charged and connected to the internet. After the phone restarts, unlock it once: Android starts apps such as SecondPhone again only after the first unlock following a reboot. How long it then takes to come back has not been measured yet.
 
-[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx github:sweetheart-dev/secondphone#v0.3.3 doctor` at any time to see what is working. It only reads; it changes nothing.
+[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx github:sweetheart-dev/secondphone#v0.3.4 doctor` at any time to see what is working. It only reads; it changes nothing.
 
 > **Turn on USB debugging**
 >
@@ -116,7 +116,7 @@ Use this only when there is no cable. It needs **Android 11 or newer**, and the 
 2. On the computer, run:
 
    ```sh
-   npx github:sweetheart-dev/secondphone#v0.3.3 setup --wifi
+   npx github:sweetheart-dev/secondphone#v0.3.4 setup --wifi
    ```
 
 3. A QR code appears in the terminal. On the phone, tap **Wireless debugging** → **Pair device with QR code** and scan it.
@@ -143,7 +143,7 @@ If it is not, `setup` downloads the official [Android Platform-Tools](https://de
 
 | Step | What happens | Skip or undo |
 |---|---|---|
-| Running `npx github:sweetheart-dev/secondphone#v0.3.3` | npm fetches this repository at the tag `v0.3.3` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of `v0.3.3` pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
+| Running `npx github:sweetheart-dev/secondphone#v0.3.4` | npm fetches this repository at the tag `v0.3.4` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of `v0.3.4` pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
 | `adb` | An `adb` on your `PATH` is used as it is. If there is none, the official Android Platform-Tools are downloaded from `dl.google.com` into `~/.secondphone/` after a size and SHA-1 check. See [About adb](#about-adb) | Install `adb` yourself. Delete `~/.secondphone` |
 | The app | Setup asks GitHub for the latest release, downloads the APK and `SHA256SUMS.txt`, and installs only if the SHA-256 matches **and** the APK is signed with the SecondPhone release certificate (SHA-256 `e87b2d11…2290c923`, in full in [docs/security.md](docs/security.md)). An installed copy that is already current is kept | `--apk FILE` for a file you downloaded. Uninstall the app |
 | Reading the phone | Android version, CPU type, the app's package state, the accessibility and notification settings, the process list, the notification list (only SecondPhone's own entry is used) and SecondPhone's own log lines. Apart from the MCP address (below), none of it is stored or sent | — |
@@ -210,6 +210,21 @@ Every new connection opens a consent page in a browser, and that page asks for a
 - After 10 wrong codes pairing locks until you unlock it on the phone.
 - Assistants that are already connected stay connected through all of this.
 - When a script approval or an owner sign-in page asks for a code, use the same button.
+
+## Several phones: the first phone is the hub
+
+Each AI keeps one connection, to the first phone (the hub). The hub reaches the others through the relay.
+
+![Several phones through the first one](docs/images/phone-hub.jpg)
+
+```sh
+npx -y github:sweetheart-dev/secondphone#v0.3.4 hub add --serial <phone> --hub-serial <hub> --name mp1
+```
+
+- Plug in both phones once. The phone pins the hub's key over the cable; no approval afterwards.
+- `device` left out = the hub. `device: "mp1"` = mp1. Exact names only, no wildcard. `phone_list` shows the names.
+- The phone logs each call as "Muse via sp1". `phone_resume` never goes through a hub.
+- Cut it off on the phone: Connected clients → "sp1 (hub)" → Revoke.
 
 ## Know the risks
 

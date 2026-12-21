@@ -101,6 +101,45 @@ public class UsbApprovalTest {
         assertTrue(Prefs.getPairingCode(TestApp.app()).isEmpty());
     }
 
+    @Test public void shellHubPinForwardsOnlyKnownFields() throws Exception {
+        ShadowBinder.setCallingUid(2000);
+        answer = new JSONObject().put("ok", true).put("http_status", 200);
+        String arg = new JSONObject().put("name", "sp1").put("key", "K").put("host", "h.sp.log8.kr").toString();
+        assertTrue(json(resolver.call(URI, "hub_pin", arg, null)).getBoolean("ok"));
+        JSONObject body = sent.get(0);
+        assertEquals("hub_pin", body.getString("action"));
+        assertEquals("sp1", body.getString("name"));
+        assertEquals("K", body.getString("key"));
+        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "hub_pin",
+                "{\"name\":\"sp1\",\"key\":\"K\",\"host\":\"h\",\"scope\":\"x\"}", null));
+        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "hub_pin", "{\"key\":\"K\"}", null));
+        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "hub_info", "x", null));
+        assertEquals(1, sent.size());
+    }
+
+    // Only the adb shell can pin a hub: a remote AI or another app cannot.
+    @Test public void hubActionsRefuseAppUids() {
+        for (int uid : new int[] {Process.myUid(), 10123}) {
+            ShadowBinder.setCallingUid(uid);
+            assertThrows(SecurityException.class, () -> resolver.call(URI, "hub_pin",
+                    "{\"name\":\"sp1\",\"key\":\"K\",\"host\":\"h\"}", null));
+            assertThrows(SecurityException.class, () -> resolver.call(URI, "hub_info", null, null));
+        }
+        assertTrue(sent.isEmpty());
+    }
+
+    // While paused a hub can be removed or looked at, never added.
+    @Test public void hubPinRefusedWhilePausedButUnpinWorks() throws Exception {
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
+        ShadowBinder.setCallingUid(2000);
+        answer = new JSONObject().put("ok", true).put("removed", true);
+        JSONObject out = json(resolver.call(URI, "hub_pin", "{\"name\":\"sp1\",\"key\":\"K\",\"host\":\"h\"}", null));
+        assertEquals("paused", out.getString("error"));
+        assertTrue(sent.isEmpty());
+        assertTrue(json(resolver.call(URI, "hub_unpin", "{\"name\":\"sp1\"}", null)).getBoolean("removed"));
+        assertEquals("hub_unpin", sent.get(0).getString("action"));
+    }
+
     @Test public void armRefusedWhilePaused() throws Exception {
         TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
         ShadowBinder.setCallingUid(2000);

@@ -129,18 +129,28 @@ func (l *Listener) loop() {
 			return
 		}
 		l.opts.OnState("offline " + errString(err))
-		if time.Since(start) > time.Minute {
-			backoff = time.Second
-		}
+		var wait time.Duration
+		wait, backoff = retryDelay(backoff, time.Since(start))
 		select {
-		case <-time.After(backoff):
+		case <-time.After(wait):
 		case <-l.ctx.Done():
 			return
 		}
-		if backoff < 30*time.Second {
-			backoff *= 2
-		}
 	}
+}
+
+// retryDelay is how long to wait before the next attempt, and the backoff
+// after it. A session that stayed up for a while ended for an outside reason,
+// such as the relay restarting: try again at once, then back off from 1s.
+func retryDelay(backoff, lived time.Duration) (wait, next time.Duration) {
+	if lived > time.Minute {
+		return 0, time.Second
+	}
+	next = backoff
+	if next < 30*time.Second {
+		next *= 2
+	}
+	return backoff, next
 }
 
 func (l *Listener) session(online func(host string)) error {

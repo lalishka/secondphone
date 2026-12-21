@@ -182,6 +182,8 @@ type activityEntry struct {
 	ErrorCode  string `json:"error_code,omitempty"`
 	DurationMS int64  `json:"duration_ms,omitempty"`
 	Detail     string `json:"detail,omitempty"`
+	// Device is the other phone a hub sent the call to (hub.go).
+	Device string `json:"device,omitempty"`
 }
 
 // quiet reports whether the entry stands for something that changed nothing
@@ -206,7 +208,7 @@ func (e activityEntry) quiet() bool {
 func (e activityEntry) same(o activityEntry) bool {
 	return e.Kind == o.Kind && e.ClientID == o.ClientID && e.ClientName == o.ClientName &&
 		e.Tool == o.Tool && e.Script == o.Script && e.Steps == o.Steps &&
-		e.Result == o.Result && e.ErrorCode == o.ErrorCode && e.Detail == o.Detail
+		e.Result == o.Result && e.ErrorCode == o.ErrorCode && e.Detail == o.Detail && e.Device == o.Device
 }
 
 // activityLink finds what reads as a link, a host or a package name.
@@ -655,6 +657,8 @@ type callNote struct {
 	// a script made up (an error it threw) or is missing (a screen that
 	// could not be read).
 	code string
+	// device is the other phone a hub sent the call to.
+	device string
 }
 
 type callNoteKey struct{}
@@ -691,7 +695,7 @@ func (a *App) startCall(ctx context.Context, name string, args map[string]any) (
 	return context.WithValue(ctx, callNoteKey{}, note), func(answer map[string]any) {
 		e := activityEntry{Kind: activityCall, At: started.UnixMilli(), Tool: name, Script: note.script,
 			ClientID: caller.ClientID, ClientName: caller.ClientName,
-			DurationMS: a.now().Sub(started).Milliseconds()}
+			DurationMS: a.now().Sub(started).Milliseconds(), Device: note.device}
 		e.Result, e.ErrorCode, e.Steps = callOutcome(answer)
 		if note.code != "" {
 			e.ErrorCode = note.code

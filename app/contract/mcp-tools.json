@@ -11,7 +11,12 @@
         "description": "List the built-in recipe catalog with version, verification, mock_only status, argument schema, and availability for this connection. Installs nothing.",
         "inputSchema": {
           "additionalProperties": false,
-          "properties": {},
+          "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            }
+          },
           "type": "object"
         },
         "name": "phone_recipes"
@@ -31,6 +36,10 @@
               "description": "Exact arguments from the recipe schema.",
               "type": "object"
             },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "name": {
               "description": "Recipe name from phone_recipes.",
               "type": "string"
@@ -47,7 +56,12 @@
       {
         "description": "While paused, returns only paused and a recovery hint. Otherwise, phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/available recipes/last_actions). Check last_actions after `unknown` before retrying.",
         "inputSchema": {
-          "properties": {},
+          "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            }
+          },
           "type": "object"
         },
         "name": "phone_status"
@@ -62,7 +76,12 @@
         "description": "Resume a paused SecondPhone only at the owner's request. Requires phone:control. Notifies the phone on a change. Does not restore revoked connections or change protected apps.",
         "inputSchema": {
           "additionalProperties": false,
-          "properties": {},
+          "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            }
+          },
           "type": "object"
         },
         "name": "phone_resume"
@@ -71,6 +90,10 @@
         "description": "Current screen tree (passwords hidden; JSON returns nodes[].node_id). Rarely needed right after an input tool.",
         "inputSchema": {
           "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "format": {
               "description": "Default compact.",
               "enum": [
@@ -160,6 +183,10 @@
               ],
               "type": "object"
             },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "grid": {
               "description": "Image-pixel grid.",
               "type": "boolean"
@@ -207,6 +234,10 @@
               "type": "string"
             },
             "desc": {
+              "type": "string"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
               "type": "string"
             },
             "double_click": {
@@ -286,6 +317,10 @@
               ],
               "type": "string"
             },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "text": {
               "description": "Required for write only.",
               "type": "string"
@@ -304,6 +339,10 @@
           "properties": {
             "append": {
               "type": "boolean"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
             },
             "ime_fallback": {
               "description": "Android 13+ direct IME fallback when no editable node exists (omit node_id/target; non-password).",
@@ -385,6 +424,10 @@
               ],
               "type": "string"
             },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "direction": {
               "description": "Default down.",
               "enum": [
@@ -458,6 +501,10 @@
                 "screen",
                 "screenshot"
               ],
+              "type": "string"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
               "type": "string"
             },
             "duration_ms": {
@@ -598,6 +645,10 @@
               ],
               "type": "string"
             },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "duration_ms": {
               "description": "Default 400 (100-2000).",
               "type": "integer"
@@ -645,6 +696,10 @@
         "description": "Send special key (Android 13+): editor keys need an active non-password editor; dpad_* navigates editor or app focus. Refused on passwords/guards.",
         "inputSchema": {
           "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "key": {
               "enum": [
                 "enter",
@@ -700,6 +755,10 @@
               "type": "string"
             },
             "desc": {
+              "type": "string"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
               "type": "string"
             },
             "exact": {
@@ -769,6 +828,10 @@
               ],
               "type": "string"
             },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "return_tree": {
               "description": "Default true.",
               "type": "boolean"
@@ -794,6 +857,10 @@
         "description": "List launchable apps (name, package), optionally filtered by query.",
         "inputSchema": {
           "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "query": {
               "type": "string"
             }
@@ -807,6 +874,10 @@
         "inputSchema": {
           "properties": {
             "app": {
+              "type": "string"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
               "type": "string"
             },
             "return_tree": {
@@ -840,6 +911,10 @@
           "properties": {
             "allow_deep_link": {
               "type": "boolean"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
             },
             "return_tree": {
               "description": "Default true.",
@@ -876,7 +951,12 @@
       {
         "description": "Give up the phone screen when the task is done, so another connected client can use it at once instead of after 30 s without a call. Not needed between steps.",
         "inputSchema": {
-          "properties": {},
+          "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            }
+          },
           "type": "object"
         },
         "name": "phone_release"
@@ -885,6 +965,10 @@
         "description": "Recent notifications (works screen-off; omits Sensitive App Guard apps). Replyable items carry reply_key.",
         "inputSchema": {
           "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "limit": {
               "description": "Default 30 (max 100).",
               "type": "integer"
@@ -906,6 +990,10 @@
           "properties": {
             "allow_duplicate": {
               "type": "boolean"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
             },
             "message": {
               "type": "string"
@@ -930,6 +1018,10 @@
         "description": "Scroll and merge a list in one call -> items[], count, scrolls, reached_end, stopped_by, truncated. Stops on app_changed, guards, limits, or stop conditions.",
         "inputSchema": {
           "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "direction": {
               "description": "Default down.",
               "enum": [
@@ -993,7 +1085,12 @@
       {
         "description": "Update the SecondPhone app itself to its latest official release. Returns sent with from/to once the download starts, or up_to_date. SecondPhone then installs it and restarts: the connection drops for about a minute, and phone_status.update shows the new version or an error_code. Call it between tasks, never during one. state waiting_for_confirmation: Android asks on the phone screen first.",
         "inputSchema": {
-          "properties": {},
+          "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            }
+          },
           "type": "object"
         },
         "name": "phone_update"
@@ -1011,6 +1108,10 @@
             },
             "code": {
               "description": "JS body (<= 32 KiB).",
+              "type": "string"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
               "type": "string"
             },
             "timeout_ms": {
@@ -1035,6 +1136,10 @@
             "args": {
               "description": "Frozen global `args`.",
               "type": "object"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
             },
             "name": {
               "type": "string"
@@ -1075,6 +1180,10 @@
               "description": "<= 500 chars.",
               "type": "string"
             },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
             "name": {
               "type": "string"
             }
@@ -1085,6 +1194,19 @@
           "type": "object"
         },
         "name": "phone_scripts"
+      },
+      {
+        "annotations": {
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "List the phones this connection can use: name, default, online, paused, model, last_seen. Leave device out for the default phone; pass another phone's exact name as device to use it.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "name": "phone_list"
       }
     ]
   }

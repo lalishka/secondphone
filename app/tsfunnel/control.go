@@ -135,6 +135,7 @@ func (a *App) controlStatus() controlStatus {
 		}
 		st.Clients = append(st.Clients, c)
 	}
+	st.Clients = append(st.Clients, a.hubClientsLocked()...)
 	sort.Slice(st.Clients, func(i, j int) bool {
 		if st.Clients[i].CreatedAt != st.Clients[j].CreatedAt {
 			return st.Clients[i].CreatedAt < st.Clients[j].CreatedAt
@@ -169,6 +170,8 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
 	// So does the owner key: no policy signed before this is accepted again.
 	a.state.Owner = nil
+	// And every hub pinned here.
+	a.state.HubPins = nil
 	clear(a.approvals)
 	a.phoneApproval = nil
 	a.usbArmedAt, a.usbArmedUntil = time.Time{}, time.Time{}
@@ -185,6 +188,13 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 // revokeClient drops one client's registration, access/refresh tokens, pending
 // authorization codes, and active screen lease without disturbing other clients.
 func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) {
+	if strings.HasPrefix(clientID, "hub-") {
+		found, name, err := a.unpinHub(clientID)
+		if found {
+			a.recordEvent(activityClientRevoked, clientID, name+" (hub)", "", "")
+		}
+		return found, 0, err
+	}
 	a.mu.Lock()
 	for id, r := range a.approvals {
 		if r.ClientID == clientID {

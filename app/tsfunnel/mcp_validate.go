@@ -42,6 +42,7 @@ var (
 
 	localToolAllowedKeys = map[string]map[string]bool{
 		"phone_recipes":    keySet(),
+		"phone_list":       keySet(),
 		"phone_recipe_run": keySet("name", "args"),
 		"kakao_send":       keySet("room", "text", "self"),
 		"kakao_read":       keySet("room", "n", "self"),

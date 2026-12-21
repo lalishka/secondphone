@@ -61,6 +61,19 @@ Since 0.3.2, `setup --usb` also approves the AI's sign-in over the cable. The pe
 
 What a stolen or compromised computer that the phone trusts over adb can do: approve one AI while the cable is in and the phone is unlocked. It could already do far more over adb, so the defense is the same as for adb itself: revoke USB debugging authorizations in Developer options, and use **Revoke All** in SecondPhone. A malicious adb client (any program on that computer) has the same reach. Nothing here works over the relay or the network: without the cable, or Wireless debugging paired by the owner, there is no adb shell.
 
+## Several phones: the first phone is the hub
+
+An AI connects to one phone, the hub. With `device` naming another phone, the hub sends the call on through the relay, end to end over TLS, signed with the hub's relay identity key (Ed25519). The code is `app/tsfunnel/hub.go`.
+
+- **Pinned over the cable only.** The other phone accepts a hub's calls only after `secondphone hub add` pinned the hub's key through `UsbApprovalProvider` (adb shell, uid 2000). No approval request is involved, so nothing can be picked by name. The phone pins a key only together with the address that key derives (`host = H(key).<domain>`).
+- **No OAuth for a hub.** The AI's token never leaves the hub, and the hub holds no token of the other phone. Each call carries a signature over the target address, a time (±2 minutes), a one-time nonce and the body's SHA-256. A replay, another target, a changed body or an unpinned key gets 401.
+- **Only by exact name.** No `device` means the hub itself. Anything that is not exactly a registered name, `all`, `*` or `전부` included, is refused. A call that came through a hub cannot be sent on again.
+- **Who it was.** The phone records "<AI> via <hub>": the AI's name comes from the hub's signed call, the hub's name from the phone's own pin, so one hub cannot pass as another. Its scope is the AI's scope on the hub, capped by the pin (`--read-only` pins read only).
+- **Pause stays with the phone.** `phone_resume` is refused through a hub, on the hub and again on the phone, and is not listed to a hub caller. A paused phone refuses hub calls like any other (503); a paused hub sends nothing on.
+- **Cutting it off.** The pin shows on the phone as "<hub> (hub)" in Connected clients. Revoke there, Revoke All, or `secondphone hub remove` ends it at once, calls in flight included.
+- **Limits.** The hub checks the other phone's TLS certificate like any client: whoever could get a public certificate for that phone's address could read the answers, though not change or replay calls. Used nonces live in memory, so a captured call could run once more within its 2 minutes if the phone restarts. `phone_update` is refused through a hub.
+- **What a hub can do.** Whoever controls the hub's app can use every phone pinned to it with the pinned scope. Pin a main phone only when that is wanted, and consider `--read-only`; reading still shows the screen and notifications.
+
 ## What the relay can and cannot do
 
 The relay accepts TCP on port 443 and looks only at the server name (SNI) in the TLS ClientHello.

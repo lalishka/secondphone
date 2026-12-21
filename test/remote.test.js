@@ -220,6 +220,11 @@ test('the relay boot script pins the domain and the plan matches what deploy run
   assert.match(script,/-domain sp\.example\.com/);
   assert.match(script,/CAP_NET_BIND_SERVICE/);
   assert.doesNotMatch(script,/\$\{domain\}/);
+  // A new relay restarts without dropping calls, like relay/deploy/deploy.sh sets up.
+  assert.match(script,/secondphone-relay\.socket/);
+  assert.match(script,/ListenStream=443/);
+  assert.match(script,/Requires=secondphone-relay\.socket/);
+  assert.ok(script.indexOf('enable --now secondphone-relay.socket')<script.indexOf('enable --now secondphone-relay\n'));
   assert.equal(deployPlan({}).length,6);
   assert.deepEqual(dnsRecords('a.b','1.2.3.4').map(r=>r.name),['a.b','relay.a.b','*.a.b']);
 });

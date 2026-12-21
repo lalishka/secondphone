@@ -14,6 +14,7 @@ EVERY DAY
   pause           Stop AI access to the phone until you resume
   resume          Let AI access the phone again (over adb)
   recipes         List the saved scripts that ship with SecondPhone
+  hub             Reach more phones through the first one (the hub)
 
 REMOVE OR SELF-HOST
   uninstall       Remove SecondPhone from the phone, your AIs and this Mac

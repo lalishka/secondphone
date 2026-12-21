@@ -49,6 +49,8 @@ var toolActions = map[string]toolSpec{
 	"phone_script":     {"", false, screenControl, true},
 	"phone_run_script": {"", false, screenControl, true},
 	"phone_scripts":    {"", false, screenNone, true},
+	// Answered by the hub itself (hub.go).
+	"phone_list": {"", false, screenNone, true},
 }
 
 // readOnlyTools is the tool list for a token without the control scope.

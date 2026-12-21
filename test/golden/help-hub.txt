@@ -1,0 +1,27 @@
+Reach more phones through the first one (the hub).
+
+USAGE
+  secondphone hub <add | remove | info> [--serial SERIAL] [--hub-serial SERIAL] [--name NAME] [flags]
+
+FLAGS
+  --serial SERIAL       Phone to use when several are connected
+  --hub-serial SERIAL   The hub phone (the first phone, e.g. sp1), plugged in too
+  --name NAME           The name the hub reaches the phone by, e.g. mp1 or sp2
+  --hub-name NAME       The hub's own name (default: what the hub calls itself, sp1)
+  --read-only           The hub may only read this phone (screen, tree, notifications), never tap or type
+  --json                Print machine-readable JSON
+  -h, --help            Show help for this command
+
+EXAMPLES
+  $ secondphone hub add --serial MP1_SERIAL --hub-serial SP1_SERIAL --name mp1
+  $ secondphone hub info --serial SP1_SERIAL
+  $ secondphone hub remove --serial MP1_SERIAL --hub-serial SP1_SERIAL --name mp1
+
+NOTES
+  Every AI keeps one connection, to the hub. A tool call with no device runs on the hub; device "mp1" sends it to mp1. Only the exact name reaches another phone: there is no wildcard.
+  add: plug in both phones. Over the cable it pins the hub's key on the phone (no approval needed afterwards) and tells the hub the phone's address. Both phones need SecondPhone 0.3.4 or newer.
+  The phone records each call as "<AI> via <hub>". phone_resume never goes through a hub: a paused phone is resumed on that phone.
+  To cut the hub off from the phone itself: Connected clients → "<hub> (hub)" → Revoke, or Revoke All. remove does the same over the cable.
+
+LEARN MORE
+  Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks

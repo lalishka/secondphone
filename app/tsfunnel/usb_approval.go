@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"io"
 	"log"
 	"net/http"
 	"time"
@@ -37,8 +38,24 @@ func (a *App) controlUsbApproval(w http.ResponseWriter, r *http.Request) {
 		Ref        string `json:"ref"`
 		ClientName string `json:"client_name"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&body); err != nil {
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2048))
+	if err != nil || json.Unmarshal(raw, &body) != nil {
 		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_request"})
+		return
+	}
+	// Hub actions (hub.go). Looking and taking access away work while
+	// paused; adding access does not.
+	switch body.Action {
+	case "hub_info", "hub_unpin", "hub_remove", "hub_pin", "hub_add":
+		if a.isPaused() && (body.Action == "hub_pin" || body.Action == "hub_add") {
+			writeControlJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "paused"})
+			return
+		}
+		var fields map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &fields)
+		delete(fields, "action")
+		rest, _ := json.Marshal(fields)
+		a.controlHub(w, body.Action, rest)
 		return
 	}
 	if a.isPaused() {

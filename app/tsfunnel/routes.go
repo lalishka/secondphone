@@ -231,6 +231,17 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 // GET opens the server-to-client event stream, DELETE ends a session. It
 // reports false for any other method, which the caller answers as not found.
 func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) bool {
+	if isHubAuth(r) {
+		// Another phone, signing as a hub pinned here (hub.go). It only posts.
+		caller, body, reason := a.authenticateHub(w, r)
+		if reason != "" {
+			log.Printf("[MCP] hub call refused: %s", reason)
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized", "reason": reason})
+			return true
+		}
+		a.serveMCPPost(w, r, caller, body)
+		return true
+	}
 	caller, ok := a.authenticateBearer(r)
 	if !ok {
 		setCORS(w)
@@ -252,7 +263,7 @@ func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) bool {
 		a.serveMCPStream(w, r)
 		return true
 	case http.MethodPost:
-		a.serveMCPPost(w, r, caller)
+		a.serveMCPPost(w, r, caller, nil)
 		return true
 	}
 	return false
@@ -299,8 +310,12 @@ func allowedDuringPause(msg map[string]any) bool {
 }
 
 // serveMCPPost answers one JSON-RPC message or a batch of them.
-func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCaller) {
-	raw, err := readBody(w, r, maxMCPBody, a.bodyTimeout)
+// body is the request body when it was read already (a hub call).
+func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCaller, body []byte) {
+	raw, err := body, error(nil)
+	if raw == nil {
+		raw, err = readBody(w, r, maxMCPBody, a.bodyTimeout)
+	}
 	if err != nil {
 		code := -32700
 		if errors.Is(err, errBodyTooLarge) || errors.Is(err, errBodyTimeout) {
@@ -311,7 +326,7 @@ func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCal
 	}
 	// Revoke All, or Revoke on this client, cancels the request where it
 	// stands: a script in it stops, and no further batch item runs.
-	ctx, untrack := a.trackRun(withBaseURL(withCaller(r.Context(), caller), a.baseURL(r)), caller.ClientID)
+	ctx, untrack := a.trackRun(withBaseURL(withCaller(r.Context(), caller), a.baseURL(r)), caller.runID())
 	defer untrack()
 	if a.callerRevoked(caller) {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})

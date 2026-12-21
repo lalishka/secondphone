@@ -6,12 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"maps"
 	"slices"
 	"strings"
 	"time"
 )
 
-const serverVersion = "0.3.3"
+const serverVersion = "0.3.4"
 
 func textResult(id any, text string, isError bool) map[string]any {
 	result := map[string]any{
@@ -171,8 +172,10 @@ func isNotification(msg map[string]any) bool {
 
 // Legacy grants can fall back to full access for old tools. This new
 // permission requires a recorded control grant.
+// A call that came through a hub never resumes: a paused phone is resumed on
+// that phone.
 func canResume(caller rpcCaller) bool {
-	return caller.ClientID != "" && slices.Contains(strings.Fields(caller.Scope), scopeControl)
+	return caller.ClientID != "" && !caller.viaHub() && slices.Contains(strings.Fields(caller.Scope), scopeControl)
 }
 
 func pausedStatus(id any) map[string]any {
@@ -283,6 +286,13 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		log.Printf("[MCP] tools/call %s", name)
 		// A token approved for reading only never reaches a tool that changes
 		// something, whatever the client lists or calls.
+		if name == "phone_update" && caller.viaHub() {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_update", "Update this phone on the phone itself, not through another phone."})
+		}
+		if name == "phone_resume" && caller.viaHub() {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_resume",
+				"A paused phone is resumed only on that phone, not through another phone."})
+		}
 		if (name == "phone_resume" && !canResume(caller)) || (hasCaller && spec.mutating && !scopeAllowsControl(caller.Scope)) {
 			log.Printf("[MCP] tools/call %s rejected: read-only scope", name)
 			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope",
@@ -293,6 +303,23 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		}
 		if !hasCaller {
 			caller = rpcCaller{}
+		}
+		if name == "phone_list" {
+			return a.handlePhoneList(ctx, id, caller)
+		}
+		// device picks the phone: none is this one, another only by its
+		// exact name (hub.go). It never reaches a phone as an argument.
+		device, hasDevice := args["device"]
+		if hasDevice {
+			args = maps.Clone(args)
+			delete(args, "device")
+		}
+		remote, pe := a.resolveDevice(device, hasDevice, caller)
+		if pe != nil {
+			return errorResult(id, spec.mutating, pe)
+		}
+		if remote != nil {
+			return a.forwardToRemote(ctx, id, name, spec, args, caller, *remote)
 		}
 		if spec.local {
 			return a.handleScriptTool(ctx, id, name, args, caller, hasCaller)

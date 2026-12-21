@@ -26,6 +26,17 @@ import org.json.JSONObject;
  *                                (one JSON argument: Android 9 and 10 have no
  *                                --extra for content call)
  *
+ * Several phones, the first one the hub (tsfunnel/hub.go), also over the cable:
+ *
+ *   hub_info                     this phone's hub key, address, name, the
+ *                                phones it reaches and the hubs pinned here
+ *   hub_pin --arg '{"name":N,"key":K,"host":H[,"read_only":true]}'
+ *                                accept calls signed by hub key K
+ *   hub_unpin --arg '{"name":N}' stop accepting them
+ *   hub_add --arg '{"name":N,"host":H[,"key":K][,"self":S]}'
+ *                                as the hub, reach the phone at H as N
+ *   hub_remove --arg '{"name":N}'
+ *
  * Each answers one string extra, "json", so a client name holding commas or
  * braces cannot be misread from the shell's printout.
  */
@@ -37,6 +48,15 @@ public final class UsbApprovalProvider extends ContentProvider {
     static final Control DEFAULT_CONTROL = ControlClient::usbApproval;
     /** Tests replace this; the app never does. */
     static volatile Control control = DEFAULT_CONTROL;
+
+    /** The fields each hub action takes. */
+    private static final java.util.Map<String, java.util.Set<String>> HUB_FIELDS = new java.util.HashMap<>();
+    static {
+        HUB_FIELDS.put("hub_pin", new java.util.HashSet<>(java.util.Arrays.asList("name", "key", "host", "read_only")));
+        HUB_FIELDS.put("hub_unpin", java.util.Collections.singleton("name"));
+        HUB_FIELDS.put("hub_add", new java.util.HashSet<>(java.util.Arrays.asList("name", "host", "key", "self")));
+        HUB_FIELDS.put("hub_remove", java.util.Collections.singleton("name"));
+    }
 
     @Override public boolean onCreate() { return true; }
 
@@ -61,8 +81,29 @@ public final class UsbApprovalProvider extends ContentProvider {
                     throw new IllegalArgumentException("Expected approve with {ref, client_name}");
                 }
                 body.put("action", "approve").put("ref", ref).put("client_name", name);
+            } else if ("hub_info".equals(method)) {
+                if (arg != null || (extras != null && !extras.isEmpty())) {
+                    throw new IllegalArgumentException("Expected hub_info without arguments");
+                }
+                body.put("action", method);
+            } else if (HUB_FIELDS.containsKey(method)) {
+                JSONObject named = null;
+                try {
+                    if (arg != null && arg.length() <= 1024) named = new JSONObject(arg);
+                } catch (org.json.JSONException ignored) {
+                }
+                if (named == null || named.optString("name", "").isEmpty() || (extras != null && !extras.isEmpty())) {
+                    throw new IllegalArgumentException("Expected " + method + " with a JSON argument that has a name");
+                }
+                java.util.Iterator<String> keys = named.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next();
+                    if (!HUB_FIELDS.get(method).contains(k)) throw new IllegalArgumentException("Unexpected " + k);
+                    body.put(k, named.get(k));
+                }
+                body.put("action", method);
             } else {
-                throw new IllegalArgumentException("Expected arm, pending or approve");
+                throw new IllegalArgumentException("Expected arm, pending, approve or a hub_ action");
             }
         } catch (org.json.JSONException e) {
             throw new IllegalArgumentException("bad argument");
@@ -70,7 +111,9 @@ public final class UsbApprovalProvider extends ContentProvider {
         long identity = Binder.clearCallingIdentity();
         try {
             JSONObject out;
-            if (Prefs.isPaused(getContext())) {
+            // Looking and taking access away work while paused; adding does not.
+            boolean removes = "hub_info".equals(method) || "hub_unpin".equals(method) || "hub_remove".equals(method);
+            if (Prefs.isPaused(getContext()) && !removes) {
                 out = new JSONObject().put("ok", false).put("error", "paused");
             } else {
                 // Arming is the owner's Connect a new AI, done from the cable:
