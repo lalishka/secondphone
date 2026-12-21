@@ -7,7 +7,7 @@ import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
 
-/** A single adb shell command. No URI, argument or extra selects another operation. */
+/** secondphone pause and resume over adb: two methods without arguments, for the adb shell only. */
 public final class ResumeProvider extends ContentProvider {
     private static final int SHELL_UID = 2000;
 
@@ -15,14 +15,16 @@ public final class ResumeProvider extends ContentProvider {
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
         if (Binder.getCallingUid() != SHELL_UID) throw new SecurityException("adb shell only");
-        if (!"resume".equals(method) || arg != null || (extras != null && !extras.isEmpty())) {
-            throw new IllegalArgumentException("Expected resume without arguments");
+        boolean pause = "pause".equals(method);
+        if (!(pause || "resume".equals(method)) || arg != null || (extras != null && !extras.isEmpty())) {
+            throw new IllegalArgumentException("Expected pause or resume without arguments");
         }
         long identity = Binder.clearCallingIdentity();
         try {
-            BridgeService.resume(getContext(), "adb");
+            if (pause) BridgeService.setPaused(getContext(), true);
+            else BridgeService.resume(getContext(), "adb");
             Bundle result = new Bundle();
-            result.putBoolean("ok", !Prefs.isPaused(getContext()));
+            result.putBoolean("ok", Prefs.isPaused(getContext()) == pause);
             return result;
         } finally {
             Binder.restoreCallingIdentity(identity);

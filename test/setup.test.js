@@ -40,7 +40,7 @@ function fakeFetch(seen) {
     if(url.startsWith('https://api.github.com/')){
       // As on 2026-12-21: the CLI of v0.3.4 ran while releases/latest still named v0.3.3, and 0.3.3 was installed.
       const tag=url.endsWith('/releases/latest')?'v'+OLDER:'v'+VERSION, base='https://github.com/sweetheart-dev/secondphone/releases/download/'+tag+'/';
-      return Response.json({tag_name:tag,assets:['secondphone-'+tag+'.apk','SHA256SUMS.txt'].map(name=>({name,browser_download_url:base+name}))});
+      return Response.json({tag_name:tag,assets:['secondphone-'+tag+'.apk','SHA256SUMS.txt','secondphone-approval.json'].map(name=>({name,browser_download_url:base+name}))});
     }
     if(url==='https://device.sp.log8.kr/health')return Response.json({ok:true,service:'secondphone'});
     throw new Error('unexpected request: '+url);
@@ -75,7 +75,7 @@ async function runSetup(options,version,requests=[]) {
     process.env.PATH=dir+':'+saved.PATH;
     process.env.XDG_CONFIG_HOME=dir;
     globalThis.fetch=fakeFetch(requests);
-    const result=await setup(readyPhone(calls,version),{...options,url:URL_MCP},()=>{});
+    const result=await setup(readyPhone(calls,version),{...options,url:URL_MCP},()=>{},{otherPhones:()=>[]});
     return {result,calls,requests,claude:existsSync(log)?readFileSync(log,'utf8').trim().split('\n'):[]};
   } finally {
     process.env.PATH=saved.PATH;
@@ -96,7 +96,8 @@ test('setup --no-claude never runs the claude command and says that registration
 test('setup without --no-claude registers the phone in Claude Code user scope and verifies it', async () => {
   const {result,claude}=await runSetup({});
   // The first get checks that the name is not another phone's.
-  assert.deepEqual(claude,['mcp get secondphone','mcp get secondphone','mcp add --transport http secondphone '+URL_MCP+' -s user','mcp get secondphone']);
+  // The first get looks for another phone already connected (then this one belongs behind it), the second checks the name.
+  assert.deepEqual(claude,['mcp get secondphone','mcp get secondphone','mcp get secondphone','mcp add --transport http secondphone '+URL_MCP+' -s user','mcp get secondphone']);
   assert.ok(result.actions.includes('Claude Code: Registered in user scope'),result.actions.join('\n'));
 });
 
@@ -156,4 +157,42 @@ test('a newer app on the phone is kept, and setup says so', async () => {
   const {result,calls}=await runSetup({noClaude:true},'99.0.0');
   assert.ok(result.actions.includes('SecondPhone 99.0.0 on the phone is newer than this setup ('+VERSION+'): kept'),result.actions.join('\n'));
   assert.ok(!calls.some(c=>/install/.test(c)));
+});
+
+/** A hub phone over adb that answers hub_info and hub_add, and records them. @param {string[]} calls */
+function hubPhone(calls){
+  return {serial:'HUB',id:'HUB',user:'0',adb:()=>'',shell:args=>{
+    const a=args.join(' '); calls.push('hub: '+a);
+    if(a.includes('--method hub_info'))return 'Result: Bundle[{json={"ok":true,"name":"sp1","key":"hk","host":"h1.sp.log8.kr","remotes":[]}}]';
+    if(a.includes('--method hub_add'))return 'Result: Bundle[{json={"ok":true}}]';
+    return '';
+  }};
+}
+
+/** readyPhone that also answers the hub provider (its own address, and the pin). @param {string[]} calls */
+function behindHub(calls){
+  const p=readyPhone(calls);
+  return {...p,shell:args=>{
+    const a=args.join(' ');
+    if(a.includes('--method hub_info')){calls.push(a);return 'Result: Bundle[{json={"ok":true,"name":"sp","key":"pk","host":"p2.sp.log8.kr"}}]';}
+    if(a.includes('--method hub_pin')){calls.push(a);return 'Result: Bundle[{json={"ok":true,"scope":"control"}}]';}
+    return p.shell(args);
+  }};
+}
+
+test('a second phone is tied to the hub by default, and gets no new AI entry', async () => {
+  const calls=[], hubCalls=[];
+  const saved=globalThis.fetch; globalThis.fetch=fakeFetch([]);
+  try{
+    const r=await setup(behindHub(calls),{noClaude:true,url:URL_MCP},()=>{},{otherPhones:()=>[hubPhone(hubCalls)]});
+    assert.equal(r.hub.name,'sp2'); assert.equal(r.hub.hub,'sp1');
+    assert.ok(hubCalls.some(c=>c.includes('--method hub_add')&&c.includes('"name":"sp2"')),hubCalls.join('\n'));
+    assert.deepEqual(r.agents,[]);
+    const no=await setup(behindHub([]),{noClaude:true,url:URL_MCP},()=>{},{otherPhones:()=>[hubPhone([])],ask:async()=>'n'});
+    assert.equal(no.hub,undefined);
+    const named=await setup(behindHub([]),{noClaude:true,url:URL_MCP,name:'tab1'},()=>{},{otherPhones:()=>[hubPhone([])]});
+    assert.equal(named.hub.name,'tab1');
+    const separate=await setup(behindHub([]),{noClaude:true,url:URL_MCP,noHub:true},()=>{},{otherPhones:()=>{throw new Error('not asked');}});
+    assert.equal(separate.hub,undefined);
+  }finally{globalThis.fetch=saved;}
 });

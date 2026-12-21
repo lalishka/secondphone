@@ -2,7 +2,7 @@
 import {createInterface} from 'node:readline/promises';
 import {parseArgs,agentPrompt,recipePrompt,VERSION,afterSetup,PKG} from '../lib/core.js';
 import {helpText} from '../lib/commands.js';
-import {connectDevice,doctor,resume,setup,plan,useAdb,adbRun,phoneUrl,savedUrls,health,phoneRemoval,setupAgents} from '../lib/device.js';
+import {connectDevice,doctor,pause,resume,setup,plan,useAdb,adbRun,phoneUrl,savedUrls,health,phoneRemoval,setupAgents} from '../lib/device.js';
 import {ensureAdb,BOOTSTRAP_PLAN} from '../lib/adb.js';
 import {pairOverWifi,renderQr,WIFI_PLAN} from '../lib/wifi.js';
 import {loadRecipes} from '../lib/recipes.js';
@@ -10,14 +10,25 @@ import {AGENTS,chooseName,connectAgent,connectPlan,registered,shown,useName} fro
 import {phoneOnlySteps,relayStep,APK_URL} from '../lib/guide.js';
 import {bigQr,showQrPage} from '../lib/qr.js';
 import * as relayAws from '../lib/relay-aws.js';
-import {agentSteps,macSteps,manualSteps} from '../lib/uninstall.js';
-import {approveOverUsb} from '../lib/usb-approval.js';
+import {agentSteps,manualSteps} from '../lib/uninstall.js';
+import {approveOverUsb,disarmUsbApproval} from '../lib/usb-approval.js';
 import {addToHub,removeFromHub,hubInfo} from '../lib/hub.js';
-import {setupSummary,connectSummary,phoneOnlySummary} from '../lib/summary.js';
+import {setUpdates,updatePhone} from '../lib/update.js';
+import {setupSummary,connectSummary,phoneOnlySummary,DOCTOR} from '../lib/summary.js';
 
 let json=process.argv.includes('--json');
-const progress=s=>console.error(s);
-const print=(result,text)=>console.log(json?JSON.stringify(result,null,2):text);
+let verbose=process.argv.includes('--verbose');
+let progressShown=false;
+/** Progress: every line with --verbose; otherwise one line that overwrites itself on a terminal, and nothing when piped. */
+const progress=s=>{
+  if(verbose)return console.error(s);
+  if(!process.stderr.isTTY)return;
+  process.stderr.write('\r\x1b[2K'+s);
+  progressShown=true;
+};
+/** Clears the progress line before the result. */
+const endProgress=()=>{if(progressShown){process.stderr.write('\r\x1b[2K');progressShown=false;}};
+const print=(result,text)=>{endProgress();console.log(json?JSON.stringify(result,null,2):text);};
 /** @param {{label:string,steps:string[]}[]} agents */
 const agentText=agents=>agents.map(a=>'\n'+a.label+'\n'+a.steps.map((s,i)=>'  '+(i+1)+'. '+s).join('\n')).join('\n');
 
@@ -58,7 +69,8 @@ async function confirm(question){
 async function main(){
   const {command,sub,options}=parseArgs(process.argv.slice(2));
   json=Boolean(options.json);
-  if(options.name)useName(options.name);
+  // --name sp2 is the entry secondphone-sp2; a full entry name is kept as it is.
+  if(options.name)useName(/^secondphone(-|$)/.test(options.name)?options.name:'secondphone-'+options.name);
   if(command==='help')return console.log(helpText(options.topic));
   if(command==='version')return console.log(VERSION);
   if(command==='recipes'){
@@ -131,7 +143,7 @@ async function main(){
     const any=options.removeAgents||options.removePhone||options.removeRelay;
     const t={agents:Boolean(options.removeAgents||!any),phone:Boolean(options.removePhone||!any),relay:Boolean(options.removeRelay)};
     const steps=[];
-    if(t.agents)steps.push(...agentSteps(),...macSteps());
+    if(t.agents)steps.push(...agentSteps());
     let d;
     if(t.phone){
       d=await optionalDevice(options.serial);
@@ -158,9 +170,10 @@ async function main(){
     return print(result,'Removed\n'+result.removed.map(s=>'- '+s).join('\n')+manualText);
   }
   if(command==='pause'){
-    if(options.dryRun)return print({dryRun:true,actions:['Open SecondPhone on the phone over adb']},'DRY RUN: Open SecondPhone on the phone over adb');
+    if(options.dryRun)return print({dryRun:true,actions:['Pause SecondPhone over adb (an older app: open it so you can tap Pause)']},'DRY RUN: Pause SecondPhone over adb');
     const d=await optionalDevice(options.serial);
     if(!d)throw new Error('No phone over adb. On the phone, open SecondPhone and tap Pause on the Home tab.');
+    if(pause(d))return print({serial:d.serial,paused:true},'SecondPhone is paused on '+d.serial+'. Every AI lost access until you run secondphone resume or tap Resume on the phone.');
     d.shell(['am','start','--user',d.user,'-n',PKG+'/.MainActivity'],{label:'Open SecondPhone'});
     return print({serial:d.serial,opened:true,paused:false},'SecondPhone is open on '+d.serial+'. Tap Pause on the Home tab. Every AI loses access until you tap Resume or run secondphone resume.');
   }
@@ -173,6 +186,11 @@ async function main(){
   }
   if(command==='approve'){
     if(!adb.path)throw new Error('adb was not found. Approval over USB needs the cable and adb; otherwise tap the number the consent page shows on the phone.');
+    if(options.off){
+      const r=disarmUsbApproval(connectDevice(options.serial));
+      if(!r.ok)process.exitCode=1;
+      return print(r,r.message);
+    }
     const r=await approveOverUsb(connectDevice(options.serial),{arm:true,timeoutMs:(options.timeout??1800)*1000});
     if(!r.approved)process.exitCode=1;
     return print(r,r.message);
@@ -192,6 +210,20 @@ async function main(){
     if(!phone&&!hub)throw new Error('hub remove needs --serial (the phone), --hub-serial (the hub), or both.');
     const r=removeFromHub(phone,hub,{name:options.phoneName,hubName:options.hubName});
     return print(r,r.removed.length?r.removed.join('\n'):'Nothing to remove.');
+  }
+  if(command==='update'){
+    if(!adb.path)throw new Error('adb was not found. update works over the USB cable; on the phone, Settings → Updates.');
+    const d=connectDevice(options.serial);
+    if(options.mode||options.hubUpdates){
+      const r=setUpdates(d,{mode:options.mode,hub:options.hubUpdates});
+      return print(r,'Updates on '+d.serial+': '+r.mode+(r.hub?' · the hub may start an update':'')+' · SecondPhone '+r.version);
+    }
+    const r=await updatePhone(d,{check:Boolean(options.check)});
+    const approval=r.halted?'halted by the owner':r.approved?'approved':'not approved yet';
+    const notes=r.notes.length?'\n'+r.notes.map(n=>'  - '+n).join('\n'):'';
+    if(r.updated)return print(r,'Updated '+d.serial+' from '+r.phone+' to '+r.version+'.'+notes);
+    if(!r.newer)return print(r,'SecondPhone '+r.phone+' on '+d.serial+' is the latest.');
+    return print(r,'SecondPhone '+r.latest+' is out ('+approval+'); '+d.serial+' has '+r.phone+'.'+notes+(r.approved?'\nInstall it now: secondphone update':''));
   }
   if(command==='doctor'||command==='resume'){
     if(!adb.path)throw new Error('adb was not found on PATH or in ~/.secondphone. Run secondphone setup to download the official Android Platform-Tools from dl.google.com (checked against the SHA-1 digest Google publishes), or install adb yourself.');
@@ -220,7 +252,7 @@ async function main(){
       const cancel=new AbortController();
       process.once('SIGINT',()=>cancel.abort());
       // The QR code goes to stderr so that --json output on stdout stays parseable.
-      serial=await pairOverWifi({adb:adbRun,progress,showQr:payload=>process.stderr.write('\n'+renderQr(payload)+'\n'),signal:cancel.signal,expectSerial:options.serial});
+      serial=await pairOverWifi({adb:adbRun,progress:s=>{endProgress();console.error(s);},showQr:payload=>process.stderr.write('\n'+renderQr(payload)+'\n'),signal:cancel.signal,expectSerial:options.serial});
     }
     if(options.relay==='self'&&!options.dryRun)progress(relayStep(relayAws.readState()?.domain));
     result=await setup(connectDevice(serial),options,progress,{ask});
@@ -234,7 +266,10 @@ async function main(){
     if(!options.agents)result.agentPrompt=agentPrompt(result.mcpUrl);
   }
   result.recipePrompt=recipePrompt(loadRecipes());
+  endProgress();
   if(json)return console.log(JSON.stringify(result,null,2));
+  if(result.hub&&!options.verbose)return console.log(['SecondPhone '+result.version+' on '+result.serial+' is ready, behind the hub '+result.hub.hub+'.',
+    'Next: ask your AI to call phone_list, then pass device "'+result.hub.name+'" to reach this phone.','Stuck? '+DOCTOR+' · every step: --verbose'].join('\n'));
   if(!result.dryRun&&result.mcpUrl&&!options.verbose)return console.log(setupSummary(result,setupAgents(options)));
   if(result.dryRun)console.log('DRY RUN (no device changes)');
   for(const action of result.actions)console.log('- '+action);
@@ -251,6 +286,6 @@ try{await main();}
 catch(error){
   const message=error instanceof Error?error.message:'Unknown error';
   if(json)console.log(JSON.stringify({ok:false,error:message}));
-  else console.error('Error: '+message);
+  else{endProgress();console.error('Error: '+message);}
   process.exitCode=1;
 }

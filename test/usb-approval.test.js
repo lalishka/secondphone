@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {armUsbApproval, approveOverUsb, parseProviderReply, USB_URI} from '../lib/usb-approval.js';
+import {armUsbApproval, approveOverUsb, disarmUsbApproval, parseProviderReply, USB_URI} from '../lib/usb-approval.js';
 import {setup} from '../lib/device.js';
 import {parseArgs} from '../lib/commands.js';
 import {phoneOnlySteps} from '../lib/guide.js';
@@ -58,6 +58,14 @@ test('USB approval PASS: waits for the request, then approves exactly that ref a
   assert.ok(calls.every(c=>!c.includes('input tap')),'never taps the screen');
 });
 
+test('after one approval the arm ends, and approve --off ends it early', () => {
+  const calls=[];
+  const d=phone({disarm:[{ok:true}]},calls);
+  assert.equal(disarmUsbApproval(d).ok,true);
+  assert.ok(calls.some(c=>c.includes('--method disarm')));
+  assert.equal(disarmUsbApproval(phone({})).ok,false,'an older app does not confirm');
+});
+
 test('USB approval refused: the phone says no, so the AI is told to tap the number instead', async () => {
   const d=phone({pending:[{ok:true,armed:true,ref:'ref-7',client_name:'X'}],approve:[{ok:false,error:'not_pending'}]});
   const r=await approveOverUsb(d,{timeoutMs:60000,...fast});
@@ -92,12 +100,12 @@ async function runSetup(d,options){
       const url=String(input);
       if(url.startsWith('https://api.github.com/')){
         const tag='v'+VERSION, base='https://github.com/sweetheart-dev/secondphone/releases/download/'+tag+'/';
-        return Response.json({tag_name:tag,assets:['secondphone-'+tag+'.apk','SHA256SUMS.txt'].map(name=>({name,browser_download_url:base+name}))});
+        return Response.json({tag_name:tag,assets:['secondphone-'+tag+'.apk','SHA256SUMS.txt','secondphone-approval.json'].map(name=>({name,browser_download_url:base+name}))});
       }
       if(url==='https://device.sp.log8.kr/health')return Response.json({ok:true,service:'secondphone'});
       throw new Error('unexpected request: '+url);
     };
-    const result=await setup(d,{agents:['chatgpt'],url:'https://device.sp.log8.kr/mcp',...options},()=>{},{watch:dev=>watched.push(dev.serial)});
+    const result=await setup(d,{agents:['chatgpt'],url:'https://device.sp.log8.kr/mcp',...options},()=>{},{watch:dev=>watched.push(dev.serial),otherPhones:()=>[]});
     return {result,watched};
   }finally{
     if(saved.XDG_CONFIG_HOME===undefined)delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME=saved.XDG_CONFIG_HOME;

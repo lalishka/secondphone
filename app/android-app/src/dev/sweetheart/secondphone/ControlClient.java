@@ -68,7 +68,6 @@ final class ControlClient {
                 if (names.length() > 0) names.append(", ");
                 names.append(name);
             }
-            JSONObject owner = st.optJSONObject("owner");
             JSONObject pairing = st.optJSONObject("pairing");
             BridgeState.PhoneApproval phoneApproval = parsePhoneApproval(st.optJSONObject("phone_approval"));
             long lockedForMs = pairing == null ? 0L : pairing.optLong("locked_for_ms", 0L);
@@ -109,11 +108,6 @@ final class ControlClient {
                 bs.clientCount = st.optInt("client_count", list.size());
                 bs.hubPinCount = st.optInt("hub_pins", 0);
                 bs.ownerSessionCount = st.optInt("owner_session_count", 0);
-                bs.ownerPinPrefix = owner == null ? "" : cleanPinPrefix(owner.optString("pin_prefix", ""));
-                bs.ownerPinnedAt = owner == null ? 0L : owner.optLong("pinned_at", 0L);
-                bs.ownerPolicySerial = owner == null ? 0L : owner.optLong("policy_serial", 0L);
-                bs.ownerPolicyExpires = owner == null ? 0L : owner.optLong("policy_expires", 0L);
-                bs.ownerPolicyOn = owner != null && owner.optBoolean("auto_approve", false);
                 bs.pairingFailures = pairing == null ? 0 : pairing.optInt("failures", 0);
                 bs.phoneApproval = phoneApproval;
                 bs.pairingLockedUntilElapsed = pairing != null && pairing.optBoolean("owner_reset_required")
@@ -213,30 +207,6 @@ final class ControlClient {
         long until = BridgeState.get().pairingLockedUntilElapsed;
         if (until <= 0L) return 0L;
         return Math.max(0L, until - SystemClock.elapsedRealtime());
-    }
-
-    /** Keeps the letters, digits, "-" and "_" a pin is made of, eight at most. */
-    static String cleanPinPrefix(String raw) {
-        String kept = raw.replaceAll("[^A-Za-z0-9_-]", "");
-        return kept.length() > 8 ? kept.substring(0, 8) : kept;
-    }
-
-    /**
-     * Removes the pinned owner key and its policy in tsfunnel. Clients stay
-     * connected. Blocking; call it off the main thread.
-     */
-    public static void unpinOwner() throws Exception {
-        JSONObject res = control("POST", "/control/owner-unpin", new JSONObject());
-        if (!res.optBoolean("ok", false)) {
-            throw new IOException("owner-unpin failed: " + res.optString("error", "unknown"));
-        }
-        BridgeState.update(bs -> {
-            bs.ownerPinPrefix = "";
-            bs.ownerPinnedAt = 0L;
-            bs.ownerPolicySerial = 0L;
-            bs.ownerPolicyExpires = 0L;
-            bs.ownerPolicyOn = false;
-        });
     }
 
     /**

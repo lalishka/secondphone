@@ -195,10 +195,6 @@ ScrollView
   ...
           LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
 -           Text "Protection & activity" color=#FF162235 size=19
-+           Text "Owner Mac key" color=#FF162235 size=19
-+           Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
-+           Text "None" color=#FF162235 size=14 top=12
-+         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
 +           Text "Updates" color=#FF162235 size=19
   ...
               LinearLayout

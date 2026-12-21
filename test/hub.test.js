@@ -90,3 +90,29 @@ test('hub command flags', () => {
   assert.equal(parseArgs(['hub','info','--serial','A']).sub,'info');
   assert.match(helpText('hub'),/no wildcard/);
 });
+
+import {findHub, nextName, suggestName, PHONE_NAME} from '../lib/hub.js';
+
+/** A phone whose hub_info answers info (undefined: an app too old to answer). */
+const hubPhone=(serial,info)=>({serial,id:serial,user:'0',adb:()=>'',shell:args=>{
+  const a=args.join(' ');
+  if(a.includes('--method hub_info'))return info?'Result: Bundle[{json='+JSON.stringify({ok:true,...info})+'}]':'';
+  return '';
+}});
+
+test('the hub is the one other phone online with SecondPhone, never a main phone', () => {
+  const sp1=hubPhone('S1',{name:'sp1',key:'k',host:'h1',remotes:[{name:'sp2'}]});
+  const mp1=hubPhone('M1',{name:'mp1',key:'k',host:'h2'});
+  const old=hubPhone('O1',undefined);
+  assert.equal(findHub([mp1,old,sp1]).device.serial,'S1');
+  assert.equal(findHub([mp1,old]),undefined);
+  assert.equal(findHub([]),undefined);
+  assert.throws(()=>findHub([sp1,hubPhone('S3',{name:'sp3',key:'k',host:'h3'})]),/Several phones could be the hub/);
+});
+
+test('names: the next free spN, and a suggestion for one that breaks the rule', () => {
+  assert.equal(nextName({name:'sp1',remotes:[{name:'sp2'},{name:'mp1'}]}),'sp3');
+  assert.equal(nextName({name:'sp1'}),'sp2');
+  assert.equal(suggestName('My_Phone 2'),'my-phone-2');
+  assert.ok(PHONE_NAME.test(suggestName('__')));
+});

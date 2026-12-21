@@ -220,3 +220,25 @@ func TestUsbApprovalPauseEndsTheArm(t *testing.T) {
 		t.Fatal("approved with an arm from before Pause")
 	}
 }
+
+// secondphone approve --off ends an arm early, also while paused.
+func TestUsbApprovalDisarm(t *testing.T) {
+	app, _, srv := newTestApp(t)
+	if status, _ := usb(t, app, map[string]string{"action": "arm"}); status != http.StatusOK {
+		t.Fatal("arm refused")
+	}
+	app.setPaused(true)
+	if status, out := usb(t, app, map[string]string{"action": "disarm"}); status != http.StatusOK || out["ok"] != true {
+		t.Fatalf("disarm while paused: %d %v", status, out)
+	}
+	app.setPaused(false)
+	client := registerClient(t, srv, testRedirect)
+	askPhone(t, srv.URL, client)
+	_, p := usb(t, app, map[string]string{"action": "pending"})
+	if p["armed"] != false {
+		t.Fatalf("still armed after disarm: %v", p)
+	}
+	if status, _ := usb(t, app, map[string]string{"action": "approve", "ref": refOf(p), "client_name": "Test Client"}); status == http.StatusOK {
+		t.Fatal("approved after disarm")
+	}
+}

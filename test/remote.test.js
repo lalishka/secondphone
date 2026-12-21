@@ -176,6 +176,16 @@ test('pause opens the app over adb and never pretends it paused', () => {
   } finally {s.done();}
 });
 
+test('pause over adb pauses a 0.4.0 phone and says so', () => {
+  const s=sandbox();
+  try {
+    s.fake('adb',ADB.replace("if(j.includes('get-current-user'))","if(j.includes('--method')&&j.includes('pause')){console.log('Result: Bundle[{ok=true}]');process.exit(0);}\nif(j.includes('get-current-user'))"));
+    const r=JSON.parse(s.run(['pause','--json']).stdout);
+    assert.equal(r.paused,true);
+    assert.ok(!s.calls().some(c=>/'am' 'start'|am start/.test(c)),s.calls().join('\n'));
+  } finally {s.done();}
+});
+
 test('relay deploy and remove only plan without --yes, and never call aws then', () => {
   const s=sandbox();
   try {
@@ -267,11 +277,12 @@ test('--name gives a second phone its own entry in every CLI agent', () => {
   const s=sandbox();
   try {
     s.fake('claude',CLAUDE); s.fake('codex',CODEX); s.fake('agy',AGY);
-    const r=s.run(['connect','--agent','claude,codex,agy','--name','phone2','--url',URL1,'--json']);
+    const r=s.run(['connect','--agent','claude,codex,agy','--name','sp2','--url',URL1,'--json']);
     assert.equal(r.status,0,r.stdout+r.stderr);
     assert.deepEqual(s.calls().filter(c=>/ add /.test(c)),[
-      'claude mcp add --transport http phone2 '+URL1+' -s user','codex mcp add phone2 --url '+URL1,'agy mcp add --type http phone2 '+URL1]);
-    assert.match(JSON.parse(r.stdout).agents[1].steps[0],/codex mcp login phone2/);
+      'claude mcp add --transport http secondphone-sp2 '+URL1+' -s user','codex mcp add secondphone-sp2 --url '+URL1,'agy mcp add --type http secondphone-sp2 '+URL1]);
+    assert.match(JSON.parse(r.stdout).agents[1].steps[0],/codex mcp login secondphone-sp2/);
+    assert.match(JSON.parse(s.run(['connect','--agent','claude','--name','My_Phone','--url',URL1,'--json']).stdout).error,/try --name my-phone/);
     assert.throws(()=>{throw new Error(JSON.parse(s.run(['connect','--agent','claude','--name','a b','--url',URL1,'--json']).stdout).error);},/--name takes/);
   } finally {s.done();}
 });

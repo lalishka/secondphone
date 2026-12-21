@@ -65,10 +65,6 @@ ScrollView
             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 disabled alpha=0.4 tappable
           Text "" color=#FF59697D size=14 top=2
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
-          Text "Owner Mac key" color=#FF162235 size=19
-          Text "A Mac whose key is pinned here can approve new AI clients without the pairing code. Compare the code below with what the Mac printed." color=#FF506076 size=14 top=4
-          Text "None" color=#FF162235 size=14 top=12
-        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           Text "Updates" color=#FF162235 size=19
           LinearLayout top=14
             LinearLayout

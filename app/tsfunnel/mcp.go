@@ -298,10 +298,10 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		// A token approved for reading only never reaches a tool that changes
 		// something, whatever the client lists or calls.
 		// The hub may start this phone's update only where the owner allowed it at the cable
-		// (secondphone update --allow-hub); the phone's own switch for agents applies as well.
+		// (secondphone update --hub on); the phone's own switch for agents applies as well.
 		if name == "phone_update" && caller.viaHub() && !a.hubUpdates.Load() {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_update",
-				"This phone does not take updates through the hub. Its owner can allow it over USB: secondphone update --allow-hub."})
+				"This phone does not take updates through the hub. Its owner can allow it over USB: secondphone update --serial <this phone> --hub on."})
 		}
 		if name == "phone_resume" && caller.viaHub() {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_resume",

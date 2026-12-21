@@ -34,9 +34,6 @@ type PersistedState struct {
 	// OwnerSessions are the owner's browser sessions for /approve, filed under
 	// tokenHash of the cookie value. The cookie itself is never stored.
 	OwnerSessions map[string]OwnerSessionRecord `json:"owner_sessions,omitempty"`
-	// Owner is the owner's pinned key and the policy signed with it (see
-	// owner_policy.go). It is absent until the owner pins a key.
-	Owner *ownerState `json:"owner,omitempty"`
 	// Hub is this phone's name and the other phones it reaches as a hub;
 	// HubPins are the hubs whose calls this phone accepts (hub.go).
 	Hub     *hubState `json:"hub,omitempty"`
@@ -56,17 +53,14 @@ type OAuthClient struct {
 	// SecretRequired is set for clients registered since the token endpoint
 	// started checking client_secret. Older confidential clients were never
 	// asked for theirs, so for them it is checked only when it is sent.
-	SecretRequired          bool     `json:"secret_required,omitempty"`
-	ClientName              string   `json:"client_name"`
-	RedirectURIs            []string `json:"redirect_uris"`
-	GrantTypes              []string `json:"grant_types"`
-	ResponseTypes           []string `json:"response_types"`
-	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
-	CreatedAt               int64    `json:"created_at"`
-	// LinkHash is the hash of the owner link key the client registered
-	// through, if it came through one.
-	LinkHash     string    `json:"link_hash,omitempty"`
-	consentUntil time.Time // preserve an open consent page during registration churn
+	SecretRequired          bool      `json:"secret_required,omitempty"`
+	ClientName              string    `json:"client_name"`
+	RedirectURIs            []string  `json:"redirect_uris"`
+	GrantTypes              []string  `json:"grant_types"`
+	ResponseTypes           []string  `json:"response_types"`
+	TokenEndpointAuthMethod string    `json:"token_endpoint_auth_method"`
+	CreatedAt               int64     `json:"created_at"`
+	consentUntil            time.Time // preserve an open consent page during registration churn
 }
 
 // TokenRecord is one access token and the refresh token issued with it.

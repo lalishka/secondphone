@@ -1,4 +1,4 @@
-Stop AI access to the phone until you resume.
+Stop AI access to the phone until you resume (over adb).
 
 USAGE
   secondphone pause [--serial SERIAL] [--dry-run] [--json]
@@ -10,7 +10,7 @@ FLAGS
   -h, --help        Show help for this command
 
 NOTES
-  Pausing is the owner's tap: this opens the app on the phone over adb and tells you where Pause is.
+  The cable is the owner's: pause works over adb only, never through an AI. With SecondPhone older than 0.4.0 it opens the app so you can tap Pause.
 
 LEARN MORE
   Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks

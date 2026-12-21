@@ -61,8 +61,6 @@ type controlStatus struct {
 	OwnerSessionCount int `json:"owner_session_count"`
 	// Activity is the latest tool call; the log itself is /control/activity.
 	Activity activitySummary `json:"activity"`
-	// Owner is the pinned owner key and its policy, absent when none is pinned.
-	Owner *controlOwner `json:"owner,omitempty"`
 	// PhoneApproval is a consent waiting for the owner's tap, absent when none.
 	PhoneApproval *controlPhoneApproval `json:"phone_approval,omitempty"`
 }
@@ -126,7 +124,6 @@ func (a *App) controlStatus() controlStatus {
 	st.EffectiveScriptPolicy = pol.EffectivePolicy
 	st.TempPolicyUntil = pol.TempPolicyUntil
 	st.OwnerSessionCount = a.ownerSessionCountLocked()
-	st.Owner = a.controlOwnerLocked()
 	if a.scripts != nil {
 		st.Scripts = a.scripts.list()
 	}
@@ -173,8 +170,6 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	// The owner's browser sessions and every script request waiting for
 	// them go too: after Revoke All nothing issued before it works remotely.
 	a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
-	// So does the owner key: no policy signed before this is accepted again.
-	a.state.Owner = nil
 	// And every hub pinned here.
 	a.state.HubPins = nil
 	clear(a.approvals)
@@ -338,20 +333,6 @@ func (a *App) controlHandler() http.Handler {
 		a.recordEvent(activityPairingUnlocked, "", "", "", "")
 		log.Printf("[Control] pairing unlocked (wrong codes cleared: %d)", failures)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "cleared_failures": failures})
-	})
-	mux.HandleFunc("/control/owner-unpin", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
-			return
-		}
-		removed, err := a.unpinOwner()
-		log.Printf("[Control] owner key removed=%v", removed)
-		if err != nil {
-			log.Printf("[Control] owner-unpin could not persist state: %v", err)
-			writeControlJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "persist_failed"})
-			return
-		}
-		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "removed": removed})
 	})
 	mux.HandleFunc("/control/phone-approval", a.controlPhoneApprovalDecide)
 	mux.HandleFunc("/control/usb-approval", a.controlUsbApproval)

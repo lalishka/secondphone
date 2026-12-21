@@ -81,11 +81,6 @@ final class TestApp {
             e.recentBackgroundKillNotice = "";
             e.clientCount = -1;
             e.ownerSessionCount = -1;
-            e.ownerPinPrefix = "";
-            e.ownerPinnedAt = 0L;
-            e.ownerPolicySerial = 0L;
-            e.ownerPolicyExpires = 0L;
-            e.ownerPolicyOn = false;
             e.clientNames = "";
             e.connectedClients = Collections.<BridgeState.ConnectedClient>emptyList();
             e.pairingLockedUntilElapsed = 0L;
@@ -156,7 +151,7 @@ final class TestApp {
 
     /** The threads MainActivity starts for a call that blocks; it names each of them. */
     private static final String[] ACTIVITY_THREADS = {
-        "droidpod-owner-unpin", "droidpod-revoke-one", "droidpod-revoke", "droidpod-pairing-unlock", "droidpod-webhook-test",
+        "droidpod-revoke-one", "droidpod-revoke", "droidpod-pairing-unlock", "droidpod-webhook-test",
         "droidpod-script-policy", "droidpod-script-code", "droidpod-script-update", "droidpod-script-delete",
         "droidpod-activity", "droidpod-activity-clear", "droidpod-guard-apps", "droidpod-phone-approval"
     };

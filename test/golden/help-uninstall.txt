@@ -4,10 +4,10 @@ USAGE
   secondphone uninstall [--agents] [--phone] [--relay] [--yes] [flags]
 
 FLAGS
-  --agents          Remove AI connector registrations and the Mac agent LaunchAgent
+  --agents          Remove AI connector registrations
   --phone           Remove the app and its permissions from the phone
   --relay           Remove the relay that secondphone relay deploy created
-  --name NAME       Entry name in Claude Code, Codex and agy (default secondphone); give each phone its own
+  --name NAME       This phone's name, e.g. sp2: the device name behind a hub, or the entry secondphone-sp2 with --no-hub (default secondphone, then secondphone-2)
   --serial SERIAL   Phone to use when several are connected
   --yes             Do it without asking for confirmation
   --dry-run         Show what would happen; change nothing

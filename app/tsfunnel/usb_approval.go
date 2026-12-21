@@ -60,6 +60,15 @@ func (a *App) controlUsbApproval(w http.ResponseWriter, r *http.Request) {
 		a.controlHub(w, body.Action, rest)
 		return
 	}
+	if body.Action == "disarm" {
+		// Ending an arm early takes a way in away, so it works while paused too.
+		a.mu.Lock()
+		a.usbArmedUntil = time.Time{}
+		a.mu.Unlock()
+		log.Printf("[Control] USB approval disarmed")
+		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true})
+		return
+	}
 	if a.isPaused() {
 		writeControlJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "paused"})
 		return

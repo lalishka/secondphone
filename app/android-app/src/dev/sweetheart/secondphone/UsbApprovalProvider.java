@@ -64,7 +64,7 @@ public final class UsbApprovalProvider extends ContentProvider {
         if (Binder.getCallingUid() != SHELL_UID) throw new SecurityException("adb shell only");
         JSONObject body = new JSONObject();
         try {
-            if ("arm".equals(method) || "pending".equals(method)) {
+            if ("arm".equals(method) || "pending".equals(method) || "disarm".equals(method)) {
                 if (arg != null || (extras != null && !extras.isEmpty())) {
                     throw new IllegalArgumentException("Expected " + method + " without arguments");
                 }
@@ -103,7 +103,7 @@ public final class UsbApprovalProvider extends ContentProvider {
                 }
                 body.put("action", method);
             } else {
-                throw new IllegalArgumentException("Expected arm, pending, approve or a hub_ action");
+                throw new IllegalArgumentException("Expected arm, pending, approve, disarm or a hub_ action");
             }
         } catch (org.json.JSONException e) {
             throw new IllegalArgumentException("bad argument");
@@ -112,7 +112,8 @@ public final class UsbApprovalProvider extends ContentProvider {
         try {
             JSONObject out;
             // Looking and taking access away work while paused; adding does not.
-            boolean removes = "hub_info".equals(method) || "hub_unpin".equals(method) || "hub_remove".equals(method);
+            boolean removes = "hub_info".equals(method) || "hub_unpin".equals(method) || "hub_remove".equals(method)
+                    || "disarm".equals(method);
             if (Prefs.isPaused(getContext()) && !removes) {
                 out = new JSONObject().put("ok", false).put("error", "paused");
             } else {
@@ -120,6 +121,7 @@ public final class UsbApprovalProvider extends ContentProvider {
                 // the one-tap rules all need that window open.
                 // It stays open as long as the arm (usbArmTTL in tsfunnel/usb_approval.go).
                 if ("arm".equals(method)) Prefs.keepPairingOpen(getContext(), Prefs.USB_PAIRING_WINDOW_MS);
+                if ("disarm".equals(method)) Prefs.closePairing(getContext());
                 out = control.post(body);
                 out.remove("http_status");
                 if (out.optBoolean("approved", false)) BridgeState.update(bs -> bs.phoneApproval = null);

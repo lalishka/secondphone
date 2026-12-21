@@ -1,0 +1,27 @@
+Update the app on a phone over the cable, or set how it updates itself.
+
+USAGE
+  secondphone update [--check] [--mode auto|notify|off] [--hub on|off] [--serial SERIAL] [--json]
+
+FLAGS
+  --check                  Only say what is out and whether it is approved; change nothing
+  --mode auto|notify|off   Set how the phone updates itself, and install nothing
+  --hub on|off             Whether the phone's hub may start its update (also needs Let agents update on)
+  --serial SERIAL          Phone to use when several are connected
+  --json                   Print machine-readable JSON
+  -h, --help               Show help for this command
+
+EXAMPLES
+  $ secondphone update --check
+  $ secondphone update
+  $ secondphone update --mode notify
+  $ secondphone update --serial MP1_SERIAL --mode off
+
+NOTES
+  A release installs only when both keys check out: the APK is signed with the release key, and the owner approved these exact bytes (secondphone-approval.json, docs/updates.md).
+  update installs now when you run it; the phone itself waits a day after a release, and installs only while idle or charging.
+  It refuses while an agent is working on the phone or the phone is paused: try again in a few minutes.
+  Android cannot go back to an older version. If an update breaks something, set --mode off and report it: a fixed version follows.
+
+LEARN MORE
+  Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks

@@ -160,16 +160,6 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_event_pairing_unlocked);
             case "owner_signed_in":
                 return ctx.getString(R.string.activity_event_owner_signed_in);
-            case "owner_key_set":
-                return ctx.getString(R.string.activity_event_owner_key_set);
-            case "owner_policy_set":
-                return ctx.getString(R.string.activity_event_owner_policy_set);
-            case "owner_key_removed":
-                return ctx.getString(R.string.activity_event_owner_key_removed);
-            case "auto_approved":
-                return ctx.getString(R.string.activity_event_auto_approved);
-            case "approval_held":
-                return ctx.getString(R.string.activity_event_approval_held);
             case "client_revoked":
                 return ctx.getString(R.string.activity_event_client_revoked);
             case "all_revoked":

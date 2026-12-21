@@ -11,7 +11,8 @@ SET UP
 
 EVERY DAY
   status          Show the phone, its address, and which AIs are connected
-  pause           Stop AI access to the phone until you resume
+  update          Update the app on a phone over the cable, or set how it updates itself
+  pause           Stop AI access to the phone until you resume (over adb)
   resume          Let AI access the phone again (over adb)
   recipes         List the saved scripts that ship with SecondPhone
   hub             Reach more phones through the first one (the hub)

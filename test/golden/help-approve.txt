@@ -1,9 +1,10 @@
 Approve an AI's sign-in over the USB cable.
 
 USAGE
-  secondphone approve [--serial SERIAL] [--timeout SECONDS] [--json]
+  secondphone approve [--off] [--serial SERIAL] [--timeout SECONDS] [--json]
 
 FLAGS
+  --off               Stop approving over USB now, and close the pairing window (it stops by itself after 30 minutes, or after one approval)
   --serial SERIAL     Phone to use when several are connected
   --timeout SECONDS   How long to wait for the request, 1 to 1800 (default 1800)
   --json              Print machine-readable JSON
@@ -12,6 +13,7 @@ FLAGS
 EXAMPLES
   $ secondphone approve
   $ secondphone approve --serial SERIAL --timeout 120
+  $ secondphone approve --off
 
 NOTES
   setup --usb starts this for you. Run it again if the 30 minutes ran out.

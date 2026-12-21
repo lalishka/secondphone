@@ -52,7 +52,7 @@ func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 // handleResourceMetadata is the OAuth protected-resource document (RFC 9728).
 func (a *App) handleResourceMetadata(w http.ResponseWriter, r *http.Request) {
-	base := a.issuer(r)
+	base := a.baseURL(r)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"resource":                 base + "/mcp",
 		"resource_name":            serverTitle,
@@ -65,7 +65,7 @@ func (a *App) handleResourceMetadata(w http.ResponseWriter, r *http.Request) {
 
 // handleServerMetadata is the OAuth authorization-server document (RFC 8414).
 func (a *App) handleServerMetadata(w http.ResponseWriter, r *http.Request) {
-	base := a.issuer(r)
+	base := a.baseURL(r)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issuer":                                base,
 		"service_documentation":                 serverWebsiteURL,
@@ -185,7 +185,6 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 		ResponseTypes:           responses,
 		TokenEndpointAuthMethod: authMethod,
 		CreatedAt:               a.now().Unix(),
-		LinkHash:                linkHashOf(ownerLink(r)),
 	}
 	if clientSecret != "" {
 		rec.ClientSecretHash = tokenHash(clientSecret)
@@ -247,9 +246,6 @@ func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) bool {
 	if !ok {
 		setCORS(w)
 		meta := a.baseURL(r) + "/.well-known/oauth-protected-resource"
-		if key := ownerLink(r); key != "" {
-			meta += "/k/" + key + "/mcp"
-		}
 		w.Header().Set("WWW-Authenticate", fmt.Sprintf(`Bearer resource_metadata="%s"`, meta))
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
 		return true

@@ -102,16 +102,6 @@ final class BridgeState {
     final String clientNames;
     /** Browsers signed in to the owner pages (script approvals), as last reported by tsfunnel; -1 while it cannot be asked. */
     final int ownerSessionCount;
-    /** The start of the pin of the owner key tsfunnel holds, or "" when none is pinned. It is enough to compare with what the owner's Mac printed. */
-    final String ownerPinPrefix;
-    /** When that key was pinned, in Unix milliseconds. */
-    final long ownerPinnedAt;
-    /** The serial number of the owner policy in force, or 0 when none was received. */
-    final long ownerPolicySerial;
-    /** When that policy expires, in Unix seconds. */
-    final long ownerPolicyExpires;
-    /** Whether that policy approves clients by itself. */
-    final boolean ownerPolicyOn;
     /** Paired clients as last reported by tsfunnel. Never modified once it is here. */
     final List<ConnectedClient> connectedClients;
     /** When the pairing lockout ends, in SystemClock.elapsedRealtime() time, or 0 while pairing is open. Wrong codes on the consent page lock pairing for everyone, so the app shows it and offers to lift it. */
@@ -177,11 +167,6 @@ final class BridgeState {
         hubPinCount = e.hubPinCount;
         clientNames = e.clientNames;
         ownerSessionCount = e.ownerSessionCount;
-        ownerPinPrefix = e.ownerPinPrefix;
-        ownerPinnedAt = e.ownerPinnedAt;
-        ownerPolicySerial = e.ownerPolicySerial;
-        ownerPolicyExpires = e.ownerPolicyExpires;
-        ownerPolicyOn = e.ownerPolicyOn;
         connectedClients = e.connectedClients;
         pairingLockedUntilElapsed = e.pairingLockedUntilElapsed;
         pairingFailures = e.pairingFailures;
@@ -230,11 +215,6 @@ final class BridgeState {
         int hubPinCount = 0;
         String clientNames = "";
         int ownerSessionCount = -1;
-        String ownerPinPrefix = "";
-        long ownerPinnedAt = 0L;
-        long ownerPolicySerial = 0L;
-        long ownerPolicyExpires = 0L;
-        boolean ownerPolicyOn = false;
         List<ConnectedClient> connectedClients = Collections.<ConnectedClient>emptyList();
         long pairingLockedUntilElapsed = 0L;
         int pairingFailures = 0;
@@ -284,11 +264,6 @@ final class BridgeState {
             hubPinCount = s.hubPinCount;
             clientNames = s.clientNames;
             ownerSessionCount = s.ownerSessionCount;
-            ownerPinPrefix = s.ownerPinPrefix;
-            ownerPinnedAt = s.ownerPinnedAt;
-            ownerPolicySerial = s.ownerPolicySerial;
-            ownerPolicyExpires = s.ownerPolicyExpires;
-            ownerPolicyOn = s.ownerPolicyOn;
             connectedClients = s.connectedClients;
             pairingLockedUntilElapsed = s.pairingLockedUntilElapsed;
             pairingFailures = s.pairingFailures;

@@ -24,7 +24,7 @@ var mcpResources = []mcpResource{
 	{
 		URI:         "droidpod://guide",
 		Name:        "guide",
-		Title:       "DroidPod Usage Guide",
+		Title:       "SecondPhone Usage Guide",
 		Description: "Workflows, navigation, selectors, image zoom/crop, direct IME fallback, lists, notification replies, and outcome recovery.",
 		MimeType:    "text/markdown",
 		Text:        guideResourceText,
@@ -32,7 +32,7 @@ var mcpResources = []mcpResource{
 	{
 		URI:         "droidpod://script-api",
 		Name:        "script-api",
-		Title:       "DroidPod Script API Reference",
+		Title:       "SecondPhone Script API Reference",
 		Description: "Complete phone_script JavaScript API: globals, signatures, defaults, return shapes, catchable vs fatal errors, approval flow, and examples.",
 		MimeType:    "text/markdown",
 		Text:        scriptAPIResourceText,

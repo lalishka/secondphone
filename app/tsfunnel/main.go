@@ -32,9 +32,6 @@ type AuthCodeRecord struct {
 	CodeChallenge string
 	Scope         string
 	ExpiresAt     int64
-	// ByPolicy marks a code the owner's policy handed out, so that removing
-	// the owner key also withdraws it.
-	ByPolicy bool
 }
 
 const (
@@ -297,7 +294,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	r = withOwnerLink(r)
 	log.Printf("[HTTP] %s %s", methodLabel(r.Method), routeLabel(r.URL.Path))
 
 	switch r.URL.Path {
@@ -327,12 +323,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/.well-known/oauth-authorization-server", "/.well-known/openid-configuration":
 		a.handleServerMetadata(w, r)
-		return
-	case "/owner/key":
-		a.handleOwnerKey(w, r)
-		return
-	case "/owner/policy":
-		a.handleOwnerPolicy(w, r)
 		return
 	case "/oauth/device":
 		a.handleDevice(w, r)
