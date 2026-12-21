@@ -22,7 +22,7 @@ fs.appendFileSync(${JSON.stringify(log)},${JSON.stringify(name)}+' '+a.join(' ')
 const state=path.join(${JSON.stringify(dir)},${JSON.stringify(name)}+'.state');
 ${body}`,{mode:0o755});
   const run=(args,input)=>spawnSync(process.execPath,['bin/secondphone.js',...args],{encoding:'utf8',input,
-    env:{PATH:bin,HOME:home,XDG_CONFIG_HOME:join(home,'.config')}});
+    env:{PATH:bin,HOME:home,XDG_CONFIG_HOME:join(home,'.config'),SECONDPHONE_NO_BROWSER:'1',SECONDPHONE_NO_NETWORK:'1'}});
   const calls=()=>existsSync(log)?readFileSync(log,'utf8').trim().split('\n'):[];
   return {dir,home,bin,fake,run,calls,done:()=>rmSync(dir,{recursive:true,force:true})};
 }
@@ -250,7 +250,7 @@ test('setup --phone-only prints the install page, a QR code and the phone steps 
     assert.deepEqual(short.stdout.trim().split('\n').filter(l=>!/[█]/.test(l)&&l.trim()).length,4,short.stdout);
     assert.match(short.stdout,/Play Protect.*setup --usb/);
     assert.match(short.stdout,/doctor.*--verbose/);
-    const r=s.run(['setup','--phone-only','--agent','muse,claude','--relay','self','--verbose']);
+    const r=s.run(['setup','--phone-only','--agent','muse,claude','--relay','self','--verbose','--no-open']);
     assert.equal(r.status,0,r.stderr);
     assert.match(r.stdout,/sweetheart-dev\.github\.io\/secondphone\/get\//);
     assert.match(r.stdout,/[▄█▀]/);

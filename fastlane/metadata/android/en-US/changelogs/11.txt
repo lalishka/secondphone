@@ -1,0 +1,1 @@
+Automatic updates checked with two keys, a fix for a phone that stopped answering, and a second phone tied to the hub at setup.

@@ -200,6 +200,14 @@ func (a *App) hubSelfNameLocked() string {
 	return hubDefaultSelf
 }
 
+// isMainPhone says whether this phone is named as someone's main phone (mp…):
+// a hub never starts its update.
+func (a *App) isMainPhone() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return strings.HasPrefix(a.hubSelfNameLocked(), "mp")
+}
+
 func cleanDeviceName(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
 // resolveDevice says where a call goes: nil for this phone, or the remote

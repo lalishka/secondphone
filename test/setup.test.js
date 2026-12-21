@@ -8,7 +8,7 @@ import {PKG, ACCESS, LISTENER, VERSION} from '../lib/core.js';
 
 const URL_MCP='https://device.sp.log8.kr/mcp';
 /** One patch below this CLI: the release GitHub still called latest. */
-const OLDER=VERSION.replace(/\d+$/,n=>String(Math.max(0,Number(n)-1)));
+const OLDER=(([a,b,c])=>c>0?[a,b,c-1]:b>0?[a,b-1,99]:[a-1,99,99])(VERSION.split('.').map(Number)).join('.');
 
 /** A phone that already has SecondPhone installed, every permission on and the relay live. @param {string[]} calls */
 function readyPhone(calls,version=VERSION) {

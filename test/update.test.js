@@ -98,4 +98,6 @@ test('setUpdates sets the mode and the hub switch through the adb-only provider'
   assert.ok(calls.some(c=>c.includes('--method hub --arg off')));
   assert.equal(r.mode,'auto'); // what the phone answered
   assert.throws(()=>setUpdates(d,{mode:'sometimes'}),/auto, notify or off/);
+  const mp={...d,shell:a=>a.join(' ').includes('hub_info')?'Result: Bundle[{json={"ok":true,"name":"mp1"}}]':d.shell(a)};
+  assert.throws(()=>setUpdates(mp,{hub:'on'}),/main phone/);
 });

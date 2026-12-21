@@ -38,7 +38,7 @@ Walk the user through these, one at a time, and wait for each:
 Then run (needs Node.js 20 or newer; do not clone this repository, and never pipe a script into a shell):
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent <agent>
+npx -y github:sweetheart-dev/secondphone#v0.4.0 setup --usb --agent <agent>
 ```
 
 - **No phone found** although the phone charges: the cable may charge only. Ask for the cable that came with the phone or another data cable, plugged straight into the computer (not a hub), and in the phone's USB notification pick **File transfer**. The command prints these steps too.
@@ -53,10 +53,10 @@ npx -y github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent <agent>
 
 Every AI is approved on the phone once.
 
-- **Approval over the cable is automatic.** `setup --usb` arms approval over the cable for 30 minutes. On the consent page the user presses **Approve on the phone instead**, and the command approves that one request over adb: no code and no tap on the phone. Keep the cable in until the AI is approved. If the 30 minutes run out, run `npx -y github:sweetheart-dev/secondphone#v0.3.6 approve` and press the button again. If the command says approval over USB is not available, or the page keeps waiting, fall back to the next item.
+- **Approval over the cable is automatic.** `setup --usb` arms approval over the cable for 30 minutes. On the consent page the user presses **Approve on the phone instead**, and the command approves that one request over adb: no code and no tap on the phone. Keep the cable in until the AI is approved. If the 30 minutes run out, run `npx -y github:sweetheart-dev/secondphone#v0.4.0 approve` and press the button again. If the command says approval over USB is not available, or the page keeps waiting, fall back to the next item.
 - **Wi-Fi, or as a fallback**: the consent page offers two ways: type the 6-digit code from **Connect a new AI** on the phone, or press **Approve on the phone instead** and tap the number the page shows. Tell the user to tap **Connect a new AI** on the phone's Home tab first.
 
-The entry name is `secondphone`, unless this computer already has a `secondphone` entry for another phone. Then the command asks for a name, or picks `secondphone-2` (then `-3`, …) when no one answers, and prints the name it used: use that name below. It never overwrites an entry.
+The entry name is `secondphone`. For a second phone, see Rules: it goes behind the hub and needs no entry of its own. With `--no-hub` it gets `secondphone-<name>` (`--name sp2`), or `secondphone-2` when no name is given, and the command prints the name it used: use that name below. It never overwrites an entry.
 
 - **Claude Code**: `setup --usb --agent claude` registers the phone as an MCP server. **A server added while a Claude Code session is open does not show in that session until it is reloaded.** Do not send the user to a new session. Tell the user: "Type `/reload-plugins` here, then run `/mcp`, choose `<name>`, then Authenticate." `/reload-plugins` is a command only the user can type. The [Claude Code docs](https://code.claude.com/docs/en/commands) describe it for plugins; that it also loads a server added with `claude mcp add` is not documented (확인 필요). Only if `<name>` still does not show in `/mcp`, have them open a new session. If you already have the `mcp__<name>__authenticate` tool, call it and give the user the URL it returns instead. Check the entry with `claude mcp get <name>`.
 - **Codex**: run `codex mcp login <name>`; it opens the consent page. Then open a new Codex session. Check with `codex mcp get <name>`.
@@ -67,10 +67,10 @@ Done when a call to `phone_status` answers. Then suggest a first task, such as "
 
 ## Rules
 
-- **Several phones: the first phone is the hub.** The hub is an always-on spare phone, never the owner's main phone. Connect the AI to the hub only. Plug in the next phone and the hub together and run `npx -y github:sweetheart-dev/secondphone#v0.3.6 hub add --serial <phone> --hub-serial <hub> --name <name>`; then pass `device: "<name>"` to reach it (`phone_list` shows the names). Without `device` a call stays on the hub. A phone with **Hub calls: 1 hour after opening** on refuses hub calls (`hub_window_closed`) except for an hour after SecondPhone is opened on it: ask the owner, do not retry.
+- **Several phones: the first phone is the hub.** The hub is an always-on spare phone, never the owner's main phone. Connect the AI to the hub only. Plug in the next phone and the hub together and run `setup --usb` for the new phone: it asks to tie the phone to the hub (yes by default) and names it `sp2`, `sp3`, … or `--name <name>` (lowercase letters, digits, -). `hub add --serial <phone> --hub-serial <hub> --name <name>` does the same by hand. Then pass `device: "<name>"` to reach it (`phone_list` shows the names). Without `device` a call stays on the hub. A phone with **Hub calls: 1 hour after opening** on refuses hub calls (`hub_window_closed`) except for an hour after SecondPhone is opened on it: ask the owner, do not retry.
 - For multiple phones, use example labels `sp1`, `sp2` (second phones) and `mp1`, `mp2` (main phones). Confirm the selected device before issuing a command. Use the owner’s permission for each main-phone test.
 
 - Use only a phone the user owns or may use; a spare phone is best. Point them to [Know the risks](README.md#know-the-risks) once.
-- Never type, read back or store the pairing code, tokens or the owner link yourself. The user approves on the phone.
+- Never type, read back or store the pairing code or tokens yourself. The user approves on the phone.
 - Do not turn off Android protections beyond what the steps name, and do not install anything else on the phone.
-- Stuck: `npx -y github:sweetheart-dev/secondphone#v0.3.6 doctor` (USB) and the skills in [skills/](skills/): `secondphone-setup`, `secondphone-connect`, `secondphone-uninstall`, `secondphone-relay`. Every command: `secondphone -h`.
+- Stuck: `npx -y github:sweetheart-dev/secondphone#v0.4.0 doctor` (USB) and the skills in [skills/](skills/): `secondphone-setup`, `secondphone-connect`, `secondphone-uninstall`, `secondphone-relay`. Every command: `secondphone -h`.

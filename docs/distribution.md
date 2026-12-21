@@ -77,7 +77,7 @@ On a phone, [AppVerifier](https://github.com/soupslurpr/AppVerifier) shows the s
 
 ### IzzyOnDroid
 
-Requirements ([inclusion policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/)): free licence (MIT: yes), APK attached to tagged GitHub releases (yes), signed with a release key (yes), under 30 MB (about 21 MB: yes), no trackers (none), self-updates opt-in (**Look for new versions** is off by default: yes), Fastlane metadata (in [`fastlane/`](../fastlane)).
+Requirements ([inclusion policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/)): free licence (MIT: yes), APK attached to tagged GitHub releases (yes), signed with a release key (yes), under 30 MB (about 21 MB: yes), no trackers (none), self-updates opt-in (**Updates** is **Off** in a fresh install; only `setup` over USB turns it on: yes), Fastlane metadata (in [`fastlane/`](../fastlane)).
 
 Blocker: the policy says apps "fully or in part created by generative AI tools" are rejected. Much of SecondPhone was written with AI coding assistants, so a submission would likely be refused. Not submitted; the decision is the maintainer's. Submitting is an issue at [codeberg.org/IzzyOnDroid/repodata](https://codeberg.org/IzzyOnDroid/repodata/issues) and needs a Codeberg account.
 

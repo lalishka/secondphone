@@ -2,21 +2,78 @@
 
 ## How a phone gets a new version
 
-| Way | Default | What happens |
+A release installs only when **two keys** agree:
+
+1. **Key 1, the release signing key** (CI). The APK is signed with it; the app and the CLI pin its certificate (`RELEASE_CERT`), and Android refuses an update from any other signer.
+2. **Key 2, the owner's approval key** (the maintainer's MacBook). `secondphone-approval.json` on the release says: this version, this version code, these exact APK bytes (SHA-256), not before this time, until this time. The app (`Approval.java`, `Ed25519.java`) and the CLI (`lib/approval.js`) pin its public key and check its signature before anything is downloaded or installed.
+
+A stolen CI secret alone cannot ship an update, and neither can a stolen MacBook key alone: an approval names bytes that key 1 signed.
+
+| Setting (Settings → Updates) | What happens |
+| --- | --- |
+| **Automatic (recommended)** | Once a day the app asks GitHub for the latest release and its approval. It installs an approved release **24 hours after** the approval's `not_before`, **only while the phone is idle** (screen off, or charging), **never while paused**, and **never during an agent's task**: it waits for the screen lease, a running script and a pending approval to end. If agents keep reading for 72 hours, reads stop holding it back. Afterwards one notification says the new version, up to three lines of what changed, and how to stop updates. Home shows the version and when it last updated. |
+| **Tell me, I tap Update** | The same check; a notification, and the owner taps Update. |
+| **Off** | The app never asks GitHub. |
+
+A fresh app is **Off** (IzzyOnDroid's rule for self-updaters, [distribution.md](distribution.md)). `secondphone setup` turns **Automatic** on for a phone it installs, and says so; `--updates notify|off` chooses otherwise.
+
+**Why Automatic is the default after setup:** a phone that an AI drives is reachable from the internet through the relay. A security fix that waits for someone to remember to update leaves that phone open. Automatic waits a day (time to halt a bad release) and never interrupts an agent.
+
+**How to turn it off:** on the phone, Settings → Updates → **Off**. Over the cable: `secondphone update --mode off`.
+
+### Over the cable
+
+- `secondphone update --check`: what is out, and whether it is approved. Changes nothing.
+- `secondphone update`: checks both keys, asks the phone to stop taking screen work (refused while an agent works or the phone is paused), installs with `adb install -r`, and checks the version. It does not wait for `not_before`; a halted or expired approval stops it.
+- `secondphone update --mode auto|notify|off`, `--hub on|off`: set how the phone updates itself, and whether its hub may start an update (also needs **Let agents update SecondPhone**). These go through an adb-only provider (`UpdateProvider`, shell UID only); no AI can reach them.
+
+**Let agents update SecondPhone** (off by default): an agent that may control the phone can start an update with `phone_update`. It installs only the latest approved release. Through a hub, only when the phone allowed it with `--hub on`; never on a main phone (mp…) unless its owner did so at the cable.
+
+## The approval file
+
+```json
+{"format":1,"key":"k1","payload":"<base64 JSON>","signature":"<base64 Ed25519>"}
+```
+
+The signature covers `secondphone-approval-v1\n` followed by the payload bytes, so it fits nothing else. The payload:
+
+| Field | Meaning |
+| --- | --- |
+| `package` | `dev.sweetheart.secondphone` |
+| `serial` | Unix seconds when signed; a phone never accepts a lower serial than one it saw, and the same serial must carry the same payload (no rollback, no swap) |
+| `version`, `version_code` | The release; the downloaded APK must say the same |
+| `apk` | SHA-256 of the APK per ABI (`arm64-v8a`) |
+| `not_before`, `expires` | Automatic installs wait for `not_before` (24 hours after signing by default); `expires` is 90 days |
+| `halt` | `true` stops every install of this version, up to the last moment before commit |
+| `notes` | Up to three lines of what changed, shown after the update |
+
+### Signing a release (maintainer)
+
+1. Push the tag; CI builds, signs (key 1), attests and uploads the APK, `SHA256SUMS.txt` and the npm package.
+2. On the MacBook: `node app/scripts/release-approve.mjs approve vX.Y.Z`. It downloads the release, checks key 1 and the GitHub attestation, **rebuilds the tag from source** (JDK 17, build-tools 36.1.0, android-36.1, the same Go flags) and compares every entry with the CI APK, then signs the approval and uploads it. No password prompt and no hardware tap: the key is a file.
+3. To stop a bad release: `node app/scripts/release-approve.mjs halt vX.Y.Z`. Phones stop before installing, also mid-download.
+
+### The key file
+
+- `~/.config/secondphone/release-approval.key` (PKCS#8 PEM), mode 600, folder 700, outside git and outside any backup. `release-approve.mjs create-key` makes it once and never overwrites it; it refuses a key file that others can read. Its value is never printed.
+- **Risk:** a stolen or unlocked MacBook gives the key. The same folder holds a copy of key 1 (`release.p12`), so the MacBook alone would hold both keys: move key 1's copy off the MacBook (it only needs to live in CI) to keep them apart.
+
+### Lost or leaked key: rotation
+
+- The app pins a **list** of keys (`UpdateRules.APPROVAL_KEYS`, `lib/approval.js`). A new key comes only in an app update approved by a key that is already on the list.
+- **Planned rotation:** create the new key, add its public key next to the old one in both lists, release that version approved with the old key, then remove the old key in the next release.
+- **Leaked key:** release at once with the leaked key removed and a new key added, approved with the leaked key one last time (phones only trust keys they already pin). Until then, anyone with the leaked key still needs key 1 to ship anything.
+- **Lost key (no copy):** phones cannot take an approved update any more. Install over the cable: `secondphone setup --usb --apk FILE` with a new build and its approval, or uninstall and install fresh (a fresh install gets a new address). Keep an offline copy of the key file to avoid this.
+
+### Threat model (short)
+
+| Who | Can | Cannot |
 | --- | --- | --- |
-| `setup --usb` again from a computer | Always available | `adb install -r` over the cable after checking the release signing certificate (`lib/device.js`). Data, the phone's address, paired AIs and accessibility stay |
-| **Look for new versions** (Settings → Updates) | **Off** | Once a day the app asks GitHub which release is the latest and notifies the owner. GitHub sees the phone's IP address and nothing else |
-| **Let agents update SecondPhone** (Settings → Updates) | **Off** | An agent that may control the phone hears about a new version and can install it: always the latest official release, never a file of its choosing |
-
-The in-app updater (`Updater.java`) downloads the release APK, checks that its signer is the release certificate (`UpdateRules.RELEASE_CERT`) and installs it with a `PackageInstaller` session. Android itself also refuses an update from any other signer.
-
-Both switches are off by default because the self-updater must be opt-in for IzzyOnDroid ([distribution.md](distribution.md)). Today nothing in setup mentions them: the first-run checklist ends when its five steps are done (`MainUi.java`, `markSetupCompleted`), and `setup` does not print them either. A phone set up and left alone therefore never hears about a new version.
-
-### Proposed (app code, not changed here)
-
-1. When the first-run checklist completes, show one card on Home: "Get told about new versions? (asks GitHub once a day)" with **Turn on** and **Not now**. **Turn on** sets **Look for new versions**; neither button touches **Let agents update SecondPhone**. It stays opt-in, so IzzyOnDroid's rule holds.
-2. At the end of `setup`, print one line: "To hear about new versions on the phone: Settings → Updates → Look for new versions."
-3. `doctor` reports the installed version against the latest release, so a computer-side check exists without the switch.
+| Someone with CI secrets (key 1) | Publish a signed APK | Make phones install it: no approval |
+| Someone with the MacBook key (key 2) | Sign an approval | Point it at an APK key 1 did not sign; Android and the app refuse other signers |
+| GitHub, or a network attacker | Withhold or delay releases | Swap bytes: the approval names the SHA-256; replay an old approval (serials only go up) |
+| An AI connected to the phone | Start `phone_update` if allowed | Pick a file or version; change the update mode (adb only) |
+| A hub | Start the update of a phone that allowed it | Do so on a phone that did not, or on a main phone by default |
 
 ## Does accessibility survive an update?
 

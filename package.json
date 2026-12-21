@@ -1,6 +1,6 @@
 {
   "name": "secondphone",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "description": "Give your AI a second phone: let an AI assistant see and use an Android phone you choose, over MCP.",
   "type": "module",
   "bin": {
@@ -10,7 +10,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "SECONDPHONE_NO_BROWSER=1 node --test"
   },
   "files": [
     "bin/",

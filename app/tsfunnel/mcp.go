@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const serverVersion = "0.3.6"
+const serverVersion = "0.4.0"
 
 func textResult(id any, text string, isError bool) map[string]any {
 	result := map[string]any{
@@ -299,7 +299,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		// something, whatever the client lists or calls.
 		// The hub may start this phone's update only where the owner allowed it at the cable
 		// (secondphone update --hub on); the phone's own switch for agents applies as well.
-		if name == "phone_update" && caller.viaHub() && !a.hubUpdates.Load() {
+		if name == "phone_update" && caller.viaHub() && (!a.hubUpdates.Load() || a.isMainPhone()) {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_update",
 				"This phone does not take updates through the hub. Its owner can allow it over USB: secondphone update --serial <this phone> --hub on."})
 		}
