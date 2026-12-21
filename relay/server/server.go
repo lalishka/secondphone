@@ -42,9 +42,15 @@ const (
 	DefaultMaxConnectionsPerIP    = 64
 	DefaultPhoneWait              = 10 * time.Second
 	DefaultStartGrace             = time.Minute
+	DefaultNewKeysPerHour         = 200
+	// seenTTL is how long a key that was online counts as known.
+	seenTTL = 30 * 24 * time.Hour
 	// drainQuiet is how long every forwarded connection must stay idle
 	// before Shutdown considers the calls finished.
 	drainQuiet = 500 * time.Millisecond
+	// tunnelRoomHello is how long a connection in the tunnel room may take
+	// to say which name it wants.
+	tunnelRoomHello = 2 * time.Second
 )
 
 type Config struct {
@@ -63,7 +69,10 @@ type Config struct {
 	MaxConnections         int
 	MaxConnectionsPerIP    int
 	MaxStreamsPerPhone     int
-	HelloTimeout           time.Duration
+	// NewKeysPerHour bounds keys the relay has not seen online before,
+	// relay-wide, whatever addresses they come from.
+	NewKeysPerHour int
+	HelloTimeout   time.Duration
 	// PhoneWait holds a public connection for a phone that is not online yet,
 	// so a call made while the phone reconnects (after a relay restart, for
 	// one) waits instead of failing. Only phones seen offline in the last
@@ -80,9 +89,12 @@ type Config struct {
 type Server struct {
 	cfg Config
 
-	mu            sync.Mutex
-	phones        map[string]*phone
-	connections   slots
+	mu          sync.Mutex
+	phones      map[string]*phone
+	connections slots
+	// tunnelRoom takes a connection when connections is full; it may only
+	// open a phone tunnel, so public traffic cannot keep phones out.
+	tunnelRoom    slots
 	registrations registrations
 	denied        map[string]struct{}
 	lns           []net.Listener
@@ -90,6 +102,8 @@ type Server struct {
 	started       time.Time
 	onlineCh      chan struct{}        // closed and replaced whenever a phone comes online
 	offline       map[string]time.Time // when each phone last went offline
+	seen          map[string]time.Time // keys that got in, and when last
+	newKeys       registrations        // new keys in the last hour, relay-wide
 	conns         map[*activity]struct{}
 }
 
@@ -122,14 +136,38 @@ func (l *slots) release(ip netip.Addr) {
 	}
 }
 
+// limitKey is what the per-IP limits count by: an IPv4 address, or the /64
+// an IPv6 address is in. One subscriber usually holds a whole /64, so counting
+// IPv6 addresses one by one would let it step around every per-IP limit.
+func limitKey(a netip.Addr) netip.Addr {
+	a = a.Unmap()
+	if a.Is4() || !a.IsValid() {
+		return a
+	}
+	p, err := a.Prefix(64)
+	if err != nil {
+		return a
+	}
+	return p.Addr()
+}
+
 func remoteIP(c net.Conn) netip.Addr {
 	addr, _ := netip.ParseAddrPort(c.RemoteAddr().String())
-	return addr.Addr().Unmap()
+	return limitKey(addr.Addr())
 }
 
 type phone struct {
 	sess    *yamux.Session // nil while reserved, before Welcome
 	streams slots
+	held    map[*stream]struct{}
+}
+
+// stream is one forwarded connection holding a slot of a phone. Server.mu.
+type stream struct {
+	ip      netip.Addr
+	act     *activity
+	conn    net.Conn
+	evicted bool // its slot went to a newcomer; the slot is already released
 }
 
 func New(cfg Config) *Server {
@@ -162,6 +200,9 @@ func New(cfg Config) *Server {
 	if cfg.PhoneWait == 0 {
 		cfg.PhoneWait = DefaultPhoneWait
 	}
+	if cfg.NewKeysPerHour <= 0 {
+		cfg.NewKeysPerHour = DefaultNewKeysPerHour
+	}
 	if cfg.StartGrace <= 0 {
 		cfg.StartGrace = DefaultStartGrace
 	}
@@ -181,7 +222,7 @@ func New(cfg Config) *Server {
 		cfg.TLS = t
 	}
 	return &Server{cfg: cfg, phones: map[string]*phone{}, started: time.Now(),
-		onlineCh: make(chan struct{}), offline: map[string]time.Time{}, conns: map[*activity]struct{}{}}
+		onlineCh: make(chan struct{}), offline: map[string]time.Time{}, seen: map[string]time.Time{}, conns: map[*activity]struct{}{}}
 }
 
 // Serve accepts connections until ln is closed.
@@ -203,6 +244,11 @@ func (s *Server) Serve(ln net.Listener) error {
 		ip := remoteIP(c)
 		s.mu.Lock()
 		ok := s.connections.acquire(ip, s.cfg.MaxConnections, s.cfg.MaxConnectionsPerIP)
+		pool := &s.connections
+		if !ok {
+			ok = s.tunnelRoom.acquire(ip, s.cfg.MaxPhones, s.cfg.MaxConnectionsPerIP)
+			pool = &s.tunnelRoom
+		}
 		s.mu.Unlock()
 		if !ok {
 			c.Close()
@@ -217,11 +263,11 @@ func (s *Server) Serve(ln net.Listener) error {
 		go func() {
 			defer func() {
 				s.mu.Lock()
-				s.connections.release(ip)
+				pool.release(ip)
 				delete(s.conns, act)
 				s.mu.Unlock()
 			}()
-			s.handle(c, ip, act)
+			s.handle(c, ip, act, pool == &s.tunnelRoom)
 		}()
 	}
 }
@@ -234,13 +280,23 @@ func (s *Server) Online(id string) bool {
 	return p != nil && p.sess != nil && !p.sess.IsClosed()
 }
 
-func (s *Server) handle(c net.Conn, ip netip.Addr, act *activity) {
-	sni, _, raw, err := proto.PeekClientHello(c, s.cfg.HelloTimeout)
+func (s *Server) handle(c net.Conn, ip netip.Addr, act *activity, tunnelOnly bool) {
+	wait := s.cfg.HelloTimeout
+	if tunnelOnly {
+		// Overflow room: a phone sends its hello at once; anyone else is
+		// let go quickly.
+		wait = min(wait, tunnelRoomHello)
+	}
+	sni, _, raw, err := proto.PeekClientHello(c, wait)
 	if err != nil {
 		c.Close()
 		return
 	}
 	sni = strings.ToLower(strings.TrimSuffix(sni, "."))
+	if tunnelOnly && sni != s.cfg.ControlHost {
+		c.Close()
+		return
+	}
 	pc := proto.NewPrefixConn(c, raw)
 	id, phoneHost := strings.CutSuffix(sni, "."+s.cfg.Domain)
 	phoneHost = phoneHost && sni != s.cfg.ControlHost && !strings.Contains(id, ".")
@@ -263,14 +319,18 @@ func (s *Server) handle(c net.Conn, ip netip.Addr, act *activity) {
 }
 
 func (s *Server) forward(id string, c net.Conn, ip netip.Addr, act *activity) {
-	p := s.admit(id, ip)
+	me := &stream{ip: ip, act: act, conn: c}
+	p := s.admit(id, me)
 	if p == nil {
 		c.Close()
 		return
 	}
 	defer func() {
 		s.mu.Lock()
-		p.streams.release(ip)
+		if !me.evicted {
+			p.streams.release(ip)
+			delete(p.held, me)
+		}
 		s.mu.Unlock()
 	}()
 	st, err := p.sess.OpenStream()
@@ -283,7 +343,8 @@ func (s *Server) forward(id string, c net.Conn, ip netip.Addr, act *activity) {
 
 // admit returns the phone with a stream slot taken, or nil. A phone that may be
 // reconnecting is waited for, up to PhoneWait, unless the relay is shutting down.
-func (s *Server) admit(id string, ip netip.Addr) *phone {
+func (s *Server) admit(id string, me *stream) *phone {
+	ip := me.ip
 	deadline := time.Now().Add(s.cfg.PhoneWait)
 	for {
 		s.mu.Lock()
@@ -295,7 +356,27 @@ func (s *Server) admit(id string, ip netip.Addr) *phone {
 		}
 		if p != nil && p.sess != nil && !p.sess.IsClosed() {
 			ok := p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
+			var victim *stream
+			if !ok && p.streams.byIP[ip] < s.cfg.MaxStreamsPerIP {
+				// The phone is full. Take the slot of the address holding the
+				// most, if that is more than this one would then hold.
+				if victim = p.busiest(ip); victim != nil {
+					victim.evicted = true
+					delete(p.held, victim)
+					p.streams.release(victim.ip)
+					ok = p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
+				}
+			}
+			if ok {
+				if p.held == nil {
+					p.held = map[*stream]struct{}{}
+				}
+				p.held[me] = struct{}{}
+			}
 			s.mu.Unlock()
+			if victim != nil {
+				victim.conn.Close()
+			}
 			if !ok {
 				return nil
 			}
@@ -315,6 +396,31 @@ func (s *Server) admit(id string, ip netip.Addr) *phone {
 		}
 		t.Stop()
 	}
+}
+
+// busiest is the stream to give up for a newcomer from ip: from the address
+// holding the most streams of this phone, the one idle longest, if that
+// address holds at least two more than ip does. Server.mu held.
+func (p *phone) busiest(ip netip.Addr) *stream {
+	top := 0
+	for _, n := range p.streams.byIP {
+		top = max(top, n)
+	}
+	if top < p.streams.byIP[ip]+2 {
+		return nil
+	}
+	var pick *stream
+	var pickLast int64
+	for st := range p.held {
+		if p.streams.byIP[st.ip] != top {
+			continue
+		}
+		last := max(st.act.up.Load(), st.act.down.Load())
+		if pick == nil || last < pickLast {
+			pick, pickLast = st, last
+		}
+	}
+	return pick
 }
 
 // mayReturn reports whether phone id is likely to come back soon. Server.mu held.

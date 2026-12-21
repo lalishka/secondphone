@@ -116,3 +116,51 @@ func TestPhoneLimitAllowsReplacementAndReleasesOnClose(t *testing.T) {
 		t.Fatalf("phone capacity not released or refused key charged: %s", w.Error)
 	}
 }
+
+// F7: when strangers fill the relay with new keys, a phone that was online
+// before still gets back in.
+func TestKnownPhoneReconnectsWhenNewKeysFillTheRelay(t *testing.T) {
+	h := startRelayWith(t, server.Config{MaxPhones: 10, RegistrationsPerIPHour: 100, StartGrace: time.Nanosecond})
+	first := newKey(t)
+	c, w := h.register(t, first)
+	if w.Error != "" {
+		t.Fatal(w.Error)
+	}
+	c.Close()
+	id := proto.DeviceID(first.Public().(ed25519.PublicKey))
+	for end := time.Now().Add(2 * time.Second); h.srv.Online(id) && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	for i := range 9 {
+		if _, w := h.register(t, newKey(t)); w.Error != "" {
+			t.Fatalf("new key %d refused early: %s", i, w.Error)
+		}
+	}
+	if _, w := h.register(t, newKey(t)); w.Error == "" {
+		t.Fatal("a new key took the room kept for known phones")
+	}
+	if _, w := h.register(t, first); w.Error != "" {
+		t.Fatalf("known phone refused: %s", w.Error)
+	}
+}
+
+// F7: new keys are limited relay-wide, whatever addresses they come from.
+func TestNewKeysAreRateLimitedRelayWide(t *testing.T) {
+	h := startRelayWith(t, server.Config{NewKeysPerHour: 2, StartGrace: time.Nanosecond})
+	time.Sleep(10 * time.Millisecond)
+	known := newKey(t)
+	if _, w := h.register(t, known); w.Error != "" {
+		t.Fatal(w.Error)
+	}
+	if _, w := h.register(t, newKey(t)); w.Error != "" {
+		t.Fatal(w.Error)
+	}
+	other := h.listen(t, "[::1]:0")
+	if _, w := other.register(t, newKey(t)); w.Error == "" {
+		t.Fatal("third new key in an hour accepted from another IP")
+	}
+	if _, w := other.register(t, known); w.Error != "" {
+		t.Fatalf("known key charged against the new-key limit: %s", w.Error)
+	}
+}

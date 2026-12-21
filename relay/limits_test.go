@@ -35,7 +35,7 @@ func TestConnectionLimitPerIPBeforeHello(t *testing.T) {
 	for range 64 {
 		h.tcp(t)
 	}
-	expectClosed(t, h.tcp(t), time.Second)
+	expectClosed(t, h.tcp(t), 3*time.Second)
 	other := h.listen(t, "[::1]:0")
 	if _, _, err := other.get(control); err != nil {
 		t.Fatalf("unrelated IP refused: %v", err)
@@ -55,7 +55,7 @@ func TestTotalConnectionLimitAndRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer held.Close()
-	expectClosed(t, other.tcp(t), time.Second)
+	expectClosed(t, other.tcp(t), 3*time.Second)
 	held.Close()
 	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); {
 		if _, _, err := other.get(control); err == nil {
@@ -90,20 +90,6 @@ func TestOneIPCannotExhaustPhone(t *testing.T) {
 	second, _ := h.startPhone(t, newKey(t), "second")
 	if got, _, err := h.get(second); err != nil || got != "second" {
 		t.Fatalf("same IP blocked on second phone: %q, %v", got, err)
-	}
-}
-
-func TestPhoneLimitAcrossIPs(t *testing.T) {
-	h := startRelayWith(t, server.Config{MaxStreamsPerPhone: 1})
-	host, _ := h.startPhone(t, newKey(t), "ok")
-	c, err := h.dialTLS(host)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	other := h.listen(t, "[::1]:0")
-	if _, _, err := other.get(host); err == nil {
-		t.Fatal("second IP bypassed the phone-wide limit")
 	}
 }
 

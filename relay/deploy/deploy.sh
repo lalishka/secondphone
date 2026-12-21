@@ -38,19 +38,24 @@ deploy)
   esac
   work=$(mktemp -d)
   (cd "$here/.." && CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go build -trimpath -o "$work/secondphone-relay" ./cmd/secondphone-relay)
-  scp -q "$@" "$work/secondphone-relay" "$here/secondphone-relay.socket" "$here/socket.conf" "$host:/tmp/"
+  # A fresh private directory on the host, not fixed names in /tmp another
+  # account there could place first.
+  stage=$(ssh "$@" "$host" 'mktemp -d')
+  case $stage in /tmp/tmp.*) ;; *) echo "unexpected staging directory" >&2; exit 1 ;; esac
+  scp -q "$@" "$work/secondphone-relay" "$here/secondphone-relay.socket" "$here/socket.conf" "$host:$stage/"
   remote "$@" <<REMOTE
 set -euo pipefail
+stage=$stage
 ts=\$(date -u +%Y%m%dT%H%M%SZ)
 cp -p /usr/local/bin/secondphone-relay /usr/local/bin/secondphone-relay.prev-\$ts
-install -m 755 /tmp/secondphone-relay /usr/local/bin/secondphone-relay.new
+install -m 755 "\$stage/secondphone-relay" /usr/local/bin/secondphone-relay.new
 mv -f /usr/local/bin/secondphone-relay.new /usr/local/bin/secondphone-relay
 first=0
 [ -f /etc/systemd/system/secondphone-relay.socket ] || first=1
-install -m 644 /tmp/secondphone-relay.socket /etc/systemd/system/secondphone-relay.socket
+install -m 644 "\$stage/secondphone-relay.socket" /etc/systemd/system/secondphone-relay.socket
 install -d /etc/systemd/system/secondphone-relay.service.d
-install -m 644 /tmp/socket.conf /etc/systemd/system/secondphone-relay.service.d/socket.conf
-rm -f /tmp/secondphone-relay /tmp/secondphone-relay.socket /tmp/socket.conf
+install -m 644 "\$stage/socket.conf" /etc/systemd/system/secondphone-relay.service.d/socket.conf
+rm -rf "\${stage:?}"
 systemctl daemon-reload
 since=\$(date '+%Y-%m-%d %H:%M:%S')
 if [ \$first = 1 ]; then

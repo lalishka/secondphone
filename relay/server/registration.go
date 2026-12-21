@@ -61,14 +61,27 @@ func (s *Server) reserve(ip netip.Addr, id string) (*phone, error) {
 		return nil, errors.New("device blocked by relay operator")
 	}
 	old := s.phones[id]
-	if old == nil && len(s.phones) >= s.cfg.MaxPhones {
+	now := time.Now()
+	known := s.known(id, now)
+	// A tenth of the room is kept for keys that were online before, so new
+	// keys alone cannot keep a returning phone out.
+	room := s.cfg.MaxPhones
+	if !known {
+		room -= s.cfg.MaxPhones / 10
+	}
+	if old == nil && len(s.phones) >= room {
 		s.mu.Unlock()
 		return nil, errors.New("phone limit reached")
 	}
-	if !s.registrations.allow(ip, id, s.cfg.RegistrationsPerIPHour, time.Now()) {
+	if !known && !s.newKeys.allow(netip.Addr{}, id, s.cfg.NewKeysPerHour, now) {
 		s.mu.Unlock()
 		return nil, errors.New("registration rate limit reached")
 	}
+	if !s.registrations.allow(ip, id, s.cfg.RegistrationsPerIPHour, now) {
+		s.mu.Unlock()
+		return nil, errors.New("registration rate limit reached")
+	}
+	s.markSeen(id, now)
 	p := &phone{}
 	s.phones[id] = p
 	s.mu.Unlock()
@@ -76,6 +89,36 @@ func (s *Server) reserve(ip netip.Addr, id string) (*phone, error) {
 		old.sess.Close()
 	}
 	return p, nil
+}
+
+// known reports whether key id got in before (within seenTTL), or whether the
+// relay only just started and does not know yet. Server.mu held.
+func (s *Server) known(id string, now time.Time) bool {
+	if now.Sub(s.started) < s.cfg.StartGrace {
+		return true
+	}
+	t, ok := s.seen[id]
+	return ok && now.Sub(t) < seenTTL
+}
+
+// markSeen remembers key id, keeping the list bounded. Server.mu held.
+func (s *Server) markSeen(id string, now time.Time) {
+	s.seen[id] = now
+	if limit := 4 * s.cfg.MaxPhones; len(s.seen) > limit {
+		for k, t := range s.seen {
+			if now.Sub(t) >= seenTTL {
+				delete(s.seen, k)
+			}
+		}
+		for k := range s.seen {
+			if len(s.seen) <= limit {
+				break
+			}
+			if _, online := s.phones[k]; !online && k != id {
+				delete(s.seen, k)
+			}
+		}
+	}
 }
 
 func (s *Server) unregister(id string, p *phone) {
