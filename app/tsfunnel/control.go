@@ -350,6 +350,7 @@ func (a *App) controlHandler() http.Handler {
 	})
 	mux.HandleFunc("/control/phone-approval", a.controlPhoneApprovalDecide)
 	mux.HandleFunc("/control/usb-approval", a.controlUsbApproval)
+	mux.HandleFunc("/control/hub-window", a.controlHubWindow)
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
 	mux.HandleFunc("/control/script-policy", a.controlScriptPolicy)
 	mux.HandleFunc("/control/script-update", a.controlScriptUpdate)

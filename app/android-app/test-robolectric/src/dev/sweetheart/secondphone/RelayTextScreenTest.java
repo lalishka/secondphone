@@ -36,7 +36,9 @@ public class RelayTextScreenTest {
             e.mcpUrl = MCP;
             e.lastStatus = "Serving MCP through the relay.";
         }).showAll("all ready: Home");
-        s.tap("Connect a new AI").show("a code for a new AI");
+        s.tap("Connect a new AI");
+        TestApp.openPairingFixture(); // the code is random: a fixed one keeps the record stable
+        s.refresh().show("a code for a new AI");
         s.state("an AI waits for a tap on the phone", e -> e.phoneApproval = new BridgeState.PhoneApproval("ref1",
                 "Claude Code (secondphone)", "localhost", "phone:read phone:control", Arrays.asList("27", "64", "13")));
         ReflectionHelpers.callInstanceMethod(s.activity, "showPhoneApproval");

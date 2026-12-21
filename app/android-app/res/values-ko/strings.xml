@@ -523,4 +523,6 @@
     <string name="toast_phone_declined">거절했습니다.</string>
     <string name="toast_phone_wrong_number">숫자가 맞지 않아 요청을 거절했습니다.</string>
     <string name="toast_phone_approval_gone">이 요청은 더 이상 기다리지 않습니다. 브라우저에서 다시 시작하세요.</string>
+    <string name="hub_window_title">허브 호출: 앱 연 뒤 1시간만</string>
+    <string name="hub_window_desc">끄면 허브가 부를 때마다 받아요</string>
 </resources>

@@ -202,6 +202,17 @@ final class Prefs {
         Log.i(TAG, "guard_apps added=" + list.added().size() + " allowed=" + list.allowed().size());
     }
 
+    public static final String KEY_HUB_WINDOW = "hub_window";
+
+    /** Hub calls only for an hour after SecondPhone is opened. Off by default. */
+    public static boolean hubWindowEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HUB_WINDOW, false);
+    }
+
+    public static void setHubWindow(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_HUB_WINDOW, enabled).apply();
+    }
+
     public static boolean showOverlayEnabled(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SHOW_OVERLAY, true);
     }

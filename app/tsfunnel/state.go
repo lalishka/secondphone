@@ -41,6 +41,9 @@ type PersistedState struct {
 	// HubPins are the hubs whose calls this phone accepts (hub.go).
 	Hub     *hubState `json:"hub,omitempty"`
 	HubPins []hubPin  `json:"hub_pins,omitempty"`
+	// HubWindow is the owner's choice to take hub calls only for an hour
+	// after opening SecondPhone on this phone (hub.go). Off when absent.
+	HubWindow hubWindow `json:"hub_window,omitempty"`
 }
 
 type OAuthClient struct {

@@ -184,6 +184,7 @@ public class MainActivity extends Activity {
     private Switch guardSwitch;
     private TextView guardAppsText;
     private Switch overlaySwitch;
+    private Switch hubWindowSwitch;
     private Button legacyScreenshotButton;
     private long legacyConsentGen;
 
@@ -698,6 +699,15 @@ public class MainActivity extends Activity {
         changeGuardApps.setOnClickListener(v -> showGuardApps());
         accessCard.addView(settingRow(getString(R.string.guard_apps_title), guardAppsText, changeGuardApps),
                 topMargin(10));
+
+        hubWindowSwitch = labeledSwitch(getString(R.string.hub_window_title));
+        hubWindowSwitch.setChecked(Prefs.hubWindowEnabled(this));
+        hubWindowSwitch.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setHubWindow(this, on);
+            ControlClient.setHubWindow(on, on);
+        });
+        accessCard.addView(settingRow(getString(R.string.hub_window_title),
+                text(getString(R.string.hub_window_desc), 14, secondary, false), hubWindowSwitch), topMargin(10));
 
         if (LegacyScreenCapture.isLegacy()) {
             // Android 10 and older: screenshots need MediaProjection consent,
@@ -2658,7 +2668,13 @@ public class MainActivity extends Activity {
         if (!BridgeState.get().serviceRunning) BridgeService.ensureStarted(this);
         BridgeService.refreshPowerAndDataState(this);
         BridgeService.refreshAlertNotification(this);
+        noteOpened();
         handler.post(refresher);
+    }
+
+    /** With the hub window on, opening SecondPhone starts an hour of hub calls. */
+    private void noteOpened() {
+        if (Prefs.hubWindowEnabled(this)) ControlClient.setHubWindow(true, true);
     }
 
     @Override

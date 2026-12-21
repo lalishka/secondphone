@@ -55,7 +55,62 @@ const (
 	// hubMaxAnswer bounds what a target may send back (screenshots included).
 	hubMaxAnswer   = 24 << 20
 	hubDefaultSelf = "sp1"
+	// hubWindowLength is how long hub calls are taken after the owner opens
+	// SecondPhone, when the owner turned the hub window on.
+	hubWindowLength = time.Hour
 )
+
+// hubWindow is set only by the app, through the sealed control API.
+type hubWindow struct {
+	Limit     bool  `json:"limit,omitempty"`
+	OpenUntil int64 `json:"open_until_ms,omitempty"`
+}
+
+// controlHubWindow: {"limit": bool, "open": bool}. limit turns the window on
+// or off; open (the owner opened SecondPhone) starts an hour from now.
+func (a *App) controlHubWindow(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
+		return
+	}
+	var body struct {
+		Limit *bool `json:"limit"`
+		Open  bool  `json:"open"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&body) != nil || body.Limit == nil {
+		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "limit (boolean) is required"})
+		return
+	}
+	a.mu.Lock()
+	before := a.state.HubWindow
+	next := hubWindow{Limit: *body.Limit, OpenUntil: before.OpenUntil}
+	if body.Open {
+		next.OpenUntil = a.now().Add(hubWindowLength).UnixMilli()
+	}
+	if !next.Limit {
+		next.OpenUntil = 0
+	}
+	a.state.HubWindow = next
+	err := a.saveStateLocked()
+	if err != nil {
+		a.state.HubWindow = before
+	}
+	a.mu.Unlock()
+	if err != nil {
+		writeControlJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "persist_failed"})
+		return
+	}
+	writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "limit": next.Limit, "open_until_ms": next.OpenUntil})
+}
+
+// hubWindowClosedLocked reports whether the owner's hub window shuts hub
+// calls out now. The caller holds a.mu.
+func (a *App) hubWindowClosedLocked() bool {
+	hw := a.state.HubWindow
+	return hw.Limit && a.now().UnixMilli() >= hw.OpenUntil
+}
 
 var hubNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,15}$`)
 
@@ -273,9 +328,13 @@ func (a *App) authenticateHub(w http.ResponseWriter, r *http.Request) (rpcCaller
 			pin = &p
 		}
 	}
+	closed := a.hubWindowClosedLocked()
 	a.mu.Unlock()
 	if pin == nil {
 		return rpcCaller{}, nil, "hub_not_pinned"
+	}
+	if closed {
+		return rpcCaller{}, nil, "hub_window_closed"
 	}
 	pub, err := base64.RawURLEncoding.DecodeString(pin.Key)
 	if err != nil || len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, []byte(hubCallContext+payload), sig) {
@@ -458,6 +517,8 @@ func (a *App) callRemote(ctx context.Context, name string, args map[string]any, 
 		unknown = outcomeUnknown
 	}
 	switch {
+	case resp.StatusCode == http.StatusUnauthorized && hubRefusal(raw) == "hub_window_closed":
+		return nil, &phoneError{outcomeNotSent, "hub_window_closed", r.Name + " takes hub calls only for an hour after SecondPhone is opened on it. Ask its owner to open SecondPhone on " + r.Name + "."}
 	case resp.StatusCode == http.StatusUnauthorized:
 		return nil, &phoneError{outcomeNotSent, "hub_not_pinned", r.Name + " does not accept calls from this hub (needs SecondPhone 0.3.4 and this hub pinned over USB: secondphone hub add). It may have been removed on " + r.Name + "."}
 	case resp.StatusCode == http.StatusServiceUnavailable:
@@ -824,4 +885,13 @@ func init() {
 	mcpTools = append(mcpTools, phoneListTool)
 	addDeviceProp(mcpTools)
 	addDeviceProp(kakaoTools)
+}
+
+// hubRefusal is the reason a target gave for refusing a hub call.
+func hubRefusal(raw []byte) string {
+	var r struct {
+		Reason string `json:"reason"`
+	}
+	_ = json.Unmarshal(raw, &r)
+	return r.Reason
 }

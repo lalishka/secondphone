@@ -152,6 +152,11 @@ ScrollView
               Text "Protected apps" color=#FF162235 size=16
               Text "No apps selected" color=#FF506076 size=14 top=2
             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
+          LinearLayout top=10
+            LinearLayout
+              Text "Hub calls: 1 hour after opening" color=#FF162235 size=16
+              Text "Off: whenever the hub calls" color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 off desc="Hub calls: 1 hour after opening"
           View bg=#FFE7EBF1 top=14
           LinearLayout top=14
             LinearLayout
@@ -169,10 +174,10 @@ ScrollView
 == a code for a new AI (changes)
               Text "Pairing code" color=#FF162235 size=19
 +             Text "Copy" color=#FF145BDE size=14 desc="Pairing code · Copy" bg=#00000000 pad=10,8,10,8 tappable
-+           Text "742 894" color=#FF162235 size=28 top=2
++           Text "123 456" color=#FF162235 size=28 top=2
   ...
             Text "Valid 10 minutes. Enter it only on the approval page." color=#FF506076 size=14 top=6
 -           Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
 > state: an AI waits for a tap on the phone
-  state phoneApproval: null -> dev.sweetheart.secondphone.BridgeState$PhoneApproval@6b4b9e03
+  state phoneApproval: null -> approval|Claude Code (secondphone)|localhost|phone:read phone:control
   dialog: "Approve this AI?" / "" [Decline | ]

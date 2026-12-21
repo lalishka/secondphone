@@ -535,4 +535,6 @@
     <string name="toast_phone_declined">Declined.</string>
     <string name="toast_phone_wrong_number">That number did not match, so the request was declined.</string>
     <string name="toast_phone_approval_gone">This request is no longer waiting. Start again from the browser.</string>
+    <string name="hub_window_title">Hub calls: 1 hour after opening</string>
+    <string name="hub_window_desc">Off: whenever the hub calls</string>
 </resources>

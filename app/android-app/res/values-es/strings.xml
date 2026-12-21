@@ -500,4 +500,6 @@
     <string name="update_signer_official">Firma oficial de las versiones publicadas</string>
     <string name="update_signer_not_official">No es la firma oficial. Esta copia no puede actualizarse sola.</string>
     <string name="update_signer_unknown">Desconocido</string>
+    <string name="hub_window_title">Llamadas del hub: 1 hora tras abrir</string>
+    <string name="hub_window_desc">Desactivado: siempre que el hub llame</string>
 </resources>

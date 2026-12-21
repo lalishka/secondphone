@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -534,4 +535,73 @@ func TestHubPinTeachesThePhoneItsName(t *testing.T) {
 		"key": f.hub.hubPublicKey(), "self": "Not A Name"}); code != 400 {
 		t.Fatalf("an invalid self name was accepted")
 	}
+}
+
+// Off by default, a phone takes hub calls whenever it is called by name. With
+// the owner's hub window on, it takes them only for an hour after the owner
+// opens SecondPhone on it (the app posts /control/hub-window).
+func TestHubWindowLimitsHubCalls(t *testing.T) {
+	f := newHubFixture(t, true)
+	now := time.Now()
+	f.target.now = func() time.Time { return now }
+	f.hub.now = f.target.now
+	click := func() (string, bool) {
+		return callTool(t, f.hub, asCaller(fullCaller), "phone_click", map[string]any{"x": 1, "y": 1, "device": "mp1"})
+	}
+	if text, isErr := click(); isErr {
+		t.Fatalf("window off: %s", text)
+	}
+	// On, opened now: an hour of calls.
+	if code, out := hubWindowCall(t, f.target, map[string]any{"limit": true, "open": true}); code != 200 || out["open_until_ms"] != float64(now.Add(time.Hour).UnixMilli()) {
+		t.Fatalf("hub-window: %d %v", code, out)
+	}
+	if text, isErr := click(); isErr {
+		t.Fatalf("inside the hour: %s", text)
+	}
+	now = now.Add(time.Hour + time.Second)
+	text, isErr := click()
+	if !isErr || decode(t, text)["error_code"] != "hub_window_closed" || decode(t, text)["outcome"] != outcomeNotSent {
+		t.Fatalf("after the hour: %s", text)
+	}
+	// It holds over a restart: the setting is in the state file.
+	if !reloadState(t, f.target).HubWindow.Limit {
+		t.Fatal("the hub window setting was not saved")
+	}
+	// Opening the app again opens another hour; switching it off takes calls again.
+	hubWindowCall(t, f.target, map[string]any{"limit": true, "open": true})
+	if text, isErr := click(); isErr {
+		t.Fatalf("reopened: %s", text)
+	}
+	now = now.Add(2 * time.Hour)
+	hubWindowCall(t, f.target, map[string]any{"limit": false})
+	if text, isErr := click(); isErr {
+		t.Fatalf("window off again: %s", text)
+	}
+	_, tgt := f.calls()
+	if len(tgt) != 4 {
+		t.Fatalf("target ran %d calls, want 4", len(tgt))
+	}
+}
+
+func hubWindowCall(t *testing.T, app *App, body map[string]any) (int, map[string]any) {
+	t.Helper()
+	raw, _ := json.Marshal(body)
+	w := httptest.NewRecorder()
+	app.controlHubWindow(w, httptest.NewRequest(http.MethodPost, "/control/hub-window", bytes.NewReader(raw)))
+	var out map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return w.Code, out
+}
+
+func reloadState(t *testing.T, app *App) PersistedState {
+	t.Helper()
+	raw, err := os.ReadFile(app.statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st PersistedState
+	if err := json.Unmarshal(raw, &st); err != nil {
+		t.Fatal(err)
+	}
+	return st
 }

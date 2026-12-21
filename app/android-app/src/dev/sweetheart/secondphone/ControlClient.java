@@ -234,6 +234,20 @@ final class ControlClient {
         });
     }
 
+    /**
+     * Tells tsfunnel the hub window switch; open starts its hour now. Runs on
+     * the control thread; a failure is only logged, the next opening repeats it.
+     */
+    public static void setHubWindow(boolean limit, boolean open) {
+        controlPool.execute(() -> {
+            try {
+                control("POST", "/control/hub-window", new JSONObject().put("limit", limit).put("open", open));
+            } catch (Exception e) {
+                android.util.Log.w("ControlClient", "hub-window: " + e.getMessage());
+            }
+        });
+    }
+
     /** The waiting consent in /control/status, or null when there is none or it is malformed. */
     static BridgeState.PhoneApproval parsePhoneApproval(JSONObject p) {
         if (p == null) return null;

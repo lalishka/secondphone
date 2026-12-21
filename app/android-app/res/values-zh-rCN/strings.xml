@@ -493,4 +493,6 @@
     <string name="update_signer_official">正式发布版签名</string>
     <string name="update_signer_not_official">不是正式签名。此应用无法自行更新。</string>
     <string name="update_signer_unknown">未知</string>
+    <string name="hub_window_title">中心调用：打开后 1 小时内</string>
+    <string name="hub_window_desc">关闭时：中心随时可调用</string>
 </resources>

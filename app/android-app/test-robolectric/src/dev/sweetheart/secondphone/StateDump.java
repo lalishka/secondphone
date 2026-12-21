@@ -61,6 +61,11 @@ final class StateDump {
             long minutes = Math.round((at - System.currentTimeMillis() / 1000.0) / 60.0);
             return minutes == 0 ? "now" : minutes > 0 ? "now+" + minutes + "min" : "now" + minutes + "min";
         }
+        // A waiting approval has no stable text of its own (an identity hash): its fields are written.
+        if (value instanceof BridgeState.PhoneApproval) {
+            BridgeState.PhoneApproval p = (BridgeState.PhoneApproval) value;
+            return "approval|" + p.clientName + "|" + p.returnsTo + "|" + p.scope;
+        }
         if (value instanceof Iterable) {
             StringBuilder out = new StringBuilder("[");
             for (Object o : (Iterable<?>) value) {
