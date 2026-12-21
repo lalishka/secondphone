@@ -25,9 +25,10 @@ env:
   # UpdateRules.RELEASE_CERT pin the same value; an APK signed with any other
   # key must never be published.
   RELEASE_CERT: e87b2d11d37119353118ec86b1f15b22dd37236969fa548594af20812290c923
-  # The exact tools the APK is built with. The owner's Mac rebuilds a tag with the
-  # same ones before approving it (app/scripts/release-approve.mjs): another JDK,
-  # build-tools or platform makes another classes.dex.
+  # The exact tools the APK is built with, so a rebuild elsewhere with the same
+  # ones gives the same entries: another JDK, build-tools or platform makes
+  # another classes.dex. (release-approve.mjs no longer rebuilds on the Mac that
+  # holds key 2; it checks this run's attestation instead.)
   BUILD_TOOLS_VERSION: "36.1.0"
   ANDROID_PLATFORM: android-36.1
 

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, generateKeyPairSync, sign} from 'node:crypto';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {signedBytes} from '../lib/approval.js';
 import {updatePhone, setUpdates, UPDATE_URI} from '../lib/update.js';
 
@@ -44,7 +47,7 @@ function phone(calls,{version='0.4.0',busy=false}={}){
     installed:(v)=>{installed=v;}};
 }
 
-const deps=(d,calls)=>({keys,now:()=>NOW,install:(dev,bytes,name)=>{calls.push('install '+name+' '+bytes.length);d.installed('0.4.1');}});
+const deps=(d,calls)=>({keys,now:()=>NOW,seenFile:join(mkdtempSync(join(tmpdir(),'sp-seen-')),'seen.json'),install:(dev,bytes,name)=>{calls.push('install '+name+' '+bytes.length);d.installed('0.4.1');}});
 
 test('update --check says what is out and whether the owner approved it, and changes nothing', async () => {
   const calls=[], d=phone(calls);

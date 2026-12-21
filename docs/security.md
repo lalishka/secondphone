@@ -26,7 +26,7 @@ Knowing the address is therefore not enough to operate the phone.
 - The consent page lets you approve a client with control (`phone:read phone:control`) or as read-only (`phone:read`).
 - Wrong codes lock pairing, for up to 15 minutes at a time. **Unlock** in the app lifts the lock; **New** issues a fresh code. Neither disconnects existing clients.
 - Tokens stay on the phone as hashes and with the client. The relay never sees them.
-- **Updates need two keys.** An update installs only when the APK carries the release signature (CI) and the maintainer's separate Ed25519 approval names its exact bytes. Neither key alone ships an update. Details, the threat model and key rotation: [updates.md](updates.md).
+- **Updates need two keys.** An update installs only when the APK carries the release signature (CI) and the maintainer's separate Ed25519 approval names its exact bytes. Neither key alone ships an update. **Limit:** key 2 is a file on the maintainer's MacBook, whose account can also push tags; whoever controls that account (malware, or an AI session running without prompts) holds both. Approving runs no code from the tagged tree, and the commit's content still rests on a person's review. Details, the threat model and key rotation: [updates.md](updates.md).
 
 ## One-tap approval on the phone
 

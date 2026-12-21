@@ -3,7 +3,7 @@
 // docs/updates.md ("Two keys") is the why; this is the how.
 //
 //   node app/scripts/release-approve.mjs create-key            make key 2 in ~/.config/secondphone, print its public half
-//   node app/scripts/release-approve.mjs approve v0.4.0         rebuild the tag here, compare with CI's APK, sign, upload
+//   node app/scripts/release-approve.mjs approve v0.4.0         check CI's APK (signer, sums, provenance of the tag), sign, upload
 //          [--not-before-hours 24] [--dry-run]
 //   node app/scripts/release-approve.mjs halt v0.4.0           sign "halt": phones stop installing that release
 //
@@ -27,7 +27,6 @@ const KEY_ID='k1';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 // What CI builds with (release.yml). A different JDK, build-tools or platform gives a different classes.dex.
 const BUILD_ENV={BUILD_TOOLS_VERSION:'36.1.0',ANDROID_PLATFORM:'android-36.1'};
-const JDK17=['/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home','/usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home'];
 
 const die=m=>{console.error('release-approve: '+m);process.exit(1);};
 /** @param {string} cmd @param {string[]} args @param {object} [o] */
@@ -64,43 +63,19 @@ function loadKey(){
   return createPrivateKey(readFileSync(KEY_FILE));
 }
 
-// ---- rebuild and compare ----------------------------------------------------------------
+// ---- which commit CI built ----------------------------------------------------------------
+// Nothing from the tagged tree runs here: this account holds key 2, so a build script
+// from the repository could read it. CI's build is tied to the tag by GitHub's
+// attestation; what the commit contains is for a person to review before approving.
 
-/** Entry name -> SHA-256 of its content, without the signature files. Refuses duplicate names. */
-function entries(apk){
-  const py='import zipfile,hashlib,sys,json\nz=zipfile.ZipFile(sys.argv[1]);seen={}\n'+
-    'for i in z.infolist():\n n=i.filename\n if n in seen: sys.exit("duplicate entry "+n)\n'+
-    ' seen[n]=hashlib.sha256(z.read(i)).hexdigest()\n'+
-    'print(json.dumps({k:v for k,v in seen.items() if not (k.startswith("META-INF/") and k.split("/")[-1].split(".")[-1] in ("SF","RSA","DSA","EC","MF"))}))';
-  return JSON.parse(run('python3',['-I','-c',py,apk]));
-}
-
-function rebuild(tag,work){
-  const src=join(work,'src');
+function taggedCommit(tag){
   const commit=run('git',['-C',ROOT,'rev-parse',tag+'^{commit}']);
   // The tag GitHub has must be a commit this checkout already knows: a tag moved on GitHub alone fails here.
   const remote=run('git',['ls-remote','https://github.com/'+REPO+'.git','refs/tags/'+tag+'^{}']).split(/\s/)[0]
     ||run('git',['ls-remote','https://github.com/'+REPO+'.git','refs/tags/'+tag]).split(/\s/)[0];
   if(remote!==commit)die('GitHub\'s '+tag+' is '+remote+', this checkout has '+commit+'. Not approving.');
   run('git',['-C',ROOT,'merge-base','--is-ancestor',commit,'origin/main']);
-  run('git',['clone','-q','--no-local',ROOT,src]);
-  run('git',['-C',src,'checkout','-q',commit]);
-  const java=process.env.JAVA_HOME_17??JDK17.find(p=>existsSync(join(p,'bin/javac')));
-  if(!java)die('JDK 17 is needed (brew install openjdk@17), the one CI builds with.');
-  const env={...process.env,...BUILD_ENV,JAVA_HOME:java,CGO_ENABLED:'0',GOOS:'android',GOARCH:'arm64'};
-  console.log('Rebuilding '+tag+' ('+commit.slice(0,12)+') with JDK 17, build-tools '+BUILD_ENV.BUILD_TOOLS_VERSION+', '+BUILD_ENV.ANDROID_PLATFORM+'…');
-  run('go',['build','-trimpath','-ldflags=-s -w -buildid=','-o','libtsfunnel.so','.'],{cwd:join(src,'app/tsfunnel'),env});
-  const benv={...env};delete benv.GOOS;delete benv.GOARCH;delete benv.CGO_ENABLED;
-  run('./android-app/build.sh',[],{cwd:join(src,'app'),env:benv});
-  return {commit,apk:join(src,'app/android-app/build/secondphone.apk'),src};
-}
-
-function compare(ci,local){
-  const a=entries(ci),b=entries(local);
-  const names=[...new Set([...Object.keys(a),...Object.keys(b)])].sort();
-  const diff=names.filter(n=>a[n]!==b[n]);
-  if(diff.length)die('CI\'s APK differs from the rebuild here in: '+diff.slice(0,10).join(', ')+'. Not approving.');
-  console.log('Rebuild matches CI\'s APK: '+names.length+' entries, signature files aside.');
+  return commit;
 }
 
 function versionCode(apk){
@@ -111,9 +86,9 @@ function versionCode(apk){
   return {code:Number(m[2]),name:m[3]};
 }
 
-/** The first three bullets of docs/releases/<tag>.md, as plain text. */
-function notes(src,tag){
-  const md=readFileSync(join(src,'docs/releases',tag+'.md'),'utf8');
+/** The first three bullets of docs/releases/<tag>.md at that commit, as plain text (read, never run). */
+function notes(commit,tag){
+  const md=run('git',['-C',ROOT,'show',commit+':docs/releases/'+tag+'.md']);
   return md.split('\n').filter(l=>/^- /.test(l)).slice(0,3).map(l=>{
     const t=l.slice(2).replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/`/g,'');
     const first=t.match(/^(.+?[.!?])(\s|$)/);
@@ -156,17 +131,17 @@ async function approve(tag,{hours,dry}){
   verifyApkSigner(bytes);
   const sums=readFileSync(join(work,'ci','SHA256SUMS.txt'),'utf8');
   if(!sums.includes(sha256(bytes)+'  '+name))die('SHA256SUMS.txt does not list this APK.');
-  run('gh',['attestation','verify',ciApk,'-R',REPO,'--signer-workflow',REPO+'/.github/workflows/release.yml']);
-  console.log('CI\'s APK: release signer, checksum and build provenance verified.');
-  const built=rebuild(tag,work);
-  compare(ciApk,built.apk);
+  const commit=taggedCommit(tag);
+  run('gh',['attestation','verify',ciApk,'-R',REPO,'--signer-workflow',REPO+'/.github/workflows/release.yml',
+    '--source-ref','refs/tags/'+tag,'--source-digest',commit]);
+  console.log('CI\'s APK: release signer, checksum, and provenance from '+tag+' ('+commit.slice(0,12)+') verified.');
   const v=versionCode(ciApk);
   if('v'+v.name!==tag)die('The APK says '+v.name+', not '+tag+'.');
   const {serial,save}=nextSerial();
   const now=Math.floor(Date.now()/1000);
   const payload={format:1,package:PACKAGE,serial,version:v.name,version_code:v.code,
     apk:{'arm64-v8a':sha256(bytes)},npm:v.name,approved_at:now,not_before:now+Math.round(hours*3600),
-    expires:now+90*86400,halt:false,notes:notes(built.src,tag)};
+    expires:now+90*86400,halt:false,notes:notes(commit,tag)};
   signAndUpload(tag,payload,work,dry);
   if(!dry)save();
 }

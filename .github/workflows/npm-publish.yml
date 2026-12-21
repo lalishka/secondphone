@@ -11,14 +11,14 @@ on:
   workflow_run:
     workflows: [Release]
     types: [completed]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    # Only a Release run started by pushing a tag publishes: not a run by hand, not a branch named v….
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v')
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -27,16 +27,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
-      - name: Tag and package version agree
-        if: github.event_name == 'workflow_run'
+      - name: The run is a tag, the tag is this commit, and package.json says it
         env:
           TAG: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "$TAG is not a release tag"; exit 1; }
+          tagged="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG^{}" | cut -f1)"
+          [ -n "$tagged" ] || tagged="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | cut -f1)"
+          [ "$tagged" = "$SHA" ] || { echo "tag $TAG is $tagged, the run built $SHA"; exit 1; }
           want="v$(node -p 'require("./package.json").version')"
           [ "$want" = "$TAG" ] || { echo "package.json is $want, the release is $TAG"; exit 1; }
       - run: npm ci
@@ -46,6 +50,6 @@ jobs:
         run: |
           v="$(node -p 'require("./package.json").version')"
           if npm view "secondphone@$v" version >/dev/null 2>&1; then echo "published=yes" >> "$GITHUB_OUTPUT"; fi
-      # Trusted publishing needs npm 11.5 or newer.
+      # Trusted publishing needs npm 11.5 or newer; pinned to one version.
       - if: steps.check.outputs.published != 'yes'
-        run: npx -y npm@11 publish --provenance --access public
+        run: npx -y npm@11.21.3 publish --provenance --access public

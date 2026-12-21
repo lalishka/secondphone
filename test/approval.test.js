@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, generateKeyPairSync, sign} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {APPROVAL_KEYS, DOMAIN, checkApproved, readApproval, signedBytes} from '../lib/approval.js';
+import {mkdtempSync, readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {APPROVAL_KEYS, DOMAIN, checkApproved, readApproval, rememberApproval, signedBytes} from '../lib/approval.js';
 
 const pair=()=>{const {privateKey,publicKey}=generateKeyPairSync('ed25519');
   return {privateKey,pub:publicKey.export({format:'der',type:'spki'}).subarray(12).toString('base64')};};
@@ -58,4 +60,15 @@ test('the app pins the same keys and domain as the CLI',()=>{
     assert.ok(java.includes('"'+id+'", "'+pub+'"'),'UpdateRules.APPROVAL_KEYS lacks '+id);
   }
   assert.ok(java.includes(JSON.stringify(DOMAIN).slice(1,-1)),'UpdateRules.APPROVAL_DOMAIN differs');
+});
+
+test('an older approval, or another payload under a serial already seen, is refused',()=>{
+  const seen=join(mkdtempSync(join(tmpdir(),'sp-seen-')),'approval-seen.json');
+  const read=p=>readApproval(file(p),{keys});
+  rememberApproval(read(base),seen);
+  rememberApproval(read(base),seen); // the same file again is fine
+  assert.throws(()=>rememberApproval(read({...base,serial:99}),seen),/older approval/);
+  assert.throws(()=>rememberApproval(read({...base,notes:['x']}),seen),/older approval|another approval/);
+  rememberApproval(read({...base,serial:101,halt:true}),seen);
+  assert.throws(()=>rememberApproval(read(base),seen),/older approval/);
 });

@@ -50,13 +50,13 @@ The signature covers `secondphone-approval-v1\n` followed by the payload bytes, 
 ### Signing a release (maintainer)
 
 1. Push the tag; CI builds, signs (key 1), attests and uploads the APK, `SHA256SUMS.txt` and the npm package.
-2. On the MacBook: `node app/scripts/release-approve.mjs approve vX.Y.Z`. It downloads the release, checks key 1 and the GitHub attestation, **rebuilds the tag from source** (JDK 17, build-tools 36.1.0, android-36.1, the same Go flags) and compares every entry with the CI APK, then signs the approval and uploads it. No password prompt and no hardware tap: the key is a file.
+2. Review what changed since the last tag (`git log -p vA..vB`), then on the MacBook: `node app/scripts/release-approve.mjs approve vX.Y.Z`. It downloads the release, checks key 1, `SHA256SUMS.txt` and GitHub's attestation that `release.yml` built it from that tag and commit, checks that GitHub's tag is the commit this checkout has on `main`, then signs the approval and uploads it. **It runs nothing from the tagged tree** (no build script, no `go build`): the account holds key 2, and a build script could read it. No password prompt and no hardware tap: the key is a file.
 3. To stop a bad release: `node app/scripts/release-approve.mjs halt vX.Y.Z`. Phones stop before installing, also mid-download.
 
 ### The key file
 
 - `~/.config/secondphone/release-approval.key` (PKCS#8 PEM), mode 600, folder 700, outside git and outside any backup. `release-approve.mjs create-key` makes it once and never overwrites it; it refuses a key file that others can read. Its value is never printed.
-- **Risk:** a stolen or unlocked MacBook gives the key. The same folder holds a copy of key 1 (`release.p12`), so the MacBook alone would hold both keys: move key 1's copy off the MacBook (it only needs to live in CI) to keep them apart.
+- **Risk:** a stolen or unlocked MacBook gives the key, and so does any program running as that user: malware, or an AI agent session that runs without asking and follows injected instructions. The same account can push tags, which CI signs with key 1. Keep agent sessions with full permissions away from `release-approve`. The same folder holds a copy of key 1 (`release.p12`), so the MacBook alone would hold both keys: move key 1's copy off the MacBook (it only needs to live in CI) to keep them apart.
 
 ### Lost or leaked key: rotation
 
