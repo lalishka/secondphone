@@ -510,3 +510,28 @@ func TestHubAddRefusesSelfClashWithoutChangingAnything(t *testing.T) {
 		t.Fatalf("a refused hub_add renamed the hub to %q", self)
 	}
 }
+
+// A phone the hub reaches learns its own name when it pins the hub: hub info
+// on mp1 said "sp1", the default, after hub add (seen on 2026-12-21).
+func TestHubPinTeachesThePhoneItsName(t *testing.T) {
+	f := newHubFixture(t, false)
+	if code, out := controlCall(t, f.target, map[string]any{"action": "hub_pin", "name": "sp1", "host": f.hubHost,
+		"key": f.hub.hubPublicKey(), "self": "mp1"}); code != 200 {
+		t.Fatalf("hub_pin: %d %v", code, out)
+	}
+	if _, out := controlCall(t, f.target, map[string]any{"action": "hub_info"}); out["name"] != "mp1" {
+		t.Fatalf("hub_info name = %v, want mp1", out["name"])
+	}
+	// A name the phone already has (it is a hub of its own) is kept.
+	if code, _ := controlCall(t, f.hub, map[string]any{"action": "hub_pin", "name": "mp1", "host": f.targetHost,
+		"key": f.target.hubPublicKey(), "self": "other"}); code != 200 {
+		t.Fatalf("hub_pin on the hub: %d", code)
+	}
+	if _, out := controlCall(t, f.hub, map[string]any{"action": "hub_info"}); out["name"] != "sp1" {
+		t.Fatalf("the hub's own name changed to %v", out["name"])
+	}
+	if code, _ := controlCall(t, f.target, map[string]any{"action": "hub_pin", "name": "sp1", "host": f.hubHost,
+		"key": f.hub.hubPublicKey(), "self": "Not A Name"}); code != 400 {
+		t.Fatalf("an invalid self name was accepted")
+	}
+}

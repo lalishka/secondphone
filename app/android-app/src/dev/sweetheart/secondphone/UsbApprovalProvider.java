@@ -52,7 +52,7 @@ public final class UsbApprovalProvider extends ContentProvider {
     /** The fields each hub action takes. */
     private static final java.util.Map<String, java.util.Set<String>> HUB_FIELDS = new java.util.HashMap<>();
     static {
-        HUB_FIELDS.put("hub_pin", new java.util.HashSet<>(java.util.Arrays.asList("name", "key", "host", "read_only")));
+        HUB_FIELDS.put("hub_pin", new java.util.HashSet<>(java.util.Arrays.asList("name", "key", "host", "read_only", "self")));
         HUB_FIELDS.put("hub_unpin", java.util.Collections.singleton("name"));
         HUB_FIELDS.put("hub_add", new java.util.HashSet<>(java.util.Arrays.asList("name", "host", "key", "self")));
         HUB_FIELDS.put("hub_remove", java.util.Collections.singleton("name"));

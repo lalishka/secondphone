@@ -648,12 +648,19 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 			refuse(http.StatusBadRequest, "own_key")
 			return
 		}
+		// self is the name the hub reaches this phone by. A phone without a
+		// name of its own takes it, so hub_info no longer reports the default.
+		self := cleanDeviceName(body.Self)
+		if self != "" && !hubNamePattern.MatchString(self) {
+			refuse(http.StatusBadRequest, "invalid_name")
+			return
+		}
 		scope := scopeFull
 		if body.ReadOnly {
 			scope = scopeRead
 		}
 		a.mu.Lock()
-		before := slices.Clone(a.state.HubPins)
+		before, hubBefore := slices.Clone(a.state.HubPins), a.state.Hub
 		var replaced []string
 		a.state.HubPins = slices.DeleteFunc(a.state.HubPins, func(p hubPin) bool {
 			if p.Key == body.Key || p.Name == name {
@@ -663,10 +670,17 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 			return false
 		})
 		a.state.HubPins = append(a.state.HubPins, hubPin{Name: name, Key: body.Key, Host: host, Scope: scope, PinnedAt: a.now().Unix()})
+		if self != "" && (a.state.Hub == nil || a.state.Hub.Name == "") {
+			next := hubState{Name: self}
+			if a.state.Hub != nil {
+				next.Remotes = slices.Clone(a.state.Hub.Remotes)
+			}
+			a.state.Hub = &next
+		}
 		err = a.saveStateLocked()
 		if err != nil {
 			// Not kept on disk: not kept at all.
-			a.state.HubPins = before
+			a.state.HubPins, a.state.Hub = before, hubBefore
 		}
 		a.mu.Unlock()
 		if err != nil {

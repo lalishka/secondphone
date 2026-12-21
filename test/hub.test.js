@@ -27,10 +27,18 @@ const mp1=()=>phone('MP1',{hub_info:{ok:true,key:'MPKEY',host:'m1.sp.log8.kr',na
 test('hub add pins the hub key on the phone and registers the phone on the hub', () => {
   const p=mp1(), h=sp1();
   const r=addToHub(p,h,{name:'MP1'});
-  assert.deepEqual(p.got.find(c=>c.method==='hub_pin').arg,{name:'sp1',key:'HUBKEY',host:'h1.sp.log8.kr'});
+  // The phone learns its own name too, so hub info on it says mp1, not the default sp1.
+  assert.deepEqual(p.got.find(c=>c.method==='hub_pin').arg,{name:'sp1',key:'HUBKEY',host:'h1.sp.log8.kr',self:'mp1'});
   assert.deepEqual(h.got.find(c=>c.method==='hub_add').arg,{name:'mp1',host:'m1.sp.log8.kr',key:'MPKEY',self:'sp1'});
   assert.match(r.message,/device "mp1"/);
   assert.ok(r.message.split('\n').length<=3);
+});
+
+test('hub add on a phone whose app does not know self pins without it', () => {
+  const p=phone('MP1',{hub_info:{ok:true,key:'MPKEY',host:'m1.sp.log8.kr',name:'sp1'},hub_pin:arg=>arg.self?undefined:{ok:true}});
+  const r=addToHub(p,sp1(),{name:'mp1'});
+  assert.deepEqual(p.got.filter(c=>c.method==='hub_pin').map(c=>c.arg.self),['mp1',undefined]);
+  assert.equal(r.name,'mp1');
 });
 
 test('hub add --read-only asks for a read-only pin', () => {

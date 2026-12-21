@@ -121,12 +121,13 @@ public class UsbApprovalTest {
     @Test public void shellHubPinForwardsOnlyKnownFields() throws Exception {
         ShadowBinder.setCallingUid(2000);
         answer = new JSONObject().put("ok", true).put("http_status", 200);
-        String arg = new JSONObject().put("name", "sp1").put("key", "K").put("host", "h.sp.log8.kr").toString();
+        String arg = new JSONObject().put("name", "sp1").put("key", "K").put("host", "h.sp.log8.kr").put("self", "mp1").toString();
         assertTrue(json(resolver.call(URI, "hub_pin", arg, null)).getBoolean("ok"));
         JSONObject body = sent.get(0);
         assertEquals("hub_pin", body.getString("action"));
         assertEquals("sp1", body.getString("name"));
         assertEquals("K", body.getString("key"));
+        assertEquals("the phone's own name goes along", "mp1", body.getString("self"));
         assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "hub_pin",
                 "{\"name\":\"sp1\",\"key\":\"K\",\"host\":\"h\",\"scope\":\"x\"}", null));
         assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "hub_pin", "{\"key\":\"K\"}", null));
