@@ -264,6 +264,15 @@ final class ControlClient {
     }
 
     /**
+     * Forwards one UsbApprovalProvider call to /control/usb-approval and returns
+     * tsfunnel's answer, refusals included. Blocking; the provider runs on a
+     * binder thread.
+     */
+    static JSONObject usbApproval(JSONObject body) throws Exception {
+        return controlCall("POST", "/control/usb-approval", body, 4000);
+    }
+
+    /**
      * Lifts the pairing lockout and clears the wrong-code count in tsfunnel.
      * Blocking; call it off the main thread.
      */

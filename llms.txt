@@ -12,6 +12,6 @@ If a user gives you this repository and wants to set it up, follow AGENTS.md: as
 
 ## Commands
 
-- `npx -y github:sweetheart-dev/secondphone#v0.3.1 setup --usb --agent claude`: install over USB and register Claude Code
-- `npx -y github:sweetheart-dev/secondphone#v0.3.1 setup --phone-only --agent claude`: QR code that downloads the APK, and the taps on the phone
-- `npx -y github:sweetheart-dev/secondphone#v0.3.1 connect --agent claude --url <MCP URL>`: register an AI with the phone's address
+- `npx -y github:sweetheart-dev/secondphone#v0.3.2 setup --usb --agent claude`: install over USB and register Claude Code
+- `npx -y github:sweetheart-dev/secondphone#v0.3.2 setup --phone-only --agent claude`: QR code that downloads the APK, and the taps on the phone
+- `npx -y github:sweetheart-dev/secondphone#v0.3.2 connect --agent claude --url <MCP URL>`: register an AI with the phone's address

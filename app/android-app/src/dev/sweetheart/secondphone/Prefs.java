@@ -74,7 +74,7 @@ final class Prefs {
         return app.pairingCode;
     }
 
-    /** Called only by the owner's Connect a new AI button. */
+    /** Called only by the owner's Connect a new AI button, and by UsbApprovalProvider for the adb shell. */
     public static synchronized String rotatePairingCode(Context ctx) {
         DroidPodApplication app = (DroidPodApplication) ctx.getApplicationContext();
         String old = getPairingCode(ctx);

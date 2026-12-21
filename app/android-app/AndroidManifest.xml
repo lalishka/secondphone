@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.sweetheart.secondphone"
-    android:versionCode="5"
-    android:versionName="0.3.1">
+    android:versionCode="6"
+    android:versionName="0.3.2">
 
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
 
@@ -45,6 +45,13 @@
         <provider
             android:name=".ResumeProvider"
             android:authorities="dev.sweetheart.secondphone.resume"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
+        <!-- Approval over the USB cable: adb shell only, checked by Binder UID as well. -->
+        <provider
+            android:name=".UsbApprovalProvider"
+            android:authorities="dev.sweetheart.secondphone.usbapproval"
             android:exported="true"
             android:permission="android.permission.DUMP" />
 

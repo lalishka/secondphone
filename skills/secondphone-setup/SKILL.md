@@ -20,9 +20,9 @@ Pick the path from what the user has. Every command has `-h`; `secondphone -h` l
 **Phone plugged in over USB (preferred, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.1 doctor                         # read-only: what is missing
-npx github:sweetheart-dev/secondphone#v0.3.1 setup --dry-run                # what setup would do, no changes
-npx github:sweetheart-dev/secondphone#v0.3.1 setup --usb --agent claude     # install, permissions, wait until live, register the AI
+npx github:sweetheart-dev/secondphone#v0.3.2 doctor                         # read-only: what is missing
+npx github:sweetheart-dev/secondphone#v0.3.2 setup --dry-run                # what setup would do, no changes
+npx github:sweetheart-dev/secondphone#v0.3.2 setup --usb --agent claude     # install, permissions, wait until live, register the AI
 ```
 
 - `--agent` takes `claude`, `codex`, `agy` (registered for the user) and `muse`, `pickle`, `chatgpt`, `duet` (setup prints the steps to add a connector). Repeat it or use commas. Without `--agent`, setup registers Claude Code as before.
@@ -52,7 +52,8 @@ The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/m
 - Claude Code: `secondphone connect --agent claude` (runs `claude mcp add --transport http secondphone <url> -s user`), then `/mcp` → **secondphone** → **Authenticate**.
 - Assistants with custom connectors: add a remote MCP connector with the URL.
 - Chat agents: the user taps **Copy setup prompt** on the Home tab and pastes it into the chat. `setup` prints a similar prompt.
-- Approval happens on a browser consent page and always needs a pairing code. The user taps **Connect a new AI** (새 AI 연결) on the phone's Home tab; the code is shown and valid for 10 minutes only. If it expired or the app restarted, they tap the button again. After 10 wrong codes pairing locks until the user unlocks it on the phone. Clients that are already connected stay connected. A script approval or owner sign-in page that asks for a code uses the same button. The user enters the code; never print it or store it.
+- Over USB, `setup --usb` approves the sign-in itself: the user presses **Approve on the phone instead** on the consent page, and the command answers over adb (no code, no tap). It stays armed 10 minutes; `secondphone approve` arms it again. If it reports approval over USB is not available, use the code or the number as below. `--wifi` and `--phone-only` always use them.
+- Otherwise approval happens on a browser consent page and needs the pairing code or a tap on the number. The user taps **Connect a new AI** (새 AI 연결) on the phone's Home tab; the code is shown and valid for 10 minutes only. If it expired or the app restarted, they tap the button again. After 10 wrong codes pairing locks until the user unlocks it on the phone. Clients that are already connected stay connected. A script approval or owner sign-in page that asks for a code uses the same button. The user enters the code; never print it or store it.
 - Request `phone:read` first and `phone:control` only when the user wants the phone operated. The user can approve a client as read-only.
 
 ## Use the phone well

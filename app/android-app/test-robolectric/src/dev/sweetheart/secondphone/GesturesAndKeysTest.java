@@ -206,6 +206,22 @@ public class GesturesAndKeysTest {
         assertTrue(shadowOf(a.service).getGesturesDispatched().isEmpty());
     }
 
+    // A remote AI cannot answer a one-tap approval itself: SecondPhone's own
+    // screen, where the numbers are shown, refuses clicks by place and by text.
+    @Test public void remoteClickCannotAnswerTheApprovalOnSecondPhonesScreen() throws Exception {
+        Node number = Node.of(BridgeService.PACKAGE, "Button", 40, 200, 140, 260).text("47").click();
+        a.clear().app("Approve", Node.of(BridgeService.PACKAGE, "FrameLayout", 0, 0, 320, 470).add(number));
+        for (JSONObject how : new JSONObject[] {
+                new JSONObject().put("x", 90).put("y", 230),
+                new JSONObject().put("text", "47")}) {
+            JSONObject blocked = rpc.dispatch("click", how.put("return_tree", false),
+                    SystemClock.uptimeMillis() + 5000, "test", 0);
+            assertEquals("not_sent", blocked.getString("outcome"));
+            assertEquals("protected_ui", blocked.getString("error_code"));
+        }
+        assertTrue(shadowOf(a.service).getGesturesDispatched().isEmpty());
+    }
+
     @Test public void pinchZoomInAndZoomOutDispatchTwoFingerStrokes() throws Exception {
         Node map = Node.of(APP, "MapView", 0, 0, 320, 470);
         a.app("Maps", map);

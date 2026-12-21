@@ -11,6 +11,7 @@ import {phoneOnlySteps,relayStep,APK_URL} from '../lib/guide.js';
 import {bigQr,showQrPage} from '../lib/qr.js';
 import * as relayAws from '../lib/relay-aws.js';
 import {agentSteps,macSteps,manualSteps} from '../lib/uninstall.js';
+import {approveOverUsb} from '../lib/usb-approval.js';
 
 let json=process.argv.includes('--json');
 const progress=s=>console.error(s);
@@ -157,6 +158,12 @@ async function main(){
     const action='Ask SecondPhone to resume over adb';
     return console.log(json?JSON.stringify({dryRun:true,actions:[action]}):'DRY RUN: '+action);
   }
+  if(command==='approve'){
+    if(!adb.path)throw new Error('adb was not found. Approval over USB needs the cable and adb; otherwise tap the number the consent page shows on the phone.');
+    const r=await approveOverUsb(connectDevice(options.serial),{arm:true,timeoutMs:(options.timeout??600)*1000});
+    if(!r.approved)process.exitCode=1;
+    return print(r,r.message);
+  }
   if(command==='doctor'||command==='resume'){
     if(!adb.path)throw new Error('adb was not found on PATH or in ~/.secondphone. Run secondphone setup to download the official Android Platform-Tools from dl.google.com (checked against the SHA-1 digest Google publishes), or install adb yourself.');
     const device=connectDevice(options.serial);
@@ -194,7 +201,7 @@ async function main(){
   if(options.relay==='self')result.relay=relayStep(relayAws.readState()?.domain);
   result.adb=adb.detail;
   if(result.mcpUrl&&!result.dryRun){
-    result.next=afterSetup(Boolean(options.wifi));
+    result.next=afterSetup(Boolean(options.wifi),Boolean(result.usbApproval?.armed));
     if(!options.agents)result.agentPrompt=agentPrompt(result.mcpUrl);
   }
   result.recipePrompt=recipePrompt(loadRecipes());

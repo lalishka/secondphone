@@ -69,7 +69,7 @@
 맥이나 리눅스 컴퓨터에 [Node.js](https://nodejs.org) 20 이상이 있으면 됩니다. USB 디버깅을 켠 폰을 꽂고 아래를 실행합니다.
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.1 setup
+npx github:sweetheart-dev/secondphone#v0.3.2 setup
 ```
 
 이 명령 하나가 아래를 다 합니다.
@@ -84,7 +84,7 @@ npx github:sweetheart-dev/secondphone#v0.3.1 setup
 
 끝나면 USB를 뽑으면 됩니다. 케이블은 앱을 설치하고 권한을 켜는 데만 필요했습니다. 그 뒤로는 AI가 중계 서버를 거쳐 폰에 닿으므로, 폰은 충전돼 있고 인터넷에 연결돼 있기만 하면 됩니다. 폰이 다시 시작되면 잠금을 한 번 풀어 주세요. 안드로이드는 재부팅 뒤 처음 잠금을 풀어야 SecondPhone 같은 앱을 다시 시작합니다. 그 뒤 다시 연결되기까지 걸리는 시간은 아직 재지 않았습니다.
 
-이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx github:sweetheart-dev/secondphone#v0.3.1 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
+이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx github:sweetheart-dev/secondphone#v0.3.2 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
 
 > **USB 디버깅 켜는 법:** 설정 → 휴대전화 정보 → 소프트웨어 정보에서 **빌드번호**를 7번 누릅니다. 그다음 설정 → 개발자 옵션에서 **USB 디버깅**을 켜고, 폰이 물으면 **허용**을 누릅니다.
 
@@ -110,7 +110,7 @@ npx github:sweetheart-dev/secondphone#v0.3.1 setup
 2. 컴퓨터에서 아래를 실행합니다.
 
    ```sh
-   npx github:sweetheart-dev/secondphone#v0.3.1 setup --wifi
+   npx github:sweetheart-dev/secondphone#v0.3.2 setup --wifi
    ```
 
 3. 터미널에 QR 코드가 뜹니다. 폰에서 **무선 디버깅** → **QR 코드로 기기 페어링**을 눌러 그 코드를 찍습니다.
@@ -137,7 +137,7 @@ npx github:sweetheart-dev/secondphone#v0.3.1 setup
 
 | 단계 | 일어나는 일 | 건너뛰기·되돌리기 |
 |---|---|---|
-| `npx github:sweetheart-dev/secondphone#v0.3.1` 실행 | npm이 이 저장소의 `v0.3.1` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. `v0.3.1` 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
+| `npx github:sweetheart-dev/secondphone#v0.3.2` 실행 | npm이 이 저장소의 `v0.3.2` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. `v0.3.2` 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
 | `adb` | `PATH`에 `adb`가 있으면 그대로 씁니다. 없으면 공식 Android Platform-Tools를 `dl.google.com`에서 받아 크기와 SHA-1을 확인한 뒤 `~/.secondphone/`에 풉니다. [adb에 대해](#adb에-대해) 참고 | `adb`를 직접 설치하세요. `~/.secondphone`을 삭제하면 지워집니다 |
 | 앱 | GitHub에 최신 릴리스를 물어 APK와 `SHA256SUMS.txt`를 받고, SHA-256이 맞고 **동시에** SecondPhone 릴리스 인증서(SHA-256 `e87b2d11…2290c923`, 전체 값은 [docs/security.md](docs/security.md))로 서명된 APK만 설치합니다. 이미 최신이면 그대로 둡니다 | 직접 받은 파일은 `--apk 파일`. 앱을 삭제하면 지워집니다 |
 | 폰 상태 읽기 | 안드로이드 버전, CPU 종류, 앱의 패키지 상태, 접근성·알림 설정, 프로세스 목록, 알림 목록(SecondPhone 자신의 항목만 씁니다), SecondPhone 자신의 로그를 읽습니다. 아래의 MCP 주소 말고는 저장하거나 보내지 않습니다 | — |
@@ -145,13 +145,14 @@ npx github:sweetheart-dev/secondphone#v0.3.1 setup
 | 앱 실행 | 폰이 아직 연결돼 있지 않으면 SecondPhone을 열고, 중계 연결을 기다린 뒤 폰 자신의 주소에 `/health`를 요청합니다 | — |
 | 컴퓨터에 남는 파일 | 폰의 MCP 주소를 `~/.config/secondphone/devices/`에 저장합니다. 토큰이나 코드는 들어 있지 않습니다 | 파일을 삭제하세요 |
 | Claude Code | `claude mcp add --transport http secondphone <MCP URL> -s user`를 실행해 Claude Code 사용자 설정에 항목 하나를 추가합니다. 같은 항목이 이미 있으면 그대로 두고, 다른 항목이 있으면 setup이 멈춥니다 | `--no-claude`. 되돌리려면 `claude mcp remove secondphone -s user` |
+| USB 승인 | `--wifi`가 아니면 adb로 폰의 페어링 창을 열고 `secondphone approve`를 최대 10분 동안 띄워 둡니다. 동의 화면에서 **코드 대신 폰에서 승인**을 누르면 그 요청 하나를 케이블로 승인합니다. 결과는 `~/.secondphone/usb-approval.log`에 남습니다 | 케이블을 뽑거나 폰에서 일시정지 |
 | `--wifi` (선택) | 이 컴퓨터를 폰의 무선 디버깅에 페어링합니다 | 무선 디버깅 화면에서 **삭제** |
 | `--fast` (선택) | 안드로이드 애니메이션 배율 세 개를 0으로 맞춥니다 | 개발자 옵션에서 1x로 되돌리세요 |
 | `--fix` (선택) | 접근성이 연결되지 않을 때, 연결을 막고 있는 자동화 도우미를 폰에서 멈춥니다 | 옵션을 빼면 됩니다 |
 
 setup은 개발자 옵션이나 디버깅을 대신 켜지 않고, `PATH`를 바꾸지 않으며, 무엇도 삭제하지 않고 앱 데이터를 지우지 않습니다.
 
-**페어링은 직접 합니다.** Claude Code에 주소를 등록해도 접근 권한은 생기지 않습니다. Claude Code를 포함해 모든 AI는 폰에 뜬 코드로 내가 직접 승인해야 합니다. [AI 연결](#ai-연결)을 보세요.
+**승인은 내가 합니다.** Claude Code에 주소를 등록해도 접근 권한은 생기지 않습니다. Claude Code를 포함해 모든 AI는 내가 승인해야 합니다. 동의 화면에서 케이블이 꽂힌 채(USB) 누르거나, 폰의 코드나 숫자로 승인합니다. [AI 연결](#ai-연결)을 보세요.
 
 ### 방법 C: 컴퓨터 없이
 
@@ -193,7 +194,9 @@ SHA-256  E8:7B:2D:11:D3:71:19:35:31:18:EC:86:B1:F1:5B:22:DD:37:23:69:69:FA:54:85
 | **커넥터를 추가할 수 있는 AI** (Meta Muse 등) | MCP URL로 원격 MCP 커넥터를 추가하고 동의 화면에서 승인합니다. 커넥터는 계정에 붙으므로 그다음부터는 어느 기기에서 대화해도 됩니다. 예를 들어 컴퓨터 브라우저의 Muse 웹(muse.ai)에서 시키면 폰이 움직입니다 |
 | **대화형 AI** (피클 등) | 홈 탭에서 **설정 프롬프트 복사**를 눌러 대화창에 붙여 넣습니다. `setup`도 같은 종류의 프롬프트를 출력합니다. AI가 연결하고 승인 링크를 보여 줍니다 |
 
-새 연결은 브라우저에 동의 화면을 열고, 그 화면이 **페어링 코드**를 묻습니다. 코드는 폰 홈 탭에서 **새 AI 연결**을 누르면 나옵니다. 코드는 10분 동안만 보이고 그동안만 통합니다. 그 밖의 시간에는 주소를 알아도 아무도 페어링할 수 없습니다.
+새 연결은 브라우저에 동의 화면을 열고, 그 화면이 **페어링 코드**를 묻습니다. 코드는 폰 홈 탭에서 **새 AI 연결**을 누르면 나옵니다. 코드는 10분 동안만 보이고 그동안만 통합니다. 그 밖의 시간에는 주소를 알아도 아무도 페어링할 수 없습니다. **코드 대신 폰에서 승인**을 누르고, 화면에 나온 숫자를 폰에서 누를 수도 있습니다.
+
+**USB로 연결하면 승인까지 자동입니다.** `setup --usb`가 10분 동안 케이블 승인을 켜 둡니다. 동의 화면에서 **코드 대신 폰에서 승인**을 누르면 명령이 그 요청 하나를 adb로 승인합니다. 코드도, 폰에서 누를 것도 없습니다. 그때까지 케이블을 꽂아 두세요. 10분이 지나면 `secondphone approve`로 다시 켭니다. 이 길은 adb 셸만 쓸 수 있고 원격 AI는 못 씁니다([보안 모델](docs/security.md#approval-over-usb)).
 
 - 코드가 만료됐거나 앱을 다시 시작했으면 **새 AI 연결**을 다시 눌러 새 코드를 받습니다.
 - 코드를 10번 틀리면 폰에서 직접 풀 때까지 페어링이 잠깁니다.

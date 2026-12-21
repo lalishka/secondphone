@@ -35,10 +35,10 @@ Needs Node.js 20 or newer. Do not clone this repository, and never pipe a script
 
 ```sh
 # Q1 = USB cable
-npx -y github:sweetheart-dev/secondphone#v0.3.1 setup --usb --agent <agent>
+npx -y github:sweetheart-dev/secondphone#v0.3.2 setup --usb --agent <agent>
 
 # Q1 = Phone only
-npx -y github:sweetheart-dev/secondphone#v0.3.1 setup --phone-only --agent <agent>
+npx -y github:sweetheart-dev/secondphone#v0.3.2 setup --phone-only --agent <agent>
 ```
 
 - **Phone only** prints a large QR code and also opens it in the browser as a page (`~/.secondphone/install-qr.html`). Tell the user: **"Scan the QR code on your screen with your phone camera."** Scanning downloads the app straight from GitHub Releases. Your tool output may be folded away from the user, so point them to the browser page, or give them the file path.
@@ -47,9 +47,12 @@ npx -y github:sweetheart-dev/secondphone#v0.3.1 setup --phone-only --agent <agen
 
 ## 4. Finish the connection yourself when the AI is you
 
-Every AI is approved on the phone once. The consent page in the browser offers two ways: type the 6-digit code from **Connect a new AI** on the phone, or press **Approve on the phone instead** and tap the number the page shows. Tell the user to tap **Connect a new AI** on the phone's Home tab first.
+Every AI is approved on the phone once.
 
-- **Claude Code**: `setup --usb --agent claude` registers the phone as the MCP server `secondphone`. With phone only, ask the user for the **MCP URL** on the phone's Home tab (they can type it or send a screenshot, which you read), then run `npx -y github:sweetheart-dev/secondphone#v0.3.1 connect --agent claude --url <URL>`. To sign in, call the `mcp__secondphone__authenticate` tool if you have it, and give the user the URL it returns. Otherwise ask the user to run `/mcp`, choose `secondphone`, then Authenticate. A server added during this session may need a restart of Claude Code before it shows up.
+- **USB cable: approval is automatic.** `setup --usb` arms approval over the cable for 10 minutes. On the consent page the user presses **Approve on the phone instead**, and the command approves that one request over adb: no code and no tap on the phone. Keep the cable in until the AI is approved. If the 10 minutes run out, run `npx -y github:sweetheart-dev/secondphone#v0.3.2 approve` and press the button again. If the command says approval over USB is not available, or the page keeps waiting, fall back to the next item.
+- **Phone only, Wi-Fi, or as a fallback**: the consent page offers two ways: type the 6-digit code from **Connect a new AI** on the phone, or press **Approve on the phone instead** and tap the number the page shows. Tell the user to tap **Connect a new AI** on the phone's Home tab first.
+
+- **Claude Code**: `setup --usb --agent claude` registers the phone as the MCP server `secondphone`. With phone only, ask the user for the **MCP URL** on the phone's Home tab (they can type it or send a screenshot, which you read), then run `npx -y github:sweetheart-dev/secondphone#v0.3.2 connect --agent claude --url <URL>`. To sign in, call the `mcp__secondphone__authenticate` tool if you have it, and give the user the URL it returns. Otherwise ask the user to run `/mcp`, choose `secondphone`, then Authenticate. A server added during this session may need a restart of Claude Code before it shows up.
 - **Codex**: after `connect --agent codex --url <URL>` (or USB setup), run `codex mcp login secondphone`; it opens the consent page.
 - **agy**: after `connect --agent agy --url <URL>`, start agy and ask it to call `phone_status`.
 - **Muse, Pickle, ChatGPT, Duet**: relay the connector steps the command printed, with the MCP URL from the Home tab.
@@ -61,4 +64,4 @@ Done when a call to `phone_status` answers. Then suggest a first task, such as "
 - Use only a phone the user owns or may use; a spare phone is best. Point them to [Know the risks](README.md#know-the-risks) once.
 - Never type, read back or store the pairing code, tokens or the owner link yourself. The user approves on the phone.
 - Do not turn off Android protections beyond what the steps name, and do not install anything else on the phone.
-- Stuck: `npx -y github:sweetheart-dev/secondphone#v0.3.1 doctor` (USB) and the skills in [skills/](skills/): `secondphone-setup`, `secondphone-connect`, `secondphone-uninstall`, `secondphone-relay`. Every command: `secondphone -h`.
+- Stuck: `npx -y github:sweetheart-dev/secondphone#v0.3.2 doctor` (USB) and the skills in [skills/](skills/): `secondphone-setup`, `secondphone-connect`, `secondphone-uninstall`, `secondphone-relay`. Every command: `secondphone -h`.

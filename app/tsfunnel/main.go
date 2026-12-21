@@ -122,6 +122,10 @@ type App struct {
 	// contested request (phone_approval.go).
 	phoneApproval             *phoneApproval
 	phoneApprovalBlockedUntil time.Time
+	// usbArmedAt / usbArmedUntil: the window in which the app's adb-only
+	// provider may approve one phone request (usb_approval.go).
+	usbArmedAt    time.Time
+	usbArmedUntil time.Time
 	// csrfKey signs the forms of the owner pages; it lives as long as the
 	// process, so a page from an earlier run cannot be posted.
 	csrfKey []byte

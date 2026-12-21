@@ -49,6 +49,7 @@ type phoneApproval struct {
 	digits  string
 	choices []string
 	gen     uint64
+	started time.Time
 	d       consentData
 	granted string
 	expires time.Time
@@ -134,7 +135,7 @@ func (a *App) startPhoneApproval(w http.ResponseWriter, cat *catalog, gen uint64
 	digits, choices := newPhoneApprovalDigits()
 	p := &phoneApproval{
 		waitID: randomB64(24), ref: randomB64(12), digits: digits, choices: choices,
-		gen: gen, d: d, granted: granted, expires: now.Add(phoneApprovalTTL), status: phoneApprovalPending,
+		gen: gen, started: now, d: d, granted: granted, expires: now.Add(phoneApprovalTTL), status: phoneApprovalPending,
 	}
 	a.phoneApproval = p
 	a.mu.Unlock()

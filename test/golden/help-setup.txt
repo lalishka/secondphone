@@ -31,7 +31,7 @@ NOTES
   Without --agent, setup registers Claude Code as before; --no-claude skips it.
   adb: used from PATH when present. Otherwise setup downloads the official Android Platform-Tools from dl.google.com into ~/.secondphone, after checking the size and SHA-1 digest that Google publishes.
   Use any Android phone you own or are authorized to use; a dedicated phone is recommended.
-  setup never pairs an AI: each assistant is approved on the phone, with the code from Connect a new AI or one tap on the matching number.
+  Over USB, setup approves the AI's sign-in over the cable once you press Approve on the phone instead on the consent page (secondphone approve). With --wifi or --phone-only, approve on the phone: the code from Connect a new AI or one tap on the matching number.
 
 LEARN MORE
   Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks
