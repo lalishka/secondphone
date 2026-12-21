@@ -50,7 +50,7 @@ The signature covers `secondphone-approval-v1\n` followed by the payload bytes, 
 ### Signing a release (maintainer)
 
 1. Push the tag; CI builds, signs (key 1), attests and uploads the APK, `SHA256SUMS.txt` and the npm package.
-2. Review what changed since the last tag (`git log -p vA..vB`), then on the MacBook: `node app/scripts/release-approve.mjs approve vX.Y.Z`. It downloads the release, checks key 1, `SHA256SUMS.txt` and GitHub's attestation that `release.yml` built it from that tag and commit, checks that GitHub's tag is the commit this checkout has on `main`, then signs the approval and uploads it. **It runs nothing from the tagged tree** (no build script, no `go build`): the account holds key 2, and a build script could read it. No password prompt and no hardware tap: the key is a file.
+2. Review what changed since the last tag (`git log -p vA..vB`), then on the MacBook: `node app/scripts/release-approve.mjs approve vX.Y.Z`. It downloads the release, checks key 1, `SHA256SUMS.txt` and GitHub's attestation that `release.yml` built it from that tag and commit, checks that GitHub's tag is the commit this checkout has on `main`, then signs the approval, uploads it and starts `npm-publish.yml` on the tag, which checks the approval again before the CLI goes to npm. **It runs nothing from the tagged tree** (no build script, no `go build`): the account holds key 2, and a build script could read it. No password prompt and no hardware tap: the key is a file.
 3. To stop a bad release: `node app/scripts/release-approve.mjs halt vX.Y.Z`. Phones stop before installing, also mid-download.
 
 ### The key file

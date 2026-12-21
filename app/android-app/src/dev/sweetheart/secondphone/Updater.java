@@ -754,12 +754,17 @@ final class Updater {
             }
             j.confirm = confirm;
             BridgeState.update(bs -> bs.updatePhase = UpdateRules.CONFIRM);
+            // Waiting for a person can take hours: agents get the screen back meanwhile.
+            if (j.gated) {
+                j.gated = false;
+                ControlClient.endUpdate();
+            }
             if (j.cancelled) {
                 cancelAgentUpdate(j.clientId);
                 return;
             }
-            // The owner may not be looking at the phone when a client asked for the update.
-            if (j.clientId != null) {
+            // The owner may not be looking at the phone when a client or the phone itself started the update.
+            if (j.clientId != null || j.auto) {
                 notify(ctx, ctx.getString(R.string.update_confirm_title),
                         ctx.getString(R.string.update_confirm_body));
             }

@@ -37,7 +37,7 @@ Releases are made by [`release.yml`](../.github/workflows/release.yml) and nothi
 1. In one commit on `main`, set the version: `python3 app/scripts/bump-version.py <patch|minor|X.Y.Z>` (Android manifest, `tsfunnel/mcp.go`, `server.json`, the MCP contract), then the root `package.json`, `package-lock.json`, `lib/core.js`, `app/tests/test_branding.py` and the `#vX.Y.Z` in `README.md`, `README.ko.md` and `SKILL.md`. Add `docs/releases/vX.Y.Z.md`; it becomes the release notes. Add a one-line `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for `en-US` and `ko-KR`.
 2. Wait for CI to pass on that commit.
 3. `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. When `release.yml` has published the release, `npm-publish.yml` publishes the same version to npm with provenance. It runs only after a Release started by pushing a tag, checks that the tag is the commit it builds and matches `package.json`, and skips a version npm already has. It cannot be started by hand.
+4. When the owner approves the release (`release-approve.mjs approve`, [updates.md](updates.md)), it starts `npm-publish.yml` on the tag, which publishes the same version to npm with provenance. The job runs only on a `v*` tag (the `npm` environment accepts nothing else), checks the approval against the keys the tree pins and that `package.json` matches, and skips a version npm already has.
 
 The workflow then:
 

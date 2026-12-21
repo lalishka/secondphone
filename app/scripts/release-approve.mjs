@@ -143,7 +143,11 @@ async function approve(tag,{hours,dry}){
     apk:{'arm64-v8a':sha256(bytes)},npm:v.name,approved_at:now,not_before:now+Math.round(hours*3600),
     expires:now+90*86400,halt:false,notes:notes(commit,tag)};
   signAndUpload(tag,payload,work,dry);
-  if(!dry)save();
+  if(dry)return;
+  save();
+  // npm gets the CLI only now, with both keys (npm-publish.yml checks the approval again).
+  run('gh',['workflow','run','npm-publish.yml','--ref',tag,'-R',REPO]);
+  console.log('Started npm-publish for '+tag+'.');
 }
 
 async function halt(tag,{dry}){

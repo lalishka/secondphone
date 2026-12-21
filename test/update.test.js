@@ -104,3 +104,15 @@ test('setUpdates sets the mode and the hub switch through the adb-only provider'
   const mp={...d,shell:a=>a.join(' ').includes('hub_info')?'Result: Bundle[{json={"ok":true,"name":"mp1"}}]':d.shell(a)};
   assert.throws(()=>setUpdates(mp,{hub:'on'}),/main phone/);
 });
+
+test('the CLI installs with the app as its own installer of record, so its later self-updates need no tap', async () => {
+  const {adbInstall}=await import('../lib/device.js');
+  const seen=[];
+  adbInstall({user:'0',adb:a=>{seen.push(a);return 'Success';}},'/x.apk');
+  assert.deepEqual(seen,[['install','-r','--user','0','-i','dev.sweetheart.secondphone','--pkg','dev.sweetheart.secondphone','/x.apk']]);
+  const tries=[];
+  adbInstall({user:'0',adb:a=>{tries.push(a);if(a.includes('-i'))throw new Error('Failure [INSTALL_FAILED_INVALID_INSTALLER]');return 'Success';}},'/x.apk');
+  assert.equal(tries.length,2);
+  assert.ok(!tries[1].includes('-i'));
+  assert.throws(()=>adbInstall({user:'0',adb:()=>'Failure [INSTALL_FAILED_VERSION_DOWNGRADE]'},'/x.apk'),/did not report success/);
+});

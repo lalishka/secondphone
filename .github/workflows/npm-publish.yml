@@ -1,24 +1,23 @@
 name: Publish to npm
 
-# Publishes the secondphone CLI to npm with provenance after release.yml has
-# published a release. (A release made with the workflow's own token does not
-# start other workflows, so this follows the Release run instead.) It uses npm trusted publishing (OIDC): no npm token is stored in
+# Publishes the secondphone CLI to npm with provenance once a release has both
+# keys: release.yml signed and published it, and the owner approved it. It uses npm trusted publishing (OIDC): no npm token is stored in
 # this repository. Before the first run, add this repository and this workflow
 # file as a trusted publisher of the secondphone package on npmjs.com
 # (Package settings, Trusted Publisher). See docs/distribution.md.
 
 on:
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
+  # release-approve.mjs starts this on the tag (gh workflow run --ref vX.Y.Z) once it
+  # has uploaded the owner's approval: the CLI goes to npm only with both keys.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   publish:
-    # Only a Release run started by pushing a tag publishes: not a run by hand, not a branch named v….
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v')
+    # Only on a release tag: a run on a branch publishes nothing.
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -27,22 +26,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
-      - name: The run is a tag, the tag is this commit, and package.json says it
-        env:
-          TAG: ${{ github.event.workflow_run.head_branch }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "$TAG is not a release tag"; exit 1; }
-          tagged="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG^{}" | cut -f1)"
-          [ -n "$tagged" ] || tagged="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" | cut -f1)"
-          [ "$tagged" = "$SHA" ] || { echo "tag $TAG is $tagged, the run built $SHA"; exit 1; }
-          want="v$(node -p 'require("./package.json").version')"
-          [ "$want" = "$TAG" ] || { echo "package.json is $want, the release is $TAG"; exit 1; }
+      - name: Key 2 approved this release, and package.json says it
+        run: node app/scripts/check-npm-approval.mjs "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm test
       - name: Skip a version that is already on npm
