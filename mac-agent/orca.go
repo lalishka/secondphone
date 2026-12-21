@@ -208,15 +208,10 @@ func (b *orcaBridge) send(_ context.Context, text string) (museReply, error) {
 		return museReply{}, errors.New("invalid Orca message")
 	}
 	id := make([]byte, 12)
-	request := make([]byte, 16)
 	if _, err := rand.Read(id); err != nil {
 		return museReply{}, err
 	}
-	if _, err := rand.Read(request); err != nil {
-		return museReply{}, err
-	}
-	r := hex.EncodeToString(request)
-	e := outboxEntry{ID: "q_" + hex.EncodeToString(id), Request: r[:8] + "-" + r[8:12] + "-4" + r[13:16] + "-a" + r[17:20] + "-" + r[20:], Text: text, Created: time.Now()}
+	e := outboxEntry{ID: "q_" + hex.EncodeToString(id), Request: newRequest(), Text: text, Created: time.Now()}
 	b.mu.Lock()
 	pending := 0
 	for _, o := range b.outbox {
@@ -242,6 +237,16 @@ func (b *orcaBridge) send(_ context.Context, text string) (museReply, error) {
 	logf("oruna queued %s", e.ID)
 	b.kick()
 	return museReply{URL: "queued:" + e.ID, Pending: true}, nil
+}
+
+// newRequest returns a random UUID for --retry-request.
+func newRequest() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	r := hex.EncodeToString(b)
+	return r[:8] + "-" + r[8:12] + "-4" + r[13:16] + "-a" + r[17:20] + "-" + r[20:]
 }
 
 // refOf turns a queued delivery into Orca's reference once it is sent.
@@ -343,6 +348,12 @@ func (b *orcaBridge) step(ctx context.Context) error {
 	b.mu.Lock()
 	mailbox := b.mailbox
 	b.mu.Unlock()
+	if mailbox != "" {
+		if _, err := b.command(cctx, "", "orchestration", "run-show", "--id", mailbox, "--json"); err != nil && err.Error() == "Orca: run_not_found" {
+			b.dropMailbox(mailbox)
+			mailbox = ""
+		}
+	}
 	if mailbox == "" {
 		if err := b.createMailbox(cctx); err != nil {
 			b.setConnected(false, "mailbox: "+err.Error())
@@ -391,6 +402,36 @@ func (b *orcaBridge) step(ctx context.Context) error {
 	b.writeStatusLocked(now)
 	logf("oruna delivered %s attempt=%d", e.ID, e.Attempts+1)
 	return nil
+}
+
+// dropMailbox forgets a Run that Orca no longer has. Orca accepts mail from
+// a missing Run and lists its mailbox as empty, so only run-show tells. The
+// queue stays. Messages already tried from the old mailbox get a new request
+// ID, so Orca cannot replay a send whose replies would land nowhere.
+func (b *orcaBridge) dropMailbox(lost string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.mailbox != lost {
+		return
+	}
+	if err := os.Remove(b.path("oruna-mailbox")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		logf("oruna mailbox not removed: %v", err)
+	}
+	b.mailbox, b.lastMailbox = "", time.Time{}
+	queued, renewed := 0, 0
+	for i := range b.outbox {
+		if b.outbox[i].Ref == "" {
+			queued++
+		}
+		if b.outbox[i].Ref == "" && b.outbox[i].Attempts > 0 {
+			b.outbox[i].Request, b.outbox[i].Attempts = newRequest(), 0
+			renewed++
+		}
+	}
+	if err := b.saveLocked(time.Now()); err != nil {
+		logf("oruna outbox unsaved: %v", err)
+	}
+	logf("oruna mailbox lost (Orca: run not found); making a new one, %d queued kept, %d retried with a new request", queued, renewed)
 }
 
 // createMailbox opens a short-lived Orca terminal that runs this program

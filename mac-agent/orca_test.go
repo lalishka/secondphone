@@ -137,7 +137,14 @@ case "$1 ${2-}" in
    echo "$*" >> "$d/sends"
    cat > "$d/input"
    if test -f "$d/failonce"; then rm "$d/failonce"; exit 1; fi
-   echo '{"ok":true,"result":{"message":{"id":"msg_abcdef123456","from_handle":"run:` + testRun + `","to_handle":"` + testBot + `"}}}'
+   echo '{"ok":true,"result":{"message":{"id":"msg_abcdef123456","from_handle":"'"$4"'","to_handle":"` + testBot + `"}}}'
+   ;;
+ "orchestration run-show")
+   test -f "$d/up" || exit 1
+   if test -f "$d/lost" && grep -qx "$4" "$d/lost"; then
+     echo '{"ok":false,"error":{"code":"run_not_found"}}'; exit 1
+   fi
+   echo '{"ok":true,"result":{"runId":"'"$4"'"}}'
    ;;
  "orchestration inbox")
    test "$*" = "orchestration inbox --terminal run:` + testRun + ` --limit 200 --full --json"
@@ -145,7 +152,7 @@ case "$1 ${2-}" in
    ;;
  "terminal create")
    echo "$*" >> "$d/terminals"
-   printf '` + testRun + `\n' > "$FAKE_STATE/oruna-mailbox"
+   if test -f "$d/newrun"; then cat "$d/newrun" > "$FAKE_STATE/oruna-mailbox"; else printf '` + testRun + `\n' > "$FAKE_STATE/oruna-mailbox"; fi
    echo '{"ok":true,"result":{"terminal":{"handle":"` + testPane + `"}}}'
    ;;
  "terminal close")
@@ -305,5 +312,45 @@ func TestOrcaOptions(t *testing.T) {
 	}
 	if _, err := parseConfig([]string{"-orca-mailbox", "-orca", "/bin/echo"}); err != nil {
 		t.Fatal("mailbox mode", err)
+	}
+}
+
+func TestOrunaRecreatesLostMailboxAndKeepsQueue(t *testing.T) {
+	dir, cli := fakeOrca(t)
+	state := t.TempDir()
+	t.Setenv("FAKE_STATE", state)
+	const newRun = "run_ba9876543210"
+	os.WriteFile(filepath.Join(state, "oruna-mailbox"), []byte(testRun+"\n"), 0600)
+	os.WriteFile(filepath.Join(dir, "lost"), []byte(testRun+"\n"), 0600)
+	os.WriteFile(filepath.Join(dir, "newrun"), []byte(newRun+"\n"), 0600)
+	first := newOrcaBridge(cli, state, state)
+	if err := first.load(); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := first.send(context.Background(), "[Dot 이 전한 말] 우편함이 사라진 뒤")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An attempt on the old mailbox: its request ID must not be reused,
+	// or Orca could replay a message from the mailbox that is gone.
+	first.mu.Lock()
+	first.outbox[0].Attempts = 1
+	oldRequest := first.outbox[0].Request
+	first.saveLocked(time.Now())
+	first.mu.Unlock()
+	os.WriteFile(filepath.Join(dir, "up"), nil, 0600)
+	b, _ := startBridge(t, cli, state)
+	eventually(t, "not delivered through the new mailbox", func() bool {
+		return b.refOf(receipt.URL) == "run:"+newRun+"/"+testBot+"/msg_abcdef123456"
+	})
+	if raw, _ := os.ReadFile(filepath.Join(state, "oruna-mailbox")); strings.TrimSpace(string(raw)) != newRun {
+		t.Fatal("mailbox not replaced", string(raw))
+	}
+	sends, _ := os.ReadFile(filepath.Join(dir, "sends"))
+	if strings.Count(string(sends), "\n") != 1 || !strings.Contains(string(sends), "--from run:"+newRun) || strings.Contains(string(sends), oldRequest) {
+		t.Fatal("wrong send", string(sends))
+	}
+	if terminals, _ := os.ReadFile(filepath.Join(dir, "terminals")); strings.Count(string(terminals), "\n") != 1 {
+		t.Fatal("mailbox pane count", string(terminals))
 	}
 }
