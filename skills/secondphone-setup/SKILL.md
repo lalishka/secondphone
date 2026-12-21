@@ -20,9 +20,9 @@ Set the phone up over a USB cable. Every command has `-h`; `secondphone -h` list
 **Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
-npx github:sweetheart-dev/secondphone#v0.3.5 doctor                         # read-only: what is missing
-npx github:sweetheart-dev/secondphone#v0.3.5 setup --dry-run                # what setup would do, no changes
-npx github:sweetheart-dev/secondphone#v0.3.5 setup --usb --agent claude     # install, permissions, wait until live, register the AI
+npx github:sweetheart-dev/secondphone#v0.3.6 doctor                         # read-only: what is missing
+npx github:sweetheart-dev/secondphone#v0.3.6 setup --dry-run                # what setup would do, no changes
+npx github:sweetheart-dev/secondphone#v0.3.6 setup --usb --agent claude     # install, permissions, wait until live, register the AI
 ```
 
 - `--agent` takes `claude`, `codex`, `agy` (registered for the user) and `muse`, `pickle`, `chatgpt`, `duet` (setup prints the steps to add a connector). Repeat it or use commas. Without `--agent`, setup registers Claude Code as before.
@@ -39,7 +39,7 @@ npx github:sweetheart-dev/secondphone#v0.3.5 setup --usb --agent claude     # in
 - After setup succeeds, adb is no longer needed: the user can unplug USB, or turn Wireless debugging off after `setup --wifi`. The phone is reached through the relay and must stay charged and connected to the internet. After a reboot the user has to unlock the phone once before Android starts SecondPhone again; don't promise how quickly it reconnects.
 - With Claude Code installed, setup registers the phone in user scope as `secondphone` (`claude mcp add --transport http secondphone <url> -s user`). If `secondphone` already holds another phone, it is never overwritten: setup asks for a name, or uses `secondphone-2` (then `-3`, …) with no one at the terminal, and prints the name it used. The user then types `/reload-plugins` in the open Claude Code session and runs `/mcp`: a server added while a session is open does not show in it until reloaded, and no new session is needed. `--no-claude` skips that: the `claude` command is not run and nothing is written to Claude Code. Use it when the user doesn't want the registration or Claude Code is not installed; without it, a missing Claude Code stops setup with an error at its last step.
 - Registration gives no access. Pairing is always done by the user with a code from the phone (see below).
-- `setup` installs the release of its own version (`#v0.3.5` installs 0.3.5; `--latest` takes the latest release), only when the phone has none or an older one, after checking it against `SHA256SUMS.txt` and checking that it is signed with the SecondPhone release certificate. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present, and the same signer check applies.
+- `setup` installs the release of its own version (`#v0.3.6` installs 0.3.6; `--latest` takes the latest release), only when the phone has none or an older one, after checking it against `SHA256SUMS.txt` and checking that it is signed with the SecondPhone release certificate. To install a local file use `--apk <file>`; a `SHA256SUMS.txt` next to it is checked if present, and the same signer check applies.
 - If `adb devices` shows `unauthorized`, ask the user to tap **Allow** on the phone. If it still fails, restart adb with `adb kill-server; adb start-server`.
 - If doctor reports the accessibility setting enabled but the service not bound, and lists a **UiAutomation owner**, another automation tool (usually a mobile-mcp helper or `uiautomator`) is holding UiAutomation and Android can't bind SecondPhone's service meanwhile. Tell the user which tool it is and that the two can't operate the phone at the same time, then follow their choice: `setup --fix` stops that helper, or they keep the other tool and SecondPhone waits. Tools that don't hold UiAutomation don't conflict. The same applies in the other direction: starting such a tool on the phone can stop SecondPhone's service, so say so before you start one.
 - `secondphone pause` opens the app over adb so the user can tap **Pause**; the CLI does not pause on its own.
