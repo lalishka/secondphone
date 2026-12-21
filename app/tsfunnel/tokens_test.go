@@ -81,11 +81,6 @@ func TestRefreshTokenRotates(t *testing.T) {
 	if status != http.StatusOK || refresh3 == refresh1 || refresh3 == refresh2 {
 		t.Fatalf("reuse inside the grace: status %d", status)
 	}
-	// Using it again did not extend the grace.
-	clock.t = clock.t.Add(2 * time.Second)
-	if status, _, _ := refreshWith(t, srv, refresh1); status != http.StatusBadRequest {
-		t.Fatalf("an exchanged refresh token after the grace: status %d, want 400", status)
-	}
 	// Both tokens handed out for it are good.
 	for name, rt := range map[string]string{"first": refresh2, "second": refresh3} {
 		if status, _, _ := refreshWith(t, srv, rt); status != http.StatusOK {
@@ -101,6 +96,30 @@ func TestRefreshTokenRotates(t *testing.T) {
 		if rec.RefreshExpiresAt == 0 {
 			t.Fatal("a token was stored without a refresh expiry")
 		}
+	}
+}
+
+// L5: an exchanged refresh token used after its grace was copied: whoever
+// holds it and the client itself are both cut off, and the client pairs again.
+func TestRefreshReuseAfterGraceCutsTheClientOff(t *testing.T) {
+	_, clock, srv := newTestApp(t)
+	clientID := registerClient(t, srv, testRedirect)
+	_, refresh1 := issueToken(t, srv, clientID)
+	_, access2, refresh2 := refreshWith(t, srv, refresh1)
+	clock.t = clock.t.Add(refreshReuseGrace + time.Second)
+	if status, _, _ := refreshWith(t, srv, refresh1); status != http.StatusBadRequest {
+		t.Fatalf("an exchanged refresh token after the grace: status %d, want 400", status)
+	}
+	if status, _, _ := refreshWith(t, srv, refresh2); status != http.StatusBadRequest {
+		t.Fatal("the refresh token handed out after the copied one still works")
+	}
+	if mcpStatus(t, srv, access2) != http.StatusUnauthorized {
+		t.Fatal("an access token of the cut-off client still works")
+	}
+	// Another client is not touched.
+	other := registerClient(t, srv, testRedirect)
+	if access, _ := issueToken(t, srv, other); mcpStatus(t, srv, access) != http.StatusOK {
+		t.Fatal("another client was cut off")
 	}
 }
 
@@ -159,6 +178,8 @@ func TestLegacyTokensKeepWorkingAfterUpgrade(t *testing.T) {
 			"at_first":   map[string]any{"client_id": "client_old", "scope": "phone:read phone:control", "refresh_token": "rt_shared", "expires_at": now.Add(time.Hour).UnixMilli()},
 			"at_second":  map[string]any{"client_id": "client_old", "scope": "phone:read phone:control", "refresh_token": "rt_shared", "expires_at": now.Add(48 * time.Hour).UnixMilli()},
 			"at_expired": map[string]any{"client_id": "client_old", "scope": "phone:read phone:control", "refresh_token": "rt_other", "expires_at": now.Add(-time.Hour).UnixMilli()},
+			// From before access tokens expired: it gets a lifetime on loading.
+			"at_forever": map[string]any{"client_id": "client_old", "scope": "phone:read"},
 		},
 	}
 	raw, _ := json.Marshal(legacy)
@@ -169,11 +190,14 @@ func TestLegacyTokensKeepWorkingAfterUpgrade(t *testing.T) {
 	srv := httptest.NewServer(app)
 	t.Cleanup(srv.Close)
 
-	if len(app.state.Tokens) != 3 {
-		t.Fatalf("%d of 3 legacy records survived loading", len(app.state.Tokens))
+	if len(app.state.Tokens) != 4 {
+		t.Fatalf("%d of 4 legacy records survived loading", len(app.state.Tokens))
+	}
+	if rec := app.state.Tokens[tokenHash("at_forever")]; rec.ExpiresAt == 0 || rec.ExpiresAt > time.Now().Add(accessTokenTTL+time.Minute).UnixMilli() {
+		t.Fatalf("a token without expiry kept none, or more than %v: %d", accessTokenTTL, rec.ExpiresAt)
 	}
 	for tok, rec := range app.state.Tokens {
-		if rec.RefreshExpiresAt == 0 {
+		if rec.RefreshExpiresAt == 0 && rec.RefreshHash != "" {
 			t.Errorf("%s: no refresh expiry after loading", tok)
 		}
 	}

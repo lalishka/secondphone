@@ -278,7 +278,7 @@ func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
 	if !ok {
 		return rpcCaller{}, false
 	}
-	if rec.ExpiresAt > 0 && a.now().UnixMilli() > rec.ExpiresAt {
+	if rec.ExpiresAt == 0 || a.now().UnixMilli() > rec.ExpiresAt {
 		return rpcCaller{}, false
 	}
 	caller := rpcCaller{ClientID: rec.ClientID, Scope: rec.Scope, TokenHash: tokenHash(tok), AuthGen: a.authGen.Load()}

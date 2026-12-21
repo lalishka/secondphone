@@ -235,6 +235,13 @@ test('the relay boot script pins the domain and the plan matches what deploy run
   assert.match(script,/ListenStream=443/);
   assert.match(script,/Requires=secondphone-relay\.socket/);
   assert.ok(script.indexOf('enable --now secondphone-relay.socket')<script.indexOf('enable --now secondphone-relay\n'));
+  // L8: the Go download is checked against its published SHA-256, and the relay is built from this release's tag.
+  assert.match(script,/sha256sum -c/);
+  assert.match(script,/1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f/);
+  assert.match(script,/--branch v\d+\.\d+\.\d+/);
+  assert.doesNotMatch(script,/@main/);
+  assert.doesNotMatch(script,/\/tmp\/go\.tgz/);
+  for(const bad of ['a b.com','x.com;reboot','$(id).com','-x.com','x.com\nrm -rf /'])assert.throws(()=>userData(bad),/domain/,bad);
   assert.equal(deployPlan({}).length,6);
   assert.deepEqual(dnsRecords('a.b','1.2.3.4').map(r=>r.name),['a.b','relay.a.b','*.a.b']);
 });

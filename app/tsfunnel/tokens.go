@@ -156,12 +156,41 @@ func refreshUsable(t TokenRecord, now time.Time) bool {
 	return t.RefreshExpiresAt == 0 || ms <= t.RefreshExpiresAt
 }
 
+// refreshReusedLocked handles a refresh token that was exchanged and is used
+// again after its grace: a copy is in someone else's hands. Every token of
+// that client goes (OAuth 2.0 Security BCP, refresh token rotation), and it
+// pairs again. Reports whether it cut a client off. The caller holds a.mu.
+func (a *App) refreshReusedLocked(rtHash string, now time.Time) bool {
+	clientID := ""
+	for _, t := range a.state.Tokens {
+		if t.RefreshHash == rtHash && t.RefreshRetiredAt > 0 && now.UnixMilli() > t.RefreshRetiredAt {
+			clientID = t.ClientID
+			break
+		}
+	}
+	if clientID == "" {
+		return false
+	}
+	for tok, t := range a.state.Tokens {
+		if t.ClientID == clientID {
+			delete(a.state.Tokens, tok)
+		}
+	}
+	log.Printf("[OAuth] A used refresh token came back: every token of client=%s is revoked", clientID)
+	return true
+}
+
 // adoptLegacyTokensLocked gives refresh tokens stored before they expired
 // the same lifetime a new one gets, counted from now. The caller holds a.mu.
 func (a *App) adoptLegacyTokensLocked(now time.Time) {
 	for tok, t := range a.state.Tokens {
 		if t.RefreshHash != "" && t.RefreshExpiresAt == 0 {
 			t.RefreshExpiresAt = now.Add(refreshTokenTTL).UnixMilli()
+			a.state.Tokens[tok] = t
+		}
+		// An access token from before they expired lasts as long as a new one, from now.
+		if t.ExpiresAt == 0 {
+			t.ExpiresAt = now.Add(accessTokenTTL).UnixMilli()
 			a.state.Tokens[tok] = t
 		}
 	}
@@ -328,6 +357,9 @@ func (a *App) exchangeRefresh(w http.ResponseWriter, r *http.Request, form url.V
 		}
 	}
 	if matched == nil {
+		if rt != "" && a.refreshReusedLocked(rtHash, now) {
+			_ = a.saveStateLocked()
+		}
 		oauthError(w, http.StatusBadRequest, "invalid_grant", "")
 		return
 	}

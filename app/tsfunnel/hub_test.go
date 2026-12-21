@@ -605,3 +605,35 @@ func reloadState(t *testing.T, app *App) PersistedState {
 	}
 	return st
 }
+
+// F-07: a script sent on to another phone may have tapped and sent before the
+// relay dropped: the hub must not say it was not sent.
+func TestHubScriptCutOffMidCallIsUnknown(t *testing.T) {
+	f := newHubFixture(t, true)
+	drop := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			conn.Close()
+		}
+	}))
+	t.Cleanup(drop.Close)
+	f.hub.hubURL = func(string) string { return drop.URL }
+	for _, c := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"phone_run_script", map[string]any{"device": "mp1", "name": "x"}},
+		{"phone_script", map[string]any{"device": "mp1", "code": "return 1"}},
+	} {
+		text, isErr := callTool(t, f.hub, asCaller(fullCaller), c.name, c.args)
+		if !isErr || decode(t, text)["outcome"] != outcomeUnknown {
+			t.Errorf("%s cut off mid-call: %s", c.name, text)
+		}
+	}
+	// A read-only caller's script cannot have changed anything.
+	text, _ := callTool(t, f.hub, asCaller(rpcCaller{ClientID: "r", ClientName: "Reader", Scope: scopeRead}), "phone_script", map[string]any{"device": "mp1", "code": "return 1"})
+	if o := decode(t, text)["outcome"]; o != nil && o != outcomeNotSent {
+		t.Errorf("read-only script cut off: %s", text)
+	}
+}

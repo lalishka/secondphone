@@ -568,9 +568,17 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 	}
 	ctx, cancel := context.WithTimeout(ctx, hubCallBudget)
 	defer cancel()
-	out, pe := a.callRemote(ctx, name, args, caller, r, spec.mutating)
+	// A script is listed as not mutating so read-only callers may run
+	// read-only ones, but one a caller with control sends on may tap and
+	// send: if the relay drops it midway, whether it ran is unknown.
+	mutating := spec.mutating
+	if spec.local && scopeAllowsControl(caller.Scope) {
+		mutating = mutating || name == "phone_script" || name == "phone_run_script" ||
+			name == "phone_scripts" && (optString(args, "action") == "save" || optString(args, "action") == "delete")
+	}
+	out, pe := a.callRemote(ctx, name, args, caller, r, mutating)
 	if pe != nil {
-		return errorResult(id, spec.mutating, pe)
+		return errorResult(id, mutating, pe)
 	}
 	out["jsonrpc"], out["id"] = "2.0", id
 	return out
