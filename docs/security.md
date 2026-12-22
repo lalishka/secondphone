@@ -95,6 +95,8 @@ The relay operator **can**:
 - drop or delay connections;
 - in principle obtain a certificate for a phone's name, because whoever runs the relay controls that domain's DNS and its port 443. A relay that did this could impersonate a phone to a client. Such a certificate would appear in Certificate Transparency logs.
 
+What the relay writes down is less than what it can see: one line each time a phone connects or disconnects, with the time and the first six characters of the phone ID, and no IP address. The public relay sets no time limit on that log; old lines are removed when the server's log storage reaches its size cap. The system's second copy (syslog) is rotated weekly and four old files are kept.
+
 If you do not want to extend that trust to the public relay, run your own relay on your own domain. See [relay.md](relay.md#build-and-run-it-yourself).
 
 ## Controls on the phone
