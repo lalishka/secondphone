@@ -12,6 +12,15 @@ Add SecondPhone once in the Gemini web app on a computer. Google calls it a **cu
 - Permission prompts: the window that asks to allow each tool comes from Gemini, not from SecondPhone. You can change it in Gemini's permission review screen so that it does not ask every time. Google's help does not describe that screen, and says Gemini requires manual confirmation for write actions, so some prompts may stay.
 - Remove: **Settings** → **Connected Apps** → SecondPhone → **More details** → **Remove app** (**Disconnect** keeps it in the list). Menu names follow Gemini's current web app and may change.
 
+## Gemini cannot see screenshots yet
+
+As of 2026-12-22, Gemini on the web and in the mobile app does not get the picture from `phone_screenshot`. SecondPhone sends it the standard MCP way (an `image` block plus a text block with the size and rotation), but only the text reaches the model.
+
+- **Can work:** ordinary apps, where the phone gives a list of buttons and text (nodes). Gemini reads that list instead of the picture.
+- **Does not work:** screens without nodes, such as most games, and anything that is only in a picture.
+- **Source:** the developer of another MCP server reports the same in [GemBridge issue #1](https://github.com/mingzi206-gh/GemBridge/issues/1): Gemini on the web drops `image` blocks before they reach the model, and `resource` and `resource_link` do not help. Google has not officially confirmed this, as far as we know.
+- **Instead:** use an AI that can open the picture. The Antigravity CLI ([agy](./agy.md)) runs Gemini models too. It saves the picture to a file and gives the model the path; the model then opens the file. If it says it got no image, ask it to open the saved file.
+
 ## Who can use it
 
 From [Google's help page](https://support.google.com/gemini/answer/17209137), read on 2026-12-22:
@@ -26,4 +35,6 @@ Google also says it does not control, monitor or secure third-party MCP servers,
 ## What has been checked
 
 - Checked on 2026-12-22: Gemini on the web connected to one phone and read its status.
+- Checked on 2026-12-22: Gemini on the web, asked to play a game, said it got only the size and rotation, no picture and 0 nodes. The mobile app was not tried separately.
+- Checked on 2026-12-22: agy 1.6.1 with Gemini models, on a local test server that sends the same kind of blocks as SecondPhone. It named the random text, colors and position in 3 of 3 pictures after opening the saved file; in 2 more runs where it was told to use no other tool, it saw no picture. Not checked yet with agy connected to a phone.
 - Not checked yet: tapping and typing, and reaching other phones through the [hub](../several-phones.md).
