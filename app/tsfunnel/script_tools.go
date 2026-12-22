@@ -249,11 +249,15 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 	if isKakaoRecipe(name) {
 		recipe = name
 	}
-	res := a.runScript(ctx, scriptOptions{
+	opts := scriptOptions{
 		Recipe: recipe,
 		Code:   code, Args: sargs, Timeout: timeout, Caller: caller,
 		Control: control, LeaseTTLMs: leaseTTLMs,
-	})
+	}
+	res := a.runScript(ctx, opts)
+	if recipe != "" {
+		a.closeKakaoShare(ctx, res, opts)
+	}
 	code2, _ := res["error_code"].(string)
 	// The log names the script and the outcome, never its code, its
 	// arguments or a code the script chose for an error it threw.

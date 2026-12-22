@@ -1,6 +1,10 @@
 package main
 
-import "unicode/utf16"
+import (
+	"context"
+	"time"
+	"unicode/utf16"
+)
 
 func isKakaoRecipe(name string) bool { return name == kakaoShareRecipe }
 
@@ -44,4 +48,38 @@ func fitsRecipeString(s string, maxUnits int) bool {
 		}
 	}
 	return true
+}
+
+// closeKakaoShareCode is leave() of recipes/kakaotalk/share.js: Back only
+// while the share sheet itself is seen, then Home.
+const closeKakaoShareCode = `
+var now = {return_tree: false, settle: 'none'};
+try {
+  for (var i = 0; i < 5; i++) {
+    var f = find({res_id: 'handle_container'}, {settle: 'none'});
+    if (f['package'] !== 'com.kakao.talk' || !f.count) break;
+    globalAction('back', now);
+    sleep(400);
+  }
+} catch (e) {}
+globalAction('home', now);
+`
+
+const closeKakaoShareTimeout = 8 * time.Second
+
+// closeKakaoShare closes the share screen after a run that was cut off by a
+// stop the recipe cannot catch (time limit, cancelled request, unknown
+// outcome). The owner's Pause and Revoke stop every input, so then the screen
+// stays as it is. The caller still holds the screen lease.
+func (a *App) closeKakaoShare(ctx context.Context, res map[string]any, opts scriptOptions) {
+	code, _ := res["error_code"].(string)
+	if res["ok"] == true || res["outcome"] == outcomeNotSent || code == "paused" || code == "revoked" ||
+		revokedContext(ctx) || a.isPaused() || a.callerRevoked(opts.Caller) {
+		return
+	}
+	// The request may be gone; the clean-up is not, but Revoke still ends it.
+	ctx, untrack := a.trackRun(context.WithoutCancel(ctx), opts.Caller.ClientID)
+	defer untrack()
+	a.runScript(ctx, scriptOptions{Code: closeKakaoShareCode, Timeout: closeKakaoShareTimeout,
+		Caller: opts.Caller, Control: opts.Control, LeaseTTLMs: opts.LeaseTTLMs})
 }

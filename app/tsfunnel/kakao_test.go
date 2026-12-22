@@ -199,3 +199,64 @@ func TestKakaoShareNotFoundSuggestsOpeningKakaoTalk(t *testing.T) {
 		t.Fatalf("no hint to open KakaoTalk: %v", out)
 	}
 }
+
+// A stop the recipe cannot catch (time limit, cancelled request, unknown
+// outcome) leaves KakaoTalk's share screen open: the app closes it.
+func TestKakaoShareScreenIsClosedAfterAnAbort(t *testing.T) {
+	run := func(t *testing.T, code string, sheets int, during func(app *App)) (map[string]any, *scriptBridge) {
+		var app *App
+		left := sheets
+		app, b := newScriptApp(t, func(req bridgeRequest) any {
+			switch req.Action {
+			case "find":
+				n := 0
+				if left > 0 {
+					n = 1
+				}
+				return map[string]any{"package": "com.kakao.talk", "count": n, "matches": []any{}}
+			case "global_action":
+				left--
+			case "click":
+				if during != nil {
+					during(app)
+				}
+				return map[string]any{"outcome": outcomeUnknown, "error_code": "action_timeout", "error": "?"}
+			}
+			return nil
+		})
+		installKakaoFixtures(t, app)
+		app.recipeCode = func(string) string { return code }
+		for i, s := range app.recipes {
+			if s.Name == kakaoShareRecipe {
+				app.recipes[i].SHA256 = codeHash(code)
+			}
+		}
+		out, _ := callScriptTool(t, app, fullCaller, kakaoShareRecipe, map[string]any{"to": "Sample", "text": "hi"})
+		return out, b
+	}
+	out, b := run(t, `click("A"); return 1;`, 2, nil)
+	if out["error_code"] != "action_timeout" || out["outcome"] != outcomeUnknown {
+		t.Fatalf("the recipe's own end must be reported: %v", out)
+	}
+	if n := b.count("global_action"); n != 3 { // two Backs close it, then Home
+		t.Fatalf("%d global actions, want Back, Back, Home", n)
+	}
+	if b.count("click") != 1 {
+		t.Fatal("closing must never tap")
+	}
+	// The owner's Pause and Revoke stop every input, this one too.
+	for name, during := range map[string]func(*App){
+		"paused":  func(a *App) { a.setPaused(true) },
+		"revoked": func(a *App) { a.cancelRuns("") },
+	} {
+		if _, b := run(t, `click("A"); return 1;`, 2, during); b.count("global_action") != 0 {
+			t.Errorf("%s: the phone was still operated", name)
+		}
+	}
+	// A run that ended by itself, or never reached the phone, is left alone.
+	for _, code := range []string{`return {status: "sent"};`, `throw new Error("x");`} {
+		if _, b := run(t, code, 1, nil); b.count("global_action") != 0 {
+			t.Errorf("%s: closed again", code)
+		}
+	}
+}

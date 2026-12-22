@@ -26,10 +26,11 @@
     "description": "Share one message through KakaoTalk's share screen to one exactly named friend or chat, or to yourself (나에게). One send tap, never retried.",
     "name": "kakao_share_send",
     "replaces": [
-      "aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e"
+      "aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e",
+      "31b891c9a3cc52e37e14bc1935ba143666987bd386f683abbfa7d163a5984834"
     ],
-    "sha256": "31b891c9a3cc52e37e14bc1935ba143666987bd386f683abbfa7d163a5984834",
-    "version": 2
+    "sha256": "1e4a5ec67adb7a676fb6fbf8836058b7adc88d33b4f672a6de8514fa1479b2e5",
+    "version": 3
   },
   {
     "args": {

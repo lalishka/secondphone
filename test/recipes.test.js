@@ -35,7 +35,7 @@ test('the KakaoTalk share recipe is built in, on by default and asks for one exa
   const r=loadRecipes().find(r=>r.name==='kakao_share_send');
   assert.equal(r.built_in,true);
   assert.equal(r.default_enabled,true);
-  assert.equal(r.version,2);
+  assert.equal(r.version,3);
   assert.equal(r.args.to.required,true);
   assert.equal(loadRecipes().some(r=>r.name==='kakao_send'||r.name==='kakao_read'),false);
 });
@@ -110,7 +110,7 @@ test('notification_summary counts by app and conversation from read-only data an
 
 /** KakaoTalk's share screen as the share recipe sees it. @param {any} o */
 function sharePhone(o) {
-  const s={screen:'home',query:'',chosen:[],calls:[]};
+  const s={screen:'home',query:'',chosen:[],calls:[],sheetLeft:false};
   // A sheet left open earlier still holds its own text and choice (2026-12-22).
   const leftover=o.leftover??[];
   const err=code=>Object.assign(new Error(code),{code,outcome:'not_sent'});
@@ -123,23 +123,27 @@ function sharePhone(o) {
     sleep:()=>{}, log:()=>{}, output:()=>{}, openApp:()=>{throw new Error('no openApp');}, readList:()=>{throw err('no_list');}, readField:()=>{throw new Error('no');}, notifications:()=>({notifications:[]}),
     recipeCheckpoint:(stage,cat)=>{s.calls.push('checkpoint:'+stage+':'+cat);return true;},
     intent:p=>{s.calls.push('intent:'+p.package+':'+p.component+':'+p.text); const fresh=o.oldApp?{}:{fresh_task:true};
-      if(o.noShare)return fresh; s.screen='share'; s.chosen=[...leftover]; return fresh;},
-    globalAction:name=>{s.calls.push('global:'+name); if(name==='home')s.screen='home'; return {};},
+      if(o.noShare)return fresh; s.screen='share'; s.sheetLeft=true; s.chosen=[...leftover]; return fresh;},
+    globalAction:name=>{s.calls.push('global:'+name); if(name==='home')s.screen='home';
+      // Back leaves the search first, then closes the sheet onto the chat list.
+      if(name==='back'){ if(s.screen!=='share')throw new Error('Back outside the share screen'); if(s.query)s.query=''; else {s.screen='chats'; s.sheetLeft=false;} } return {};},
     find:sel=>{
       let m=[];
       if(s.screen==='share'){
         if(sel.res_id==='edit_text')m=[{node_id:1,text:s.query}];
+        else if(sel.res_id==='handle_container')m=[{node_id:2}];
         else if(sel.res_id==='submit_button')m=submit();
         else if(sel.desc==='나에게')m=o.noSelf?[]:[{node_id:8,desc:o.selfDesc??'나에게',res_id:'container'}];
       }
-      return {package:s.screen==='share'?'com.kakao.talk':'com.sec.android.app.launcher',count:m.length,matches:m};
+      return {package:s.screen!=='home'?'com.kakao.talk':'com.sec.android.app.launcher',count:m.length,matches:m};
     },
     read:()=>({nodes:s.screen==='share'?[{node_id:1,res_id:'edit_text',text:s.query},...chips(),...friends(),...chats(),...submit()]:[]}),
-    type:t=>{ if(s.screen!=='share'||t.target.res_id!=='edit_text')throw err('no_match'); s.calls.push('type:'+t.text); s.query=t.text; return {}; },
+    type:t=>{ if(s.screen!=='share'||t.target.res_id!=='edit_text')throw err('no_match'); s.calls.push('type:'+t.text); s.query=t.text; if(o.typeThrows)throw err('set_text_failed'); return {}; },
     wait:sel=>{ if(s.screen==='share'&&(sel.res_id==='edit_text'||(sel.res_id==='submit_button'&&s.chosen.length)||sel.text))return {}; throw err('wait_timeout'); },
     click:id=>{
-      if(id===9){ s.calls.push('send:'+s.chosen.join('+')); if(!o.stuck)s.screen='home'; return {}; }
-      if(id===8){ s.calls.push('self'); if(o.selfSelects)s.chosen=['나에게']; else s.screen='home'; return {}; }
+      if(id===9){ s.calls.push('send:'+s.chosen.join('+')); if(o.sendThrows)throw err('no_match_after'); if(!o.stuck){s.screen='home';s.sheetLeft=false;} return {}; }
+      if(id===8){ s.calls.push('self'); if(o.selfSelects)s.chosen=['나에게']; else {s.screen='home';s.sheetLeft=false;} return {}; }
+      if(o.chooseThrows)throw err('obscured');
       const f=friends().find(n=>n.node_id===id), c=chats().find(n=>n.node_id===id);
       if(!f&&!c)throw err('stale_node');
       s.calls.push('choose:'+(f?f.text:c.desc)); s.query=''; s.chosen.push(f?f.text.split(' | ')[0]:c.desc.split(', ')[1]); return {};
@@ -154,8 +158,9 @@ function runShare(args,o,verified=true) {
   const p=sharePhone(o);
   const names=[...GLOBALS,'intent'];
   const fn=new Function(...names,code.replace(/^(\s*verified: )(?:true|false),$/m,'$1'+verified+','));
-  const result=fn(Object.freeze({...args}),...names.slice(1).map(g=>p.api[g]));
-  return {result,calls:p.s.calls};
+  let result, error;
+  try { result=fn(Object.freeze({...args}),...names.slice(1).map(g=>p.api[g])); } catch(e) { if(!o.typeThrows&&!o.chooseThrows&&!o.sendThrows)throw e; error=e; }
+  return {result,error,calls:p.s.calls,sheetLeft:p.s.sheetLeft};
 }
 const sendTaps=calls=>calls.filter(c=>c.startsWith('send:')||c==='self');
 
@@ -235,4 +240,20 @@ test('kakao_share_send refuses bad arguments and does nothing unverified', () =>
   }
   const r=runShare({to:'Kim',text:'x'},{friends:['Kim']},false);
   assert.equal(r.result.status,'recipe_unverified'); assert.deepEqual(r.calls,[]);
+});
+
+test('kakao_share_send closes its share screen however it ends', () => {
+  const cases=[[{},'recipient_not_found'],[{friends:['Kim Bo','Kim Bo']},'recipient_not_unique'],[{friends:['Kim Bo'],chipAs:'Lee'},'selection_mismatch'],
+    [{leftover:['Lee'],friends:['Kim Bo']},'share_screen_not_fresh'],[{friends:['Kim Bo'],stuck:true},'unknown'],[{friends:['Kim Bo']},'sent']];
+  for(const [o,status] of cases){
+    const r=runShare({to:'Kim Bo',text:'x'},o);
+    assert.equal(r.result.status,status); assert.equal(r.sheetLeft,false,status); assert.equal(r.calls.at(-1),'global:home');
+  }
+  // A step that fails is still reported as that error, after the screen is closed.
+  for(const [o,code] of [[{typeThrows:true},'set_text_failed'],[{friends:['Kim Bo'],chooseThrows:true},'obscured'],[{friends:['Kim Bo'],sendThrows:true},'no_match_after']]){
+    const r=runShare({to:'Kim Bo',text:'x'},o);
+    assert.equal(r.error?.code,code); assert.equal(r.sheetLeft,false,code); assert.equal(r.calls.at(-1),'global:home');
+  }
+  // Without a task known to be new, what lies under the sheet is unknown: Home only.
+  assert.equal(runShare({to:'Kim Bo',text:'x'},{oldApp:true}).calls.includes('global:back'),false);
 });

@@ -26,9 +26,10 @@
         "median": 245,
         "n": 5
       },
-      "version": 2,
+      "version": 3,
       "replaces": [
-        "aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e"
+        "aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e",
+        "31b891c9a3cc52e37e14bc1935ba143666987bd386f683abbfa7d163a5984834"
       ],
       "default_enabled": true,
       "built_in": true
