@@ -35,7 +35,7 @@ TLS from the MCP client ends at C, on the phone. The relay sees the server name 
 | `tsfunnel/main.go`, `parseMode()` | `TS_MODE` empty or `relay` selects the relay. The Tailscale modes remain in the code but the app does not offer them |
 | `tsfunnel/relay_transport.go`, `serveRelay()` | Loads or creates `relay-device.key` exactly once, connects, checks that the relay assigned the hostname derived from that key, sets the public base URL, and serves HTTPS on the tunnel listener. Reports ready only when the tunnel is online and a certificate exists |
 | `tsfunnel/limits.go` | Limits public connections (256), headers and request sizes |
-| `tsfunnel/routes.go` | `/health`, OAuth metadata, registration and authorization. Issuer and endpoints come from the assigned public origin |
+| `tsfunnel/routes.go` | `/health`, OAuth metadata, registration and authorization. Issuer and endpoints come from the assigned public origin. `GET /mcp` answers 405 (`Allow: POST, DELETE`): the phone pushes nothing, so it offers no event stream, as [the MCP transport allows](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#listening-for-messages-from-the-server) |
 | `tsfunnel/authorize.go`, `mcp*.go`, `scope.go`, `script_tools.go` | Pairing code, PKCE and Device Flow, tokens, scopes, MCP tools, scripts. All checks run on the phone |
 | `android-app/.../TsSupervisor.java` | Starts the Go binary and passes `RELAY_ADDR`, the state directory, the local secret and the pause state |
 | `android-app/.../RelayAddress.java`, `Prefs.java` | The relay address, default `relay.sp.log8.kr:443`, changed under Settings → Network |

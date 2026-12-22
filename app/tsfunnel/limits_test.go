@@ -124,48 +124,13 @@ func TestSlowBodyIsCutOffButSlowToolCallIsNot(t *testing.T) {
 	}
 }
 
-func TestPublicServerHasNoStreamKillingTimeouts(t *testing.T) {
+func TestPublicServerHasNoTimeoutThatEndsToolCalls(t *testing.T) {
 	s := newPublicServer(http.NotFoundHandler())
 	if s.ReadTimeout != 0 || s.WriteTimeout != 0 {
-		t.Errorf("ReadTimeout=%s WriteTimeout=%s: either one ends the GET /mcp stream and long tool calls", s.ReadTimeout, s.WriteTimeout)
+		t.Errorf("ReadTimeout=%s WriteTimeout=%s: either one ends long tool calls", s.ReadTimeout, s.WriteTimeout)
 	}
 	if s.ReadHeaderTimeout <= 0 || s.IdleTimeout <= 0 || s.MaxHeaderBytes <= 0 {
 		t.Errorf("header timeout %s, idle timeout %s, header limit %d: all three must be set", s.ReadHeaderTimeout, s.IdleTimeout, s.MaxHeaderBytes)
-	}
-}
-
-// The event stream outlives every limit of the public server.
-func TestEventStreamStaysOpenPastTheBodyTimeout(t *testing.T) {
-	app, _, _ := newTestApp(t)
-	app.bodyTimeout = 50 * time.Millisecond
-	srv := httptest.NewUnstartedServer(app)
-	srv.Config = newPublicServer(app)
-	srv.Config.ReadHeaderTimeout = 100 * time.Millisecond
-	srv.Start()
-	t.Cleanup(srv.Close)
-	clientID := registerClient(t, srv, testRedirect)
-	access, _ := issueToken(t, srv, clientID)
-
-	req, _ := http.NewRequest("GET", srv.URL+"/mcp", nil)
-	req.Header.Set("Authorization", "Bearer "+access)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	first := make([]byte, 32)
-	if n, err := resp.Body.Read(first); err != nil || !strings.HasPrefix(string(first[:n]), ": connected") {
-		t.Fatalf("stream did not open: %q %v", first[:n], err)
-	}
-	closed := make(chan error, 1)
-	go func() {
-		_, err := resp.Body.Read(make([]byte, 32))
-		closed <- err
-	}()
-	select {
-	case err := <-closed:
-		t.Fatalf("the stream ended after the timeouts passed: %v", err)
-	case <-time.After(500 * time.Millisecond):
 	}
 }
 

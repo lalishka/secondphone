@@ -34,6 +34,7 @@ func TestRoutesAnswerByPathAndMethod(t *testing.T) {
 		{"register without redirects", "POST", "/oauth/register", "", `{}`, http.StatusBadRequest, "invalid_redirect_uri"},
 		{"mcp without a token", "POST", "/mcp", "", `{}`, http.StatusUnauthorized, "unauthorized"},
 		{"mcp stream without a token", "GET", "/mcp", "", "", http.StatusUnauthorized, "unauthorized"},
+		{"mcp has no event stream", "GET", "/mcp", access, "", http.StatusMethodNotAllowed, "method_not_allowed"},
 		{"mcp call", "POST", "/mcp", access, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, http.StatusOK, `"tools"`},
 		{"mcp notification", "POST", "/mcp", access, `{"jsonrpc":"2.0","method":"notifications/initialized"}`, http.StatusAccepted, ""},
 		{"mcp other notification", "POST", "/mcp", access, `{"jsonrpc":"2.0","method":"notifications/roots/list_changed"}`, http.StatusAccepted, ""},
@@ -68,6 +69,20 @@ func TestRoutesAnswerByPathAndMethod(t *testing.T) {
 		if tc.contains != "" && !strings.Contains(string(body), tc.contains) {
 			t.Errorf("%s: body %s should contain %s", tc.name, body, tc.contains)
 		}
+	}
+
+	// 405 tells an MCP client there is no event stream, so it does not come
+	// back for one; HTTP wants Allow with it.
+	get, _ := http.NewRequest("GET", srv.URL+"/mcp", nil)
+	get.Header.Set("Authorization", "Bearer "+access)
+	get.Header.Set("Accept", "text/event-stream")
+	noStream, err := http.DefaultClient.Do(get)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noStream.Body.Close()
+	if allow := noStream.Header.Get("Allow"); allow != "POST, DELETE" {
+		t.Errorf("GET /mcp: Allow = %q, want \"POST, DELETE\"", allow)
 	}
 
 	// A token that is not ours is told where to get one.

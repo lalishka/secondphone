@@ -66,8 +66,6 @@ func parseMode(raw string) (string, error) {
 }
 
 type App struct {
-	// streams are the open GET /mcp event streams (event_streams.go).
-	streams   *streamRegistry
 	mu        sync.Mutex
 	statePath string
 	state     PersistedState
@@ -217,7 +215,6 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		longHTTPClient: &http.Client{Timeout: longPhoneRPCTimeout},
 		now:            time.Now,
 		bodyTimeout:    publicBodyTimeout,
-		streams:        newStreamRegistry(),
 		csrfKey:        make([]byte, 32),
 		runs:           make(map[uint64]activeRun),
 		// A hub call is never sent again to wherever a redirect points.

@@ -33,16 +33,15 @@ const (
 	// maxPublicHeader bounds the request line and headers together.
 	maxPublicHeader = 32 << 10
 	// maxPublicConns bounds open connections, so that connections alone
-	// cannot use up the memory of the phone. Each MCP session holds one
-	// long-lived stream; this leaves room for far more than a phone serves.
+	// cannot use up the memory of the phone. An MCP session holds one
+	// or a few; this leaves room for far more than a phone serves.
 	maxPublicConns = 256
 )
 
 // newPublicServer is the HTTP server for the public listener. It has no
-// overall read or write timeout on purpose: GET /mcp is an event stream that
-// stays open, and a tool call can take as long as the phone needs. The time
-// limits are on the parts a client controls: the headers (here) and the body
-// (readBody).
+// overall read or write timeout on purpose: a tool call can take as long as
+// the phone needs. The time limits are on the parts a client controls: the
+// headers (here) and the body (readBody).
 func newPublicServer(h http.Handler) *http.Server {
 	return &http.Server{
 		Handler:           h,

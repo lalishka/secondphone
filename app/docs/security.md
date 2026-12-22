@@ -24,8 +24,8 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   takes effect immediately and does not disconnect approved clients.
 - **Bounded requests.** Everything on the public listener is limited before a token is needed: request
   bodies (64 KB for OAuth, 1 MB for an MCP request), 30 seconds for a body to arrive, 10 seconds for the
-  headers, 256 open connections, and idle connections are closed after 2 minutes. The MCP event stream and
-  running tool calls have no time limit.
+  headers, 256 open connections, and idle connections are closed after 2 minutes. Running tool
+  calls have no time limit.
 - **Scopes are enforced.** A client asks for `phone:read`, `phone:control` or both, and the consent page says
   in words what it will be able to do. A token approved for `phone:read` alone can read the screen, apps and
   notifications; the tools that tap, type, scroll, open apps or links, or reply are left out of its tool list

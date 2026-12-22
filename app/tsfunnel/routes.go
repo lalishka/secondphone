@@ -2,13 +2,11 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
-	"time"
 )
 
 // The public routes, one function each. ServeHTTP in main.go only picks one.
@@ -228,8 +226,11 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleMCP serves the MCP endpoint to a paired client: POST carries JSON-RPC,
-// GET opens the server-to-client event stream, DELETE ends a session. It
-// reports false for any other method, which the caller answers as not found.
+// DELETE ends a session. GET would open a server-to-client event stream; the
+// phone has nothing to push, so it answers 405, which the MCP transport defines
+// as "no stream here" and after which clients do not ask again. An open stream
+// would cost every session a connection for nothing. It reports false for any
+// other method, which the caller answers as not found.
 func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) bool {
 	if isHubAuth(r) {
 		// Another phone, signing as a hub pinned here (hub.go). It only posts.
@@ -257,46 +258,14 @@ func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) bool {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		a.serveMCPStream(w, r, caller.ClientID)
+		w.Header().Set("Allow", "POST, DELETE")
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method_not_allowed"})
 		return true
 	case http.MethodPost:
 		a.serveMCPPost(w, r, caller, nil)
 		return true
 	}
 	return false
-}
-
-// serveMCPStream keeps the event stream open until the client goes away.
-// DroidPod has nothing to push on it; the pings keep proxies from closing it.
-// A client keeps only its newest streams (streamRegistry), so one that opens
-// a new stream every few seconds cannot use up the public connections.
-func (a *App) serveMCPStream(w http.ResponseWriter, r *http.Request, client string) {
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	remove := a.streams.add(client, cancel)
-	defer remove()
-	setCORS(w)
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	flusher, _ := w.(http.Flusher)
-	_, _ = w.Write([]byte(": connected\n\n"))
-	if flusher != nil {
-		flusher.Flush()
-	}
-	ticker := time.NewTicker(25 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			_, _ = w.Write([]byte(": ping\n\n"))
-			if flusher != nil {
-				flusher.Flush()
-			}
-		}
-	}
 }
 
 // An existing connection needs the handshake and discovery to reach recovery.

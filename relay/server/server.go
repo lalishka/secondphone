@@ -39,7 +39,7 @@ const (
 	DefaultMaxStreamsPerPhone     = 64
 	// One address is often many clients: an office or a school behind one
 	// NAT, or one computer with a dozen AI sessions, each holding a connection
-	// for its GET /mcp stream. It stays below DefaultMaxStreamsPerPhone, so one
+	// or more. It stays below DefaultMaxStreamsPerPhone, so one
 	// address cannot fill a phone, and below DefaultMaxConnectionsPerIP, so
 	// using one phone to the full leaves that address room for others.
 	DefaultMaxStreamsPerIP     = 48
