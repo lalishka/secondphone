@@ -54,7 +54,7 @@ Every action in the workflows is pinned to a commit SHA. Dependabot (`.github/de
 - Certificate SHA-256: `e87b2d11d37119353118ec86b1f15b22dd37236969fa548594af20812290c923` (`E8:7B:2D:11:…:22:90:C9:23`).
 - **In CI:** the repository's `release` environment holds `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. The environment accepts only `v*` tags and `main`, so a pull request or another branch cannot read them.
 - **Test builds:** run `release.yml` by hand on `main` (`gh workflow run release.yml --ref main`). It signs the same way and attests the file, but publishes nothing; the APK is a workflow artifact for 30 days, for testing on a phone before a release. The workflow writes the keystore to the runner's temp directory with mode 600 and deletes it after signing.
-- **Offline:** the maintainer keeps the PKCS#12 file and its password outside any git repository, on one computer with one backup on a second computer. Neither copy is ever used to build a release.
+- **Offline:** the maintainer keeps the PKCS#12 file and its password outside any git repository, as one offline copy on a computer separate from CI and from the Mac that holds the release approval key (key 2). It is never used to build a release; before any copy of the key is deleted, another readable copy is opened and its certificate fingerprint checked.
 - If the key leaks: delete the environment secrets, publish an advisory, and treat every later release as a new app (new key, new certificate in `UpdateRules.RELEASE_CERT` and `lib/apk.js`, users reinstall).
 
 ## Checking an APK
