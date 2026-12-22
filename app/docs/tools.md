@@ -152,6 +152,13 @@ runs out the picture still comes, with `settled:false`. For a background that al
 the part that matters, or raise `tolerance` above the `changed_percent` you see. Protected apps and Pause end
 the wait as they refuse a screenshot. Android 11 allows one capture a second, so the wait is coarser there.
 
+### The control indicator in a screenshot
+
+The glow and the cursor are hidden while the picture is taken. `indicator` says how: `hidden` is `displayed`
+(the display confirmed that they are gone), `drawn` (Android 11 and older: the frames without them were handed
+over, which is all Android reports) or `timeout` (no confirmation within 0.6 s, so they may be in the picture).
+`hide_ms` is how long that took.
+
 ### Capture after a click, drag or pinch
 
 On Android 11+, add `return_screenshot:true` to `phone_click`, `phone_drag` or `phone_pinch` to get a fresh, unmarked full-screen

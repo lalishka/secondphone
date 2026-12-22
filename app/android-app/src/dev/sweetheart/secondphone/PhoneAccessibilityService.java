@@ -1303,7 +1303,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Map<Integer, Rect> handles = new HashMap<>();
         AgentOverlay ov = overlay;
         Bitmap soft;
-        if (ov != null) ov.suppressForScreenshot(true);
+        AgentOverlay.Hidden hidden = ov != null ? ov.suppressForScreenshot(true) : null;
         try {
             soft = LegacyScreenCapture.capture(this, () -> {
                 if (Prefs.isPaused(this)) {
@@ -1326,6 +1326,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         guardPixels();
         shot.checkContext(screenContext());
         recordScreenshot(p, shot);
+        if (hidden != null) hidden.addTo(out);
         return out;
     }
 
@@ -2814,7 +2815,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         JSONObject out;
 
         AgentOverlay ov = overlay;
-        if (ov != null) ov.suppressForScreenshot(true);
+        AgentOverlay.Hidden hidden = ov != null ? ov.suppressForScreenshot(true) : null;
         try {
             out = captureJpeg(handles, shot, quality);
             if (out == null) {
@@ -2836,6 +2837,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         guardPixels();
         shot.checkContext(screenContext());
         recordScreenshot(p, shot);
+        if (hidden != null) hidden.addTo(out);
         return out;
     }
 

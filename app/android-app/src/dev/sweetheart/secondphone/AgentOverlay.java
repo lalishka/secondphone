@@ -14,6 +14,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PathMeasure;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -27,11 +28,13 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.AttachedSurfaceControl;
 import android.view.Choreographer;
 import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.RoundedCorner;
+import android.view.SurfaceControl;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -39,6 +42,8 @@ import android.widget.Button;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * Shows that a remote agent holds the screen, in a TYPE_ACCESSIBILITY_OVERLAY
@@ -82,7 +87,7 @@ public final class AgentOverlay {
     /** Master fade when control begins / when the lease expires. */
     private static final long FADE_IN_MS = 180L;
     private static final long FADE_OUT_MS = 240L;
-    /** Display frames from handing a frame to the compositor until it is on the display. */
+    /** Before Android 12: display frames allowed from handing a frame over until it is on the display. */
     private static final int LATCH_FRAMES = 2;
     /** Longest a screenshot waits for the overlay to go; without frames (screen off) nothing reports back. */
     private static final long BLANK_TIMEOUT_MS = 600L;
@@ -370,23 +375,48 @@ public final class AgentOverlay {
      *
      * Both windows stay up and draw one empty frame. Hiding them instead takes
      * a round trip through the window manager, which removes the old picture at
-     * a time nobody reports back; a frame's arrival at the compositor is reported.
+     * a time nobody reports back; when the display takes over a frame is reported.
      */
-    public void suppressForScreenshot(boolean suppress) {
+    public Hidden suppressForScreenshot(boolean suppress) {
         suppressedHint = suppress;
+        long start = SystemClock.uptimeMillis();
         if (Looper.myLooper() == Looper.getMainLooper()) {
             applySuppressed(suppress, null);
-            return;
+            return new Hidden("not_waited", 0L);
         }
         CountDownLatch blank = new CountDownLatch(1);
         main.post(() -> applySuppressed(suppress, suppress ? blank::countDown : null));
-        if (!suppress) return;
+        if (!suppress) return new Hidden("not_waited", 0L);
+        String how = Build.VERSION.SDK_INT >= 31 ? "displayed" : "drawn";
         try {
             if (!blank.await(BLANK_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
                 Log.w(TAG, "The control indicator may be in this screenshot: no empty frame in time");
+                how = "timeout";
             }
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
+            how = "timeout";
+        }
+        return new Hidden(how, SystemClock.uptimeMillis() - start);
+    }
+
+    /** How a screenshot got rid of the overlay, for the answer: a picture with the glow in it can then be explained. */
+    static final class Hidden {
+        /**
+         * displayed: the display reported that it shows the empty frames (or the overlay was not up);
+         * drawn: the frames were handed over, and the display does not report more before Android 12;
+         * timeout: no report in time, so the overlay may be in the picture.
+         */
+        final String how;
+        final long waitedMs;
+
+        Hidden(String how, long waitedMs) {
+            this.how = how;
+            this.waitedMs = waitedMs;
+        }
+
+        void addTo(JSONObject out) throws JSONException {
+            out.put("indicator", new JSONObject().put("hidden", how).put("hide_ms", waitedMs));
         }
     }
 
@@ -402,19 +432,24 @@ public final class AgentOverlay {
             return;
         }
         AtomicInteger left = new AtomicInteger(label ? 2 : 1);
-        Runnable committed = () -> {
-            // The compositor has the empty frame and shows it from its next pass on.
-            if (left.decrementAndGet() == 0) main.post(() -> afterFrames(LATCH_FRAMES, onBlank));
+        Runnable shown = () -> {
+            if (left.decrementAndGet() == 0) onBlank.run();
         };
-        onNextFrame(view, committed);
-        if (label) onNextFrame(pauseLabel, committed);
+        onNextFrameShown(view, shown);
+        if (label) onNextFrameShown(pauseLabel, shown);
     }
 
-    /** Draws the window again and runs done when that frame has been handed to the compositor. */
-    private static void onNextFrame(View window, Runnable done) {
-        if (Build.VERSION.SDK_INT >= 29) Api29.onFrameCommit(window, done);
-        // Android 9 does not report it: give the frame the time to be drawn.
-        else afterFrames(LATCH_FRAMES, done);
+    /** Draws the window again and runs done, on any thread, once that frame has replaced the one before it. */
+    private void onNextFrameShown(View window, Runnable done) {
+        // A frame that was handed over still waits for the GPU and for its turn. Counting
+        // frames from there left one to spare, and on a Galaxy S20 the old glow was at times
+        // still in the capture, after a rest long enough for the button to change its size.
+        if (Build.VERSION.SDK_INT < 31 || !Api31.onNextFrameShown(window, done)) {
+            Runnable handedOver = () -> main.post(() -> afterFrames(LATCH_FRAMES, done));
+            if (Build.VERSION.SDK_INT >= 29) Api29.onFrameCommit(window, handedOver);
+            // Android 9 does not report it: give the frame the time to be drawn.
+            else afterFrames(LATCH_FRAMES, handedOver);
+        }
         window.invalidate();
     }
 
@@ -819,6 +854,16 @@ public final class AgentOverlay {
     }
 
     private static final class Api31 {
+        /** False when the window has no surface to report on. */
+        static boolean onNextFrameShown(View window, Runnable done) {
+            AttachedSurfaceControl surface = window.getRootSurfaceControl();
+            if (surface == null) return false;
+            // Travels with the window's next frame, so it is committed when the display takes that frame over.
+            SurfaceControl.Transaction frame = new SurfaceControl.Transaction();
+            frame.addTransactionCommittedListener(Runnable::run, done::run);
+            return surface.applyTransactionOnDraw(frame);
+        }
+
         private static final int[] POSITIONS = {
                 RoundedCorner.POSITION_TOP_LEFT, RoundedCorner.POSITION_TOP_RIGHT,
                 RoundedCorner.POSITION_BOTTOM_RIGHT, RoundedCorner.POSITION_BOTTOM_LEFT};
@@ -1322,7 +1367,12 @@ public final class AgentOverlay {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (!visible || suppressed) return;
+            if (suppressed) {
+                // Not nothing: Android skips a frame without content when the one before had none either.
+                canvas.drawColor(0, PorterDuff.Mode.CLEAR);
+                return;
+            }
+            if (!visible) return;
             int w = getWidth();
             int h = getHeight();
             if (w <= 0 || h <= 0) return;

@@ -471,7 +471,7 @@ func screenshotContent(raw json.RawMessage) (image, meta map[string]any) {
 	}
 	image = map[string]any{"type": "image", "data": data, "mimeType": mime}
 	meta = map[string]any{}
-	for _, k := range []string{"screen_width", "screen_height", "image_width", "image_height", "screenshot_id", "rotation", "package", "grid", "grid_step", "crop", "masked_protected", "settled", "waited_ms", "frames", "changed_percent"} {
+	for _, k := range []string{"screen_width", "screen_height", "image_width", "image_height", "screenshot_id", "rotation", "package", "grid", "grid_step", "crop", "masked_protected", "settled", "waited_ms", "frames", "changed_percent", "indicator"} {
 		if v, ok := shot[k]; ok {
 			meta[k] = v
 		}

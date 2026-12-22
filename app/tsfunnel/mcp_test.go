@@ -807,7 +807,8 @@ func TestScreenshotZoom(t *testing.T) {
 			t.Errorf("unexpected crop request: %v", req)
 		}
 		return map[string]any{"base64": "QUJD", "screenshot_id": "zoom", "image_width": 600, "image_height": 300, "screen_width": 1080, "screen_height": 2400,
-			"grid": true, "grid_step": 10, "crop": map[string]any{"x": 24, "y": 64, "width": 200, "height": 100, "coord_space": "screen"}}
+			"grid": true, "grid_step": 10, "crop": map[string]any{"x": 24, "y": 64, "width": 200, "height": 100, "coord_space": "screen"},
+			"indicator": map[string]any{"hidden": "displayed", "hide_ms": 34}}
 	})
 	args := map[string]any{"grid_step": 10, "max_width": 600, "crop": map[string]any{"x": 12, "y": 32, "width": 100, "height": 50, "coord_space": "screenshot"}}
 	resp := app.handleRPC(context.Background(), map[string]any{"id": 1, "method": "tools/call", "params": map[string]any{"name": "phone_screenshot", "arguments": args}})
@@ -816,6 +817,9 @@ func TestScreenshotZoom(t *testing.T) {
 	crop, ok := meta["crop"].(map[string]any)
 	if !ok || meta["screenshot_id"] != "zoom" || crop["x"] != float64(24) || crop["coord_space"] != "screen" || meta["grid_step"] != float64(10) || meta["image_height"] != float64(300) || meta["screen_width"] != float64(1080) || !strings.Contains(meta["note"].(string), "top-left") {
 		t.Errorf("incorrect zoom metadata: %v", meta)
+	}
+	if ind, ok := meta["indicator"].(map[string]any); !ok || ind["hidden"] != "displayed" || ind["hide_ms"] != float64(34) {
+		t.Errorf("how the control indicator was hidden is missing: %v", meta)
 	}
 }
 

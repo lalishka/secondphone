@@ -14,6 +14,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.SurfaceControl;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
@@ -27,6 +28,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -282,40 +286,84 @@ public class ControlIndicatorTest {
         assertTrue("neither glow nor cursor", pixels.sameAs(empty));
     }
 
-    /** Runs what waits for the next frame of this window, as the display does once it has that frame. */
-    private static void frameReachesTheDisplay(View window) {
+    /** The transactions a window has handed over and what waits until the display shows them, in order. */
+    @Implements(SurfaceControl.Transaction.class)
+    public static class DisplayReports {
+        static final List<Runnable> waiting = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Implementation(minSdk = 31)
+        protected SurfaceControl.Transaction addTransactionCommittedListener(
+                java.util.concurrent.Executor executor, SurfaceControl.TransactionCommittedListener listener) {
+            waiting.add(() -> executor.execute(listener::onTransactionCommitted));
+            return realTransaction;
+        }
+
+        @RealObject private SurfaceControl.Transaction realTransaction;
+    }
+
+    /** Runs what waits for the next frame of this window, as the renderer does once it has handed that frame over. */
+    private static void frameIsHandedOver(View window) {
         List<Runnable> waiting = ReflectionHelpers.callInstanceMethod(window.getViewTreeObserver(), "captureFrameCommitCallbacks");
         if (waiting != null) waiting.forEach(Runnable::run);
     }
 
-    @Test public void theCaptureWaitsUntilTheEmptyFramesAreOnTheDisplay() throws Exception {
-        TextView label = showLabel();
-        View glow = ReflectionHelpers.getField(overlay, "view");
-        Thread capture = new Thread(() -> overlay.suppressForScreenshot(true));
-        capture.start();
-        // Longer than the 40 ms it used to wait; the display has not shown the empty frames yet.
-        for (int i = 0; i < 10; i++) {
-            Thread.sleep(10);
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
-        }
-        assertBlank(glow);
-        assertEquals(0f, label.getAlpha(), 0f);
-        assertTrue("waits for both windows", capture.isAlive());
-        frameReachesTheDisplay(glow);
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
-        Thread.sleep(50);
-        assertTrue("the button is still up", capture.isAlive());
-        frameReachesTheDisplay(label);
-        for (int i = 0; i < 10 && capture.isAlive(); i++) {
+    /** The main thread keeps running and frames keep coming, for as long as the capture may take to go on. */
+    private static void framesPass(Thread capture, int frames) throws Exception {
+        for (int i = 0; i < frames && capture.isAlive(); i++) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
             capture.join(10);
         }
-        assertFalse("goes on once both are gone", capture.isAlive());
     }
 
-    @Test public void aDisplayThatShowsNoFramesHoldsTheCaptureUpOnlyBriefly() throws Exception {
+    @Test @Config(shadows = DisplayReports.class)
+    public void theCaptureWaitsUntilTheDisplayShowsBothEmptyFrames() throws Exception {
+        DisplayReports.waiting.clear();
+        TextView label = showLabel();
+        View glow = ReflectionHelpers.getField(overlay, "view");
+        AgentOverlay.Hidden[] hidden = new AgentOverlay.Hidden[1];
+        Thread capture = new Thread(() -> hidden[0] = overlay.suppressForScreenshot(true));
+        capture.start();
+        framesPass(capture, 5);
+        assertBlank(glow);
+        assertEquals(0f, label.getAlpha(), 0f);
+        // Handed over is not shown: on a Galaxy S20 the old glow was still in captures taken two frames later.
+        frameIsHandedOver(glow);
+        frameIsHandedOver(label);
+        framesPass(capture, 10);
+        assertTrue("waits for the display, not for a number of frames", capture.isAlive());
+        assertEquals("both windows", 2, DisplayReports.waiting.size());
+        DisplayReports.waiting.get(0).run();
+        framesPass(capture, 5);
+        assertTrue("one window is still up", capture.isAlive());
+        DisplayReports.waiting.get(1).run();
+        framesPass(capture, 10);
+        assertFalse("goes on once both are gone", capture.isAlive());
+        assertEquals("displayed", hidden[0].how);
+    }
+
+    @Test @Config(sdk = 29)
+    public void beforeAndroid12TheCaptureWaitsForTheFramesToBeHandedOver() throws Exception {
+        TextView label = showLabel();
+        View glow = ReflectionHelpers.getField(overlay, "view");
+        AgentOverlay.Hidden[] hidden = new AgentOverlay.Hidden[1];
+        Thread capture = new Thread(() -> hidden[0] = overlay.suppressForScreenshot(true));
+        capture.start();
+        framesPass(capture, 5);
+        assertBlank(glow);
+        frameIsHandedOver(glow);
+        framesPass(capture, 5);
+        assertTrue("the button is still up", capture.isAlive());
+        frameIsHandedOver(label);
+        framesPass(capture, 10);
+        assertFalse("goes on once both are gone", capture.isAlive());
+        assertEquals("drawn", hidden[0].how);
+    }
+
+    @Test @Config(shadows = DisplayReports.class)
+    public void aDisplayThatShowsNoFramesHoldsTheCaptureUpOnlyBriefly() throws Exception {
         showLabel();
-        Thread capture = new Thread(() -> overlay.suppressForScreenshot(true));
+        AgentOverlay.Hidden[] hidden = new AgentOverlay.Hidden[1];
+        Thread capture = new Thread(() -> hidden[0] = overlay.suppressForScreenshot(true));
         capture.start();
         long end = System.nanoTime() + 3_000_000_000L;
         while (capture.isAlive() && System.nanoTime() < end) {
@@ -323,6 +371,8 @@ public class ControlIndicatorTest {
             capture.join(10);
         }
         assertFalse(capture.isAlive());
+        assertEquals("timeout", hidden[0].how);
+        assertTrue(hidden[0].waitedMs >= 0);
     }
 
     @Test public void coralDotPulsesWithoutDimmingTheText() throws Exception {
