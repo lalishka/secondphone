@@ -24,7 +24,7 @@ Knowing the address is therefore not enough to operate the phone.
 - A new client is approved on a consent page in a browser, with the **6-digit pairing code** shown on the app's Home tab.
 - The consent page lets you approve a client with control (`phone:read phone:control`) or as read-only (`phone:read`).
 - Wrong codes lock pairing, for up to 15 minutes at a time. **Unlock** in the app lifts the lock; **New** issues a fresh code. Neither disconnects existing clients.
-- Tokens stay on the phone as hashes and with the client. The relay never sees them.
+- Tokens stay on the phone as hashes and with the client. The published relay code never sees them; a relay operator who obtained a certificate for the phone's name could ([what the relay can and cannot do](#what-the-relay-can-and-cannot-do)).
 - **One approval lasts until you disconnect.** An access token works for 30 days; the refresh token that renews it has no end date and stays the same (since 0.4.7). Updates and reboots keep both. Only **Revoke** on that AI or **Revoke All** ends them, at once. Up to 0.4.6 each use replaced the refresh token, and a replaced one that came back after 60 seconds disconnected the whole AI; an AI that starts each job from its first copy was cut off after one job. That check also was how a copied refresh token could be noticed. It is gone, and OAuth 2.1's advice to replace refresh tokens is knowingly not followed.
 - **If tokens leak** (from the AI's side, or the phone's storage as a whole), whoever holds a refresh token can use the phone as that AI until you disconnect it: press **Revoke** on that AI, or **Revoke All**, and pair again. SecondPhone does not detect the copy by itself. An AI registered with a client secret has to send it as well.
 - **Updates need two keys.** An update installs only when the APK carries the release signature (CI) and the maintainer's separate Ed25519 approval names its exact bytes. Neither key alone ships an update. **Limit:** key 2 is a file on the maintainer's MacBook, whose account can also push tags; whoever controls that account (malware, or an AI session running without prompts) holds both. Approving runs no code from the tagged tree, and the commit's content still rests on a person's review. Details, the threat model and key rotation: [updates.md](updates.md).
@@ -87,17 +87,17 @@ The relay accepts TCP on port 443 and looks only at the server name (SNI) in the
 - For the control host (`relay.<domain>`), it terminates TLS itself. This is where phones connect. A phone proves it owns its key by signing a fresh challenge, and gets the name derived from that key. Nobody else can claim a phone's name.
 - The phone obtains its own certificate with the TLS-ALPN-01 challenge through the tunnel: Let's Encrypt first, ZeroSSL as a fallback.
 
-So the relay operator **cannot** read requests, screens, messages, tokens or pairing codes.
+So a relay that only passes traffic on, as the published code does, **cannot** read requests, screens, messages, tokens or pairing codes. That depends on who runs it: the operator, or someone who has broken into the relay server or the domain's DNS, could choose to get a new certificate for a phone's name and sit in the middle.
 
 The relay operator **can**:
 
 - see the phone's IP address, each client's IP address, the phone's hostname, and the timing and size of traffic;
 - drop or delay connections;
-- in principle obtain a certificate for a phone's name, because whoever runs the relay controls that domain's DNS and its port 443. A relay that did this could impersonate a phone to a client. Such a certificate would appear in Certificate Transparency logs.
+- obtain a new certificate for a phone's name, because connections to that name, including the certificate authority's check, arrive at the relay's port 443. Control of the domain's DNS is enough too. With that certificate they could stand between an AI and the phone, read requests, screens and pairing codes, copy tokens and use them to operate the phone. Neither the AI nor the phone would show an error. Such a certificate would appear in Certificate Transparency logs, but a wildcard one (`*.<domain>`, which needs DNS control) does not show the phone's name there.
 
 What the relay writes down is less than what it can see: one line each time a phone connects or disconnects, with the time and the first six characters of the phone ID, and no IP address. When a connection limit is reached it also writes which limit, the time and, if known, the same six characters, at most one line a minute for each limit and phone, again with no IP address. The public relay sets no time limit on that log; old lines are removed when the server's log storage reaches its size cap. The system's second copy (syslog) is rotated weekly and four old files are kept.
 
-If you do not want to extend that trust to the public relay, run your own relay on your own domain. See [relay.md](relay.md#build-and-run-it-yourself).
+If you do not want to trust the operator of the public relay, run your own relay on your own domain. See [relay.md](relay.md#build-and-run-it-yourself).
 
 ## Controls on the phone
 

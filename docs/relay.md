@@ -1,6 +1,6 @@
 # Which relay?
 
-A phone reaches its AIs through a relay. The relay forwards encrypted bytes: TLS ends on the phone, which holds the key and its own certificate, so the relay cannot read requests or answers ([security.md](security.md), [network-map.md](network-map.md)).
+A phone reaches its AIs through a relay. The published relay code only passes encrypted bytes on and does not look inside: TLS ends on the phone, which holds the key and its own certificate ([network-map.md](network-map.md)). However, the relay operator, or someone who has broken into the relay server or its DNS, could choose to get a new certificate for a phone's name and then read and control the connection from the middle ([security.md](security.md#what-the-relay-can-and-cannot-do)). If you do not want to trust an operator, [run your own relay on your own domain](#build-and-run-it-yourself).
 
 | | Public relay `sp.log8.kr` (default) | Your own relay |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ A phone reaches its AIs through a relay. The relay forwards encrypted bytes: TLS
 
 **Pick the public relay** if you want to try SecondPhone or run one or two phones for yourself. Nothing to maintain.
 
-**Pick your own relay** if you must not depend on a third party for availability, if your organisation forbids sending connection metadata to one, or if you run many phones. Moving later is possible, but each phone gets a new address and every AI must connect again.
+**Pick your own relay** if you do not want to trust the operator, if you must not depend on a third party for availability, if your organisation forbids sending connection metadata to one, or if you run many phones. Moving later is possible, but each phone gets a new address and every AI must connect again.
 
 ## Deploy on AWS Lightsail
 

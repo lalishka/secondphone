@@ -5,12 +5,12 @@ description: Use when the user wants to set up, check, pause or resume SecondPho
 
 # SecondPhone
 
-SecondPhone turns an Android phone into a remote MCP server. The phone connects out to a relay and terminates TLS itself, so the relay can't read traffic. The Android package is `dev.sweetheart.secondphone`.
+SecondPhone turns an Android phone into a remote MCP server. The phone connects out to a relay and terminates TLS itself; the published relay code only passes the encrypted traffic on. A relay operator, or someone who has broken into the relay server or its DNS, could still get a new certificate for the phone's name and read and control the connection from the middle. A user who does not want to trust an operator can run their own relay on their own domain (`docs/relay.md`). The Android package is `dev.sweetheart.secondphone`.
 
 ## Before you start
 
 - **The phone is the user's choice.** Any arm64 Android 9+ phone they own or are authorized to use. A spare or dedicated phone is the recommendation, not a requirement: say so once, then work with the phone they picked.
-- **Summarize the risks once**, before the first setup or connection, in a few sentences: accessibility and notification access let an approved assistant read the screen and notifications and act in every app that is not protected, including sending messages from the signed-in accounts; some apps' terms restrict automation and that responsibility is the user's; the relay cannot read traffic but its operator sees IP addresses and timing (`docs/security.md`); an AI with control can resume after **Pause**. Use **Revoke** in the app to disconnect it completely. The full list is "Know the risks" in the README. When the user then asks you to go ahead, go ahead. Don't repeat the summary or ask again on later requests.
+- **Summarize the risks once**, before the first setup or connection, in a few sentences: accessibility and notification access let an approved assistant read the screen and notifications and act in every app that is not protected, including sending messages from the signed-in accounts; some apps' terms restrict automation and that responsibility is the user's; the relay passes traffic on without reading it, but its operator sees IP addresses and timing and could, by getting a new certificate for the phone's name, read and control the connection (`docs/security.md`; the way around it is their own relay, `docs/relay.md`); an AI with control can resume after **Pause**. Use **Revoke** in the app to disconnect it completely. The full list is "Know the risks" in the README. When the user then asks you to go ahead, go ahead. Don't repeat the summary or ask again on later requests.
 - **Consent stays with the user and the platform.** Android's permission prompts, the pairing code, the consent page, **Protected apps** and **Pause** are the user's decisions. Never work around them, and never hide what setup or an assistant did.
 
 ## Set up a phone

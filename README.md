@@ -135,7 +135,7 @@ Any arm64 Android 9+ phone you own or may use. **A spare phone is best:** the fe
 - **App terms are yours to follow.** Some apps restrict automated use, and what the AI does counts as you.
 - **Scripts and built-in recipes run without asking.** `kakao_share_send` sends a KakaoTalk message from your account. Switch any of them off under Settings → **Scripts**.
 - **Other automation tools can clash.** While mobile-mcp or `uiautomator` holds UiAutomation, SecondPhone cannot see the screen. `doctor` shows which one it is.
-- **The relay operator sees metadata.** They see IP addresses, the phone's hostname, and the time and size of traffic, but not the content. They also control the domain: [where that trust ends](docs/security.md#what-the-relay-can-and-cannot-do).
+- **The relay operator sees metadata.** They see IP addresses, the phone's hostname, and the time and size of traffic. The published relay code passes the content on without looking, but the operator, or someone who has broken into the server or its DNS, could get a new certificate for the phone's name and read and control the connection from the middle ([details](docs/security.md#what-the-relay-can-and-cannot-do)). If you do not want to trust an operator, [use your own relay and domain](docs/relay.md).
 
 What always stays: your block list, Pause, the phone's PIN, your approval of each new AI, and the signature check on updates.
 
