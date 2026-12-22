@@ -163,9 +163,9 @@ DroidPod can replace itself with a newer release, started by you in the app or b
 - **Tokens** live in the app's private storage, as SHA-256 hashes: the state file holds nothing that can be
   presented to the server, for tokens and client secrets alike. The file is written atomically and synced,
   and a file that cannot be read is kept under another name instead of being overwritten. Access tokens expire after 30 days and are renewed with a
-  refresh token. Every refresh hands out a new refresh token and retires the one that was used (it keeps
-  working for 60 seconds, in case the answer was lost). A refresh token that is not used for 90 days expires,
-  so a client that has been away that long has to be paired again. Expired tokens are deleted. A client
+  refresh token, which stays the same and has no end date (since 0.4.7): an approved client stays connected
+  until the owner taps **Revoke** or **Revoke All**, also after an update or a reboot. If tokens leak, that is
+  the answer too; a copied refresh token is not detected. Expired access tokens are deleted. A client
   registered with a `client_secret` has to send it to the token endpoint.
 - **Accessibility is powerful.** The service can see everything on screen. That is the feature, and the
   reason the guard, the pause switch and the spare-phone advice exist.

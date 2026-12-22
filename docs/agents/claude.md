@@ -9,5 +9,5 @@ Recommended: works from any network, signs in once, refreshes by itself.
 3. Your browser opens the phone's consent page. With the cable still in after `setup --usb`, press **Approve on the phone instead**: the cable approves it. Otherwise, on the phone's Home tab tap **Connect a new AI** and type the code it shows into the consent page. The code lasts 10 minutes; never paste it into a chat. _[screenshot: consent-page]_ <!-- capture: consent-page -->
 4. Back in Claude Code: `claude mcp list` shows secondphone as connected. Ask: *Call phone_status*.
 
-- Tokens: access 30 days, refresh 90 days from last use. Claude Code refreshes them, so you sign in again only if you revoke it or leave it unused for 90 days.
+- Tokens: access 30 days, refresh without an end date (since 0.4.7). Claude Code refreshes them, so you sign in again only if you revoke it on the phone.
 - Remove: `secondphone uninstall --agents` or `claude mcp remove secondphone -s user`.

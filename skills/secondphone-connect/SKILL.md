@@ -22,7 +22,7 @@ One phone, many AIs: each AI gets its own connector to the same MCP URL and is a
 
 ## Claude Code from anywhere (recommended)
 
-The phone is reached through the relay, so Claude Code works from any network once registered and signed in. Tokens refresh by themselves (access 30 days, refresh 90 days from last use), so sign-in happens once.
+The phone is reached through the relay, so Claude Code works from any network once registered and signed in. Tokens refresh by themselves (access 30 days, refresh until revoked on the phone), so sign-in happens once.
 
 ## When it goes wrong
 

@@ -72,12 +72,9 @@ type TokenRecord struct {
 	RefreshHash  string `json:"refresh_hash,omitempty"`
 	// ExpiresAt is when the access token stops working.
 	ExpiresAt int64 `json:"expires_at"`
-	// RefreshExpiresAt is when the refresh token stops working if it is
-	// never used. Records written before refresh tokens expired have none
-	// and are given one when they are loaded.
-	RefreshExpiresAt int64 `json:"refresh_expires_at,omitempty"`
-	// RefreshRetiredAt is set once the refresh token has been exchanged for
-	// a new pair: it keeps working until this time, then no longer.
+	// RefreshRetiredAt is only read from state files written by 0.4.6 and
+	// older, which replaced a refresh token at each use: it marks one that was
+	// replaced. It works for the client that names itself (exchangeRefresh).
 	RefreshRetiredAt int64 `json:"refresh_retired_at,omitempty"`
 }
 

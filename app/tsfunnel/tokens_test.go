@@ -57,111 +57,121 @@ func TestMCPBearerSchemeAfterRestart(t *testing.T) {
 	}
 }
 
-func TestRefreshTokenRotates(t *testing.T) {
+// restartApp loads the stored state again, as an app update or a reboot does.
+func restartApp(t *testing.T, app *App) (*App, *httptest.Server) {
+	t.Helper()
+	next := newApp(filepath.Dir(app.statePath), app.localRPCURL, "another secret")
+	next.now, next.pairingCode = app.now, app.pairingCode
+	srv := httptest.NewServer(next)
+	t.Cleanup(srv.Close)
+	return next, srv
+}
+
+// One approval lasts: a client that starts every job from the refresh token
+// it got when it was approved is never sent back to pairing, not days later,
+// not after a restart, not after more jobs than it may hold access tokens.
+func TestOneApprovalLastsUntilRevoked(t *testing.T) {
 	app, clock, srv := newTestApp(t)
 	clientID := registerClient(t, srv, testRedirect)
-	access1, refresh1 := issueToken(t, srv, clientID)
+	_, first := issueToken(t, srv, clientID)
+	// A second sign-in of the same client that stays idle meanwhile.
+	_, idle := issueToken(t, srv, clientID)
 
-	status, access2, refresh2 := refreshWith(t, srv, refresh1)
-	if status != http.StatusOK || access2 == "" || refresh2 == "" {
-		t.Fatalf("refresh: status %d", status)
-	}
-	if refresh2 == refresh1 || access2 == access1 {
-		t.Fatal("a refresh handed back the same refresh or access token")
-	}
-	// The earlier access token is left to run out by itself.
-	if mcpStatus(t, srv, access1) != http.StatusOK || mcpStatus(t, srv, access2) != http.StatusOK {
-		t.Fatal("after a refresh, both the old and the new access token must work")
-	}
-
-	// Inside the grace the token that was just used still works: the answer
-	// to the first refresh may have been lost on the way.
-	clock.t = clock.t.Add(refreshReuseGrace - time.Second)
-	status, _, refresh3 := refreshWith(t, srv, refresh1)
-	if status != http.StatusOK || refresh3 == refresh1 || refresh3 == refresh2 {
-		t.Fatalf("reuse inside the grace: status %d", status)
-	}
-	// Both tokens handed out for it are good.
-	for name, rt := range map[string]string{"first": refresh2, "second": refresh3} {
-		if status, _, _ := refreshWith(t, srv, rt); status != http.StatusOK {
-			t.Errorf("%s replacement refresh token: status %d", name, status)
+	var access string
+	for job := 0; job < 3*maxTokensPerClient; job++ {
+		status, at, rt := refreshWith(t, srv, first)
+		if status != http.StatusOK || mcpStatus(t, srv, at) != http.StatusOK {
+			t.Fatalf("job %d: refresh status %d", job, status)
+		}
+		if rt != first {
+			t.Fatalf("job %d: the refresh token changed", job)
+		}
+		access = at
+		clock.t = clock.t.Add(10 * time.Minute)
+		if job%10 == 9 {
+			clock.t = clock.t.Add(5 * 24 * time.Hour)
+			app, srv = restartApp(t, app)
 		}
 	}
-	if status, _, _ := refreshWith(t, srv, ""); status != http.StatusBadRequest {
-		t.Errorf("empty refresh token: status %d, want 400", status)
+
+	// Unused for years, and expired access tokens cleaned up in between.
+	clock.t = clock.t.Add(3 * 365 * 24 * time.Hour)
+	app, srv = restartApp(t, app)
+	if mcpStatus(t, srv, access) != http.StatusUnauthorized {
+		t.Fatal("an access token outlived its lifetime")
 	}
-	app.mu.Lock()
-	defer app.mu.Unlock()
-	for _, rec := range app.state.Tokens {
-		if rec.RefreshExpiresAt == 0 {
-			t.Fatal("a token was stored without a refresh expiry")
+	for name, rt := range map[string]string{"first": first, "idle": idle} {
+		status, at, _ := refreshWith(t, srv, rt)
+		if status != http.StatusOK || mcpStatus(t, srv, at) != http.StatusOK {
+			t.Fatalf("%s refresh token after years: status %d", name, status)
+		}
+		access = at
+	}
+
+	// The owner's Revoke ends all of it at once, also after a restart.
+	if found, _, err := app.revokeClient(clientID); !found || err != nil {
+		t.Fatalf("revoke: found=%v err=%v", found, err)
+	}
+	_, restarted := restartApp(t, app)
+	for _, s := range []*httptest.Server{srv, restarted} {
+		if mcpStatus(t, s, access) != http.StatusUnauthorized {
+			t.Fatal("an access token works after Revoke")
+		}
+		for _, rt := range []string{first, idle} {
+			if status, _, _ := refreshWith(t, s, rt); status != http.StatusBadRequest {
+				t.Fatalf("a refresh token after Revoke: status %d, want 400", status)
+			}
 		}
 	}
 }
 
-// L5: an exchanged refresh token used after its grace was copied: whoever
-// holds it and the client itself are both cut off, and the client pairs again.
-func TestRefreshReuseAfterGraceCutsTheClientOff(t *testing.T) {
-	_, clock, srv := newTestApp(t)
+func TestRevokeAllEndsRefreshTokens(t *testing.T) {
+	app, _, srv := newTestApp(t)
+	_, refresh := issueToken(t, srv, registerClient(t, srv, testRedirect))
+	if _, _, err := app.revokeAll(); err != nil {
+		t.Fatal(err)
+	}
+	if status, _, _ := refreshWith(t, srv, refresh); status != http.StatusBadRequest {
+		t.Fatalf("refresh after Revoke All: status %d, want 400", status)
+	}
+}
+
+// 0.4.6 and older replaced a refresh token at each use. One it had already
+// replaced works again after the update for the client it belongs to, which
+// has to name itself, and cuts nobody off.
+func TestReplacedRefreshTokenFromOlderVersion(t *testing.T) {
+	app, _, srv := newTestApp(t)
 	clientID := registerClient(t, srv, testRedirect)
-	_, refresh1 := issueToken(t, srv, clientID)
-	_, access2, refresh2 := refreshWith(t, srv, refresh1)
-	clock.t = clock.t.Add(refreshReuseGrace + time.Second)
-	if status, _, _ := refreshWith(t, srv, refresh1); status != http.StatusBadRequest {
-		t.Fatalf("an exchanged refresh token after the grace: status %d, want 400", status)
-	}
-	if status, _, _ := refreshWith(t, srv, refresh2); status != http.StatusBadRequest {
-		t.Fatal("the refresh token handed out after the copied one still works")
-	}
-	if mcpStatus(t, srv, access2) != http.StatusUnauthorized {
-		t.Fatal("an access token of the cut-off client still works")
-	}
-	// Another client is not touched.
 	other := registerClient(t, srv, testRedirect)
-	if access, _ := issueToken(t, srv, other); mcpStatus(t, srv, access) != http.StatusOK {
-		t.Fatal("another client was cut off")
-	}
-}
-
-func TestTokensExpireOnTheAppClock(t *testing.T) {
-	app, clock, srv := newTestApp(t)
-	clientID := registerClient(t, srv, testRedirect)
 	access, refresh := issueToken(t, srv, clientID)
-
-	clock.t = clock.t.Add(accessTokenTTL + time.Minute)
-	if got := mcpStatus(t, srv, access); got != http.StatusUnauthorized {
-		t.Fatalf("access token past its lifetime: status %d, want 401", got)
-	}
-	// The refresh token outlives it, and each refresh starts a new 90 days.
-	status, access2, refresh2 := refreshWith(t, srv, refresh)
-	if status != http.StatusOK || mcpStatus(t, srv, access2) != http.StatusOK {
-		t.Fatalf("refresh after the access token expired: status %d", status)
-	}
-	clock.t = clock.t.Add(refreshTokenTTL - time.Hour)
-	status, _, refresh3 := refreshWith(t, srv, refresh2)
-	if status != http.StatusOK {
-		t.Fatalf("refresh just inside the refresh lifetime: status %d", status)
-	}
-	// Left alone for longer than that, it is gone, and so is its record.
-	clock.t = clock.t.Add(refreshTokenTTL + time.Hour)
-	if status, _, _ := refreshWith(t, srv, refresh3); status != http.StatusBadRequest {
-		t.Fatalf("refresh token unused past its lifetime: status %d, want 400", status)
-	}
 	app.mu.Lock()
-	app.purgeTokensLocked(app.now())
-	left := len(app.state.Tokens)
+	rec := app.state.Tokens[tokenHash(access)]
+	rec.RefreshRetiredAt = 1
+	app.state.Tokens[tokenHash(access)] = rec
 	app.mu.Unlock()
-	if left != 0 {
-		t.Fatalf("%d dead token records were kept", left)
+
+	for _, sent := range []string{"", other} {
+		form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}}
+		if sent != "" {
+			form.Set("client_id", sent)
+		}
+		if status, _ := exchange(t, srv, form); status != http.StatusBadRequest {
+			t.Fatalf("client_id %q: status %d, want 400", sent, status)
+		}
 	}
-	if st := app.controlStatus(); st.ClientCount != 0 {
-		t.Fatalf("a client with no working token is still listed as connected: %+v", st.Clients)
+	for i := 0; i < 2; i++ {
+		status, out := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}, "client_id": {clientID}})
+		if status != http.StatusOK {
+			t.Fatalf("use %d by its own client: %d %v", i, status, out)
+		}
+	}
+	if mcpStatus(t, srv, access) != http.StatusOK {
+		t.Fatal("the client was cut off")
 	}
 }
 
-// Tokens written by a version that never rotated or expired refresh tokens
-// keep working after the upgrade, and are brought under the new rules the
-// first time they are used.
+// Tokens written by a version that stored them in the clear and shared one
+// refresh token between access tokens keep working after the upgrade.
 func TestLegacyTokensKeepWorkingAfterUpgrade(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
@@ -196,11 +206,6 @@ func TestLegacyTokensKeepWorkingAfterUpgrade(t *testing.T) {
 	if rec := app.state.Tokens[tokenHash("at_forever")]; rec.ExpiresAt == 0 || rec.ExpiresAt > time.Now().Add(accessTokenTTL+time.Minute).UnixMilli() {
 		t.Fatalf("a token without expiry kept none, or more than %v: %d", accessTokenTTL, rec.ExpiresAt)
 	}
-	for tok, rec := range app.state.Tokens {
-		if rec.RefreshExpiresAt == 0 && rec.RefreshHash != "" {
-			t.Errorf("%s: no refresh expiry after loading", tok)
-		}
-	}
 	if mcpStatus(t, srv, "at_first") != http.StatusOK || mcpStatus(t, srv, "at_second") != http.StatusOK {
 		t.Fatal("legacy access tokens stopped working")
 	}
@@ -212,16 +217,9 @@ func TestLegacyTokensKeepWorkingAfterUpgrade(t *testing.T) {
 		t.Fatalf("legacy refresh token behind an expired access token: status %d", status)
 	}
 	status, access, refresh := refreshWith(t, srv, "rt_shared")
-	if status != http.StatusOK || refresh == "rt_shared" || mcpStatus(t, srv, access) != http.StatusOK {
+	if status != http.StatusOK || refresh != "rt_shared" || mcpStatus(t, srv, access) != http.StatusOK {
 		t.Fatalf("legacy refresh: status %d, refresh %q", status, refresh)
 	}
-	app.mu.Lock()
-	for _, tok := range []string{"at_first", "at_second"} {
-		if app.state.Tokens[tokenHash(tok)].RefreshRetiredAt == 0 {
-			t.Errorf("%s still carries a live copy of the exchanged refresh token", tok)
-		}
-	}
-	app.mu.Unlock()
 	if mcpStatus(t, srv, "at_first") != http.StatusOK {
 		t.Fatal("a legacy access token was cut off by the refresh")
 	}

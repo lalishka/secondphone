@@ -13,21 +13,14 @@ import (
 	"time"
 )
 
-// Token lifetimes.
+// Token lifetimes. A refresh token has none: the owner approves an AI once, and
+// it stays connected until the owner disconnects it (Revoke, Revoke All).
 const (
 	authCodeTTL    = 5 * time.Minute
 	accessTokenTTL = 30 * 24 * time.Hour
-	// refreshTokenTTL is how long a refresh token that is never used stays
-	// valid. Every refresh hands out a new one, so a client that connects at
-	// least this often never has to pair again.
-	refreshTokenTTL = 90 * 24 * time.Hour
-	// refreshReuseGrace is how long a refresh token keeps working after it
-	// has been exchanged. A client whose answer was lost, or which refreshes
-	// from two processes at once, gets a second chance instead of having to
-	// pair again; a token copied from an old backup does not.
-	refreshReuseGrace = 60 * time.Second
 	// maxTokensPerClient bounds the access tokens one client can hold at a
-	// time. The oldest are dropped first.
+	// time. The oldest are dropped first, but never the last record that
+	// carries a refresh token: that one is the client's connection.
 	maxTokensPerClient = 16
 )
 
@@ -143,52 +136,10 @@ func (a *App) clientAuthProblemLocked(owner, sentID, sentSecret string, secretSe
 	return ""
 }
 
-// refreshUsable reports whether a record's refresh token can still be
-// exchanged at now.
-func refreshUsable(t TokenRecord, now time.Time) bool {
-	ms := now.UnixMilli()
-	if t.RefreshHash == "" {
-		return false
-	}
-	if t.RefreshRetiredAt > 0 && ms > t.RefreshRetiredAt {
-		return false
-	}
-	return t.RefreshExpiresAt == 0 || ms <= t.RefreshExpiresAt
-}
-
-// refreshReusedLocked handles a refresh token that was exchanged and is used
-// again after its grace: a copy is in someone else's hands. Every token of
-// that client goes (OAuth 2.0 Security BCP, refresh token rotation), and it
-// pairs again. Reports whether it cut a client off. The caller holds a.mu.
-func (a *App) refreshReusedLocked(rtHash string, now time.Time) bool {
-	clientID := ""
-	for _, t := range a.state.Tokens {
-		if t.RefreshHash == rtHash && t.RefreshRetiredAt > 0 && now.UnixMilli() > t.RefreshRetiredAt {
-			clientID = t.ClientID
-			break
-		}
-	}
-	if clientID == "" {
-		return false
-	}
-	for tok, t := range a.state.Tokens {
-		if t.ClientID == clientID {
-			delete(a.state.Tokens, tok)
-		}
-	}
-	log.Printf("[OAuth] A used refresh token came back: every token of client=%s is revoked", clientID)
-	return true
-}
-
-// adoptLegacyTokensLocked gives refresh tokens stored before they expired
-// the same lifetime a new one gets, counted from now. The caller holds a.mu.
+// adoptLegacyTokensLocked gives an access token from before they expired the
+// lifetime a new one gets, counted from now. The caller holds a.mu.
 func (a *App) adoptLegacyTokensLocked(now time.Time) {
 	for tok, t := range a.state.Tokens {
-		if t.RefreshHash != "" && t.RefreshExpiresAt == 0 {
-			t.RefreshExpiresAt = now.Add(refreshTokenTTL).UnixMilli()
-			a.state.Tokens[tok] = t
-		}
-		// An access token from before they expired lasts as long as a new one, from now.
 		if t.ExpiresAt == 0 {
 			t.ExpiresAt = now.Add(accessTokenTTL).UnixMilli()
 			a.state.Tokens[tok] = t
@@ -196,40 +147,62 @@ func (a *App) adoptLegacyTokensLocked(now time.Time) {
 	}
 }
 
-// purgeTokensLocked drops records that can do nothing any more: the access
-// token has expired and the refresh token cannot be exchanged. It returns
-// how many it dropped. The caller holds a.mu.
+// refreshCarriersLocked counts the records that carry each refresh token. The
+// caller holds a.mu.
+func (a *App) refreshCarriersLocked() map[string]int {
+	carriers := make(map[string]int)
+	for _, t := range a.state.Tokens {
+		carriers[t.RefreshHash]++
+	}
+	return carriers
+}
+
+// dropTokenLocked deletes a record unless it is the last one that carries its
+// refresh token, and reports whether it did. The caller holds a.mu.
+func (a *App) dropTokenLocked(tok string, carriers map[string]int) bool {
+	hash := a.state.Tokens[tok].RefreshHash
+	if hash != "" && carriers[hash] <= 1 {
+		return false
+	}
+	carriers[hash]--
+	delete(a.state.Tokens, tok)
+	return true
+}
+
+// purgeTokensLocked drops expired access tokens, keeping the refresh tokens
+// (see dropTokenLocked). It returns how many it dropped. The caller holds a.mu.
 func (a *App) purgeTokensLocked(now time.Time) int {
 	ms := now.UnixMilli()
+	carriers := a.refreshCarriersLocked()
 	dropped := 0
 	for tok, t := range a.state.Tokens {
-		if t.ExpiresAt > 0 && ms > t.ExpiresAt && !refreshUsable(t, now) {
-			delete(a.state.Tokens, tok)
+		if t.ExpiresAt > 0 && ms > t.ExpiresAt && a.dropTokenLocked(tok, carriers) {
 			dropped++
 		}
 	}
 	return dropped
 }
 
-// issueTokensLocked stores a new access and refresh token for a client and
-// keeps that client within maxTokensPerClient. The caller holds a.mu and
-// saves the state.
+// issueTokensLocked stores a new access and refresh token for a client the
+// owner has just approved. The caller holds a.mu and saves the state.
 func (a *App) issueTokensLocked(clientID, scope string, now time.Time) (access, refresh string) {
-	access = "at_" + randomB64(32)
 	refresh = "rt_" + randomB64(32)
+	access = a.issueAccessLocked(TokenRecord{ClientID: clientID, Scope: scope, RefreshHash: tokenHash(refresh)}, now)
+	return access, refresh
+}
+
+// issueAccessLocked stores a new access token on rec's grant and keeps that
+// client within maxTokensPerClient. The caller holds a.mu and saves the state.
+func (a *App) issueAccessLocked(rec TokenRecord, now time.Time) string {
+	access := "at_" + randomB64(32)
 	key := tokenHash(access)
-	a.state.Tokens[key] = TokenRecord{
-		ClientID:         clientID,
-		Scope:            scope,
-		RefreshHash:      tokenHash(refresh),
-		ExpiresAt:        now.Add(accessTokenTTL).UnixMilli(),
-		RefreshExpiresAt: now.Add(refreshTokenTTL).UnixMilli(),
-	}
+	rec.ExpiresAt = now.Add(accessTokenTTL).UnixMilli()
+	a.state.Tokens[key] = rec
 	a.purgeTokensLocked(now)
 
 	var own []string
 	for tok, t := range a.state.Tokens {
-		if t.ClientID == clientID && tok != key {
+		if t.ClientID == rec.ClientID && tok != key {
 			own = append(own, tok)
 		}
 	}
@@ -241,11 +214,17 @@ func (a *App) issueTokensLocked(clientID, scope string, now time.Time) (access, 
 			}
 			return own[i] < own[j]
 		})
-		for _, tok := range own[:excess] {
-			delete(a.state.Tokens, tok)
+		carriers := a.refreshCarriersLocked()
+		for _, tok := range own {
+			if excess == 0 {
+				break
+			}
+			if a.dropTokenLocked(tok, carriers) {
+				excess--
+			}
 		}
 	}
-	return access, refresh
+	return access
 }
 
 func writeTokens(w http.ResponseWriter, access, refresh, scope string) {
@@ -334,10 +313,12 @@ func (a *App) exchangeCode(w http.ResponseWriter, r *http.Request, form url.Valu
 	writeTokens(w, access, refresh, rec.Scope)
 }
 
-// exchangeRefresh trades a refresh token for a new access token and a new
-// refresh token. The old refresh token stops working after refreshReuseGrace;
-// the old access token is left to run out by itself, so a client that
-// refreshed in one process does not cut off another that still holds it.
+// exchangeRefresh trades a refresh token for a new access token. The refresh
+// token stays the same and does not expire: an AI that starts every job from
+// the copy it stored first, or refreshes from several jobs at once, stays
+// connected. OAuth 2.1 asks for a new refresh token at each use so that a
+// stolen one is noticed; that cannot tell a thief from such an AI, and cut the
+// AI off after one job. A stolen token is ended by Revoke on the phone.
 func (a *App) exchangeRefresh(w http.ResponseWriter, r *http.Request, form url.Values) {
 	rt := form.Get("refresh_token")
 	sentID, sentSecret, secretSent := clientCredentials(r, form)
@@ -349,21 +330,23 @@ func (a *App) exchangeRefresh(w http.ResponseWriter, r *http.Request, form url.V
 	rtHash := tokenHash(rt)
 	if rt != "" {
 		for _, t := range a.state.Tokens {
-			if t.RefreshHash == rtHash && refreshUsable(t, now) {
-				cp := t
-				matched = &cp
+			if t.RefreshHash == rtHash {
+				matched = &t
 				break
 			}
 		}
 	}
 	if matched == nil {
-		if rt != "" && a.refreshReusedLocked(rtHash, now) {
-			_ = a.saveStateLocked()
-		}
+		log.Printf("[OAuth] Refused a refresh: unknown refresh token")
 		oauthError(w, http.StatusBadRequest, "invalid_grant", "")
 		return
 	}
-	if problem := a.clientAuthProblemLocked(matched.ClientID, sentID, sentSecret, secretSent); problem != "" {
+	problem := a.clientAuthProblemLocked(matched.ClientID, sentID, sentSecret, secretSent)
+	if problem == "" && matched.RefreshRetiredAt > 0 && sentID == "" {
+		problem = "client_id is required"
+	}
+	if problem != "" {
+		log.Printf("[OAuth] Refused a refresh for client=%s: %s", matched.ClientID, problem)
 		status, code := http.StatusBadRequest, "invalid_grant"
 		if strings.HasPrefix(problem, "client_secret") {
 			status, code = http.StatusUnauthorized, "invalid_client"
@@ -371,17 +354,8 @@ func (a *App) exchangeRefresh(w http.ResponseWriter, r *http.Request, form url.V
 		oauthError(w, status, code, problem)
 		return
 	}
-	// Retire the token that was just used, on every record that carries it:
-	// before rotation each refresh stored the same one again. The time is
-	// set once, so using it again inside the grace does not extend it.
-	retireAt := now.Add(refreshReuseGrace).UnixMilli()
-	for tok, t := range a.state.Tokens {
-		if t.RefreshHash == rtHash && t.RefreshRetiredAt == 0 {
-			t.RefreshRetiredAt = retireAt
-			a.state.Tokens[tok] = t
-		}
-	}
-	access, refresh := a.issueTokensLocked(matched.ClientID, matched.Scope, now)
+	access := a.issueAccessLocked(*matched, now)
 	_ = a.saveStateLocked()
-	writeTokens(w, access, refresh, matched.Scope)
+	log.Printf("[OAuth] Refreshed token for client=%s", matched.ClientID)
+	writeTokens(w, access, rt, matched.Scope)
 }

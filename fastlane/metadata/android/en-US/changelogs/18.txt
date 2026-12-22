@@ -1,0 +1,1 @@
+Approve an AI once and it stays connected until you disconnect it. Fixed: some AIs needed a new approval after every job.
