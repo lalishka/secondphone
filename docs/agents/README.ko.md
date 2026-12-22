@@ -10,6 +10,7 @@
 | Meta Muse | [muse.ko.md](muse.ko.md) | 앱: 직접 커넥터 추가 |
 | Pickle | [pickle.ko.md](pickle.ko.md) | 앱: 직접 커넥터 추가 |
 | ChatGPT (Dot) | [chatgpt.ko.md](chatgpt.ko.md) | 앱: 직접 커넥터 추가 |
+| Gemini | [gemini.ko.md](gemini.ko.md) | 앱: 직접 커넥터 추가 |
 | Claude Duet | [duet.ko.md](duet.ko.md) | 앱: 직접 커넥터 추가 |
 
 화면 캡처는 아직 없습니다. `<!-- capture: 이름 -->` 자리 표시와 [captures.md](captures.md) 목록을 보세요.

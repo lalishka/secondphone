@@ -70,6 +70,7 @@ Claude Code에 `/reload-plugins`를 입력하고, `/mcp` → **secondphone** →
 | [agy](docs/agents/agy.ko.md) | `agy` | 새 세션 열기 |
 | [Meta Muse](docs/agents/muse.ko.md) | `muse` | MCP URL로 커스텀 커넥터 추가 |
 | [ChatGPT](docs/agents/chatgpt.ko.md) | `chatgpt` | MCP URL로 커스텀 커넥터 추가 |
+| [Gemini](docs/agents/gemini.ko.md) | — | MCP URL로 커스텀 커넥터 추가 |
 | [Claude 앱(Duet)](docs/agents/duet.ko.md) | `duet` | MCP URL로 커스텀 커넥터 추가 |
 | [피클](docs/agents/pickle.ko.md) | `pickle` | 폰에서 복사한 설정 프롬프트 붙여 넣기 |
 

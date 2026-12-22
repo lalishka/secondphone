@@ -70,6 +70,7 @@ Every AI uses the same address (Home tab → **MCP URL**) and is approved once.
 | [agy](docs/agents/agy.md) | `agy` | Start a new session |
 | [Meta Muse](docs/agents/muse.md) | `muse` | Add a custom connector with the MCP URL |
 | [ChatGPT](docs/agents/chatgpt.md) | `chatgpt` | Add a custom connector with the MCP URL |
+| [Gemini](docs/agents/gemini.md) | — | Add a custom connector with the MCP URL |
 | [Claude app (Duet)](docs/agents/duet.md) | `duet` | Add a custom connector with the MCP URL |
 | [Pickle](docs/agents/pickle.md) | `pickle` | Paste the setup prompt from the phone |
 

@@ -10,6 +10,7 @@ Every AI connects to the same MCP URL and is approved once on the phone. `second
 | Meta Muse | [muse.md](muse.md) | App: you add a connector |
 | Pickle | [pickle.md](pickle.md) | App: you add a connector |
 | ChatGPT (Dot) | [chatgpt.md](chatgpt.md) | App: you add a connector |
+| Gemini | [gemini.md](gemini.md) | App: you add a connector |
 | Claude Duet | [duet.md](duet.md) | App: you add a connector |
 
 Screenshots are not taken yet: each `<!-- capture: name -->` marks a place, and [captures.md](captures.md) lists them.

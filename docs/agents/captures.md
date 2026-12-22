@@ -4,7 +4,7 @@ Taken during the owner's test on their own phone and accounts, then saved as `do
 
 | Name | Screen | Used in |
 | --- | --- | --- |
-| consent-page | The phone's consent page in a browser, code field empty | claude, muse, chatgpt, duet |
+| consent-page | The phone's consent page in a browser, code field empty | claude, muse, chatgpt, gemini, duet |
 | claude-mcp-authenticate | Claude Code `/mcp` with secondphone selected and Authenticate shown | claude |
 | codex-login | Terminal after `codex mcp login secondphone` opening the browser | codex |
 | agy-signin | agy asking to sign in to secondphone (if it does) | agy |
