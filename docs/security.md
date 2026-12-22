@@ -93,17 +93,17 @@ The relay operator **can**:
 - drop or delay connections;
 - in principle obtain a certificate for a phone's name, because whoever runs the relay controls that domain's DNS and its port 443. A relay that did this could impersonate a phone to a client. Such a certificate would appear in Certificate Transparency logs.
 
-If you do not want to extend that trust to the public relay, run your own relay on your own domain. See "Self-host the relay" in the README.
+If you do not want to extend that trust to the public relay, run your own relay on your own domain. See [relay.md](relay.md#build-and-run-it-yourself).
 
 ## Controls on the phone
 
 Only the owner can revoke clients or change protected apps on the phone.
 
 - **Pause** (Home). While paused, webhooks stop and only minimal `phone_status` remains available. A pause ends only with **Resume** on the phone or `secondphone resume` over adb. Since 0.4.0 an AI cannot resume it unless you switch on **Resume by an AI** (Access card, off by default); then a directly connected AI with control can call `phone_resume`, never through a hub. Revoke a client to block it completely.
-- **Revoke** and **Revoke All** (Home → Access & Protection → Connected clients). The client loses access at once and must pair again with the code.
-- **Protected apps** (Home → Access & Protection, "보호하는 앱"). A protected app is not launched, its screen is not read, captured or touched, and its notifications are neither listed nor answered. SecondPhone itself is always on the list. Since 0.4.6 a new install starts with the payment, bank and securities apps SecondPhone knows; an update keeps the list you already chose. An agent that meets a protected app gets one answer: "금지 앱 목록에 있는 앱입니다. 폰의 SecondPhone → 보호하는 앱에서 뺄 수 있습니다." This list is the only block on which apps an agent may open: `phone_intent`, `phone_open_app` and `phone_open_url` start anything else, including calls, settings, alarms and install screens. Links with `javascript:`, `file:`, `content:`, `intent:`, `android-app:` and `data:` are never opened ("이 주소 형식은 열 수 없습니다").
-- **Recent activity** (Home → Access & Protection). Which client did what. It is kept on the phone only and does not record screen content, typed text, notifications, app names or links.
-- **Control indicator** (Home → Access & Protection). A border, label and cursor on screen while an agent is in control.
+- **Revoke** and **Revoke All** (Home → Connected clients). The client loses access at once and must pair again with the code.
+- **Protected apps** (Home → Protection & activity, "보호하는 앱"). A protected app is not launched, its screen is not read, captured or touched, and its notifications are neither listed nor answered. SecondPhone itself is always on the list. Since 0.4.6 a new install starts with the payment, bank and securities apps SecondPhone knows; an update keeps the list you already chose. An agent that meets a protected app gets one answer: "금지 앱 목록에 있는 앱입니다. 폰의 SecondPhone → 보호하는 앱에서 뺄 수 있습니다." This list is the only block on which apps an agent may open: `phone_intent`, `phone_open_app` and `phone_open_url` start anything else, including calls, settings, alarms and install screens. Links with `javascript:`, `file:`, `content:`, `intent:`, `android-app:` and `data:` are never opened ("이 주소 형식은 열 수 없습니다").
+- **Recent activity** (Home → Protection & activity). Which client did what. It is kept on the phone only and does not record screen content, typed text, notifications, app names or links.
+- **Control indicator** (Home → Protection & activity). A border, label and cursor on screen while an agent is in control.
 - **Scripts** (Settings → Scripts). Agents with control save, run and delete scripts without asking. Built-in recipes come with the app. You can switch any script or recipe off; it then answers `script_disabled`, and your choice survives updates.
 - **Passwords and the clipboard.** An agent with control can type into password fields and read the clipboard, a copied password too. Those values go only to the agent that asked: they are never written to Recent activity, the phone's journal or its log, and a typed password is not read back (`value_masked`).
 

@@ -28,3 +28,15 @@ secondphone relay deploy --aws --domain sp.example.com --yes    # 실제로 만�
 4. 새 주소로 AI 다시 연결: `secondphone connect --agent <이름>`.
 
 지우기: `secondphone relay remove --aws`(계획) → `--yes`. 폰을 먼저 `relay.sp.log8.kr:443` 로 돌려놓고, DNS 레코드는 따로 지웁니다.
+
+## 직접 띄우기
+
+공개 중계 서버 `relay.sp.log8.kr`은 무료로 쓸 수 있습니다. 직접 띄우려면 Go가 설치된 곳에서:
+
+```sh
+cd relay
+GOOS=linux GOARCH=amd64 go build -o secondphone-relay ./cmd/secondphone-relay
+./secondphone-relay -domain sp.example.com -listen :443
+```
+
+`relay.sp.example.com`과 `*.sp.example.com`을 그 서버로 **DNS 전용**으로 연결합니다. CDN 프록시는 폰 앞에서 TLS를 끝내 버리므로 쓰지 마세요. 앱의 설정 → **네트워크** → **중계 주소 (호스트:포트)**에 `relay.sp.example.com:443`을 넣고 **저장 및 재시작**을 누릅니다. 폰 주소가 새 도메인으로 바뀌므로 AI를 다시 연결해야 합니다. `relay/cmd/fakephone`으로 어느 컴퓨터에서든 배포를 끝에서 끝까지 점검할 수 있습니다.

@@ -22,7 +22,7 @@ Every choice installs the same way, over the cable. For Muse, Pickle, ChatGPT an
 
 ## 2. Show the picture, with the question
 
-Show [docs/images/setup-flow.jpg](docs/images/setup-flow.jpg) (https://github.com/sweetheart-dev/secondphone/blob/main/docs/images/setup-flow.jpg) (open it, or give the link) so the user sees the whole path: phone on a USB cable, relay, AI, one approval, then the AI uses the phone.
+Show the picture of the three steps, plug in, run, approve (open it, or give the link): [docs/images/steps.en.webp](docs/images/steps.en.webp) (https://github.com/sweetheart-dev/secondphone/blob/main/docs/images/steps.en.webp), or for a Korean speaker [docs/images/steps.ko.webp](docs/images/steps.ko.webp) (https://github.com/sweetheart-dev/secondphone/blob/main/docs/images/steps.ko.webp).
 
 ## 3. Plug the phone in, then run one command
 
