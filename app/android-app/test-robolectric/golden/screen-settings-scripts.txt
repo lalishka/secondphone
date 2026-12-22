@@ -1,11 +1,10 @@
 > open the app
   starts service: .BridgeService
 > tap "Settings"
-> tsfunnel reports the policy and two saved scripts
+> tsfunnel reports a recipe and a saved script
   state ownerSessionCount: -1 -> 0
-  state scriptPolicy: "" -> "run_approve_save"
-  state effectiveScriptPolicy: "" -> "run_approve_save"
-  state savedScripts: [] -> [daily-total|approved|enabled|runs=3|hash=d41y0000, tidy|unapproved|disabled|runs=0|hash=71d10000]
+  state scriptsKnown: false -> true
+  state savedScripts: [] -> [kakao_share_send|recipe|enabled|runs=3|hash=d41y0000, tidy|saved|enabled|runs=0|hash=71d10000]
   sent to tsfunnel: GET /control/status
 == Settings, scripts listed
 ScrollView
@@ -57,23 +56,16 @@ ScrollView
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
             Text "Scripts" color=#FF162235 size=19
-            Text "Run freely, approve saves" color=#FF145BDE size=14
-          Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF506076 size=14 top=4
-          LinearLayout top=10
-            LinearLayout
-              Text "Policy" color=#FF162235 size=16
-              Text "Run freely, approve saves" color=#FF506076 size=14 top=2
-            Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
-          Text "Clients may run one-off scripts. Saving or deleting a script asks you first." color=#FF59697D size=14 top=2
+          Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
           LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
-            LinearLayout desc="daily-total. Approved · Runs: 3 · By Claude" pad=12,10,12,10 tappable
-              Text "daily-total" color=#FF162235 size=14
-              Text "Reads the card total" color=#FF506076 size=14 top=2
-              Text "Approved · Runs: 3 · By Claude" color=#FF145BDE size=12 top=2
+            LinearLayout desc="kakao_share_send. Built-in recipe · Runs: 3" pad=12,10,12,10 tappable
+              Text "kakao_share_send" color=#FF162235 size=14
+              Text "Shares one message" color=#FF506076 size=14 top=2
+              Text "Built-in recipe · Runs: 3" color=#FF145BDE size=12 top=2
             View bg=#FFE7EBF1
-            LinearLayout desc="tidy. Not approved · Disabled · Runs: 0" pad=12,10,12,10 tappable
-              Text "tidy" color=#FF506076 size=14
-              Text "Not approved · Disabled · Runs: 0" color=#FF8B4705 size=12 top=2
+            LinearLayout desc="tidy. Saved script · Runs: 0 · By Claude" pad=12,10,12,10 tappable
+              Text "tidy" color=#FF162235 size=14
+              Text "Saved script · Runs: 0 · By Claude" color=#FF145BDE size=12 top=2
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           Text "Updates" color=#FF162235 size=19
           LinearLayout top=14
@@ -102,121 +94,44 @@ ScrollView
             Text "System checks" color=#FF162235 size=19
             Text "5/5 ready · Show" color=#FF145BDE size=13
         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
-> tap "Change"
-  dialog: "Script policy" / "" [Cancel | ]
-> pick "Saved scripts only" in the dialog
-> the choice is applied
-  state scriptPolicy: "run_approve_save" -> "saved_only"
-  state effectiveScriptPolicy: "run_approve_save" -> "saved_only"
-  toast: "Script policy: Saved scripts only"
-  sent to tsfunnel: POST /control/script-policy {"clear_temp":false,"policy":"saved_only"}
-  sent to tsfunnel: GET /control/status
-== policy narrowed (changes)
-              Text "Scripts" color=#FF162235 size=19
--             Text "Run freely, approve saves" color=#FF145BDE size=14
-+             Text "Saved scripts only" color=#FF145BDE size=14
-  ...
-                Text "Policy" color=#FF162235 size=16
--               Text "Run freely, approve saves" color=#FF506076 size=14 top=2
-+               Text "Saved scripts only" color=#FF506076 size=14 top=2
-  ...
-              Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
--           Text "Clients may run one-off scripts. Saving or deleting a script asks you first." color=#FF59697D size=14 top=2
-+           Text "Only saved scripts you approved run. Anything else asks you first." color=#FF59697D size=14 top=2
-> tap "Change"
-  dialog: "Script policy" / "" [Cancel | ]
-> pick "Full access" in the dialog
-> the choice is applied
-  dialog: "Allow full script access?" / "Paired clients will run and save scripts without asking you. A script can do anything a client can do step by step, only faster." [Cancel | Allow]
-== full access asks first (changes)
-(nothing changed)
-> dismiss the dialog ("Cancel")
-== and nothing changes when cancelled (changes)
-(nothing changed)
-> state: a client was given temporary full access
-  state effectiveScriptPolicy: "saved_only" -> "full"
-  state tempPolicyUntil: 0 -> 4102444800000
-== the temporary elevation and its end (changes)
-              Text "Scripts" color=#FF162235 size=19
--             Text "Saved scripts only" color=#FF145BDE size=14
-+             Text "Full access" color=#FF8B4705 size=14
-  ...
-            Text "Only saved scripts you approved run. Anything else asks you first." color=#FF59697D size=14 top=2
-+           LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=12,4,8,4 top=10
-+             Text "Full access until 12:00 AM" color=#FF8B4705 size=14
-+             Text "End now" color=#FF8B4705 size=14 bg=#00000000 pad=10,8,2,8 tappable
-> tap "End now"
-  state effectiveScriptPolicy: "full" -> "saved_only"
-  state tempPolicyUntil: 4102444800000 -> 0
-  toast: "Temporary full access ended."
-  sent to tsfunnel: POST /control/script-policy {"clear_temp":true}
-  sent to tsfunnel: GET /control/status
-> tsfunnel ends it
-== temporary access ended (changes)
-              Text "Scripts" color=#FF162235 size=19
--             Text "Full access" color=#FF8B4705 size=14
-+             Text "Saved scripts only" color=#FF145BDE size=14
-  ...
-            Text "Only saved scripts you approved run. Anything else asks you first." color=#FF59697D size=14 top=2
--           LinearLayout bg=#FFFFF2DA stroke=#FFF6D9A5/1 pad=12,4,8,4 top=10
--             Text "Full access until 12:00 AM" color=#FF8B4705 size=14
--             Text "End now" color=#FF8B4705 size=14 bg=#00000000 pad=10,8,2,8 tappable
-> tap "tidy"
-  dialog: "tidy" / "" [Delete | Approve]
-  sent to tsfunnel: POST /control/script-get {"name":"tidy"}
-> the code cannot be read
-== Approve stays off without the code (changes)
-(nothing changed)
-> tap "tidy"
-  dialog: "tidy" / "" [Delete | Approve]
-  sent to tsfunnel: POST /control/script-get {"name":"tidy"}
-> the new code arrives
-== Approve on once the code is shown (changes)
-(nothing changed)
-> confirm the dialog ("Approve")
-  toast: "The script changed since it was shown. Open it again and read the new code first."
-  sent to tsfunnel: POST /control/script-update {"name":"tidy","code_hash":"71d1c4a6","approved":true}
-  sent to tsfunnel: GET /control/status
-> tsfunnel refuses: the code changed
-== nothing approved (changes)
-(nothing changed)
-> tap "tidy"
-  dialog: "tidy" / "" [Delete | Approve]
-  sent to tsfunnel: POST /control/script-get {"name":"tidy"}
+> tap "kakao_share_send"
+  dialog: "kakao_share_send" / "" [ | Disable]
+  sent to tsfunnel: POST /control/script-get {"name":"kakao_share_send"}
 > the code arrives
-== a script opened (changes)
+== a recipe: Disable, no Delete (changes)
 (nothing changed)
-> confirm the dialog ("Approve")
-  state savedScripts: [daily-total|approved|enabled|runs=3|hash=d41y0000, tidy|unapproved|disabled|runs=0|hash=71d10000] -> [daily-total|approved|enabled|runs=3|hash=d41y0000, tidy|approved|disabled|runs=0|hash=71d10000]
-  sent to tsfunnel: POST /control/script-update {"name":"tidy","code_hash":"71d10000","approved":true}
+> confirm the dialog ("Disable")
+  state savedScripts: [kakao_share_send|recipe|enabled|runs=3|hash=d41y0000, tidy|saved|enabled|runs=0|hash=71d10000] -> [kakao_share_send|recipe|disabled|runs=3|hash=d41y0000, tidy|saved|enabled|runs=0|hash=71d10000]
+  sent to tsfunnel: POST /control/script-update {"name":"kakao_share_send","code_hash":"d41y0000","enabled":false}
   sent to tsfunnel: GET /control/status
-> tsfunnel approves it
-== approved on the phone (changes)
-              View bg=#FFE7EBF1
--             LinearLayout desc="tidy. Not approved · Disabled · Runs: 0" pad=12,10,12,10 tappable
-+             LinearLayout desc="tidy. Approved · Disabled · Runs: 0" pad=12,10,12,10 tappable
+> tsfunnel switches it off
+== the recipe is off (changes)
+            LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
+-             LinearLayout desc="kakao_share_send. Built-in recipe · Runs: 3" pad=12,10,12,10 tappable
+-               Text "kakao_share_send" color=#FF162235 size=14
++             LinearLayout desc="kakao_share_send. Built-in recipe · Disabled · Runs: 3" pad=12,10,12,10 tappable
++               Text "kakao_share_send" color=#FF506076 size=14
   ...
-                Text "tidy" color=#FF506076 size=14
--               Text "Not approved · Disabled · Runs: 0" color=#FF8B4705 size=12 top=2
-+               Text "Approved · Disabled · Runs: 0" color=#FF145BDE size=12 top=2
-> tap "daily-total"
-  dialog: "daily-total" / "" [Delete | Withdraw approval]
-  sent to tsfunnel: POST /control/script-get {"name":"daily-total"}
+                Text "Shares one message" color=#FF506076 size=14 top=2
+-               Text "Built-in recipe · Runs: 3" color=#FF145BDE size=12 top=2
++               Text "Built-in recipe · Disabled · Runs: 3" color=#FF506076 size=12 top=2
+> tap "tidy"
+  dialog: "tidy" / "" [Delete | Disable]
+  sent to tsfunnel: POST /control/script-get {"name":"tidy"}
 > the code arrives
 > dismiss the dialog ("Delete")
-  dialog: "Delete daily-total?" / "Clients will no longer be able to run it." [Cancel | Delete]
+  dialog: "Delete tidy?" / "Clients will no longer be able to run it." [Cancel | Delete]
 == delete asks first (changes)
 (nothing changed)
 > confirm the dialog ("Delete")
-  state savedScripts: [daily-total|approved|enabled|runs=3|hash=d41y0000, tidy|approved|disabled|runs=0|hash=71d10000] -> [tidy|approved|disabled|runs=0|hash=71d10000]
-  toast: "Deleted daily-total."
-  sent to tsfunnel: POST /control/script-delete {"name":"daily-total","code_hash":"d41y0000"}
+  state savedScripts: [kakao_share_send|recipe|disabled|runs=3|hash=d41y0000, tidy|saved|enabled|runs=0|hash=71d10000] -> [kakao_share_send|recipe|disabled|runs=3|hash=d41y0000]
+  toast: "Deleted tidy."
+  sent to tsfunnel: POST /control/script-delete {"name":"tidy","code_hash":"71d10000"}
   sent to tsfunnel: GET /control/status
 > tsfunnel deletes it
 == deleted (changes)
-            LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
--             LinearLayout desc="daily-total. Approved · Runs: 3 · By Claude" pad=12,10,12,10 tappable
--               Text "daily-total" color=#FF162235 size=14
--               Text "Reads the card total" color=#FF506076 size=14 top=2
--               Text "Approved · Runs: 3 · By Claude" color=#FF145BDE size=12 top=2
+                Text "Built-in recipe · Disabled · Runs: 3" color=#FF506076 size=12 top=2
 -             View bg=#FFE7EBF1
+-             LinearLayout desc="tidy. Saved script · Runs: 0 · By Claude" pad=12,10,12,10 tappable
+-               Text "tidy" color=#FF162235 size=14
+-               Text "Saved script · Runs: 0 · By Claude" color=#FF145BDE size=12 top=2

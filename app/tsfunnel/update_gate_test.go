@@ -69,16 +69,6 @@ func TestUpdateIgnoresAReaderOnlyAfterTheLongWait(t *testing.T) {
 	}
 }
 
-func TestUpdateWaitsForAnApprovalOfTheOwner(t *testing.T) {
-	app, _ := newLeasedBridgeApp(t, func(req bridgeRequest) any { return map[string]any{} })
-	app.mu.Lock()
-	app.approvals["x"] = &approvalRequest{ID: "x", CreatedAt: app.now(), ExpiresAt: app.now().Add(time.Minute)}
-	app.mu.Unlock()
-	if m := postUpdate(t, app, `{"action":"begin"}`); m["ok"] != false || m["reason"] != "approval" {
-		t.Fatalf("a waiting approval would be lost by the restart: %v", m)
-	}
-}
-
 func TestTheHubUpdatesAPhoneOnlyWhereTheOwnerAllowedIt(t *testing.T) {
 	app, _ := newLeasedBridgeApp(t, func(req bridgeRequest) any { return map[string]any{"outcome": "sent"} })
 	ctx := withCaller(context.Background(), rpcCaller{ClientID: "hub-1-client", HubID: "hub-1", Scope: scopeControl})

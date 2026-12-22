@@ -1,0 +1,1 @@
+Only apps on Protected apps are blocked now. Calls, settings, alarms and links open; scripts run without approval. Built-in recipes come with the app.

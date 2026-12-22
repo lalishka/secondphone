@@ -50,13 +50,10 @@ type controlStatus struct {
 	// Tailscale is the live node health (online state, key expiry, runtime
 	// auth URL) once tsnet.Up has finished.
 	Tailscale *tailscaleHealth `json:"tailscale,omitempty"`
-	// The script policy and the saved scripts, without their code.
-	ScriptPolicy          string          `json:"script_policy"`
-	EffectiveScriptPolicy string          `json:"effective_script_policy"`
-	TempPolicyUntil       int64           `json:"temp_policy_until,omitempty"`
-	Scripts               []scriptSummary `json:"scripts"`
+	// The built-in recipes and the saved scripts, without their code.
+	Scripts []scriptSummary `json:"scripts"`
 	// OwnerSessionCount is the number of browsers signed in as the owner
-	// (/approve). Revoke All signs them out too, so the app offers
+	// (consent pages). Revoke All signs them out too, so the app offers
 	// it while any is left even with no client connected.
 	OwnerSessionCount int `json:"owner_session_count"`
 	// Activity is the latest tool call; the log itself is /control/activity.
@@ -119,13 +116,9 @@ func (a *App) controlStatus() controlStatus {
 	}
 	st.Pairing = a.pairingStatusLocked()
 	st.PhoneApproval = a.phoneApprovalStatusLocked()
-	pol := a.scriptPolicyLocked()
-	st.ScriptPolicy = pol.Policy
-	st.EffectiveScriptPolicy = pol.EffectivePolicy
-	st.TempPolicyUntil = pol.TempPolicyUntil
 	st.OwnerSessionCount = a.ownerSessionCountLocked()
 	if a.scripts != nil {
-		st.Scripts = a.scripts.list()
+		st.Scripts = append(a.recipeSummaries(), a.scripts.list()...)
 	}
 	for id := range a.connectedLocked() {
 		c := controlClient{ClientID: id, ClientName: id}
@@ -167,12 +160,11 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.state.Tokens = make(map[string]TokenRecord)
 	clear(a.devices)
 	a.authCodes = make(map[string]AuthCodeRecord)
-	// The owner's browser sessions and every script request waiting for
-	// them go too: after Revoke All nothing issued before it works remotely.
+	// The owner's browser sessions go too: after Revoke All nothing issued
+	// before it works remotely.
 	a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
 	// And every hub pinned here.
 	a.state.HubPins = nil
-	clear(a.approvals)
 	a.phoneApproval = nil
 	a.endUsbArmLocked()
 	err = a.saveStateLocked()
@@ -196,11 +188,6 @@ func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) 
 		return found, 0, err
 	}
 	a.mu.Lock()
-	for id, r := range a.approvals {
-		if r.ClientID == clientID {
-			delete(a.approvals, id)
-		}
-	}
 	client, hadClient := a.state.Clients[clientID]
 	delete(a.state.Clients, clientID)
 	for tok, rec := range a.state.Tokens {
@@ -340,7 +327,6 @@ func (a *App) controlHandler() http.Handler {
 	mux.HandleFunc("/control/remote-resume", a.controlRemoteResume)
 	mux.HandleFunc("/control/update", a.controlUpdate)
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
-	mux.HandleFunc("/control/script-policy", a.controlScriptPolicy)
 	mux.HandleFunc("/control/script-update", a.controlScriptUpdate)
 	mux.HandleFunc("/control/script-delete", a.controlScriptDelete)
 	mux.HandleFunc("/control/script-get", a.controlScriptGet)
@@ -449,34 +435,6 @@ func readControlBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// controlScriptPolicy sets the persistent script policy and/or ends a
-// temporary elevation: {policy?, clear_temp?}.
-func (a *App) controlScriptPolicy(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Policy    string `json:"policy"`
-		ClearTemp bool   `json:"clear_temp"`
-	}
-	if !readControlBody(w, r, &body) {
-		return
-	}
-	if body.Policy != "" && !validScriptPolicy(body.Policy) {
-		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "unknown_policy"})
-		return
-	}
-	prev := a.scriptPolicy()
-	pol, err := a.setScriptPolicy(body.Policy, body.ClearTemp)
-	log.Printf("[Control] script policy=%s clear_temp=%v", pol.Policy, body.ClearTemp)
-	if err != nil {
-		writeControlJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "persist_failed"})
-		return
-	}
-	if pol.Policy != prev.Policy || pol.EffectivePolicy != prev.EffectivePolicy {
-		a.recordEvent(activityScriptPolicy, "", "", "", pol.Policy)
-	}
-	writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "script_policy": pol.Policy,
-		"effective_script_policy": pol.EffectivePolicy, "temp_policy_until": pol.TempPolicyUntil})
-}
-
 // writeScriptStoreError answers a failed script change.
 func writeScriptStoreError(w http.ResponseWriter, err error) {
 	switch {
@@ -498,7 +456,6 @@ func (a *App) controlScriptUpdate(w http.ResponseWriter, r *http.Request) {
 		Name     string `json:"name"`
 		CodeHash string `json:"code_hash"`
 		Enabled  *bool  `json:"enabled"`
-		Approved *bool  `json:"approved"`
 	}
 	if !readControlBody(w, r, &body) {
 		return
@@ -507,18 +464,15 @@ func (a *App) controlScriptUpdate(w http.ResponseWriter, r *http.Request) {
 		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "code_hash_required"})
 		return
 	}
+	if spec, ok := a.recipe(body.Name); ok {
+		a.controlRecipeSwitch(w, spec, body.CodeHash, body.Enabled)
+		return
+	}
 	prev, _ := a.scripts.get(body.Name)
-	s, err := a.scripts.setFlagsIfHash(body.Name, body.CodeHash, body.Approved, body.Enabled)
+	s, err := a.scripts.setFlagsIfHash(body.Name, body.CodeHash, nil, body.Enabled)
 	if err != nil {
 		writeScriptStoreError(w, err)
 		return
-	}
-	if prev != nil && s.Approved != prev.Approved {
-		kind := activityScriptWithdrawn
-		if s.Approved {
-			kind = activityScriptApproved
-		}
-		a.recordEvent(kind, "", "", s.Name, "")
 	}
 	if prev != nil && s.Enabled != prev.Enabled {
 		kind := activityScriptDisabled
@@ -544,6 +498,10 @@ func (a *App) controlScriptDelete(w http.ResponseWriter, r *http.Request) {
 		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "code_hash_required"})
 		return
 	}
+	if _, ok := a.recipe(body.Name); ok {
+		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "built_in_recipe"})
+		return
+	}
 	if err := a.scripts.deleteIfHash(body.Name, body.CodeHash); err != nil {
 		writeScriptStoreError(w, err)
 		return
@@ -562,10 +520,56 @@ func (a *App) controlScriptGet(w http.ResponseWriter, r *http.Request) {
 	if !readControlBody(w, r, &body) {
 		return
 	}
+	if spec, ok := a.recipe(body.Name); ok {
+		code, _ := a.recipeSource(spec)
+		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "script": map[string]any{"name": spec.Name, "description": spec.Description, "code": code}, "code_hash": spec.SHA256})
+		return
+	}
 	s, ok := a.scripts.get(body.Name)
 	if !ok {
 		writeControlJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "script_not_found"})
 		return
 	}
 	writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "script": s, "code_hash": codeHash(s.Code)})
+}
+
+// recipeSummaries are the built-in recipes as the app lists them: approved,
+// with the owner's switch as enabled.
+func (a *App) recipeSummaries() []scriptSummary {
+	out := make([]scriptSummary, 0, len(a.recipes))
+	for _, spec := range a.recipes {
+		out = append(out, scriptSummary{Name: spec.Name, Description: spec.Description, CreatedBy: "SecondPhone",
+			Approved: true, Enabled: a.recipeOn(spec.Name), CodeHash: spec.SHA256, Recipe: true})
+	}
+	return out
+}
+
+// controlRecipeSwitch sets the owner's switch for a built-in recipe. Only
+// enabled counts; the hash is the code the app showed.
+func (a *App) controlRecipeSwitch(w http.ResponseWriter, spec recipeSpec, hash string, enabled *bool) {
+	if enabled == nil {
+		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "enabled_required"})
+		return
+	}
+	if hash != spec.SHA256 {
+		writeControlJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "script_changed"})
+		return
+	}
+	was := a.recipeOn(spec.Name)
+	if err := a.scripts.setRecipeSwitch(spec.Name, *enabled); err != nil {
+		writeScriptStoreError(w, err)
+		return
+	}
+	if was != *enabled {
+		kind := activityScriptDisabled
+		if *enabled {
+			kind = activityScriptEnabled
+		}
+		a.recordEvent(kind, "", "", spec.Name, "")
+	}
+	for _, s := range a.recipeSummaries() {
+		if s.Name == spec.Name {
+			writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "script": s})
+		}
+	}
 }

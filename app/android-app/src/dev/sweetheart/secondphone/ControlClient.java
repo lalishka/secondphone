@@ -78,7 +78,7 @@ final class ControlClient {
                 String name = item.optString("name", "").trim();
                 if (name.isEmpty()) continue;
                 scripts.add(new BridgeState.SavedScript(name, item.optString("description", ""),
-                        item.optString("created_by", ""), item.optBoolean("approved", false),
+                        item.optString("created_by", ""), item.optBoolean("recipe", false),
                         item.optBoolean("enabled", false), item.optLong("run_count", 0L),
                         item.optLong("last_run_at", 0L), item.optString("code_hash", "")));
             }
@@ -112,9 +112,7 @@ final class ControlClient {
                 bs.phoneApproval = phoneApproval;
                 bs.pairingLockedUntilElapsed = pairing != null && pairing.optBoolean("owner_reset_required")
                         ? Long.MAX_VALUE : lockedForMs > 0 ? SystemClock.elapsedRealtime() + lockedForMs : 0L;
-                bs.scriptPolicy = st.optString("script_policy", "");
-                bs.effectiveScriptPolicy = st.optString("effective_script_policy", bs.scriptPolicy);
-                bs.tempPolicyUntil = st.optLong("temp_policy_until", 0L);
+                bs.scriptsKnown = true;
                 bs.savedScripts = Collections.unmodifiableList(scripts);
                 bs.activityLastAt = activity == null ? 0L : activity.optLong("last_at", 0L);
                 bs.activityLastClient = activity == null ? "" : activity.optString("last_client", "");
@@ -144,9 +142,7 @@ final class ControlClient {
                 bs.ownerSessionCount = -1;
                 bs.clientNames = "";
                 bs.connectedClients = Collections.emptyList();
-                bs.scriptPolicy = "";
-                bs.effectiveScriptPolicy = "";
-                bs.tempPolicyUntil = 0L;
+                bs.scriptsKnown = false;
                 bs.savedScripts = Collections.emptyList();
             });
         }
@@ -317,24 +313,6 @@ final class ControlClient {
     }
 
     /**
-     * Sets the owner's script policy (off, saved_only, run_approve_save, full)
-     * and/or ends a temporary elevation. Blocking; call it off the main thread.
-     */
-    public static void setScriptPolicy(String policy, boolean clearTemp) throws Exception {
-        JSONObject body = new JSONObject().put("clear_temp", clearTemp);
-        if (policy != null) body.put("policy", policy);
-        JSONObject res = control("POST", "/control/script-policy", body);
-        String applied = res.optString("script_policy", "");
-        String effective = res.optString("effective_script_policy", applied);
-        long until = res.optLong("temp_policy_until", 0L);
-        BridgeState.update(bs -> {
-            bs.scriptPolicy = applied;
-            bs.effectiveScriptPolicy = effective;
-            bs.tempPolicyUntil = until;
-        });
-    }
-
-    /**
      * The script was replaced (or deleted) since the phone read it: the change
      * was not made, and the owner must look at the new code first.
      */
@@ -345,30 +323,26 @@ final class ControlClient {
     }
 
     /**
-     * Approves / withdraws or enables / disables a saved script; a null flag
-     * is left as it is. codeHash is the hash of the code the owner was shown:
+     * Switches a saved script or built-in recipe on or off. codeHash is the hash of the code the owner was shown:
      * tsfunnel changes nothing when the script holds other code now
      * ({@link ScriptChangedException}). Blocking; call it off the main thread.
      */
-    public static void updateScript(String name, String codeHash, Boolean approved, Boolean enabled)
-            throws Exception {
-        JSONObject body = new JSONObject().put("name", name).put("code_hash", codeHash == null ? "" : codeHash);
-        if (approved != null) body.put("approved", approved.booleanValue());
-        if (enabled != null) body.put("enabled", enabled.booleanValue());
+    public static void updateScript(String name, String codeHash, boolean enabled) throws Exception {
+        JSONObject body = new JSONObject().put("name", name).put("code_hash", codeHash == null ? "" : codeHash)
+                .put("enabled", enabled);
         JSONObject res = controlCall("POST", "/control/script-update", body, 4000);
         int status = res.optInt("http_status", 0);
         if (status == 409) throw new ScriptChangedException();
         if (status != 200) throw new IOException("script-update answered " + status);
         JSONObject s = res.optJSONObject("script");
         if (s == null) return;
-        boolean ap = s.optBoolean("approved", false);
         boolean en = s.optBoolean("enabled", false);
         String hash = s.optString("code_hash", codeHash);
         BridgeState.update(bs -> {
             List<BridgeState.SavedScript> next = new ArrayList<>(bs.savedScripts.size());
             for (BridgeState.SavedScript c : bs.savedScripts) {
                 next.add(c.name.equals(name)
-                        ? new BridgeState.SavedScript(c.name, c.description, c.createdBy, ap, en, c.runCount,
+                        ? new BridgeState.SavedScript(c.name, c.description, c.createdBy, c.recipe, en, c.runCount,
                                 c.lastRunAt, hash)
                         : c);
             }

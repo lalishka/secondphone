@@ -9,26 +9,28 @@ import (
 
 // Only a synthetic bridge and per-test digests, never KakaoTalk itself.
 func mockCode(name string) string { return "click(\"A\"); return args; // " + name + "\n" }
+
+// useMockRecipeHashes: the KakaoTalk recipes run mock code, as if shipped.
 func useMockRecipeHashes(a *App) {
 	for i, s := range a.recipes {
 		if strings.HasPrefix(s.Name, "kakao_") {
 			a.recipes[i].SHA256 = codeHash(mockCode(s.Name))
-			a.recipes[i].Verified = true
 		}
+	}
+	a.recipeCode = func(name string) string {
+		if strings.HasPrefix(name, "kakao_") {
+			return mockCode(name)
+		}
+		return shippedRecipeCode(name)
 	}
 }
 
+// installKakaoFixtures: the KakaoTalk recipe runs mock code, switched on.
 func installKakaoFixtures(t *testing.T, a *App) {
-	useMockRecipeHashes(a)
 	t.Helper()
-	for _, name := range []string{"kakao_send", "kakao_read", "kakao_share_send"} {
-		if _, err := a.scripts.put(name, "", mockCode(name), "Owner", true, true); err != nil {
-			t.Fatal(err)
-		}
-		on := true
-		if _, err := a.scripts.setFlags(name, nil, &on); err != nil {
-			t.Fatal(err)
-		}
+	useMockRecipeHashes(a)
+	if err := a.scripts.setRecipeSwitch(kakaoShareRecipe, true); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -43,15 +45,10 @@ func listedKakao(a *App, c rpcCaller, name string) map[string]any {
 }
 
 func TestKakaoDiscoveryAndAdmission(t *testing.T) {
-	for _, name := range []string{"kakao_send", "kakao_read"} {
+	for _, name := range []string{kakaoShareRecipe} {
 		t.Run(name, func(t *testing.T) {
 			app, b := newScriptApp(t, nil)
-			args := map[string]any{"room": "Sample", "self": true}
-			if name == "kakao_send" {
-				args["text"] = "test message"
-			} else {
-				args["n"] = float64(4)
-			}
+			args := map[string]any{"to": "Sample", "text": "test message"}
 			deny := func(c rpcCaller, code string) {
 				t.Helper()
 				if listedKakao(app, c, name) != nil {
@@ -61,25 +58,15 @@ func TestKakaoDiscoveryAndAdmission(t *testing.T) {
 				if !failed || out["error_code"] != code || out["outcome"] != outcomeNotSent {
 					t.Fatalf("wanted %s, got %v", code, out["error_code"])
 				}
-				if len(b.list()) != 0 || len(app.approvals) != 0 {
-					t.Fatal("refusal must never call the phone or open an approval")
+				if len(b.list()) != 0 {
+					t.Fatal("refusal must never call the phone")
 				}
 			}
-			deny(fullCaller, "script_not_found")
 			useMockRecipeHashes(app)
-			if _, err := app.scripts.put(name, "", mockCode(name), "Owner", false, true); err != nil {
-				t.Fatal(err)
-			}
-			app.setScriptPolicy(scriptPolicyFull, false)
-			on, off := true, false
-			app.scripts.setFlags(name, nil, &on)
-			deny(fullCaller, "script_not_approved")
-			app.scripts.setFlags(name, &on, &off)
+			_ = app.scripts.setRecipeSwitch(name, false)
+			// The owner's switch is the only gate: off, nothing runs and nothing is asked.
 			deny(fullCaller, "script_disabled")
-			app.scripts.setFlags(name, nil, &on)
-			app.setScriptPolicy(scriptPolicyOff, true)
-			deny(fullCaller, "script_policy_blocked")
-			app.setScriptPolicy(scriptPolicySavedOnly, true)
+			_ = app.scripts.setRecipeSwitch(name, true)
 			deny(readCaller, "insufficient_scope")
 			app.setPaused(true)
 			deny(fullCaller, "paused")
@@ -96,20 +83,12 @@ func TestKakaoDiscoveryAndAdmission(t *testing.T) {
 			if tool == nil {
 				t.Fatal("approved tool missing from refreshed list")
 			}
-			for _, other := range []string{"kakao_send", "kakao_read"} {
-				if other != name && listedKakao(app, fullCaller, other) != nil {
-					t.Fatal("uninstalled sibling was listed")
-				}
-			}
 			ann := tool["annotations"].(map[string]any)
 			if ann["readOnlyHint"] != false || ann["idempotentHint"] != false || ann["openWorldHint"] != true || ann["destructiveHint"] != true {
 				t.Fatal("missing side effect disclosure")
 			}
-			if name == "kakao_read" && !strings.Contains(tool["description"].(string), "marks") {
-				t.Fatal("must disclose read receipt")
-			}
 			schema := tool["inputSchema"].(map[string]any)
-			if schema["additionalProperties"] != false || len(schema["required"].([]string)) != 3 {
+			if schema["additionalProperties"] != false || len(schema["required"].([]string)) != 2 {
 				t.Fatal("arguments must be closed and required")
 			}
 			out, failed := callScriptTool(t, app, fullCaller, name, args)
@@ -125,68 +104,31 @@ func TestKakaoDiscoveryAndAdmission(t *testing.T) {
 					t.Errorf("did not pass %s through", k)
 				}
 			}
-			saved, _ := app.scripts.get(name)
-			if saved.RunCount != 1 {
-				t.Fatal("run history missing")
-			}
 		})
-	}
-}
-
-func TestKakaoRechecksApprovalAtLeaseAdmission(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
-	installKakaoFixtures(t, app)
-	saved, _ := app.scripts.get("kakao_send")
-	off := false
-	app.scripts.setFlags(saved.Name, nil, &off)
-	if app.scripts.recordApprovedRun(saved) == nil {
-		t.Fatal("admitted disabled code")
-	}
-	if _, err := app.scripts.put(saved.Name, "", "return 2;", "Owner", true, true); err != nil {
-		t.Fatal(err)
-	}
-	if app.scripts.recordApprovedRun(saved) == nil {
-		t.Fatal("admitted stale code")
-	}
-	now, _ := app.scripts.get(saved.Name)
-	if now.RunCount != 0 {
-		t.Fatal("counted an unadmitted run")
 	}
 }
 
 func TestKakaoStrictArguments(t *testing.T) {
 	app, b := newScriptApp(t, nil)
 	installKakaoFixtures(t, app)
-	for _, name := range []string{"kakao_send", "kakao_read"} {
-		value := "text"
-		var valid any = "hello"
-		invalid := []any{nil, 0, false, "", "  ", strings.Repeat("a", 2001), strings.Repeat("😀", 1001)}
-		if name == "kakao_read" {
-			value = "n"
-			valid = 1
-			invalid = []any{nil, "5", true, 0, -1, 51, 1.5}
+	name := kakaoShareRecipe
+	reject := func(args map[string]any) {
+		t.Helper()
+		out, failed := callScriptTool(t, app, fullCaller, name, args)
+		if !failed || out["error_code"] != "invalid_args" {
+			t.Errorf("%s accepted invalid arguments %v", name, args)
 		}
-		reject := func(args map[string]any) {
-			t.Helper()
-			out, failed := callScriptTool(t, app, fullCaller, name, args)
-			if !failed || out["error_code"] != "invalid_args" {
-				t.Errorf("%s accepted invalid arguments", name)
-			}
-		}
-		reject(map[string]any{"room": "Sample"})
-		reject(map[string]any{value: valid})
-		for _, bad := range invalid {
-			reject(map[string]any{"room": "Sample", value: bad, "self": true})
-		}
-		for _, bad := range []any{"", " x", "x ", nil, false, strings.Repeat("a", 101)} {
-			reject(map[string]any{"room": bad, value: valid, "self": true})
-		}
-		for _, bad := range []any{"true", nil, 0} {
-			reject(map[string]any{"room": "Sample", value: valid, "self": bad})
-		}
-		for _, key := range []string{"name", "code", "args", "approval_id", "timeout_ms", "extra"} {
-			reject(map[string]any{"room": "Sample", value: valid, key: "bad", "self": true})
-		}
+	}
+	reject(map[string]any{"to": "Sample"})
+	reject(map[string]any{"text": "hello"})
+	for _, bad := range []any{nil, 0, false, "", "  ", strings.Repeat("a", 2001), strings.Repeat("😀", 1001)} {
+		reject(map[string]any{"to": "Sample", "text": bad})
+	}
+	for _, bad := range []any{"", " x", "x ", nil, false, strings.Repeat("a", 101), "a,b", "a\nb"} {
+		reject(map[string]any{"to": bad, "text": "hello"})
+	}
+	for _, key := range []string{"name", "code", "args", "self", "timeout_ms", "extra"} {
+		reject(map[string]any{"to": "Sample", "text": "hello", key: "bad"})
 	}
 	if len(b.list()) != 0 {
 		t.Fatal("invalid input touched phone")
@@ -206,13 +148,13 @@ func TestKakaoLeaseAndGuard(t *testing.T) {
 	if conflict != nil {
 		t.Fatal("lease setup failed")
 	}
-	args := map[string]any{"room": "Sample", "n": 1, "self": true}
-	out, failed := callScriptTool(t, app, fullCaller, "kakao_read", args)
+	args := map[string]any{"to": "Sample", "text": "hello"}
+	out, failed := callScriptTool(t, app, fullCaller, kakaoShareRecipe, args)
 	release()
 	if !failed || out["error_code"] != "busy" || len(b.list()) != 0 {
 		t.Fatal("lease bypassed")
 	}
-	out, failed = callScriptTool(t, app, other, "kakao_read", args)
+	out, failed = callScriptTool(t, app, other, kakaoShareRecipe, args)
 	if !failed || out["error_code"] != "blocked_app" || b.count("click") != 1 {
 		t.Fatal("protected-app refusal lost")
 	}
@@ -226,7 +168,7 @@ func TestMethodInstrumentationIsAllowlisted(t *testing.T) {
 	for _, method := range []string{"initialize", "tools/list", "untrusted-method-value"} {
 		app.handleRPC(withCaller(context.Background(), caller), map[string]any{"jsonrpc": "2.0", "id": "private-request-value", "method": method, "params": map[string]any{"x": "private-param-value"}})
 	}
-	callScriptTool(t, app, caller, "kakao_send", map[string]any{"room": "private-room-value", "text": "private-text-value", "self": true})
+	callScriptTool(t, app, caller, kakaoShareRecipe, map[string]any{"to": "private-room-value", "text": "private-text-value"})
 	log := strings.Join(done(), "\n")
 	for _, method := range []string{"initialize", "tools/list", "tools/call"} {
 		if strings.Count(log, "[MCP] method="+method) != 1 {
@@ -235,5 +177,25 @@ func TestMethodInstrumentationIsAllowlisted(t *testing.T) {
 	}
 	if strings.Contains(log, "private-") || strings.Contains(log, "untrusted-method") {
 		t.Fatal("unsafe logging")
+	}
+}
+
+// When the share list has no such recipient, the result tells the agent it may
+// open KakaoTalk itself and search (owner decision 2026-12-22).
+func TestKakaoShareNotFoundSuggestsOpeningKakaoTalk(t *testing.T) {
+	app, _ := newScriptApp(t, nil)
+	installKakaoFixtures(t, app)
+	app.recipeCode = func(name string) string {
+		return "return {status: 'recipient_not_found', sent: false}; // " + name + "\n"
+	}
+	for i, s := range app.recipes {
+		if s.Name == kakaoShareRecipe {
+			app.recipes[i].SHA256 = codeHash(app.recipeCode(s.Name))
+		}
+	}
+	out, _ := callScriptTool(t, app, fullCaller, kakaoShareRecipe, map[string]any{"to": "Nobody", "text": "hi"})
+	result, _ := out["result"].(map[string]any)
+	if hint, _ := result["hint"].(string); !strings.Contains(hint, "open KakaoTalk") {
+		t.Fatalf("no hint to open KakaoTalk: %v", out)
 	}
 }

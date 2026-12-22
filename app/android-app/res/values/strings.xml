@@ -223,40 +223,24 @@
 
     <!-- Settings: Scripts -->
     <string name="settings_scripts_title">Scripts</string>
-    <string name="settings_scripts_desc">AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you.</string>
-    <string name="settings_scripts_policy_label">Policy</string>
+    <string name="settings_scripts_desc">Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here.</string>
     <string name="action_change">Change</string>
     <string name="script_policy_off">Off</string>
     <string name="script_policy_saved_only">Saved scripts only</string>
     <string name="script_policy_run_approve_save">Run freely, approve saves</string>
     <string name="script_policy_full">Full access</string>
-    <string name="script_policy_off_hint">Scripts never run, and clients cannot save or delete any, not even with a one-time approval. You can still review and delete saved scripts here.</string>
-    <string name="script_policy_saved_only_hint">Only saved scripts you approved run. Anything else asks you first.</string>
-    <string name="script_policy_run_approve_save_hint">Clients may run one-off scripts. Saving or deleting a script asks you first.</string>
-    <string name="script_policy_full_hint">Clients run and save scripts without asking. Use only with clients you trust.</string>
-    <string name="script_policy_unknown">Unavailable while the server is starting</string>
-    <string name="dialog_script_policy_title">Script policy</string>
-    <string name="dialog_script_full_title">Allow full script access?</string>
-    <string name="dialog_script_full_message">Paired clients will run and save scripts without asking you. A script can do anything a client can do step by step, only faster.</string>
-    <string name="scripts_temp_banner">Full access until %1$s</string>
-    <string name="action_end_now">End now</string>
     <string name="scripts_empty">No saved scripts.</string>
-    <string name="script_meta_approved">Approved</string>
-    <string name="script_meta_not_approved">Not approved</string>
+    <string name="script_meta_recipe">Built-in recipe</string>
+    <string name="script_meta_saved">Saved script</string>
     <string name="script_meta_disabled">Disabled</string>
     <string name="script_meta_runs">Runs: %1$d</string>
     <string name="script_meta_by">By %1$s</string>
     <string name="script_loading_code">Loading code…</string>
-    <string name="action_approve">Approve</string>
-    <string name="action_withdraw_approval">Withdraw approval</string>
     <string name="action_enable">Enable</string>
     <string name="action_disable">Disable</string>
     <string name="action_delete">Delete</string>
     <string name="dialog_delete_script_title">Delete %1$s?</string>
-    <string name="kakao_risk_message">This recipe reads and sends KakaoTalk messages from your account.\n\nThis revision was tested only in simulations. It supports only your chat with yourself.</string>
     <string name="dialog_delete_script_message">Clients will no longer be able to run it.</string>
-    <string name="toast_script_policy_set">Script policy: %1$s</string>
-    <string name="toast_script_temp_ended">Temporary full access ended.</string>
     <string name="toast_script_deleted">Deleted %1$s.</string>
     <string name="toast_script_unreachable">Could not reach the SecondPhone server. Try again.</string>
     <string name="toast_script_changed">The script changed since it was shown. Open it again and read the new code first.</string>
@@ -529,12 +513,4 @@
     <string name="hub_window_desc">Off: whenever the hub calls</string>
     <string name="remote_resume_title">Resume by an AI</string>
     <string name="remote_resume_desc">Off: a pause ends only here or over the USB cable</string>
-    <string name="intent_unlocks_title">Opening other apps</string>
-    <string name="intent_unlocks_desc">Agents may share text, open links and maps, and fill in a number to dial. Calls, settings, payment and banking apps, device admin apps, app stores and app links stay blocked until you allow them here.</string>
-    <string name="intent_unlock_call">Place calls</string>
-    <string name="intent_unlock_settings">Settings</string>
-    <string name="intent_unlock_payment">Payment, banking and identity apps</string>
-    <string name="intent_unlock_device_admin">Device admin apps</string>
-    <string name="intent_unlock_installer">App stores</string>
-    <string name="intent_unlock_custom_scheme">App links (other schemes)</string>
 </resources>

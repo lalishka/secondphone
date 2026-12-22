@@ -17,38 +17,12 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
 public class RecipeRiskTest {
     @Test public void recipeActivityUsesTheExistingLocalizedScriptLabels() throws Exception {
         TestApp.reset();
-        for (String name : new String[]{"phone_recipes", "phone_recipe_run", "kakao_send", "kakao_read", "kakao_share_send"}) {
+        for (String name : new String[]{"phone_recipes", "phone_recipe_run", "kakao_share_send"}) {
             JSONObject result = new JSONObject("{entries:[{kind:'call',tool:'" + name + "'}]}");
             int expected = name.equals("phone_recipes")
                     ? R.string.activity_tool_read_scripts : R.string.activity_tool_run_script;
             assertEquals(TestApp.app().getString(expected),
                     ActivityLog.title(TestApp.app(), ActivityLog.parse(result).get(0)));
-        }
-    }
-
-    @Test public void enablingReadUsesTheHashActuallyShownAndLeavesApprovalAlone() throws Exception {
-        TestApp.reset();
-        try (FakeTsfunnel bridge = new FakeTsfunnel()) {
-            bridge.answer("/control/script-get", 200,
-                    "{\"ok\":true,\"script\":{\"name\":\"kakao_read\",\"code\":\"return true;\"},\"code_hash\":\"shown\"}");
-            bridge.answer("/control/script-update", 200, "{\"ok\":true}");
-            Transcript log = new Transcript(bridge);
-            Screen screen = Screen.launch(log);
-            BridgeState.SavedScript saved = new BridgeState.SavedScript(
-                    "kakao_read", "", "", false, false, 0, 0, "stale");
-            ReflectionHelpers.callInstanceMethod(screen.activity, "showScript",
-                    ClassParameter.from(BridgeState.SavedScript.class, saved));
-            screen.then("code loaded");
-            log.dialog().getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
-            screen.then("risk warning");
-            assertFalse(log.text().contains("/control/script-update"));
-            log.dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-            TestApp.settle();
-            String requests = bridge.takeRequests();
-            assertTrue(requests.contains("/control/script-update"));
-            assertTrue(requests.contains("\"code_hash\":\"shown\""));
-            assertTrue(requests.contains("\"enabled\":true"));
-            assertFalse(requests.contains("\"approved\""));
         }
     }
 
@@ -59,8 +33,8 @@ public class RecipeRiskTest {
                 ActivityLog.title(TestApp.app(), ActivityLog.parse(result).get(0)));
     }
 
-    // Sending recipes switch on with one tap (owner decision 2026-12-21); reading still warns.
-    @Test public void enablingShareNeedsNoSecondDialog() throws Exception {
+    /** A built-in recipe: one on/off switch carrying the hash shown, and no Delete or Approve. */
+    @Test public void aRecipeIsOnlySwitched() throws Exception {
         TestApp.reset();
         try (FakeTsfunnel bridge = new FakeTsfunnel()) {
             bridge.answer("/control/script-get", 200,
@@ -68,46 +42,38 @@ public class RecipeRiskTest {
             bridge.answer("/control/script-update", 200, "{\"ok\":true}");
             Transcript log = new Transcript(bridge);
             Screen screen = Screen.launch(log);
-            BridgeState.SavedScript saved = new BridgeState.SavedScript(
-                    "kakao_share_send", "", "", true, false, 0, 0, "shown");
+            BridgeState.SavedScript recipe = new BridgeState.SavedScript(
+                    "kakao_share_send", "", "", true, false, 0, 0, "stale");
             ReflectionHelpers.callInstanceMethod(screen.activity, "showScript",
-                    ClassParameter.from(BridgeState.SavedScript.class, saved));
+                    ClassParameter.from(BridgeState.SavedScript.class, recipe));
             screen.then("code loaded");
-            log.dialog().getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+            AlertDialog d = log.dialog();
+            Button delete = d.getButton(AlertDialog.BUTTON_NEGATIVE);
+            assertTrue("a recipe is never deleted",
+                    delete == null || delete.getVisibility() != android.view.View.VISIBLE);
+            d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             TestApp.settle();
-            assertTrue(bridge.takeRequests().contains("\"enabled\":true"));
+            String requests = bridge.takeRequests();
+            assertTrue(requests.contains("\"code_hash\":\"shown\""));
+            assertTrue(requests.contains("\"enabled\":true"));
+            assertFalse(requests.contains("\"approved\""));
         }
     }
 
-    @Test @Config(qualifiers = "ko-rKR")
-    public void enableRequiresAnExplicitSecondDecisionAfterRiskDisclosure() throws Exception {
+    @Test public void aSavedScriptCanBeDeleted() throws Exception {
         TestApp.reset();
         try (FakeTsfunnel bridge = new FakeTsfunnel()) {
             bridge.answer("/control/script-get", 200,
-                    "{\"ok\":true,\"script\":{\"name\":\"kakao_read\",\"code\":\"return true;\"},\"code_hash\":\"mock\"}");
+                    "{\"ok\":true,\"script\":{\"name\":\"job\",\"code\":\"return 1;\"},\"code_hash\":\"shown\"}");
             Transcript log = new Transcript(bridge);
             Screen screen = Screen.launch(log);
-            BridgeState.SavedScript saved = new BridgeState.SavedScript(
-                    "kakao_read", "", "", true, false, 0, 0, "mock");
+            BridgeState.SavedScript job = new BridgeState.SavedScript("job", "", "", false, true, 0, 0, "shown");
             ReflectionHelpers.callInstanceMethod(screen.activity, "showScript",
-                    ClassParameter.from(BridgeState.SavedScript.class, saved));
-            screen.then("fake code shown");
-            AlertDialog detail = log.dialog();
-            Button enable = detail.getButton(AlertDialog.BUTTON_NEUTRAL);
-            assertTrue(enable.isEnabled());
-            enable.performClick();
-            screen.then("asked to enable");
-            AlertDialog confirm = log.dialog();
-            assertNotNull(confirm);
-            assertNotSame(detail, confirm);
-            String message = shadowOf(confirm).getMessage().toString();
-            assertTrue(message.contains("내 계정") && message.contains("카카오톡"));
-            assertFalse(message.contains("제한"));
-            assertTrue(message.contains("모의"));
-            assertTrue(confirm.getButton(AlertDialog.BUTTON_POSITIVE).getFilterTouchesWhenObscured());
-            confirm.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
-            TestApp.settle();
-            assertFalse((log.text() + bridge.takeRequests()).contains("/control/script-update"));
+                    ClassParameter.from(BridgeState.SavedScript.class, job));
+            screen.then("code loaded");
+            Button delete = log.dialog().getButton(AlertDialog.BUTTON_NEGATIVE);
+            assertNotNull(delete);
+            assertEquals(android.view.View.VISIBLE, delete.getVisibility());
         }
     }
 }

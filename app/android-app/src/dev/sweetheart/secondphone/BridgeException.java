@@ -55,8 +55,11 @@ public class BridgeException extends Exception {
     }
 
     /** The refusal for an app covered by Sensitive App Guard. */
+    /** The one answer for a protected app (owner wording, 2026-12-22). */
+    static final String BLOCKED_APP_MESSAGE = IntentPolicy.BLOCKED_APP_MESSAGE;
+
     public static BridgeException blockedApp(String pkg) {
-        return guarded("blocked_app", pkg + " is protected by Sensitive App Guard.").put("package", pkg);
+        return guarded("blocked_app", BLOCKED_APP_MESSAGE).put("package", pkg);
     }
 
     public BridgeException withScreen() {

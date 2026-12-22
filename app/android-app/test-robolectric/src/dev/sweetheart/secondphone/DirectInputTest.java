@@ -293,6 +293,17 @@ public class DirectInputTest {
         assertTrue(ok.getBoolean("submit_sent"));
         assertTrue(ok.getBoolean("value_masked"));
         assertFalse(ok.has("value") || ok.has("value_before"));
+        if (!input.isEmpty()) {
+            // A typed password stays out of the result, the journal summary and the log.
+            assertFalse(ok.toString().contains(input));
+            String summary = ReflectionHelpers.callStaticMethod(RpcDispatcher.class, "summarize",
+                    ReflectionHelpers.ClassParameter.from(String.class, "type"),
+                    ReflectionHelpers.ClassParameter.from(JSONObject.class, request));
+            assertFalse(summary, summary.contains(input));
+            for (org.robolectric.shadows.ShadowLog.LogItem item : org.robolectric.shadows.ShadowLog.getLogs()) {
+                assertFalse(item.tag + ": " + item.msg, String.valueOf(item.msg).contains(input));
+            }
+        }
         assertEquals(1, enters[0]);
         request.put("text", "mismatch");
         JSONObject mismatch = typeWithClock();
@@ -434,15 +445,6 @@ public class DirectInputTest {
         refused("blocked_app");
         bind(APP, InputType.TYPE_NULL, SEARCH);
         refused("ime_unsupported");
-        for (int type : new int[] {
-                1 | InputType.TYPE_TEXT_VARIATION_PASSWORD, 1 | InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-                1 | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD}) {
-            bind(APP, type, SEARCH);
-            refused("ime_password");
-            request.put("append", true);
-            refused("ime_password");
-        }
         assertEquals(0, connection.reads);
     }
 

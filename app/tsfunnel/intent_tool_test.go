@@ -41,32 +41,6 @@ func TestScriptIntentNeverCarriesACallerRecipe(t *testing.T) {
 	}
 }
 
-func TestScriptIntentRecipeComesFromTheRunner(t *testing.T) {
-	app, b := newScriptApp(t, nil)
-	res := app.runScript(context.Background(), scriptOptions{Recipe: "kakao_share_send",
-		Code: `intent({action: "android.intent.action.SEND", package: "com.kakao.talk", type: "text/plain",
-			text: "hi", return_tree: false}); return 1;`,
-		Caller: fullCaller, Control: true})
-	if res["ok"] != true {
-		t.Fatalf("script failed: %v", res)
-	}
-	calls := intentCalls(b)
-	if len(calls) != 1 || calls[0]["recipe"] != "kakao_share_send" {
-		t.Fatalf("recipe not set by the runner: %v", calls)
-	}
-
-	app2, b2 := newScriptApp(t, nil)
-	res = app2.runScript(context.Background(), scriptOptions{Recipe: "kakao_send", Code: intentScript,
-		Caller: fullCaller, Control: true})
-	if res["ok"] != true {
-		t.Fatalf("script failed: %v", res)
-	}
-	// Another Kakao recipe is named too; the phone takes a share only from kakao_share_send.
-	if calls := intentCalls(b2); len(calls) != 1 || calls[0]["recipe"] != "kakao_send" {
-		t.Fatalf("the runner's recipe is not named: %v", calls)
-	}
-}
-
 func TestScriptIntentNeedsControl(t *testing.T) {
 	app, b := newScriptApp(t, nil)
 	out := runTestScript(t, app, readCaller, intentScript, nil)
@@ -83,7 +57,7 @@ func TestKakaoShareSendIsAKakaoRecipe(t *testing.T) {
 
 func TestValidateKakaoShareArgs(t *testing.T) {
 	good := map[string]any{"to": "Kim", "text": "[test] hello"}
-	if msg := validateKakaoArgs("kakao_share_send", good); msg != "" {
+	if msg := validateKakaoShareArgs(good); msg != "" {
 		t.Fatalf("good args refused: %s", msg)
 	}
 	long := make([]rune, 2001)
@@ -101,7 +75,7 @@ func TestValidateKakaoShareArgs(t *testing.T) {
 		{"to": "Kim,Lee", "text": "hi"},
 	}
 	for _, args := range bad {
-		if validateKakaoArgs("kakao_share_send", args) == "" {
+		if validateKakaoShareArgs(args) == "" {
 			t.Errorf("bad args accepted: %v", args)
 		}
 	}
@@ -114,8 +88,8 @@ func TestToolCallsNeverCarryARecipe(t *testing.T) {
 	app := newBridgeApp(t, func(req bridgeRequest) any { asked++; return map[string]any{"outcome": "sent"} })
 	calls := map[string]map[string]any{
 		"phone_intent":   {"action": "android.intent.action.SEND", "package": "com.kakao.talk", "type": "text/plain", "text": "hi", "recipe": "kakao_share_send"},
-		"phone_open_app": {"app": "com.kakao.talk", "recipe": "kakao_send"},
-		"phone_open_url": {"url": "kakaotalk://main", "allow_deep_link": true, "recipe": "kakao_read"},
+		"phone_open_app": {"app": "com.kakao.talk", "recipe": "kakao_share_send"},
+		"phone_open_url": {"url": "kakaotalk://main", "recipe": "kakao_share_send"},
 	}
 	callers := []rpcCaller{
 		{ClientID: "c1", Scope: scopeFull},
@@ -131,42 +105,6 @@ func TestToolCallsNeverCarryARecipe(t *testing.T) {
 	}
 	if asked != 0 {
 		t.Fatalf("the phone was asked %d times", asked)
-	}
-}
-
-func TestScriptOpenAppAndUrlCarryOnlyTheRunnersRecipe(t *testing.T) {
-	code := `openApp("com.kakao.talk", {return_tree: false});
-		openUrl("https://example.com/", {return_tree: false}); return 1;`
-	app, b := newScriptApp(t, nil)
-	if out := runTestScript(t, app, fullCaller, code, nil); out["ok"] != true {
-		t.Fatalf("script failed: %v", out)
-	}
-	b.mu.Lock()
-	for i, a := range b.actions {
-		if (a == "open_app" || a == "open_url") && b.params[i]["recipe"] != nil {
-			t.Errorf("a plain script passed recipe on %s: %v", a, b.params[i])
-		}
-	}
-	b.mu.Unlock()
-
-	app2, b2 := newScriptApp(t, nil)
-	res := app2.runScript(context.Background(), scriptOptions{Recipe: "kakao_read", Code: code, Caller: fullCaller, Control: true})
-	if res["ok"] != true {
-		t.Fatalf("script failed: %v", res)
-	}
-	b2.mu.Lock()
-	defer b2.mu.Unlock()
-	n := 0
-	for i, a := range b2.actions {
-		if a == "open_app" || a == "open_url" {
-			n++
-			if b2.params[i]["recipe"] != "kakao_read" {
-				t.Errorf("%s did not name the runner's recipe: %v", a, b2.params[i])
-			}
-		}
-	}
-	if n != 2 {
-		t.Fatalf("got %d opens, want 2", n)
 	}
 }
 
@@ -199,7 +137,7 @@ func TestIntentToOwnHostIsRefused(t *testing.T) {
 func TestScriptCannotClaimARecipe(t *testing.T) {
 	for _, code := range []string{
 		`openApp("com.kakao.talk", {recipe: "kakao_send", return_tree: false}); return 1;`,
-		`openUrl("kakaotalk://main", {allow_deep_link: true, recipe: "kakao_send", return_tree: false}); return 1;`,
+		`openUrl("kakaotalk://main", {recipe: "kakao_send", return_tree: false}); return 1;`,
 		`intent({action: "android.intent.action.SEND", package: "com.kakao.talk", type: "text/plain", text: "hi", recipe: "kakao_share_send"}); return 1;`,
 	} {
 		app, b := newScriptApp(t, nil)

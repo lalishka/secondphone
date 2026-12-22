@@ -217,40 +217,24 @@
 
     <!-- Settings: Scripts -->
     <string name="settings_scripts_title">脚本</string>
-    <string name="settings_scripts_desc">AI 客户端可以在手机上一次运行 JavaScript，并保存脚本以便再次运行。由策略决定哪些操作需要你批准；需要批准的请求会以客户端提供的链接打开。</string>
-    <string name="settings_scripts_policy_label">策略</string>
+    <string name="settings_scripts_desc">AI 可以在手机上一次运行 JavaScript，并保存脚本以便再次运行。内置配方随应用提供。你可以在这里关闭其中任何一个。</string>
     <string name="action_change">更改</string>
     <string name="script_policy_off">关闭</string>
     <string name="script_policy_saved_only">仅已保存的脚本</string>
     <string name="script_policy_run_approve_save">可自由运行，保存需批准</string>
     <string name="script_policy_full">完全允许</string>
-    <string name="script_policy_off_hint">脚本不会运行，客户端也无法保存或删除脚本，即使有一次性批准也不行。你仍可在此查看和删除已保存的脚本。</string>
-    <string name="script_policy_saved_only_hint">只运行你批准过的已保存脚本。其他请求会先征求你的批准。</string>
-    <string name="script_policy_run_approve_save_hint">客户端可以运行一次性脚本。保存或删除脚本会先征求你的批准。</string>
-    <string name="script_policy_full_hint">客户端无需询问即可运行和保存脚本。仅在信任客户端时使用。</string>
-    <string name="script_policy_unknown">服务器启动期间不可用</string>
-    <string name="dialog_script_policy_title">脚本策略</string>
-    <string name="dialog_script_full_title">允许完全脚本访问？</string>
-    <string name="dialog_script_full_message">已配对的客户端将无需询问即可运行和保存脚本。脚本能做的事与客户端逐步操作相同，只是更快。</string>
-    <string name="scripts_temp_banner">完全允许至 %1$s</string>
-    <string name="action_end_now">立即结束</string>
     <string name="scripts_empty">没有已保存的脚本。</string>
-    <string name="script_meta_approved">已批准</string>
-    <string name="script_meta_not_approved">未批准</string>
+    <string name="script_meta_recipe">内置配方</string>
+    <string name="script_meta_saved">已保存的脚本</string>
     <string name="script_meta_disabled">已停用</string>
     <string name="script_meta_runs">运行 %1$d 次</string>
     <string name="script_meta_by">创建者：%1$s</string>
     <string name="script_loading_code">正在加载代码…</string>
-    <string name="action_approve">批准</string>
-    <string name="action_withdraw_approval">撤销批准</string>
     <string name="action_enable">启用</string>
     <string name="action_disable">停用</string>
     <string name="action_delete">删除</string>
     <string name="dialog_delete_script_title">删除 %1$s？</string>
-    <string name="kakao_risk_message">此配方会用你的账号读取和发送 KakaoTalk 消息。\n\n此版本仅经过模拟测试。仅支持与自己聊天。</string>
     <string name="dialog_delete_script_message">客户端将无法再运行它。</string>
-    <string name="toast_script_policy_set">脚本策略：%1$s</string>
-    <string name="toast_script_temp_ended">临时完全允许已结束。</string>
     <string name="toast_script_deleted">已删除 %1$s。</string>
     <string name="toast_script_unreachable">无法连接 SecondPhone 服务器。请重试。</string>
     <string name="toast_script_changed">脚本在显示后已被更改。请重新打开并先阅读新代码。</string>
@@ -487,12 +471,4 @@
     <string name="hub_window_desc">关闭时：中心随时可调用</string>
     <string name="remote_resume_title">允许 AI 恢复</string>
     <string name="remote_resume_desc">关闭时：只能在这里或通过 USB 数据线恢复</string>
-    <string name="intent_unlocks_title">打开其他应用</string>
-    <string name="intent_unlocks_desc">智能体可以分享文本、打开链接和地图、填入要拨打的号码。拨打电话、设置、支付和银行应用、设备管理应用、应用商店和应用链接在你于此处允许之前保持阻止。</string>
-    <string name="intent_unlock_call">拨打电话</string>
-    <string name="intent_unlock_settings">设置</string>
-    <string name="intent_unlock_payment">支付、银行和身份验证应用</string>
-    <string name="intent_unlock_device_admin">设备管理应用</string>
-    <string name="intent_unlock_installer">应用商店</string>
-    <string name="intent_unlock_custom_scheme">应用链接（其他协议）</string>
 </resources>

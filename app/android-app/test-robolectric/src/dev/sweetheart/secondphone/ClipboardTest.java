@@ -34,6 +34,24 @@ public class ClipboardTest {
         cm = TestApp.app().getSystemService(ClipboardManager.class);
     }
 
+    /** A copied password goes to the agent that asked, and nowhere else: not the journal, status or the log. */
+    @Test public void aSensitiveClipNeverReachesTheJournalOrLogs() throws Exception {
+        String secret = "hunter2-correct-horse";
+        bridge.dispatch("clipboard", "{\"action\":\"write\",\"text\":\"" + secret + "\"}");
+        ClipData clip = ClipData.newPlainText("", secret);
+        PersistableBundle flag = new PersistableBundle();
+        flag.putBoolean("android.content.extra.IS_SENSITIVE", true);
+        clip.getDescription().setExtras(flag);
+        cm.setPrimaryClip(clip);
+        assertEquals(secret, ClipboardActivity.readFocused(TestApp.app()).getString("text"));
+        org.json.JSONArray journal = ReflectionHelpers.callStaticMethod(RpcDispatcher.class, "journalJson");
+        assertFalse(journal.toString().contains(secret));
+        assertFalse(bridge.dispatch("status", "{}").toString().contains(secret));
+        for (org.robolectric.shadows.ShadowLog.LogItem item : org.robolectric.shadows.ShadowLog.getLogs()) {
+            assertFalse(item.tag + ": " + item.msg, String.valueOf(item.msg).contains(secret));
+        }
+    }
+
     @Test public void writesOnlyOnExplicitValidRequest() throws Exception {
         String body = "{\"action\":\"write\",\"text\":\"한글 ✨\"}";
         JSONObject result = bridge.dispatch("clipboard", body);
@@ -112,14 +130,17 @@ public class ClipboardTest {
                 .putString(Prefs.KEY_WEBHOOK_SECRET, "webhook-secret").commit();
         ReflectionHelpers.setStaticField(NotificationBridgeService.class, "protectedTexts",
                 Collections.singleton("private message"));
-        for (String text : new String[]{"code " + TestApp.openPairingFixture(), "sensitive",
+        // A copied password or code (Android's sensitive flag) is read since 0.4.6;
+        // SecondPhone's own secrets and protected apps' text never are.
+        ClipData sensitive = ClipData.newPlainText("", "sensitive");
+        PersistableBundle flag = new PersistableBundle();
+        flag.putBoolean("android.content.extra.IS_SENSITIVE", true);
+        sensitive.getDescription().setExtras(flag);
+        cm.setPrimaryClip(sensitive);
+        assertEquals("sensitive", ClipboardActivity.readFocused(TestApp.app()).getString("text"));
+        for (String text : new String[]{"code " + TestApp.openPairingFixture(),
                 "config tskey-auth-example", "prefix saved-key", "webhook-secret", "private message"}) {
             ClipData clip = ClipData.newPlainText("", text);
-            if (text.equals("sensitive")) {
-                PersistableBundle extras = new PersistableBundle();
-                extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
-                clip.getDescription().setExtras(extras);
-            }
             cm.setPrimaryClip(clip);
             try {
                 ClipboardActivity.readFocused(TestApp.app());

@@ -104,7 +104,7 @@ public class GuardAppsTest {
             throw new AssertionError(e);
         }
         Bridge b = new Bridge(new Transcript());
-        String link = "{\"url\":\"acme://room/1\",\"allow_deep_link\":true}";
+        String link = "{\"url\":\"acme://room/1\"}";
         assertFalse("blocked_app".equals(b.dispatch("open_app", "{\"app\":\"Acme Chat\"}").optString("error_code")));
         assertFalse("blocked_app".equals(b.dispatch("open_url", link).optString("error_code")));
 
@@ -392,19 +392,24 @@ public class GuardAppsTest {
     }
 
     @Test
-    public void freshInstallStaysEmptyAfterSetup() {
+    public void freshInstallStartsWithThePaymentApps() {
         TestApp.prefs().edit().clear().commit();
         DroidPodApplication.initializeGuard(TestApp.prefs());
         TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
         DroidPodApplication.initializeGuard(TestApp.prefs());
-        assertTrue(list().added().isEmpty());
+        assertEquals(DroidPodApplication.PAYMENT_DEFAULTS.size(), list().added().size());
+        assertTrue(list().covers("viva.republica.toss"));
+        assertTrue(list().covers("com.kiwoom.heromts"));
         assertFalse(list().covers(VAULT));
+        save(SensitiveApps.of(""));
+        DroidPodApplication.initializeGuard(TestApp.prefs());
+        assertTrue("an owner who unticked them keeps that", list().added().isEmpty());
     }
 
     @Test
     public void upgradeWithoutCustomRulesKeepsPreviousCoverage() {
         DroidPodApplication.initializeGuard(TestApp.prefs());
-        assertEquals(62, list().added().size());
+        assertEquals(102, list().added().size());
         assertTrue(list().covers(VAULT));
         assertTrue(list().covers("com.kbstar.bank"));
         assertFalse(list().covers("com.kbstars.bank"));

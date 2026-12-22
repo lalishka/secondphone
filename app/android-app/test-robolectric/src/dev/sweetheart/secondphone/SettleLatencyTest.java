@@ -438,10 +438,7 @@ public class SettleLatencyTest {
     public void openUrlFromTheAppItselfEndsSoonWhenTheAppHandlesTheLink() throws Exception {
         A11y a = new A11y();
         RpcDispatcher rpc = linkPhone(a);
-        // An app link other than http(s) opens only once the owner allows app links.
-        TestApp.app().getSharedPreferences(Prefs.PREFS, android.content.Context.MODE_PRIVATE).edit()
-                .putString(IntentTool.KEY_UNLOCKS, IntentPolicy.UNLOCK_CUSTOM_SCHEME).commit();
-        String params = "{\"url\":\"chat://room\",\"allow_deep_link\":true,\"wait_package\":\"" + CHAT
+        String params = "{\"url\":\"chat://room\",\"wait_package\":\"" + CHAT
                 + "\",\"return_tree\":false}";
         show(a, CHAT);
         timeline(a, 150, CHAT);

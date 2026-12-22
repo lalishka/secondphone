@@ -6,31 +6,12 @@ import (
 	"github.com/dop251/goja"
 )
 
-// kakaoShareRecipe is the only recipe that may share into KakaoTalk. The
-// phone (IntentPolicy) refuses KakaoTalk unless the call names it, and only
-// the runner that admitted the hash-matched, opted-in recipe sets it here.
+// kakaoShareRecipe is the built-in recipe that shares into KakaoTalk.
 const kakaoShareRecipe = "kakao_share_send"
 
-// intentParams builds the phone's intent call from a script: the script's
-// object, minus any recipe it claims, plus the one its runner admitted.
+// intentParams builds the phone's intent call from a script's object.
 func (s *scriptRun) intentParams(call goja.FunctionCall) map[string]any {
 	return s.objArg("intent", true, call.Argument(0))
-}
-
-// withRecipe, after the step's arguments passed validation (where recipe is
-// an unknown key for everyone), names the recipe the script's runner
-// admitted (a verified, hash-matched, opted-in KakaoTalk recipe). The phone
-// decides what each recipe may start (IntentPolicy.target): KakaoTalk opens
-// for open_app and open_url in any of them, and takes a share only from
-// kakao_share_send.
-func (s *scriptRun) withRecipe(p map[string]any) map[string]any {
-	if p == nil {
-		return p
-	}
-	if isKakaoRecipe(s.opts.Recipe) {
-		p["recipe"] = s.opts.Recipe
-	}
-	return p
 }
 
 // validateKakaoShareArgs: one exact recipient and one message, nothing to split or trim.

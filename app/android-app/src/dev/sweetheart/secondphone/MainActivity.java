@@ -216,12 +216,6 @@ public class MainActivity extends Activity {
     private LinearLayout checksListBox;
     private View settingsRestrictedBox;
     private SetupStep[] settingsSteps;
-    private TextView scriptsBadge;
-    private TextView scriptPolicyDetail;
-    private TextView scriptPolicyHint;
-    private TextView scriptPolicyChange;
-    private LinearLayout scriptTempBox;
-    private TextView scriptTempText;
     private LinearLayout scriptsListBox;
     private TextView scriptsEmpty;
     private String lastScriptsSignature = "";
@@ -702,14 +696,6 @@ public class MainActivity extends Activity {
         TextView changeGuardApps = inlineAction(getString(R.string.action_change), accent, true);
         changeGuardApps.setOnClickListener(v -> showGuardApps());
         accessCard.addView(settingRow(getString(R.string.guard_apps_title), guardAppsText, changeGuardApps),
-                topMargin(10));
-
-        // phone_intent's blocked kinds of target. Only here: SecondPhone's own
-        // screens refuse every remote input, so no agent can lift them.
-        TextView changeIntentUnlocks = inlineAction(getString(R.string.action_change), accent, true);
-        changeIntentUnlocks.setOnClickListener(v -> showIntentUnlocks());
-        accessCard.addView(settingRow(getString(R.string.intent_unlocks_title),
-                text(getString(R.string.intent_unlocks_desc), 14, secondary, false), changeIntentUnlocks),
                 topMargin(10));
 
         hubWindowSwitch = labeledSwitch(getString(R.string.hub_window_title));
@@ -1999,46 +1985,17 @@ public class MainActivity extends Activity {
 
     // ---- Scripts ------------------------------------------------------------
 
-    private static final String[] SCRIPT_POLICIES = {"off", "saved_only", "run_approve_save", "full"};
-
     private LinearLayout buildScriptsCard() {
         LinearLayout card = card();
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         if (compactWidth()) header.setOrientation(LinearLayout.VERTICAL);
         header.addView(heading(R.string.settings_scripts_title, 19), compactWidth() ? wrap() : weighted());
-        scriptsBadge = text("", 14, secondary, true);
-        header.addView(scriptsBadge, wrap());
         card.addView(header);
 
         TextView desc = text(getString(R.string.settings_scripts_desc), 14, secondary, false);
         desc.setLineSpacing(dp(2), 1f);
         card.addView(desc, topMargin(4));
-
-        scriptPolicyDetail = text("", 14, secondary, false);
-        scriptPolicyChange = inlineAction(getString(R.string.action_change), accent, true);
-        scriptPolicyChange.setOnClickListener(v -> chooseScriptPolicy());
-        card.addView(settingRow(getString(R.string.settings_scripts_policy_label), scriptPolicyDetail,
-                scriptPolicyChange), topMargin(10));
-        scriptPolicyHint = text("", 14, hintColor, false);
-        scriptPolicyHint.setLineSpacing(dp(2), 1f);
-        card.addView(scriptPolicyHint, topMargin(2));
-
-        scriptTempBox = new LinearLayout(this);
-        scriptTempBox.setGravity(Gravity.CENTER_VERTICAL);
-        scriptTempBox.setPadding(dp(12), dp(4), dp(8), dp(4));
-        GradientDrawable tbg = new GradientDrawable();
-        tbg.setCornerRadius(dp(10));
-        tbg.setColor(cautionFill);
-        tbg.setStroke(dp(1), cautionBorder);
-        scriptTempBox.setBackground(tbg);
-        scriptTempText = text("", 14, caution, true);
-        scriptTempBox.addView(scriptTempText, weighted());
-        TextView endNow = inlineAction(getString(R.string.action_end_now), caution, true);
-        endNow.setOnClickListener(v -> setScriptPolicy(null, true));
-        scriptTempBox.addView(endNow, wrap());
-        scriptTempBox.setVisibility(View.GONE);
-        card.addView(scriptTempBox, topMargin(10));
 
         scriptsEmpty = text(getString(R.string.scripts_empty), 14, hintColor, false);
         card.addView(scriptsEmpty, topMargin(12));
@@ -2055,60 +2012,17 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private String scriptPolicyLabel(String policy) {
-        switch (policy == null ? "" : policy) {
-            case "off":
-                return getString(R.string.script_policy_off);
-            case "saved_only":
-                return getString(R.string.script_policy_saved_only);
-            case "run_approve_save":
-                return getString(R.string.script_policy_run_approve_save);
-            case "full":
-                return getString(R.string.script_policy_full);
-            default:
-                return getString(R.string.script_policy_unknown);
-        }
-    }
-
-    private String scriptPolicyHintText(String policy) {
-        switch (policy == null ? "" : policy) {
-            case "off":
-                return getString(R.string.script_policy_off_hint);
-            case "saved_only":
-                return getString(R.string.script_policy_saved_only_hint);
-            case "run_approve_save":
-                return getString(R.string.script_policy_run_approve_save_hint);
-            case "full":
-                return getString(R.string.script_policy_full_hint);
-            default:
-                return "";
-        }
-    }
-
-    /** Shows the script policy and the saved scripts as tsfunnel last reported them. */
+    /** Shows the built-in recipes and the saved scripts as tsfunnel last reported them. */
     private void renderScripts(BridgeState st) {
-        if (scriptsBadge == null) return;
-        boolean known = !st.scriptPolicy.isEmpty();
-        long now = System.currentTimeMillis();
-        boolean temp = known && st.tempPolicyUntil > now && !st.effectiveScriptPolicy.equals(st.scriptPolicy);
-        String effective = known ? st.effectiveScriptPolicy : "";
-        setText(scriptsBadge, known ? scriptPolicyLabel(effective) : "");
-        scriptsBadge.setTextColor("full".equals(effective) ? caution : "off".equals(effective) ? secondary : accent);
-        setText(scriptPolicyDetail, scriptPolicyLabel(st.scriptPolicy));
-        setText(scriptPolicyHint, scriptPolicyHintText(st.scriptPolicy));
-        setEnabled(scriptPolicyChange, known);
-        scriptTempBox.setVisibility(temp ? View.VISIBLE : View.GONE);
-        if (temp) {
-            String until = android.text.format.DateFormat.getTimeFormat(this).format(new Date(st.tempPolicyUntil));
-            setText(scriptTempText, getString(R.string.scripts_temp_banner, until));
-        }
+        if (scriptsListBox == null) return;
+        boolean known = st.scriptsKnown;
 
         List<BridgeState.SavedScript> scripts = st.savedScripts;
         scriptsEmpty.setVisibility(known && scripts.isEmpty() ? View.VISIBLE : View.GONE);
         scriptsListBox.setVisibility(scripts.isEmpty() ? View.GONE : View.VISIBLE);
         StringBuilder sig = new StringBuilder();
         for (BridgeState.SavedScript sc : scripts) {
-            sig.append(sc.name).append('|').append(sc.description).append('|').append(sc.approved)
+            sig.append(sc.name).append('|').append(sc.description).append('|').append(sc.recipe)
                     .append('|').append(sc.enabled).append('|').append(sc.runCount).append('\n');
         }
         String nextSig = sig.toString();
@@ -2127,7 +2041,7 @@ public class MainActivity extends Activity {
 
     private String scriptMeta(BridgeState.SavedScript sc) {
         StringBuilder meta = new StringBuilder();
-        meta.append(getString(sc.approved ? R.string.script_meta_approved : R.string.script_meta_not_approved));
+        meta.append(getString(sc.recipe ? R.string.script_meta_recipe : R.string.script_meta_saved));
         if (!sc.enabled) meta.append(" · ").append(getString(R.string.script_meta_disabled));
         meta.append(" · ").append(getString(R.string.script_meta_runs, (int) Math.min(Integer.MAX_VALUE, sc.runCount)));
         if (!sc.createdBy.isEmpty()) meta.append(" · ").append(getString(R.string.script_meta_by, sc.createdBy));
@@ -2148,7 +2062,7 @@ public class MainActivity extends Activity {
             d.setEllipsize(TextUtils.TruncateAt.END);
             row.addView(d, topMargin(2));
         }
-        TextView meta = text(scriptMeta(sc), 12, sc.approved ? accent : caution, false);
+        TextView meta = text(scriptMeta(sc), 12, sc.enabled ? accent : secondary, false);
         meta.setSingleLine(true);
         meta.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(meta, topMargin(2));
@@ -2158,61 +2072,11 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private void chooseScriptPolicy() {
-        String current = BridgeState.get().scriptPolicy;
-        String[] labels = new String[SCRIPT_POLICIES.length];
-        int checked = -1;
-        for (int i = 0; i < SCRIPT_POLICIES.length; i++) {
-            labels[i] = scriptPolicyLabel(SCRIPT_POLICIES[i]);
-            if (SCRIPT_POLICIES[i].equals(current)) checked = i;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_script_policy_title)
-                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
-                    dialog.dismiss();
-                    String chosen = SCRIPT_POLICIES[which];
-                    if (chosen.equals(current)) return;
-                    if ("full".equals(chosen)) {
-                        new AlertDialog.Builder(this)
-                                .setTitle(R.string.dialog_script_full_title)
-                                .setMessage(R.string.dialog_script_full_message)
-                                .setNegativeButton(R.string.action_cancel, null)
-                                .setPositiveButton(R.string.action_allow, (d2, w2) -> setScriptPolicy(chosen, false))
-                                .show();
-                    } else {
-                        setScriptPolicy(chosen, false);
-                    }
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
-    }
-
-    /** Sets the policy (null keeps it) and/or ends a temporary elevation, off the main thread. */
-    private void setScriptPolicy(String policy, boolean clearTemp) {
-        new Thread(() -> {
-            String message;
-            try {
-                ControlClient.setScriptPolicy(policy, clearTemp);
-                message = policy != null
-                        ? getString(R.string.toast_script_policy_set, scriptPolicyLabel(policy))
-                        : getString(R.string.toast_script_temp_ended);
-            } catch (Exception e) {
-                message = getString(R.string.toast_script_unreachable);
-            }
-            final String toast = message;
-            runOnUiThread(() -> {
-                Toast.makeText(this, toast, Toast.LENGTH_SHORT).show();
-                ControlClient.pollControl(this);
-                updateUi();
-            });
-        }, "droidpod-script-policy").start();
-    }
-
     /**
-     * The script's code, read on the phone, with its switches. Every switch
-     * carries the hash of the code shown, so a script an agent replaced in the
-     * meantime is never approved, enabled or deleted unseen; Approve stays off
-     * until the code is on screen.
+     * The script's code, read on the phone, with its on/off switch (and Delete
+     * for a saved script). Every switch carries the hash of the code shown, so
+     * a script an agent replaced in the meantime is never switched or deleted
+     * unseen.
      */
     private void showScript(BridgeState.SavedScript sc) {
         ScrollView box = new ScrollView(this);
@@ -2222,27 +2086,14 @@ public class MainActivity extends Activity {
         box.addView(code);
         // The hash of the code on screen; until it loads, the one in the list.
         final String[] shownHash = {sc.codeHash};
-        // Sending recipes switch on with one tap (owner decision 2026-12-21); reading still warns.
-        boolean confirmRisk = !sc.enabled && "kakao_read".equals(sc.name);
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle(sc.name)
                 .setView(box)
-                .setPositiveButton(sc.approved ? R.string.action_withdraw_approval : R.string.action_approve,
-                        (d, w) -> updateScript(sc, shownHash[0], !sc.approved, null))
-                .setNeutralButton(sc.enabled ? R.string.action_disable : R.string.action_enable,
-                        (d, w) -> {
-                            if (confirmRisk) confirmKakaoEnable(sc, shownHash[0]);
-                            else updateScript(sc, shownHash[0], null, !sc.enabled);
-                        })
-                .setNegativeButton(R.string.action_delete, (d, w) -> confirmDeleteScript(sc, shownHash[0]))
-                .show();
-        android.widget.Button approve = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        if (!sc.approved && approve != null) approve.setEnabled(false);
-        Button enable = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
-        if (confirmRisk) {
-            enable.setEnabled(false);
-            enable.setFilterTouchesWhenObscured(true);
-        }
+                .setPositiveButton(sc.enabled ? R.string.action_disable : R.string.action_enable,
+                        (d, w) -> updateScript(sc, shownHash[0], !sc.enabled));
+        // A built-in recipe is part of the app: it is switched off, never deleted.
+        if (!sc.recipe) b.setNegativeButton(R.string.action_delete, (d, w) -> confirmDeleteScript(sc, shownHash[0]));
+        AlertDialog dialog = b.show();
         new Thread(() -> {
             String text;
             String hash = "";
@@ -2258,29 +2109,16 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (!dialog.isShowing()) return;
                 code.setText(shown);
-                if (!loadedHash.isEmpty()) {
-                    shownHash[0] = loadedHash;
-                    if (approve != null) approve.setEnabled(true);
-                    if (confirmRisk) enable.setEnabled(true);
-                }
+                if (!loadedHash.isEmpty()) shownHash[0] = loadedHash;
             });
         }, "droidpod-script-code").start();
     }
 
-    private void confirmKakaoEnable(BridgeState.SavedScript sc, String codeHash) {
-        AlertDialog warning = askDanger(new AlertDialog.Builder(this)
-                .setTitle(sc.name)
-                .setMessage(R.string.kakao_risk_message)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.action_enable, (d, w) -> updateScript(sc, codeHash, null, true)));
-        warning.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
-    }
-
-    private void updateScript(BridgeState.SavedScript sc, String codeHash, Boolean approved, Boolean enabled) {
+    private void updateScript(BridgeState.SavedScript sc, String codeHash, boolean enabled) {
         new Thread(() -> {
             int failure;
             try {
-                ControlClient.updateScript(sc.name, codeHash, approved, enabled);
+                ControlClient.updateScript(sc.name, codeHash, enabled);
                 failure = 0;
             } catch (ControlClient.ScriptChangedException e) {
                 failure = R.string.toast_script_changed;
@@ -3053,35 +2891,6 @@ public class MainActivity extends Activity {
     }
 
     /** Shows a question whose yes takes something away; that button is red. */
-    private void showIntentUnlocks() {
-        String[] keys = IntentPolicy.UNLOCKABLE.toArray(new String[0]);
-        int[] labels = {R.string.intent_unlock_call, R.string.intent_unlock_settings, R.string.intent_unlock_payment,
-                R.string.intent_unlock_device_admin, R.string.intent_unlock_installer,
-                R.string.intent_unlock_custom_scheme};
-        String[] names = new String[keys.length];
-        boolean[] on = new boolean[keys.length];
-        java.util.Set<String> now = IntentTool.unlocks(this);
-        for (int i = 0; i < keys.length; i++) {
-            names[i] = getString(labels[i]);
-            on[i] = now.contains(keys[i]);
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.intent_unlocks_title)
-                .setMultiChoiceItems(names, on, (d, which, checked) -> on[which] = checked)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (d, w) -> {
-                    StringBuilder saved = new StringBuilder();
-                    for (int i = 0; i < keys.length; i++) {
-                        if (!on[i]) continue;
-                        if (saved.length() > 0) saved.append(',');
-                        saved.append(keys[i]);
-                    }
-                    getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit()
-                            .putString(IntentTool.KEY_UNLOCKS, saved.toString()).apply();
-                })
-                .show();
-    }
-
     private AlertDialog askDanger(AlertDialog.Builder question) {
         AlertDialog dialog = question.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(danger);

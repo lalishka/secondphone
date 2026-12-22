@@ -1,6 +1,5 @@
 package dev.sweetheart.secondphone;
 
-import android.app.admin.DevicePolicyManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
@@ -17,22 +16,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * phone_intent: starts one intent that {@link IntentPolicy} accepted, built
- * here from fixed parts. Never Intent.parseUri, a selector, ClipData, caller
- * flags or categories; the activity is one Android lists as taking that very
- * intent in the named package, exported and needing no permission.
+ * phone_intent: starts one intent that {@link IntentPolicy} accepted. Never
+ * Intent.parseUri, a selector, ClipData, caller flags or categories; the
+ * activity is one Android lists as taking that very intent, exported, and
+ * needing no permission SecondPhone lacks.
  */
 final class IntentTool {
     static final Set<String> KEYS = new HashSet<>(Arrays.asList(
-            "action", "package", "component", "type", "data", "text", "subject", "recipe",
+            "action", "package", "component", "type", "data", "text", "subject", "extras",
             "timeout_ms", "return_tree", "settle"));
-    /** Owner-only switches, written by the app's own settings screen and nothing else. */
-    static final String KEY_UNLOCKS = "intent_unlocks";
 
     interface ScreenCheck {
         void require() throws BridgeException;
@@ -55,18 +51,26 @@ final class IntentTool {
         r.component = str(p, "component");
         r.type = str(p, "type");
         r.data = str(p, "data");
-        r.recipe = str(p, "recipe");
+        JSONObject extras = p.optJSONObject("extras");
+        if (p.has("extras") && !p.isNull("extras") && extras == null) {
+            throw BridgeException.notSent("invalid_args", "extras must be an object.");
+        }
+        if (extras != null) {
+            for (Iterator<String> it = extras.keys(); it.hasNext(); ) {
+                String k = it.next();
+                Object v = extras.get(k);
+                // JSON numbers come as Integer, Long or Double; a whole Double is a long.
+                if (v instanceof Double && ((Double) v) == Math.rint((Double) v)) v = ((Double) v).longValue();
+                r.extras.put(k, v);
+            }
+        }
         String text = str(p, "text");
         String subject = str(p, "subject");
         if (text != null) r.extras.put(IntentPolicy.EXTRA_TEXT, text);
         if (subject != null) r.extras.put(IntentPolicy.EXTRA_SUBJECT, subject);
-        Set<String> admins = deviceAdmins(ctx);
-        Set<String> unlocked = unlocks(ctx);
-        r.targetIsDeviceAdmin = r.pkg != null && admins.contains(r.pkg);
 
-        boolean guard = Prefs.sensitiveGuardEnabled(ctx);
-        SensitiveApps protectedApps = guard ? Prefs.sensitiveApps(ctx) : SensitiveApps.of("");
-        IntentPolicy.Verdict v = IntentPolicy.check(r, unlocked, protectedApps);
+        SensitiveApps protectedApps = protectedApps(ctx);
+        IntentPolicy.Verdict v = IntentPolicy.check(r, protectedApps);
         if (!v.ok) {
             if ("blocked_app".equals(v.code)) throw BridgeException.blockedApp(r.pkg);
             throw BridgeException.notSent(v.code, v.message);
@@ -90,26 +94,65 @@ final class IntentTool {
                 throw BridgeException.guarded("protected_ui",
                         "SecondPhone's own pages cannot be opened on the phone by an agent.");
             }
-            intent.setData(uri);
-            // As open_url: only activities that say a web link may start them.
-            if (IntentPolicy.VIEW.equals(r.action)) intent.addCategory(Intent.CATEGORY_BROWSABLE);
         }
-        if (r.type != null) intent.setType(r.type.toLowerCase(java.util.Locale.ROOT));
-        if (text != null) intent.putExtra(Intent.EXTRA_TEXT, text);
-        if (subject != null) intent.putExtra(Intent.EXTRA_SUBJECT, subject);
-        intent.setPackage(r.pkg);
+        String type = r.type == null ? null : r.type.toLowerCase(java.util.Locale.ROOT);
+        if (r.data != null && type != null) {
+            intent.setDataAndType(Uri.parse(r.data.trim()).normalizeScheme(), type);
+        } else if (r.data != null) {
+            intent.setData(Uri.parse(r.data.trim()).normalizeScheme());
+        } else if (type != null) {
+            intent.setType(type);
+        }
+        for (java.util.Map.Entry<String, Object> e : r.extras.entrySet()) {
+            Object x = e.getValue();
+            if (x instanceof String) intent.putExtra(e.getKey(), (String) x);
+            else if (x instanceof Boolean) intent.putExtra(e.getKey(), (Boolean) x);
+            else if (x instanceof Integer) intent.putExtra(e.getKey(), (Integer) x);
+            else intent.putExtra(e.getKey(), (Long) x);
+        }
+        if (r.pkg != null) intent.setPackage(r.pkg);
 
         PackageManager pm = ctx.getPackageManager();
         List<String> candidates = new ArrayList<>();
+        String preferred = null;
+        String missingPermission = null;
+        ResolveInfo def = r.pkg == null ? pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) : null;
         for (ResolveInfo ri : pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)) {
             ActivityInfo ai = ri.activityInfo;
-            if (ai == null || !r.pkg.equals(ai.packageName) || !ai.exported || !ai.enabled || ai.permission != null) continue;
-            if (!candidates.contains(ai.name)) candidates.add(ai.name);
+            if (ai == null || !ai.exported || !ai.enabled) continue;
+            if (r.pkg != null && !r.pkg.equals(ai.packageName)) continue;
+            // An activity behind a permission starts only when SecondPhone holds it (CALL: CALL_PHONE).
+            if (ai.permission != null && ctx.checkSelfPermission(ai.permission) != PackageManager.PERMISSION_GRANTED) {
+                missingPermission = ai.permission;
+                continue;
+            }
+            if (r.pkg == null && IntentPolicy.target(ai.packageName, protectedApps) != null) continue;
+            String name = r.pkg != null ? ai.name : ai.packageName + "/" + ai.name;
+            if (!candidates.contains(name)) candidates.add(name);
+            if (def != null && def.activityInfo != null && ai.packageName.equals(def.activityInfo.packageName)
+                    && ai.name.equals(def.activityInfo.name)) preferred = name;
+        }
+        if (r.pkg == null && preferred != null) {
+            candidates.clear();
+            candidates.add(preferred);
+        }
+        if (candidates.isEmpty() && missingPermission != null) {
+            throw BridgeException.notSent("permission_needed", "SecondPhone does not hold " + missingPermission
+                    + ". Plug the phone in and run secondphone update, or let the owner allow it in Android settings."
+                    + " For a call, DIAL fills the number in without it.");
         }
         IntentPolicy.Verdict chosen = IntentPolicy.choose(
                 r.component == null ? null : IntentPolicy.className(r.pkg, r.component), candidates);
         if (!chosen.ok) throw BridgeException.notSent(chosen.code, chosen.message);
-        intent.setComponent(new ComponentName(r.pkg, chosen.component));
+        String targetPkg = r.pkg;
+        String cls = chosen.component;
+        if (targetPkg == null) {
+            int slash = cls.indexOf('/');
+            targetPkg = cls.substring(0, slash);
+            cls = cls.substring(slash + 1);
+        }
+        intent.setPackage(null);
+        intent.setComponent(new ComponentName(targetPkg, cls));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         boolean fresh = IntentPolicy.freshTask(r.action);
         if (fresh) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -133,17 +176,17 @@ final class IntentTool {
 
         JSONObject out = new JSONObject();
         out.put("outcome", BridgeException.SENT);
-        out.put("package", r.pkg);
-        out.put("component", chosen.component);
+        out.put("package", targetPkg);
+        out.put("component", cls);
         // A recipe sends only from a share screen known to be new.
         if (fresh) out.put("fresh_task", true);
-        boolean launched = ax.waitForForeground(r.pkg, Math.max(0, waitEnd - SystemClock.uptimeMillis()));
-        String after = landed(ax, previous, r.pkg, r.recipe, unlocked, protectedApps, admins, started + LAND_WATCH_MS);
+        boolean launched = ax.waitForForeground(targetPkg, Math.max(0, waitEnd - SystemClock.uptimeMillis()));
+        String after = landed(ax, previous, targetPkg, protectedApps, started + LAND_WATCH_MS);
         out.put("launched", launched);
         if ("left_target".equals(after)) out.put("left_target", true);
         ax.finishAction(out, before, SystemClock.uptimeMillis(), p);
         // Again once the screen settled: a page or app may hand on a moment later (F-05).
-        if ("left_target".equals(landed(ax, previous, r.pkg, r.recipe, unlocked, protectedApps, admins, 0))) {
+        if ("left_target".equals(landed(ax, previous, targetPkg, protectedApps, 0))) {
             out.put("left_target", true);
         }
         return out;
@@ -154,8 +197,8 @@ final class IntentTool {
      * start, it goes home and refuses, showing nothing of that app. This is a
      * second line only: Protected apps (the screen guard) is the boundary.
      */
-    static String landed(PhoneAccessibilityService ax, String previous, String target, String recipe,
-            Set<String> unlocked, SensitiveApps protectedApps, Set<String> admins, long watchUntil) throws BridgeException {
+    static String landed(PhoneAccessibilityService ax, String previous, String target,
+            SensitiveApps protectedApps, long watchUntil) throws BridgeException {
         String now = ax.foregroundPackage();
         // A caller's short timeout must not let the check run before the start shows:
         // until watchUntil (uptime), watch for the screen to leave the app that was in front.
@@ -173,11 +216,11 @@ final class IntentTool {
         }
         // Still the app that was in front before: the start went nowhere new.
         if (now != null && now.equals(previous)) return null;
-        String after = IntentPolicy.afterLaunch(target, now, recipe, unlocked, protectedApps, admins);
+        String after = IntentPolicy.afterLaunch(target, now, protectedApps);
         if ("blocked_app".equals(after)) {
             ax.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
             throw BridgeException.guarded("blocked_app",
-                    "It went on into an app that agents may not open; SecondPhone went home.")
+                    BridgeException.BLOCKED_APP_MESSAGE + " (SecondPhone went home.)")
                     .put("outcome_detail", "sent_then_left");
         }
         return after;
@@ -186,21 +229,9 @@ final class IntentTool {
     /** How long the after-launch check waits for the start to show. */
     static final long LAND_WATCH_MS = 500;
 
-    static Set<String> unlocks(Context ctx) {
-        String saved = ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).getString(KEY_UNLOCKS, "");
-        Set<String> out = new LinkedHashSet<>();
-        for (String s : saved.split(",")) {
-            if (IntentPolicy.UNLOCKABLE.contains(s.trim())) out.add(s.trim());
-        }
-        return out;
-    }
-
-    static Set<String> deviceAdmins(Context ctx) {
-        Set<String> out = new HashSet<>();
-        DevicePolicyManager dpm = ctx.getSystemService(DevicePolicyManager.class);
-        List<ComponentName> admins = dpm == null ? null : dpm.getActiveAdmins();
-        if (admins != null) for (ComponentName c : admins) out.add(c.getPackageName());
-        return out;
+    /** The owner's protected app list, empty while the guard is off. */
+    static SensitiveApps protectedApps(Context ctx) {
+        return Prefs.sensitiveGuardEnabled(ctx) ? Prefs.sensitiveApps(ctx) : SensitiveApps.of("");
     }
 
     private static String str(JSONObject p, String key) throws BridgeException {

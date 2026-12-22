@@ -21,8 +21,8 @@ Limits: code <= 32 KiB, timeout 30s default (1s–60s), 30 delivered inputs (120
 | `wait(text\|sel, opts)` | `wait("text" \| selector, {timeout_ms?, exact?, text_gone?, package?, return_tree?, settle?})` | Defaults to `return_tree: false` (unlike MCP `phone_wait`'s `true`). **Throws `wait_timeout`** if the condition does not hold within `timeout_ms` (default 5000, max 10000). |
 | `globalAction(name, opts)` | `globalAction("back"\|"home"\|"recents"\|"notifications"\|"quick_settings"\|"dismiss_notifications"\|"wake"\|"lock", {return_tree?, settle?})` | Same as `phone_global_action`. |
 | `openApp(app, opts)` | `openApp("Chrome", {timeout_ms?, return_tree?, settle?})` | Same as `phone_open_app`: waits for the app (`timeout_ms` default 8000, max 10000) and reports `launched`. |
-| `intent(params)` | `intent({action, package, component?, type?, data?, text?, subject?, timeout_ms?, return_tree?, settle?})` | Same as `phone_intent`. A script cannot name a recipe: the runner of an approved KakaoTalk recipe does. |
-| `openUrl(url, opts)` | `openUrl("https://...", {allow_deep_link?, wait_package?, timeout_ms?, return_tree?, settle?})` | Same as `phone_open_url`. With `wait_package`, waits for the app the link ends in and reports `launched`. Refuses SecondPhone's own host (`protected_ui`). App links follow the same rule as `intent()`'s VIEW. |
+| `intent(params)` | `intent({action, package?, component?, type?, data?, text?, subject?, extras?, timeout_ms?, return_tree?, settle?})` | Same as `phone_intent`. |
+| `openUrl(url, opts)` | `openUrl("https://...", {wait_package?, timeout_ms?, return_tree?, settle?})` | Same as `phone_open_url`. With `wait_package`, waits for the app the link ends in and reports `launched`. Refuses SecondPhone's own host (`protected_ui`). Any link opens except `javascript:`, `file:`, `content:`, `intent:`, `android-app:` and `data:` (`blocked_scheme`) and apps on the protected list. |
 | `apps(query)` | `apps("maps")` or `apps({query:"maps"})` | Same as `phone_list_apps`. |
 | `notifications(opts)` | `notifications({package_filter?, limit?, only_replyable?})` | Same as `phone_notifications`. `opts` must be an object when passed. |
 | `replyNotification(opts)` | `replyNotification({reply_key, message, operation_id?, allow_duplicate?})` | Same as `phone_reply_notification`. |
@@ -43,9 +43,9 @@ Limits: code <= 32 KiB, timeout 30s default (1s–60s), 30 delivered inputs (120
 
 - **Catchable (`try`/`catch`):** `no_match`, `ambiguous_selector`, `wait_timeout`, `invalid_args`, `invalid_regex`, `stale_node`, `not_editable`, `not_scrollable`, `node_disabled`, `no_focused_field`, `reached_end`, `obscured`, `out_of_bounds`, `stale_screenshot`, `notification_changed`, `notification_gone`, `duplicate_suspected`, `app_not_found`, `ambiguous_app`.
   - Thrown `Error` properties: `e.code`, `e.call`, `e.outcome` (for inputs), `e.hint`, `e.result`.
-- **Fatal (aborts immediately; cannot be caught):** `script_timeout`, `script_action_limit`, `script_memory_limit`, `request_cancelled`, `paused`, `server_paused`, `revoked`, `insufficient_scope`, `blocked_app`, `protected_ui`, `device_locked`, `script_policy_blocked`, and any step with `outcome: "unknown"`.
+- **Fatal (aborts immediately; cannot be caught):** `script_timeout`, `script_action_limit`, `script_memory_limit`, `request_cancelled`, `paused`, `server_paused`, `revoked`, `insufficient_scope`, `blocked_app`, `protected_ui`, `device_locked`, and any step with `outcome: "unknown"`.
 
-## Result Shape & Approval Flow
+## Result Shape
 
 ```json
 {
@@ -66,7 +66,7 @@ Limits: code <= 32 KiB, timeout 30s default (1s–60s), 30 delivered inputs (120
 
 - `outcome` reflects **inputs only**: a successful read-only script returns `ok: true, outcome: "not_sent"`.
 - On `outcome: "unknown"`, inspect the screen or `phone_status.last_actions` before re-running.
-- Under `saved_only` (or for unapproved/disabled saved scripts, or `phone_scripts` `save`/`delete`), SecondPhone returns `script_policy_blocked` / `script_not_approved` / `script_disabled` with `approval_url` and `approval_id`. Share `approval_url` with the user and retry the exact same call with `approval_id`. If policy is `off`, no `approval_url` is returned; only the user can change the policy in the SecondPhone app.
+- A saved script the owner switched off answers `script_disabled`; only the owner switches it on again, in the SecondPhone app.
 
 ## Example
 

@@ -111,11 +111,6 @@ ScrollView
             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
           LinearLayout top=10
             LinearLayout
-              Text "Opening other apps" color=#FF162235 size=16
-              Text "Agents may share text, open links and maps, and fill in a number to dial. Calls, settings, payment and banking apps, device admin apps, app stores and app links stay blocked until you allow them here." color=#FF506076 size=14 top=2
-            Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
-          LinearLayout top=10
-            LinearLayout
               Text "Resume by an AI" color=#FF162235 size=16
               Text "Off: a pause ends only here or over the USB cable" color=#FF506076 size=14 top=2
             Switch "" color=#FF000000 size=14 off desc="Resume by an AI"
@@ -187,18 +182,12 @@ ScrollView
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
             Text "Scripts" color=#FF162235 size=19
-            Text "Saved scripts only" color=#FF145BDE size=14
-          Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF506076 size=14 top=4
-          LinearLayout top=10
-            LinearLayout
-              Text "Policy" color=#FF162235 size=16
-              Text "Saved scripts only" color=#FF506076 size=14 top=2
-            Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
-          Text "Only saved scripts you approved run. Anything else asks you first." color=#FF59697D size=14 top=2
+          Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
           LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
-            LinearLayout desc="tidy. Approved · Disabled · Runs: 0" pad=12,10,12,10 tappable
-              Text "tidy" color=#FF506076 size=14
-              Text "Approved · Disabled · Runs: 0" color=#FF145BDE size=12 top=2
+            LinearLayout desc="kakao_share_send. Built-in recipe · Disabled · Runs: 3" pad=12,10,12,10 tappable
+              Text "kakao_share_send" color=#FF506076 size=14
+              Text "Shares one message" color=#FF506076 size=14 top=2
+              Text "Built-in recipe · Disabled · Runs: 3" color=#FF506076 size=12 top=2
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           Text "Updates" color=#FF162235 size=19
           LinearLayout top=14
@@ -294,8 +283,20 @@ ScrollView
 -           Text "Tailscale hostname" color=#FF506076 size=14 top=14
 -           Field "secondphone" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
 -           Button "Save & Restart" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable
+-           View bg=#FFE7EBF1 top=16
+-           LinearLayout top=14
+-             LinearLayout
+-               Text "Tailscale node" color=#FF162235 size=16
+-               Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF506076 size=14 top=2
+-             Button "Reset" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+-         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
 +         LinearLayout bg=#FFE6F0FF pad=20,18,20,20
-+           LinearLayout
+  ...
+            LinearLayout
+-             LinearLayout
+-               Text "Keep screen on while controlling" color=#FF162235 size=16
+-               Text "Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it." color=#FF506076 size=14 top=2
+-             Switch "" color=#FF000000 size=14 on desc="Keep screen on while controlling"
 +             Image
 +             Text "Connected" color=#FF145BDE size=30
 +           Text "Public Funnel · Checking clients… · TLS active" color=#FF506076 size=14 top=4
@@ -317,18 +318,26 @@ ScrollView
 +             LinearLayout bg=#FFF3F6FA stroke=#FFF6D9A5/1 pad=12,8,12,8 top=6 tappable
 +               Text "Battery optimization" color=#FF162235 size=14
 +               Text "Allow" color=#FF145BDE size=14
-+         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
-+           LinearLayout
+  ...
+            LinearLayout
+-             Text "Notification webhook" color=#FF162235 size=19
+-             Text "Off" color=#FF506076 size=14
+-           Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF506076 size=14 top=4
+-           Text "Webhook URL" color=#FF506076 size=14 top=14
+-           Field "" hint="https://example.org" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+-           Text "Signing secret (optional)" color=#FF506076 size=14 top=12
+-           Field "" hint="HMAC-SHA256" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+-           Text "Apps filter (optional)" color=#FF506076 size=14 top=12
+-           Field "" hint="com.example.app" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
+-           Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF506076 size=14 top=6
+-           LinearLayout top=14
+-             Button "Save" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 tappable
+-             Button "Send Test" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
+-           Text "Off. Add a URL to push new notifications as they arrive." color=#FF506076 size=14 top=10
 +             Text "Pairing code" color=#FF162235 size=19
 +           Text "Valid 10 minutes. Enter it only on the approval page." color=#FF506076 size=14 top=6
 +           Text "Connect a new AI" color=#FF145BDE size=14 desc="Pairing code · Connect a new AI" bg=#FFEDF1F7 pad=10,8,10,8 top=10 tappable
-  ...
-            View bg=#FFE7EBF1 top=16
--           LinearLayout top=14
--             LinearLayout
--               Text "Tailscale node" color=#FF162235 size=16
--               Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF506076 size=14 top=2
--             Button "Reset" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
++           View bg=#FFE7EBF1 top=16
 +           LinearLayout top=10
 +             Text "MCP URL" color=#FF162235 size=17
 +             Text "Copy" color=#FF145BDE size=14 desc="MCP URL · Copy" bg=#00000000 pad=10,8,10,8 tappable
@@ -340,58 +349,22 @@ ScrollView
 +             LinearLayout top=12
 +               Button "Copy setup prompt" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=8 tappable
   ...
-              LinearLayout
--               Text "Keep screen on while controlling" color=#FF162235 size=16
--               Text "Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it." color=#FF506076 size=14 top=2
--             Switch "" color=#FF000000 size=14 on desc="Keep screen on while controlling"
+            LinearLayout
+-             Text "Scripts" color=#FF162235 size=19
+-           Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
+-           LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
+-             LinearLayout desc="kakao_share_send. Built-in recipe · Disabled · Runs: 3" pad=12,10,12,10 tappable
+-               Text "kakao_share_send" color=#FF506076 size=14
+-               Text "Shares one message" color=#FF506076 size=14 top=2
+-               Text "Built-in recipe · Disabled · Runs: 3" color=#FF506076 size=12 top=2
++             LinearLayout
 +               Text "Paired AI" color=#FF162235 size=19
 +               Text "Checking…" color=#FF506076 size=14 top=2
 +             Button "Revoke All" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 disabled alpha=0.4 tappable
   ...
           LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
--           LinearLayout
--             Text "Notification webhook" color=#FF162235 size=19
--             Text "Off" color=#FF506076 size=14
--           Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF506076 size=14 top=4
--           Text "Webhook URL" color=#FF506076 size=14 top=14
--           Field "" hint="https://example.org" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
--           Text "Signing secret (optional)" color=#FF506076 size=14 top=12
--           Field "" hint="HMAC-SHA256" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
--           Text "Apps filter (optional)" color=#FF506076 size=14 top=12
--           Field "" hint="com.example.app" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
--           Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF506076 size=14 top=6
-+           Text "Protection & activity" color=#FF162235 size=19
-  ...
-            LinearLayout top=14
--             Button "Save" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 tappable
--             Button "Send Test" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
--           Text "Off. Add a URL to push new notifications as they arrive." color=#FF506076 size=14 top=10
--         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
--           LinearLayout
--             Text "Scripts" color=#FF162235 size=19
--             Text "Saved scripts only" color=#FF145BDE size=14
--           Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF506076 size=14 top=4
-+             LinearLayout
-+               Text "Protect sensitive apps" color=#FF162235 size=16
-+               Text "Only apps you select are protected" color=#FF506076 size=14 top=2
-+             Switch "" color=#FF000000 size=14 on desc="Protect sensitive apps"
-  ...
-              LinearLayout
--               Text "Policy" color=#FF162235 size=16
--               Text "Saved scripts only" color=#FF506076 size=14 top=2
-+               Text "Protected apps" color=#FF162235 size=16
-+               Text "No apps selected" color=#FF506076 size=14 top=2
-  ...
-              Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
--           Text "Only saved scripts you approved run. Anything else asks you first." color=#FF59697D size=14 top=2
--           LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
--             LinearLayout desc="tidy. Approved · Disabled · Runs: 0" pad=12,10,12,10 tappable
--               Text "tidy" color=#FF506076 size=14
--               Text "Approved · Disabled · Runs: 0" color=#FF145BDE size=12 top=2
--         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
 -           Text "Updates" color=#FF162235 size=19
--           LinearLayout top=14
-+           LinearLayout top=10
++           Text "Protection & activity" color=#FF162235 size=19
   ...
               LinearLayout
 -               Text "SecondPhone version" color=#FF162235 size=16
@@ -400,8 +373,13 @@ ScrollView
 -           View bg=#FFE7EBF1 top=14
 -           Text "Signing certificate (SHA-256)" color=#FF162235 size=16 top=14
 -           Text "Unknown\nNot the official signature. This copy cannot update itself." color=#FF8B4705 size=14 top=2
-+               Text "Opening other apps" color=#FF162235 size=16
-+               Text "Agents may share text, open links and maps, and fill in a number to dial. Calls, settings, payment and banking apps, device admin apps, app stores and app links stay blocked until you allow them here." color=#FF506076 size=14 top=2
++               Text "Protect sensitive apps" color=#FF162235 size=16
++               Text "Only apps you select are protected" color=#FF506076 size=14 top=2
++             Switch "" color=#FF000000 size=14 on desc="Protect sensitive apps"
++           LinearLayout top=10
++             LinearLayout
++               Text "Protected apps" color=#FF162235 size=16
++               Text "No apps selected" color=#FF506076 size=14 top=2
 +             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
 +           LinearLayout top=10
 +             LinearLayout

@@ -76,16 +76,6 @@ func (a *App) controlUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	switch body.Action {
 	case "begin":
-		a.mu.Lock()
-		a.pruneApprovalsLocked(a.now())
-		waiting := len(a.approvals) > 0
-		a.mu.Unlock()
-		// A script that waits for the owner's approval holds the screen
-		// while it waits, so no new approval can appear after this look.
-		if waiting {
-			writeControlJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": "approval"})
-			return
-		}
 		if reason := a.lease.beginUpdate(body.ExceptClient, body.IgnoreReads, a.now().Add(updateGateLength)); reason != "" {
 			writeControlJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": reason})
 			return

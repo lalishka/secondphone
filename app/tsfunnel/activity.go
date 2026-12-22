@@ -91,8 +91,8 @@ var activityDetails = map[string][]string{
 	activityScriptEnabled:   nil,
 	activityScriptDisabled:  nil,
 	activityScriptDeleted:   nil,
-	activityScriptPolicy: {scriptPolicyOff, scriptPolicySavedOnly, scriptPolicyRunApproveSave,
-		scriptPolicyFull, activityTempFull},
+	// Script approvals and policies ended in 0.4.6; older entries still read.
+	activityScriptPolicy: {"off", "saved_only", "run_approve_save", "full", activityTempFull},
 }
 
 // How a call ended: the outcome of an input, or ok / failed for a call where
@@ -121,24 +121,22 @@ var activityCodes = func() map[string]bool {
 	m := map[string]bool{}
 	for _, c := range []string{
 		"accessibility_disabled", "action_timeout", "ambiguous_app", "ambiguous_selector", "app_not_found",
-		"append_unsupported", "approval_denied", "approval_pending", "bad_request", "blocked_app",
-		"action_not_allowed", "blocked_by_default", "package_blocked", "type_not_allowed", "extra_not_allowed",
-		"data_not_allowed", "scheme_blocked", "invalid_number", "recipe_only", "ambiguous_target", "component_not_allowed",
-		"blocked_notification", "blocked_scheme", "bridge_bad_response", "bridge_error", "bridge_interrupted",
+		"append_unsupported", "bad_request", "blocked_app",
+		"scheme_blocked", "ambiguous_target", "component_not_allowed",
+		"blocked_notification", "blocked_scheme", "built_in_recipe", "bridge_bad_response", "bridge_error", "bridge_interrupted",
 		"bridge_timeout", "bridge_unreachable", "bridge_unverified", "busy", "clipboard_protected", "clipboard_unavailable",
-		"deep_link_not_allowed",
 		"device_locked", "duplicate_suspected", "gesture_cancelled", "gesture_rejected", "gesture_timeout",
-		"global_action_failed", "ime_action_failed", "ime_changed", "ime_password", "ime_text_incomplete",
+		"global_action_failed", "ime_action_failed", "ime_changed", "ime_text_incomplete",
 		"ime_text_unavailable", "ime_unsupported", "ime_unverified", "in_flight", "insufficient_scope", "internal_error",
 		"invalid_args", "invalid_regex", "invalid_url", "launch_failed", "no_active_window",
 		"no_focused_field", "no_handler", "no_ime_action", "no_list", "no_match", "no_pinch_area", "no_screenshot",
 		"no_scroll_area", "node_disabled", "not_editable", "not_replyable", "not_scrollable", "not_visible",
 		"notification_changed", "notification_gone", "notification_listener_disabled",
 		"notification_listener_unbound", "obscured",
-		"operation_id_conflict", "out_of_bounds", "paused", "protected_ui", "reached_end",
-		"recipe_unverified", "request_cancelled", "revoked",
+		"operation_id_conflict", "out_of_bounds", "paused", "permission_needed", "protected_ui", "reached_end",
+		"recipe_unavailable", "request_cancelled", "revoked",
 		"screen_off", "screenshot_consent", "screenshot_failed", "screenshot_timeout", "script_changed", "script_delete_failed",
-		"script_disabled", "script_not_approved", "script_not_found", "script_policy_blocked",
+		"script_disabled", "script_not_found",
 		"script_save_failed", "set_text_failed", "stale_node", "stale_screenshot", "unknown_action", "unknown_tool",
 		"unsupported", "update_agents_off", "update_cancelled", "update_check_failed", "update_not_official",
 		"update_permission_missing", "update_running", "wait_timeout", "wake_failed", activityOtherCode,
@@ -603,30 +601,6 @@ func (a *App) recordPaired(clientID, clientName, scope string) {
 		detail = "control"
 	}
 	a.recordEvent(activityPaired, clientID, clientName, "", detail)
-}
-
-// recordDecision adds what the owner decided on a script request.
-func (a *App) recordDecision(req *approvalRequest, status, policy string) {
-	script := req.ScriptName
-	if _, saved := a.scripts.get(script); req.Kind == approvalSaveScript && !saved {
-		// A name nothing was saved under is just text the agent sent.
-		script = ""
-	}
-	decided := activityScriptApproved
-	if req.Kind == approvalDeleteScript {
-		decided = activityScriptDeleted
-	}
-	switch status {
-	case approvalDenied:
-		a.recordEvent(activityScriptDenied, req.ClientID, req.ClientName, script, "")
-	case approvalApprovedPolicy:
-		a.recordEvent(activityScriptPolicy, req.ClientID, req.ClientName, "", policy)
-	case approvalApprovedTemp:
-		a.recordEvent(activityScriptPolicy, req.ClientID, req.ClientName, "", activityTempFull)
-		a.recordEvent(decided, req.ClientID, req.ClientName, script, "")
-	default:
-		a.recordEvent(decided, req.ClientID, req.ClientName, script, "")
-	}
 }
 
 // callNote collects, while a tools/call runs, what its answer does not say

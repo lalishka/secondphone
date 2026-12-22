@@ -94,10 +94,10 @@ public class BridgeDispatchTest {
         b.call("open_url", "{\"url\":\"https://\"}");
         b.call("open_url", "{\"url\":\"intent://scan/#Intent;scheme=zxing;end\"}");
         b.call("open_url", "{\"url\":\"JavaScript:alert(1)\"}");
-        b.call("open_url", "{\"url\":\"file:///sdcard/Download/a.pdf\",\"allow_deep_link\":true}");
+        b.call("open_url", "{\"url\":\"file:///sdcard/Download/a.pdf\"}");
         b.call("open_url", "{\"url\":\"content://media/external/images/1\"}");
         b.call("open_url", "{\"url\":\"tel:+15550100\"}");
-        b.call("open_url", "{\"url\":\"tel:+15550100\",\"allow_deep_link\":true}");
+        b.call("open_url", "{\"url\":\"kakaotalk://launch\"}");
         b.call("open_url", "{\"url\":\"  HTTPS://Example.com/Path?q=1#top  \"}");
         b.call("open_url", "{\"url\":\"http://example.com\"}");
 

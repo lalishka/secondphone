@@ -32,8 +32,8 @@ var (
 		"global_action":      keySet("action", "return_tree", "settle"),
 		"list_apps":          keySet("query"),
 		"open_app":           keySet("app", "timeout_ms", "return_tree", "settle"),
-		"open_url":           keySet("url", "allow_deep_link", "wait_package", "timeout_ms", "return_tree", "settle"),
-		"intent":             keySet("action", "package", "component", "type", "data", "text", "subject", "timeout_ms", "return_tree", "settle"),
+		"open_url":           keySet("url", "wait_package", "timeout_ms", "return_tree", "settle"),
+		"intent":             keySet("action", "package", "component", "type", "data", "text", "subject", "extras", "timeout_ms", "return_tree", "settle"),
 		"release":            keySet(),
 		"get_notifications":  keySet("package_filter", "limit", "only_replyable"),
 		"reply_notification": keySet("reply_key", "message", "operation_id", "allow_duplicate"),
@@ -45,12 +45,10 @@ var (
 		"phone_recipes":    keySet(),
 		"phone_list":       keySet(),
 		"phone_recipe_run": keySet("name", "args"),
-		"kakao_send":       keySet("room", "text", "self"),
-		"kakao_read":       keySet("room", "n", "self"),
 		"kakao_share_send": keySet("to", "text"),
-		"phone_script":     keySet("code", "args", "timeout_ms", "approval_id"),
-		"phone_run_script": keySet("name", "args", "timeout_ms", "approval_id"),
-		"phone_scripts":    keySet("action", "name", "description", "code", "approval_id"),
+		"phone_script":     keySet("code", "args", "timeout_ms"),
+		"phone_run_script": keySet("name", "args", "timeout_ms"),
+		"phone_scripts":    keySet("action", "name", "description", "code"),
 	}
 
 	screenshotCropKeys = keySet("x", "y", "width", "height", "coord_space", "screenshot_id")
@@ -313,8 +311,8 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 		}
 		name, _ := args["name"].(string)
 		return validateRecipeInput(name, recipeArgs)
-	case "kakao_send", "kakao_read", kakaoShareRecipe:
-		return validateKakaoArgs(toolName, args)
+	case kakaoShareRecipe:
+		return validateKakaoShareArgs(args)
 	case "phone_script":
 		if _, _, msg := checkString(args, "code"); msg != "" {
 			return msg
@@ -325,9 +323,6 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 			}
 		}
 		if _, _, msg := checkInt(args, "timeout_ms"); msg != "" {
-			return msg
-		}
-		if _, _, msg := checkString(args, "approval_id"); msg != "" {
 			return msg
 		}
 	case "phone_run_script":
@@ -342,9 +337,6 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 		if _, _, msg := checkInt(args, "timeout_ms"); msg != "" {
 			return msg
 		}
-		if _, _, msg := checkString(args, "approval_id"); msg != "" {
-			return msg
-		}
 	case "phone_scripts":
 		action, ok, msg := checkEnum(args, "action", "list", "get", "save", "delete")
 		if msg != "" {
@@ -353,20 +345,20 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 		if !ok {
 			return "action must be list, get, save or delete."
 		}
-		for _, k := range []string{"name", "description", "code", "approval_id"} {
+		for _, k := range []string{"name", "description", "code"} {
 			if _, _, msg := checkString(args, k); msg != "" {
 				return msg
 			}
 		}
 		switch action {
 		case "list":
-			for _, k := range []string{"name", "description", "code", "approval_id"} {
+			for _, k := range []string{"name", "description", "code"} {
 				if nonNil(args, k) {
 					return fmt.Sprintf("%s is not used with action \"list\".", k)
 				}
 			}
 		case "get":
-			for _, k := range []string{"description", "code", "approval_id"} {
+			for _, k := range []string{"description", "code"} {
 				if nonNil(args, k) {
 					return fmt.Sprintf("%s is not used with action \"get\".", k)
 				}
@@ -977,9 +969,9 @@ func checkActionArgs(action, ctx string, m map[string]any) string {
 		}
 
 	case "intent":
-		if _, ok, msg := checkEnum(m, "action", intentActions...); msg != "" {
+		if action, _, msg := checkString(m, "action"); msg != "" {
 			return msg
-		} else if !ok {
+		} else if strings.TrimSpace(action) == "" {
 			return "action is required."
 		}
 		for _, k := range []string{"package", "component", "type", "data", "text", "subject"} {
@@ -987,8 +979,18 @@ func checkActionArgs(action, ctx string, m map[string]any) string {
 				return msg
 			}
 		}
-		if pkg, _, _ := checkString(m, "package"); strings.TrimSpace(pkg) == "" {
-			return "package is required."
+		if raw, has := m["extras"]; has && raw != nil {
+			extras, ok := raw.(map[string]any)
+			if !ok || len(extras) > 32 {
+				return "extras must be an object of at most 32 keys."
+			}
+			for k, v := range extras {
+				switch v.(type) {
+				case string, bool, float64, int, int64:
+				default:
+					return "extras." + k + " must be a string, an integer or a boolean."
+				}
+			}
 		}
 		if n, ok, msg := checkInt(m, "timeout_ms"); msg != "" {
 			return msg
@@ -1006,9 +1008,6 @@ func checkActionArgs(action, ctx string, m map[string]any) string {
 		}
 		if !ok || strings.TrimSpace(rawURL) == "" {
 			return "url is required."
-		}
-		if _, _, msg := checkBool(m, "allow_deep_link"); msg != "" {
-			return msg
 		}
 		pkg, hasPkg, msg := checkString(m, "wait_package")
 		if msg != "" {

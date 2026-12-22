@@ -70,8 +70,6 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 
 	args := map[string]map[string]any{
 		"phone_recipe_run":         {"name": "notification_summary", "args": map[string]any{}},
-		"kakao_send":               {"room": "Sample", "text": "Hello"},
-		"kakao_read":               {"room": "Sample", "n": 1},
 		"kakao_share_send":         {"to": "Sample", "text": "Hello"},
 		"phone_intent":             {"action": "android.intent.action.SEND", "package": "com.example", "type": "text/plain", "text": "hi"},
 		"phone_click":              {"node_id": "n1"},

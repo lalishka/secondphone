@@ -10,7 +10,6 @@ import (
 
 // errorHints tell the agent what to do next for each error_code.
 var errorHints = map[string]string{
-	"ime_password":                   "Direct input is disabled for passwords. Ask the user to enter it locally.",
 	"ime_unsupported":                "Use a matching editable node or ask the user to edit locally.",
 	"stale_screenshot":               "Take a fresh phone_screenshot and use its image coordinates.",
 	"no_screenshot":                  "Take a phone_screenshot with this client before using coord_space \"screenshot\".",
@@ -37,7 +36,6 @@ var errorHints = map[string]string{
 	"in_flight":                      "Repeat the same call shortly to get the first call's result.",
 	"ambiguous_app":                  "Call again with one of candidates[].package.",
 	"app_not_found":                  "Use phone_list_apps to find the package.",
-	"deep_link_not_allowed":          "Pass allow_deep_link:true if opening an app link is intended.",
 	"accessibility_disabled":         "Ask the user to enable SecondPhone under Settings > Accessibility.",
 	"notification_listener_disabled": "Ask the user to enable notification access for SecondPhone.",
 	"notification_listener_unbound":  "Notification access is granted but Android has not connected the listener. Try again in a few seconds; if it stays, ask the user to turn notification access for SecondPhone off and on again.",

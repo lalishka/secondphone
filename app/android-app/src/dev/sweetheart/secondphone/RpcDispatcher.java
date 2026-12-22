@@ -47,15 +47,13 @@ final class RpcDispatcher {
     // The condition can clear before the input returns; the original refusal still ends the hold.
     private static final Set<String> HOLD_CANCELLATIONS = new HashSet<>(Arrays.asList(
             "paused", "screen_off", "device_locked", "blocked_app", "protected_ui", "blocked_notification"));
-    private static final Set<String> BLOCKED_SCHEMES = new HashSet<>(Arrays.asList(
-            "intent", "android-app", "file", "content", "javascript", "data", "about", "blob"));
     private static final Set<String> CLIPBOARD_KEYS = new HashSet<>(Arrays.asList("action", "text"));
     private static final Set<String> NO_KEYS = java.util.Collections.emptySet();
     private static final Set<String> LIST_APPS_KEYS = new HashSet<>(Arrays.asList("query"));
     private static final Set<String> OPEN_APP_KEYS = new HashSet<>(Arrays.asList(
-            "app", "recipe", "timeout_ms", "return_tree", "settle"));
+            "app", "timeout_ms", "return_tree", "settle"));
     private static final Set<String> OPEN_URL_KEYS = new HashSet<>(Arrays.asList(
-            "url", "allow_deep_link", "wait_package", "recipe", "timeout_ms", "return_tree", "settle"));
+            "url", "wait_package", "timeout_ms", "return_tree", "settle"));
     private static final Set<String> RELEASE_KEYS = java.util.Collections.emptySet();
     /**
      * How long open_app and open_url wait for an app to come up. A cold start
@@ -705,17 +703,9 @@ final class RpcDispatcher {
     private static final Set<String> RESOLVERS = new HashSet<>(Arrays.asList(
             "android", "com.android.intentresolver", "com.google.android.intentresolver"));
 
-    /**
-     * F-02: open_app and open_url start no app phone_intent could not start:
-     * settings, payment apps, stores and device admin apps until the owner
-     * allows them on the phone, KakaoTalk only inside its approved recipes.
-     */
+    /** F-02: open_app and open_url start no app phone_intent could not start. */
     private void requireTarget(String pkg, JSONObject p) throws BridgeException {
-        String recipe = p.isNull("recipe") ? null : p.optString("recipe", null);
-        boolean guard = Prefs.sensitiveGuardEnabled(ctx);
-        SensitiveApps protectedApps = guard ? Prefs.sensitiveApps(ctx) : SensitiveApps.of("");
-        IntentPolicy.Verdict v = IntentPolicy.target(pkg, recipe, null, IntentTool.unlocks(ctx), protectedApps,
-                IntentTool.deviceAdmins(ctx).contains(pkg));
+        IntentPolicy.Verdict v = IntentPolicy.target(pkg, IntentTool.protectedApps(ctx));
         if (v == null) return;
         if ("blocked_app".equals(v.code)) throw BridgeException.blockedApp(pkg);
         throw BridgeException.notSent(v.code, v.message);
@@ -724,11 +714,7 @@ final class RpcDispatcher {
     /** Where open_app or open_url ended up, after the screen settled (F-05). */
     private void checkLanded(PhoneAccessibilityService ax, String previous, long started, String target, JSONObject p)
             throws BridgeException {
-        String recipe = p.isNull("recipe") ? null : p.optString("recipe", null);
-        boolean guard = Prefs.sensitiveGuardEnabled(ctx);
-        IntentTool.landed(ax, previous, target, recipe, IntentTool.unlocks(ctx),
-                guard ? Prefs.sensitiveApps(ctx) : SensitiveApps.of(""), IntentTool.deviceAdmins(ctx),
-                started + IntentTool.LAND_WATCH_MS);
+        IntentTool.landed(ax, previous, target, IntentTool.protectedApps(ctx), started + IntentTool.LAND_WATCH_MS);
     }
 
     private JSONObject openApp(JSONObject p, long deadline) throws Exception {
@@ -795,16 +781,15 @@ final class RpcDispatcher {
         if (scheme == null || scheme.isEmpty()) {
             throw BridgeException.notSent("invalid_url", "The URL needs a scheme, such as https://.");
         }
-        if (BLOCKED_SCHEMES.contains(scheme)) {
-            throw BridgeException.notSent("blocked_scheme", "The " + scheme + ": scheme is never opened.");
+        // The one URL rule phone_intent's data follows too.
+        IntentPolicy.Verdict link = IntentPolicy.uri(url);
+        if (!link.ok) throw BridgeException.notSent(link.code, link.message);
+        if (!String.valueOf(IntentPolicy.scheme(url)).equals(scheme)) {
+            throw BridgeException.notSent("invalid_url", "The URL does not parse the same way on the phone.");
         }
         boolean web = "http".equals(scheme) || "https".equals(scheme);
         if (web && (uri.getHost() == null || uri.getHost().isEmpty())) {
             throw BridgeException.notSent("invalid_url", "The URL has no host.");
-        }
-        if (!web && !p.optBoolean("allow_deep_link", false)) {
-            throw BridgeException.notSent("deep_link_not_allowed",
-                    "Only http and https open by default; " + scheme + ": needs allow_deep_link.");
         }
         // SecondPhone's own pages act for the phone's owner; an agent never opens
         // them on the phone itself (see SafeUrls.isOwnHost). tsfunnel refuses
@@ -816,18 +801,14 @@ final class RpcDispatcher {
                     "SecondPhone's own pages cannot be opened on the phone by an agent.");
         }
         Intent view = new Intent(Intent.ACTION_VIEW, uri);
-        view.addCategory(Intent.CATEGORY_BROWSABLE);
+        // Web links keep to activities that say a browser may start them; app links go to their app.
+        if (web) view.addCategory(Intent.CATEGORY_BROWSABLE);
         view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         ResolveInfo handler = ctx.getPackageManager().resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
         String handlerPkg = handler != null && handler.activityInfo != null ? handler.activityInfo.packageName : null;
         // A link can be a side door into a protected app.
         if (handlerPkg != null && Prefs.sensitiveGuardEnabled(ctx) && Prefs.sensitiveApps(ctx).covers(handlerPkg)) {
             throw BridgeException.blockedApp(handlerPkg);
-        }
-        // The same rule phone_intent's VIEW follows: no tel: or attachments, app links only if the owner allows them.
-        if (!web) {
-            IntentPolicy.Verdict v = IntentPolicy.link(url, IntentTool.unlocks(ctx));
-            if (!v.ok) throw BridgeException.notSent(v.code, v.message);
         }
         // A link that more than one app takes resolves to the chooser, which names no app yet.
         if (handlerPkg != null && !RESOLVERS.contains(handlerPkg)) requireTarget(handlerPkg, p);

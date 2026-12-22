@@ -25,14 +25,14 @@
 4. **실행:**
 
    ```sh
-   npx -y github:sweetheart-dev/secondphone#v0.4.5 setup --usb --agent claude
+   npx -y github:sweetheart-dev/secondphone#v0.4.6 setup --usb --agent claude
    ```
 
    다른 AI는 `codex`, `agy`, `muse`, `pickle`, `chatgpt`, `duet`.
 5. **승인.** Claude Code에 `/reload-plugins`, 그다음 `/mcp` → **secondphone** → **Authenticate**. (목록에 없으면 새 세션을 엽니다.) 열린 화면에서 **코드 대신 폰에서 승인**을 누르면 케이블이 승인합니다. 그때까지 케이블을 꽂아 두세요(30분).
 6. **시켜 보기:** "계산기 열고 321 × 654 계산해 줘."
 
-막히면 `npx -y github:sweetheart-dev/secondphone#v0.4.5 doctor`(읽기만 함). 충전은 되는데 폰을 못 찾으면 데이터 케이블을 컴퓨터에 바로 꽂고 폰에서 **파일 전송**을 고릅니다.
+막히면 `npx -y github:sweetheart-dev/secondphone#v0.4.6 doctor`(읽기만 함). 충전은 되는데 폰을 못 찾으면 데이터 케이블을 컴퓨터에 바로 꽂고 폰에서 **파일 전송**을 고릅니다.
 
 AI에게 이 저장소 링크를 주고 "이거 하고 싶어"라고 해도 됩니다. [AGENTS.md](AGENTS.md)를 따라 합니다.
 
@@ -81,13 +81,13 @@ AI에게 이 저장소 링크를 주고 "이거 하고 싶어"라고 해도 됩�
 [시작](#시작-usb로-5분) 단계를 자세히 적은 것입니다. USB 디버깅을 켠 폰을 꽂고:
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.5 setup --usb --agent claude
+npx -y github:sweetheart-dev/secondphone#v0.4.6 setup --usb --agent claude
 ```
 
 이 명령 하나가 아래를 다 합니다.
 
 - `adb`를 찾고, 컴퓨터에 없으면 내려받습니다([adb에 대해](#adb에-대해) 참고).
-- 자기 버전과 같은 릴리스의 APK를 받아(`#v0.4.5`은 0.4.5를 깝니다. `--latest`는 최신 릴리스) 릴리스의 `SHA256SUMS.txt`와 대조하고, SecondPhone 릴리스 인증서로 서명됐는지 확인한 뒤 설치합니다(폰에 같거나 더 새 버전이 있으면 그대로 둡니다).
+- 자기 버전과 같은 릴리스의 APK를 받아(`#v0.4.6`은 0.4.5를 깝니다. `--latest`는 최신 릴리스) 릴리스의 `SHA256SUMS.txt`와 대조하고, SecondPhone 릴리스 인증서로 서명됐는지 확인한 뒤 설치합니다(폰에 같거나 더 새 버전이 있으면 그대로 둡니다).
 - 권한을 전부 USB로 켭니다. 알림, 제한된 설정, 접근성, 알림 접근, 배터리 예외까지라 폰 설정을 뒤질 일이 없습니다.
 - 접근성이 켜져만 있는 게 아니라 실제로 연결됐는지 검사합니다.
 - 필요하면 앱을 열고, 폰이 중계에 붙을 때까지 기다렸다가 MCP 주소를 알려 줍니다.
@@ -97,7 +97,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.5 setup --usb --agent claude
 
 끝나면 USB를 뽑으면 됩니다. 케이블은 앱을 설치하고 권한을 켜는 데만 필요했습니다. 그 뒤로는 AI가 중계 서버를 거쳐 폰에 닿으므로, 폰은 충전돼 있고 인터넷에 연결돼 있기만 하면 됩니다. 폰이 다시 시작되면 잠금을 한 번 풀어 주세요. 안드로이드는 재부팅 뒤 처음 잠금을 풀어야 SecondPhone 같은 앱을 다시 시작합니다. 그 뒤 다시 연결되기까지 걸리는 시간은 아직 재지 않았습니다.
 
-이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx -y github:sweetheart-dev/secondphone#v0.4.5 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
+이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx -y github:sweetheart-dev/secondphone#v0.4.6 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
 
 > **USB 디버깅 켜는 법**
 >
@@ -131,7 +131,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.5 setup --usb --agent claude
 2. 컴퓨터에서 아래를 실행합니다.
 
    ```sh
-   npx -y github:sweetheart-dev/secondphone#v0.4.5 setup --wifi --agent claude
+   npx -y github:sweetheart-dev/secondphone#v0.4.6 setup --wifi --agent claude
    ```
 
 3. 터미널에 QR 코드가 뜹니다. 폰에서 **무선 디버깅** → **QR 코드로 기기 페어링**을 눌러 그 코드를 찍습니다.
@@ -158,7 +158,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.5 setup --usb --agent claude
 
 | 단계 | 일어나는 일 | 건너뛰기·되돌리기 |
 |---|---|---|
-| `npx github:sweetheart-dev/secondphone#v0.4.5` 실행 | npm이 이 저장소의 `v0.4.0` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
+| `npx github:sweetheart-dev/secondphone#v0.4.6` 실행 | npm이 이 저장소의 `v0.4.6` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
 | `adb` | `PATH`에 `adb`가 있으면 그대로 씁니다. 없으면 공식 Android Platform-Tools를 `dl.google.com`에서 받아 크기와 SHA-1을 확인한 뒤 `~/.secondphone/`에 풉니다. [adb에 대해](#adb에-대해) 참고 | `adb`를 직접 설치하세요. `~/.secondphone`을 삭제하면 지워집니다 |
 | 앱 | GitHub에 자기 버전의 릴리스(`--latest`면 최신 릴리스)를 물어 APK와 `SHA256SUMS.txt`를 받고, SHA-256이 맞고 **동시에** SecondPhone 릴리스 인증서(SHA-256 `e87b2d11…2290c923`, 전체 값은 [docs/security.md](docs/security.md))로 서명된 APK만 설치합니다. 같거나 더 새 버전이 깔려 있으면 그대로 둡니다 | 직접 받은 파일은 `--apk 파일`. 앱을 삭제하면 지워집니다 |
 | 폰 상태 읽기 | 안드로이드 버전, CPU 종류, 앱의 패키지 상태, 접근성·알림 설정, 프로세스 목록, 알림 목록(SecondPhone 자신의 항목만 씁니다), SecondPhone 자신의 로그를 읽습니다. 아래의 MCP 주소 말고는 저장하거나 보내지 않습니다 | — |
@@ -252,7 +252,7 @@ AI 는 첫 폰(허브) 하나에만 연결합니다. 허브가 중계를 거쳐 
 ![첫 폰을 거쳐 여러 폰으로](docs/images/phone-hub.jpg)
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.5 hub add --serial <폰> --hub-serial <허브> --name mp1
+npx -y github:sweetheart-dev/secondphone#v0.4.6 hub add --serial <폰> --hub-serial <허브> --name mp1
 ```
 
 - 두 폰을 한 번 같이 꽂습니다. 폰이 케이블로 허브 키를 고정하고, 그 뒤로는 승인이 없습니다.
@@ -271,7 +271,9 @@ AI를 연결하기 전에 한 번 읽어 주세요.
 - **권한으로 할 수 있는 일.** 접근성 서비스는 화면에 보이는 내용을 읽고, 어느 앱에서든 누르고 입력하고 밀 수 있습니다. 알림 접근은 알림을 읽고 답장할 수 있습니다. SecondPhone은 이 권한으로 동작하고, 승인한 AI가 쓰는 것도 이 권한이 전부입니다.
 - **연결된 AI가 할 수 있는 일.** 제어를 허용해 승인한 AI는, 보호하지 않은 모든 앱에서 앱 상태를 보고 바꿀 수 있고 폰에 로그인된 계정으로 메시지를 보낼 수 있습니다. 읽기 전용으로 승인하면 볼 수만 있고 조작은 못 합니다. 화면이나 알림에 적힌 글이 AI에게 지시를 내리려 할 수도 있습니다.
 - **앱 약관과 책임.** 자동화된 사용을 약관으로 제한하는 앱이 있습니다. AI가 폰에서 한 일은 내 계정으로 한 일이며, 각 앱의 약관을 지키는 것은 쓰는 사람의 몫입니다.
-- **카카오톡 레시피.** 내 계정으로 메시지를 보냅니다. 보내기 레시피는 AI 가 저장하면 바로 켜지고, 끄려면 앱의 설정 → 스크립트에서 끕니다. `kakao_read` 는 직접 켜기 전까지 꺼져 있습니다. `kakao_send`·`kakao_read` 는 검색 없이 화면에 보이는 나와의 채팅만 허용합니다. `kakao_share_send` 는 카카오톡 공유 화면으로, 이름이 정확히 맞는 친구·채팅 하나나 나에게 텍스트 하나를 보냅니다. 결과가 불확실하면 다시 보내지 않습니다.
+- **카카오톡 레시피.** `kakao_share_send` 는 앱에 들어 있고(0.4.6) 내 계정으로 보냅니다. 카카오톡 공유 화면으로 이름이 정확히 맞는 친구·채팅 하나나 나에게 텍스트 하나를 보냅니다. 기본으로 켜져 있고, 끄려면 앱의 설정 → 스크립트에서 끕니다. 결과가 불확실하면 다시 보내지 않습니다.
+- **막는 것은 보호하는 앱 목록뿐입니다.** 0.4.6부터 제어 권한이 있는 AI는 **보호하는 앱**에 없는 앱이면 전화·설정·알람·설치 화면까지 열 수 있고, 스크립트도 묻지 않고 실행합니다. 새로 설치하면 SecondPhone이 아는 결제·은행·증권 앱이 이 목록에 들어 있습니다.
+- **비밀번호와 클립보드.** 제어 권한이 있는 AI는 비밀번호 칸에 입력할 수 있고, 복사해 둔 비밀번호까지 클립보드에서 읽을 수 있습니다. 그 값은 요청한 AI에게만 가고, SecondPhone은 최근 활동이나 로그에 남기지 않습니다.
 - **다른 자동화 도구.** 다른 도구가 UiAutomation을 잡고 있는 동안에는 안드로이드가 SecondPhone의 접근성 서비스를 실행하지 못합니다. mobile-mcp 도우미나 `uiautomator`가 실행 중일 때 그렇습니다. UiAutomation을 잡지 않는 도구와는 충돌하지 않습니다. 잡고 있는 도구가 있는지는 `doctor`가 보여 주고, 어느 쪽을 멈출지는 직접 정합니다.
 - **중계 서버.** 중계 서버는 요청, 화면, 메시지, 토큰, 페어링 코드를 읽을 수 없습니다. 운영자는 IP 주소, 폰의 호스트 이름, 통신 시각과 크기를 볼 수 있고, 연결을 끊을 수 있으며, 폰 이름이 속한 도메인을 관리합니다. 이 신뢰가 어디까지인지는 [docs/security.md](docs/security.md)(영어)에 정확히 적혀 있습니다. 그 신뢰를 주고 싶지 않으면 [중계 서버를 직접 운영](#중계-서버-직접-운영)하세요.
 - **멈추는 법.** 제어 권한이 있는 AI는 **일시정지**를 풀 수 있습니다. 완전히 막으려면 앱에서 그 AI의 **연결 해제**를 누르세요. **모두 해제**를 누르면 모든 AI의 연결이 끊깁니다. [내 손으로 통제하기](#내-손으로-통제하기)를 보세요.
@@ -288,7 +290,7 @@ AI를 연결하기 전에 한 번 읽어 주세요.
 | 특정 앱에 AI가 못 들어가게 하기 | 홈 → **접근 및 보호** → **민감한 앱 보호**를 켜고, **보호하는 앱** → **변경**에서 앱을 고릅니다 |
 | AI가 한 일 보기 | 홈 → **접근 및 보호** → **최근 활동** → **보기** |
 | AI가 조작 중일 때 표시하기 | 홈 → **접근 및 보호** → **제어 표시기** |
-| 스크립트가 할 수 있는 일 정하기 | 설정 → **스크립트** → **정책** → **변경** |
+| 스크립트나 레시피 끄기 | 설정 → **스크립트** → 항목을 눌러 **끄기** |
 | 다른 중계 서버 쓰기 | 설정 → **네트워크** → **중계 주소 (호스트:포트)** → **저장 및 재시작** |
 | 앱 업데이트 | 설정 → **업데이트** |
 
@@ -366,7 +368,7 @@ GOOS=linux GOARCH=amd64 go build -o secondphone-relay ./cmd/secondphone-relay
 
 ## 앞으로 할 일
 
-- 자주 쓰는 앱용 레시피는 [`recipes/`](recipes/README.md)에 있습니다. `kakao_send`, `kakao_read`는 기본 꺼짐이며 기존 자기 채팅 경로를 실기 확인한 뒤 제한을 추가해 목업으로만 시험했습니다. `notification_summary`는 실제 폰에서 확인했습니다. 이전 시험 수치는 [`docs/benchmarks.md`](docs/benchmarks.md)에 기록되어 있습니다. `secondphone recipes install`은 목록·저장 방법만 안내하며 자동 설치하지 않습니다. 저장 스크립트 도구(`phone_scripts`, `phone_run_script`)를 쓸 수 있습니다.
+- 자주 쓰는 앱용 레시피는 [`recipes/`](recipes/README.md)에 있습니다. `kakao_share_send`와 `notification_summary`는 앱에 들어 있고(0.4.6) `phone_recipe_run`으로 실행하며, 실제 폰에서 확인했습니다. 이전 시험 수치는 [`docs/benchmarks.md`](docs/benchmarks.md)에 있습니다.
 - 볼륨 키 비상 정지
 - 코드 입력 없이 폰의 버튼으로 새 연결 승인
 - 더 빠른 화면 읽기와 선택형 Shizuku 모드

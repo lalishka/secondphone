@@ -503,7 +503,7 @@ public class GesturesAndKeysTest {
                 .contains(AccessibilityService.GLOBAL_ACTION_DPAD_DOWN));
     }
 
-    @Test @Config(sdk = 33) public void pressKeyBlocksPasswordAndProtectedApps() throws Exception {
+    @Test @Config(sdk = 33) public void pressKeyReachesPasswordFieldsButNotProtectedApps() throws Exception {
         KeyConnection conn = new KeyConnection();
         Node pw = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().password();
         a.app("Login", pw);
@@ -514,11 +514,10 @@ public class GesturesAndKeysTest {
         JSONObject pwRes = rpc.dispatch("key", new JSONObject()
                 .put("key", "backspace").put("return_tree", false),
                 SystemClock.uptimeMillis() + 5000, "test", 0);
-        assertEquals("not_sent", pwRes.getString("outcome"));
-        assertEquals("ime_password", pwRes.getString("error_code"));
-        assertTrue(conn.events.isEmpty());
+        // Password fields take keys too (owner decision 2026-12-22).
+        assertFalse(pwRes.toString(), "ime_password".equals(pwRes.optString("error_code")));
 
-        // Custom password editor (no editable node in tree) must ALSO refuse D-pad keys.
+        // A custom password editor (no editable node in tree) takes D-pad keys too.
         Node canvas = Node.of(APP, "Canvas", 0, 0, 320, 470);
         a.clear().app("CustomLogin", canvas);
         ReflectionHelpers.callInstanceMethod(canvas.info, "setSealed",
@@ -528,14 +527,12 @@ public class GesturesAndKeysTest {
             JSONObject dpadPw = rpc.dispatch("key", new JSONObject()
                     .put("key", k).put("return_tree", false),
                     SystemClock.uptimeMillis() + 5000, "test", 0);
-            assertEquals(k, "not_sent", dpadPw.getString("outcome"));
-            assertEquals(k, "ime_password", dpadPw.getString("error_code"));
+            assertFalse(k + " " + dpadPw, "ime_password".equals(dpadPw.optString("error_code")));
         }
-        assertTrue(conn.events.isEmpty());
-        assertTrue(shadowOf(a.service).getGlobalActionsPerformed().isEmpty());
 
         // D-pad keys are also refused on SecondPhone's own UI and Sensitive Apps.
         ReflectionHelpers.setField(a.service, "currentEditor", null);
+        int actionsBefore = shadowOf(a.service).getGlobalActionsPerformed().size();
         for (String pkg : new String[] {BridgeService.PACKAGE, "com.x8bit.bitwarden"}) {
             a.clear().app("Protected", Node.of(pkg, "View", 0, 0, 320, 470));
             JSONObject blocked = rpc.dispatch("key", new JSONObject()
@@ -545,7 +542,7 @@ public class GesturesAndKeysTest {
             assertEquals(pkg.equals(BridgeService.PACKAGE) ? "protected_ui" : "blocked_app",
                     blocked.getString("error_code"));
         }
-        assertTrue(shadowOf(a.service).getGlobalActionsPerformed().isEmpty());
+        assertEquals(actionsBefore, shadowOf(a.service).getGlobalActionsPerformed().size());
     }
 
     @Test @Config(sdk = 33) public void pressKeySeesAPasswordFieldInsideAComposeHolder() throws Exception {

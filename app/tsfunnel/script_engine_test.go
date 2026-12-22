@@ -224,7 +224,7 @@ func TestRevocationDuringStepBeatsTransportError(t *testing.T) {
 		cause error
 		code  string
 	}{
-		{errAccessRevoked, "revoked"}, {errScriptsOff, "script_policy_blocked"},
+		{errAccessRevoked, "revoked"},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			parent, revoke := context.WithCancelCause(context.Background())

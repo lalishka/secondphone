@@ -42,9 +42,10 @@ type SavedScript struct {
 	RunCount    int64  `json:"run_count"`
 	Approved    bool   `json:"approved"`
 	Enabled     bool   `json:"enabled"`
-	KakaoOptIn  bool   `json:"kakao_opt_in,omitempty"`
-	// OwnerOff: the owner switched this KakaoTalk recipe off; saving it again keeps it off.
-	OwnerOff bool `json:"owner_off,omitempty"`
+	// KakaoOptIn and OwnerOff are read only from copies of recipes saved by
+	// 0.4.5 and earlier, to carry the owner's switch (clearSavedRecipes).
+	KakaoOptIn bool `json:"kakao_opt_in,omitempty"`
+	OwnerOff   bool `json:"owner_off,omitempty"`
 }
 
 // scriptSummary is a saved script without its code, for lists.
@@ -62,6 +63,8 @@ type scriptSummary struct {
 	// a script from a list sends it back, and the change applies only to
 	// that version (errScriptChanged otherwise).
 	CodeHash string `json:"code_hash"`
+	// Recipe: a built-in recipe. The owner can only switch it on or off.
+	Recipe bool `json:"recipe,omitempty"`
 }
 
 func (s *SavedScript) summary() scriptSummary {
@@ -76,6 +79,8 @@ func (s *SavedScript) summary() scriptSummary {
 type scriptFile struct {
 	Version int            `json:"version"`
 	Scripts []*SavedScript `json:"scripts"`
+	// Recipes: the owner's switch for each built-in recipe they have used it on.
+	Recipes map[string]bool `json:"recipes,omitempty"`
 }
 
 // scriptStore keeps the saved scripts in memory and writes every change
@@ -85,6 +90,7 @@ type scriptStore struct {
 	path     string
 	now      func() time.Time
 	scripts  map[string]*SavedScript
+	switches map[string]bool
 	readOnly bool
 }
 
@@ -98,7 +104,7 @@ var (
 )
 
 func newScriptStore(path string, now func() time.Time) *scriptStore {
-	st := &scriptStore{path: path, now: now, scripts: map[string]*SavedScript{}}
+	st := &scriptStore{path: path, now: now, scripts: map[string]*SavedScript{}, switches: map[string]bool{}}
 	st.load()
 	return st
 }
@@ -121,6 +127,11 @@ func (st *scriptStore) load() {
 			loaded, vErr := validScriptFile(f)
 			if vErr == nil {
 				st.scripts = loaded
+				for name, on := range f.Recipes {
+					if validateScriptName(name) == nil {
+						st.switches[name] = on
+					}
+				}
 				return
 			}
 			err = vErr
@@ -158,9 +169,6 @@ func validScriptFile(f scriptFile) (map[string]*SavedScript, error) {
 		}
 		s.Description = clipRunes(s.Description, maxScriptDescRunes)
 		s.CreatedBy = clipRunes(s.CreatedBy, maxScriptCreatorRunes)
-		if isKakaoRecipe(s.Name) && !s.KakaoOptIn {
-			s.Enabled = false
-		}
 		out[s.Name] = s
 	}
 	return out, nil
@@ -171,7 +179,7 @@ func (st *scriptStore) saveLocked() error {
 	if st.readOnly {
 		return errScriptReadOnly
 	}
-	f := scriptFile{Version: scriptStoreVersion, Scripts: st.sortedLocked()}
+	f := scriptFile{Version: scriptStoreVersion, Scripts: st.sortedLocked(), Recipes: st.switches}
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
@@ -269,8 +277,7 @@ func (st *scriptStore) get(name string) (*SavedScript, bool) {
 }
 
 // put creates or replaces a script. A replaced script keeps its creation
-// time and run history. Kakao recipes always start disabled, including
-// replacements, and need a new decision on the phone.
+// time and run history.
 func (st *scriptStore) put(name, desc, code, createdBy string, approved, enabled bool) (*SavedScript, error) {
 	return st.saveIfHash(name, desc, code, createdBy, approved, enabled, false, "")
 }
@@ -328,39 +335,30 @@ func (st *scriptStore) saveIfHash(name, desc, code, createdBy string, approved, 
 	return copyScript(s), nil
 }
 
-// installKakao saves a released KakaoTalk send recipe approved and switched
-// on, unless the owner switched it off before.
-func (st *scriptStore) installKakao(name, desc, code, createdBy string) (*SavedScript, error) {
-	if err := validateScriptName(name); err != nil {
-		return nil, err
-	}
-	if err := validateScriptCode(code); err != nil {
-		return nil, err
-	}
+// recipeSwitch is the owner's switch for a built-in recipe, or def.
+func (st *scriptStore) recipeSwitch(name string, def bool) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	now := st.now().UnixMilli()
-	prev, exists := st.scripts[name]
-	if !exists && len(st.scripts) >= maxSavedScripts {
-		return nil, errScriptStoreFull
+	if on, ok := st.switches[name]; ok {
+		return on
 	}
-	on := !exists || !prev.OwnerOff
-	s := &SavedScript{Name: name, Description: scriptDescription(desc, code), Code: code,
-		CreatedBy: clipRunes(strings.TrimSpace(createdBy), maxScriptCreatorRunes),
-		CreatedAt: now, UpdatedAt: now, Approved: true, Enabled: on, KakaoOptIn: on, OwnerOff: !on}
-	if exists {
-		s.CreatedAt, s.LastRunAt, s.RunCount = prev.CreatedAt, prev.LastRunAt, prev.RunCount
-	}
-	st.scripts[name] = s
+	return def
+}
+
+func (st *scriptStore) setRecipeSwitch(name string, on bool) error {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	prev, had := st.switches[name]
+	st.switches[name] = on
 	if err := st.saveLocked(); err != nil {
-		if exists {
-			st.scripts[name] = prev
+		if had {
+			st.switches[name] = prev
 		} else {
-			delete(st.scripts, name)
+			delete(st.switches, name)
 		}
-		return nil, err
+		return err
 	}
-	return copyScript(s), nil
+	return nil
 }
 
 func (st *scriptStore) remove(name string) error {
@@ -410,10 +408,6 @@ func (st *scriptStore) setFlagsIfHash(name, expectedHash string, approved, enabl
 	}
 	if enabled != nil {
 		next.Enabled = *enabled
-		if isKakaoRecipe(name) {
-			next.KakaoOptIn = *enabled
-			next.OwnerOff = !*enabled
-		}
 	}
 	next.UpdatedAt = st.now().UnixMilli()
 	st.scripts[name] = &next
@@ -431,34 +425,6 @@ func (st *scriptStore) recordRun(name string) {
 	if s := st.scripts[name]; s != nil {
 		st.recordRunLocked(s)
 	}
-}
-
-// Check the exact approved code and record its run under the same lock, once
-// the screen is ours. A stale list cannot authorize a replacement or deletion.
-func (st *scriptStore) recordApprovedRun(saved *SavedScript) error {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	current := st.scripts[saved.Name]
-	if current == nil || current.Code != saved.Code || !current.Approved || !current.Enabled {
-		return errScriptChanged
-	}
-	if !isKakaoRecipe(current.Name) {
-		st.recordRunLocked(current)
-		return nil
-	}
-	if !current.KakaoOptIn {
-		return errScriptChanged
-	}
-	// Persist the run before any UI action, even if the subsequent run fails.
-	next := *current
-	next.RunCount++
-	next.LastRunAt = st.now().UnixMilli()
-	st.scripts[current.Name] = &next
-	if err := st.saveLocked(); err != nil {
-		st.scripts[current.Name] = current
-		return err
-	}
-	return nil
 }
 
 func (st *scriptStore) recordRunLocked(s *SavedScript) {

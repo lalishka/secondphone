@@ -9,7 +9,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PersistableBundle;
 import android.os.SystemClock;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -23,7 +22,6 @@ public final class ClipboardActivity extends Activity {
     private static final int MAX_MS = 2000;
     private static final int CLOSE_MS = 500;
     private static final String REQUEST_ID = "clipboard_request";
-    private static final String SENSITIVE = "android.content.extra.IS_SENSITIVE";
     private static final AtomicReference<Request> pending = new AtomicReference<>();
 
     private static final class Request {
@@ -89,13 +87,13 @@ public final class ClipboardActivity extends Activity {
         // Never coerce a URI or intent into text or open a content provider.
         CharSequence raw = clip.getItemAt(0).getText();
         if (raw == null) throw unavailable();
-        PersistableBundle extras = clip.getDescription().getExtras();
         String text = raw.toString();
         Prefs.getPairingCode(ctx);
         Prefs.webhookUrl(ctx);
         String authKey = ctx.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).getString(Prefs.KEY_AUTHKEY, "");
+        // Android's sensitive flag (a copied password or code) no longer stops a read
+        // (owner decision 2026-12-22); the activity log never keeps the text.
         if (text.contains("tskey-") || (!authKey.isEmpty() && text.contains(authKey))
-                || (extras != null && extras.getBoolean(SENSITIVE))
                 || !text.equals(Prefs.redactOwnSecrets(text))
                 || (Prefs.sensitiveGuardEnabled(ctx) && GuardText.matches(text, NotificationBridgeService.protectedTexts()))) {
             throw BridgeException.guarded("clipboard_protected", "Protected clipboard content.");

@@ -266,10 +266,6 @@ func (s *scriptRun) watch(parent context.Context, done chan struct{}) {
 				s.stop("paused", pausedMessage, "")
 				return
 			}
-			if s.a.scriptPolicy().Policy == scriptPolicyOff {
-				s.stop("script_policy_blocked", "scripting is switched off on this phone", "")
-				return
-			}
 			metrics.Read(sample)
 			if sample[0].Value.Kind() == metrics.KindUint64 && sample[0].Value.Uint64() > base+scriptHeapGrowth {
 				s.stop("script_memory_limit", "the script used too much memory", "")
@@ -298,8 +294,6 @@ func (s *scriptRun) stop(code, msg, call string) {
 func (s *scriptRun) stopForContext(call string) {
 	if revokedContext(s.parent) {
 		s.stop("revoked", errAccessRevoked.Error(), call)
-	} else if scriptsOffContext(s.parent) {
-		s.stop("script_policy_blocked", "scripting is switched off on this phone", call)
 	} else if s.parent.Err() != nil {
 		s.stop("request_cancelled", "the request was cancelled", call)
 	} else {
@@ -493,7 +487,6 @@ func fitsScriptResult(out map[string]any) bool {
 // failure screen summary (neither stopped, cancelled, paused, off, nor revoked).
 func (s *scriptRun) canExposeScreen() bool {
 	return s.aborted() == nil && s.ctx.Err() == nil && !s.a.isPaused() &&
-		s.a.scriptPolicy().Policy != scriptPolicyOff &&
 		!revokedContext(s.ctx) && !s.a.callerRevoked(s.opts.Caller)
 }
 
@@ -1189,10 +1182,6 @@ func (s *scriptRun) preflight(name string, mutating bool) bool {
 		s.stop("paused", pausedMessage, name)
 		return false
 	}
-	if s.a.scriptPolicy().Policy == scriptPolicyOff {
-		s.stop("script_policy_blocked", "scripting is switched off on this phone", name)
-		return false
-	}
 	// The caller's access is checked again before every step: Revoke on
 	// the phone also cancels the run, and this closes the gap in between.
 	if revokedContext(s.ctx) || s.a.callerRevoked(s.opts.Caller) {
@@ -1231,10 +1220,6 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 		}
 		s.throw(name, pe.Code, outcome, pe.Msg, m)
 		return nil
-	}
-	switch action {
-	case "open_app", "open_url", "intent":
-		params = s.withRecipe(params)
 	}
 	left := time.Until(s.end) - scriptStepReserve
 	if left < 200*time.Millisecond {

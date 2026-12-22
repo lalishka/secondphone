@@ -47,11 +47,6 @@ ScrollView
             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
           LinearLayout top=10
             LinearLayout
-              Text "Opening other apps" color=#FF162235 size=16
-              Text "Agents may share text, open links and maps, and fill in a number to dial. Calls, settings, payment and banking apps, device admin apps, app stores and app links stay blocked until you allow them here." color=#FF506076 size=14 top=2
-            Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
-          LinearLayout top=10
-            LinearLayout
               Text "Resume by an AI" color=#FF162235 size=16
               Text "Off: a pause ends only here or over the USB cable" color=#FF506076 size=14 top=2
             Switch "" color=#FF000000 size=14 off desc="Resume by an AI"

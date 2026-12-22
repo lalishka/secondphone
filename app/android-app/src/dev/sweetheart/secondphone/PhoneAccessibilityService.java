@@ -2894,7 +2894,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         recheckScreen();
         if (!editorWindow(e, windowId, target == null) || (target != null
                 && (!target.refresh() || !target.isFocused() || !target.isEnabled() || !target.isVisibleToUser()
-                || isProtectedNode(target) || (!submitting && isPasswordNode(target))
+                || isProtectedNode(target)
                 || !e.pkg.equals(str(target.getPackageName()))))
                 || currentEditor != e || now() >= deadline) {
             throw BridgeException.notSent("ime_changed", "The editor is no longer available.");
@@ -2903,9 +2903,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private JSONObject typeDirect(JSONObject p, ImeEditor e, int windowId, String text, boolean append,
             boolean submit, long deadline, SettleMode settleMode) throws Exception {
-        if (e.password || !e.textEditor) {
-            throw BridgeException.notSent(e.password ? "ime_password" : "ime_unsupported",
-                    e.password ? "Direct input cannot edit passwords." : "Direct input requires a text editor.");
+        if (!e.textEditor) {
+            throw BridgeException.notSent("ime_unsupported", "Direct input requires a text editor.");
         }
         Snapshot before = snapshot();
         long at = now();
@@ -4736,23 +4735,17 @@ public class PhoneAccessibilityService extends AccessibilityService {
             throw BridgeException.notSent("unsupported", "phone_key requires Android 13+ (API 33).");
         }
 
-        // Check whether a verified, non-password text editor is active.
+        // Check whether a verified text editor is active (password fields too, owner decision 2026-12-22).
         AccessibilityNodeInfo focused = focusedInput();
         ImeEditor editor = currentEditor;
         int editorWindowId = -1;
         boolean verifiedEditor = false;
         if (focused != null) {
-            if (isPasswordNode(focused)) {
-                throw BridgeException.notSent("ime_password", "Cannot send keys to a password field.");
-            }
             if (isProtectedNode(focused)) throw BridgeException.blockedApp(str(focused.getPackageName()));
             if (BridgeService.PACKAGE.equals(str(focused.getPackageName()))) {
                 throw BridgeException.guarded("protected_ui", "SecondPhone cannot be operated remotely.");
             }
             if (editor != null) {
-                if (editor.password) {
-                    throw BridgeException.notSent("ime_password", "Cannot send keys to a password field.");
-                }
                 if (editor.pkg != null && editor.pkg.equals(str(focused.getPackageName()))
                         && editorWindow(editor, focused.getWindowId(), false)) {
                     verifiedEditor = true;
@@ -4766,9 +4759,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 if (isPasswordNode(n)) passwordVisible[0] = true;
                 return true;
             }, deadline);
-            if (editor != null && editor.password) {
-                throw BridgeException.notSent("ime_password", "Cannot send keys to a password field.");
-            } else if (complete && !passwordVisible[0] && editor != null && root != null
+            if (complete && !passwordVisible[0] && editor != null && root != null
                     && editorWindow(editor, root.getWindowId(), true)
                     && editor.pkg.equals(str(root.getPackageName()))) {
                 verifiedEditor = true;

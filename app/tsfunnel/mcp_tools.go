@@ -21,8 +21,6 @@ type toolSpec struct {
 var toolActions = map[string]toolSpec{
 	"phone_recipes":            {"", false, screenNone, true},
 	"phone_recipe_run":         {"", true, screenControl, true},
-	"kakao_send":               {"", true, screenControl, true},
-	"kakao_read":               {"", true, screenControl, true},
 	"phone_status":             {"status", false, screenNone, false},
 	"phone_resume":             {"resume", true, screenNone, false},
 	"phone_get_tree":           {"get_tree", false, screenRead, false},
@@ -54,9 +52,6 @@ var toolActions = map[string]toolSpec{
 	// Answered by the hub itself (hub.go).
 	"phone_list": {"", false, screenNone, true},
 }
-
-var intentActions = []string{"android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE",
-	"android.intent.action.VIEW", "android.intent.action.DIAL", "android.intent.action.CALL"}
 
 // readOnlyTools is the tool list for a token without the control scope.
 func readOnlyTools() []map[string]any {
@@ -343,28 +338,28 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_open_url",
-		"description": "Open http(s) URL and return the settled tree. If the link ends in an app, pass wait_package: it may pass through a browser first, and the call then waits for that app (launched), so no phone_wait or phone_get_tree is needed after it. App schemes need allow_deep_link:true; other than geo:, google.navigation: and mailto:, they open only after the owner allows app links on the phone. tel:, intent:/file:/content: and SecondPhone's own host are refused.",
+		"description": "Open a URL and return the settled tree: https:, or an app link (kakaotalk:, tel:, sms:, geo:, market:, …). If the link ends in an app, pass wait_package: it may pass through a browser first, and the call then waits for that app (launched), so no phone_wait or phone_get_tree is needed after it. javascript:, file:, content:, intent: and data: URLs, SecondPhone's own host and apps on the protected app list are refused.",
 		"inputSchema": schema([]string{"url"}, map[string]any{
-			"url":             prop("string", ""),
-			"allow_deep_link": prop("boolean", ""),
-			"wait_package":    prop("string", "Package of the app the link should end in."),
-			"timeout_ms":      prop("integer", "Longest wait for wait_package. Default 8000 (max 10000)."),
-			"return_tree":     returnTreeProp,
-			"settle":          settleProp,
+			"url":          prop("string", ""),
+			"wait_package": prop("string", "Package of the app the link should end in."),
+			"timeout_ms":   prop("integer", "Longest wait for wait_package. Default 8000 (max 10000)."),
+			"return_tree":  returnTreeProp,
+			"settle":       settleProp,
 		}),
 	},
 	{
 		"name":        "phone_intent",
-		"description": "Start one intent in a named app and return the settled tree. SEND/SEND_MULTIPLE take type text/plain with text (and subject); VIEW takes data (http(s), geo:, google.navigation:, mailto:); DIAL takes tel: digits and only fills them in. Blocked by default (the owner allows them on the phone only): CALL, settings, payment apps, device admin apps, app stores, other app links. Never: other apps' private screens, SecondPhone, installers, nearby sharing. KakaoTalk only through kakao_share_send. Pass component when the answer is ambiguous_target.",
+		"description": "Start any intent and return the settled tree: any action (SEND, VIEW, DIAL, CALL, SET_ALARM, INSERT, …), with data, type, extras, and optionally the package or component. Only apps on the owner's protected app list, SecondPhone itself and javascript:, file:, content:, intent: and data: URLs are refused. Without package, Android picks the app; pass component when the answer is ambiguous_target.",
 		"inputSchema": func() map[string]any {
-			s := schema([]string{"action", "package"}, map[string]any{
-				"action":      map[string]any{"type": "string", "enum": intentActions},
-				"package":     prop("string", "Exact package of the app to start."),
+			s := schema([]string{"action"}, map[string]any{
+				"action":      prop("string", "Intent action, such as android.intent.action.VIEW or android.intent.action.SET_ALARM."),
+				"package":     prop("string", "Package of the app to start. Optional."),
 				"component":   prop("string", "Activity in that package, from the candidates of ambiguous_target."),
-				"type":        prop("string", "text/plain for SEND."),
-				"data":        prop("string", "URL for VIEW, tel: number for DIAL."),
-				"text":        prop("string", "Text to share (SEND)."),
-				"subject":     prop("string", "Subject to share (SEND)."),
+				"type":        prop("string", "MIME type, such as text/plain for SEND."),
+				"data":        prop("string", "URI: https:, tel:, sms:, geo:, market:, an app's own scheme, …"),
+				"text":        prop("string", "android.intent.extra.TEXT (SEND)."),
+				"subject":     prop("string", "android.intent.extra.SUBJECT (SEND)."),
+				"extras":      map[string]any{"type": "object", "description": "Extras by key: string, integer or boolean values (integers past 32 bits go as long). Example for SET_ALARM: {\"android.intent.extra.alarm.HOUR\": 7, \"android.intent.extra.alarm.MINUTES\": 30}."},
 				"timeout_ms":  prop("integer", "Longest wait for the app. Default 8000 (max 10000)."),
 				"return_tree": returnTreeProp,
 				"settle":      settleProp,
@@ -421,33 +416,30 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_script",
-		"description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). On approval_url, share link and retry with approval_id. Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
+		"description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
 		"inputSchema": schema([]string{"code"}, map[string]any{
-			"code":        prop("string", "JS body (<= 32 KiB)."),
-			"args":        scriptArgsProp,
-			"timeout_ms":  prop("integer", "Default 30000 (max 60000)."),
-			"approval_id": prop("string", ""),
+			"code":       prop("string", "JS body (<= 32 KiB)."),
+			"args":       scriptArgsProp,
+			"timeout_ms": prop("integer", "Default 30000 (max 60000)."),
 		}),
 	},
 	{
 		"name":        "phone_run_script",
-		"description": "Run a saved script by name (same API/result as phone_script). If given approval_url, retry after approval with approval_id. Kakao recipes require explicit approval and enabling on the phone, self:true and a matching version. Never retry automatically.",
+		"description": "Run a saved script by name (same API/result as phone_script). Never retry automatically.",
 		"inputSchema": schema([]string{"name"}, map[string]any{
-			"name":        prop("string", ""),
-			"args":        scriptArgsProp,
-			"timeout_ms":  prop("integer", "Default 30000 (max 60000)."),
-			"approval_id": prop("string", ""),
+			"name":       prop("string", ""),
+			"args":       scriptArgsProp,
+			"timeout_ms": prop("integer", "Default 30000 (max 60000)."),
 		}),
 	},
 	{
 		"name":        "phone_scripts",
-		"description": "Manage saved scripts (list, get, save, delete). list includes recipe versions, schemas and availability. save/delete need phone:control and owner approval unless policy is full. Name: ^[a-z0-9][a-z0-9_-]{0,63}$.",
+		"description": "Manage saved scripts (list, get, save, delete). list also shows the built-in recipes. save/delete need phone:control. Name: ^[a-z0-9][a-z0-9_-]{0,63}$.",
 		"inputSchema": schema([]string{"action"}, map[string]any{
 			"action":      enumProp("", "list", "get", "save", "delete"),
 			"name":        prop("string", ""),
 			"description": prop("string", "<= 500 chars."),
 			"code":        prop("string", "For save."),
-			"approval_id": prop("string", ""),
 		}),
 	},
 }

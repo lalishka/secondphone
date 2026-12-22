@@ -1,80 +1,6 @@
 {
   "recipes": [
     {
-      "name": "kakao_send",
-      "file": "send.js",
-      "description": "Send one message to the exact, visibly marked KakaoTalk chat with yourself. No search or other chat.",
-      "args": {
-        "room": {
-          "type": "string",
-          "required": true,
-          "description": "Exact title of your visibly marked chat with yourself"
-        },
-        "text": {
-          "type": "string",
-          "required": true,
-          "description": "Message text, 1 to 2000 characters"
-        },
-        "self": {
-          "type": "boolean",
-          "required": true,
-          "description": "Must be true; only the marked chat with yourself is supported"
-        }
-      },
-      "verified": true,
-      "tested_with": {
-        "app_version": "KakaoTalk 26.11.0",
-        "android": "17",
-        "device": "SM-S926N",
-        "date": "2026-12-18"
-      },
-      "timing_ms": {
-        "median": 5000,
-        "n": 5
-      },
-      "version": 2,
-      "default_enabled": true,
-      "verification_note": "The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements.",
-      "mock_only": true
-    },
-    {
-      "name": "kakao_read",
-      "file": "read.js",
-      "description": "Read the last messages in the exact, visibly marked KakaoTalk chat with yourself. No search or other chat; opening marks it as read.",
-      "args": {
-        "room": {
-          "type": "string",
-          "required": true,
-          "description": "Exact title of your visibly marked chat with yourself"
-        },
-        "n": {
-          "type": "integer",
-          "required": true,
-          "description": "How many messages, 1 to 50"
-        },
-        "self": {
-          "type": "boolean",
-          "required": true,
-          "description": "Must be true; only the marked chat with yourself is supported"
-        }
-      },
-      "verified": true,
-      "tested_with": {
-        "app_version": "KakaoTalk 26.11.0",
-        "android": "17",
-        "device": "SM-S926N",
-        "date": "2026-12-18"
-      },
-      "timing_ms": {
-        "median": 2607,
-        "n": 5
-      },
-      "version": 2,
-      "default_enabled": false,
-      "verification_note": "The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements.",
-      "mock_only": true
-    },
-    {
       "name": "kakao_share_send",
       "file": "share.js",
       "description": "Share one message through KakaoTalk's share screen to one exactly named friend or chat, or to yourself (나에게). One send tap, never retried.",
@@ -90,7 +16,6 @@
           "description": "Message text, 1 to 2000 characters"
         }
       },
-      "verified": true,
       "tested_with": {
         "app_version": "26.11.0",
         "android": "17",
@@ -102,9 +27,11 @@
         "n": 5
       },
       "version": 2,
+      "replaces": [
+        "aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e"
+      ],
       "default_enabled": true,
-      "verification_note": "Selectors (share screen, search, friend and chat rows, selection chip, 1 보내기, 나에게) were read on a real phone without sending. v1 sent a share sheet left open with an older text once (2026-12-22); v2 sends only from a new share screen (SecondPhone 0.4.5 clears KakaoTalk's task and reports fresh_task) with nothing chosen yet. timing_ms is opening the share screen only (5 runs over adb).",
-      "mock_only": true
+      "built_in": true
     }
   ]
 }

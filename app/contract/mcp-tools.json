@@ -906,12 +906,9 @@
         "name": "phone_open_app"
       },
       {
-        "description": "Open http(s) URL and return the settled tree. If the link ends in an app, pass wait_package: it may pass through a browser first, and the call then waits for that app (launched), so no phone_wait or phone_get_tree is needed after it. App schemes need allow_deep_link:true; other than geo:, google.navigation: and mailto:, they open only after the owner allows app links on the phone. tel:, intent:/file:/content: and SecondPhone's own host are refused.",
+        "description": "Open a URL and return the settled tree: https:, or an app link (kakaotalk:, tel:, sms:, geo:, market:, …). If the link ends in an app, pass wait_package: it may pass through a browser first, and the call then waits for that app (launched), so no phone_wait or phone_get_tree is needed after it. javascript:, file:, content:, intent: and data: URLs, SecondPhone's own host and apps on the protected app list are refused.",
         "inputSchema": {
           "properties": {
-            "allow_deep_link": {
-              "type": "boolean"
-            },
             "device": {
               "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
               "type": "string"
@@ -949,18 +946,12 @@
         "name": "phone_open_url"
       },
       {
-        "description": "Start one intent in a named app and return the settled tree. SEND/SEND_MULTIPLE take type text/plain with text (and subject); VIEW takes data (http(s), geo:, google.navigation:, mailto:); DIAL takes tel: digits and only fills them in. Blocked by default (the owner allows them on the phone only): CALL, settings, payment apps, device admin apps, app stores, other app links. Never: other apps' private screens, SecondPhone, installers, nearby sharing. KakaoTalk only through kakao_share_send. Pass component when the answer is ambiguous_target.",
+        "description": "Start any intent and return the settled tree: any action (SEND, VIEW, DIAL, CALL, SET_ALARM, INSERT, …), with data, type, extras, and optionally the package or component. Only apps on the owner's protected app list, SecondPhone itself and javascript:, file:, content:, intent: and data: URLs are refused. Without package, Android picks the app; pass component when the answer is ambiguous_target.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
             "action": {
-              "enum": [
-                "android.intent.action.SEND",
-                "android.intent.action.SEND_MULTIPLE",
-                "android.intent.action.VIEW",
-                "android.intent.action.DIAL",
-                "android.intent.action.CALL"
-              ],
+              "description": "Intent action, such as android.intent.action.VIEW or android.intent.action.SET_ALARM.",
               "type": "string"
             },
             "component": {
@@ -968,15 +959,19 @@
               "type": "string"
             },
             "data": {
-              "description": "URL for VIEW, tel: number for DIAL.",
+              "description": "URI: https:, tel:, sms:, geo:, market:, an app's own scheme, …",
               "type": "string"
             },
             "device": {
               "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
               "type": "string"
             },
+            "extras": {
+              "description": "Extras by key: string, integer or boolean values (integers past 32 bits go as long). Example for SET_ALARM: {\"android.intent.extra.alarm.HOUR\": 7, \"android.intent.extra.alarm.MINUTES\": 30}.",
+              "type": "object"
+            },
             "package": {
-              "description": "Exact package of the app to start.",
+              "description": "Package of the app to start. Optional.",
               "type": "string"
             },
             "return_tree": {
@@ -993,11 +988,11 @@
               "type": "string"
             },
             "subject": {
-              "description": "Subject to share (SEND).",
+              "description": "android.intent.extra.SUBJECT (SEND).",
               "type": "string"
             },
             "text": {
-              "description": "Text to share (SEND).",
+              "description": "android.intent.extra.TEXT (SEND).",
               "type": "string"
             },
             "timeout_ms": {
@@ -1005,13 +1000,12 @@
               "type": "integer"
             },
             "type": {
-              "description": "text/plain for SEND.",
+              "description": "MIME type, such as text/plain for SEND.",
               "type": "string"
             }
           },
           "required": [
-            "action",
-            "package"
+            "action"
           ],
           "type": "object"
         },
@@ -1165,12 +1159,9 @@
         "name": "phone_update"
       },
       {
-        "description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). On approval_url, share link and retry with approval_id. Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
+        "description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
         "inputSchema": {
           "properties": {
-            "approval_id": {
-              "type": "string"
-            },
             "args": {
               "description": "Frozen global `args`.",
               "type": "object"
@@ -1196,12 +1187,9 @@
         "name": "phone_script"
       },
       {
-        "description": "Run a saved script by name (same API/result as phone_script). If given approval_url, retry after approval with approval_id. Kakao recipes require explicit approval and enabling on the phone, self:true and a matching version. Never retry automatically.",
+        "description": "Run a saved script by name (same API/result as phone_script). Never retry automatically.",
         "inputSchema": {
           "properties": {
-            "approval_id": {
-              "type": "string"
-            },
             "args": {
               "description": "Frozen global `args`.",
               "type": "object"
@@ -1226,7 +1214,7 @@
         "name": "phone_run_script"
       },
       {
-        "description": "Manage saved scripts (list, get, save, delete). list includes recipe versions, schemas and availability. save/delete need phone:control and owner approval unless policy is full. Name: ^[a-z0-9][a-z0-9_-]{0,63}$.",
+        "description": "Manage saved scripts (list, get, save, delete). list also shows the built-in recipes. save/delete need phone:control. Name: ^[a-z0-9][a-z0-9_-]{0,63}$.",
         "inputSchema": {
           "properties": {
             "action": {
@@ -1236,9 +1224,6 @@
                 "save",
                 "delete"
               ],
-              "type": "string"
-            },
-            "approval_id": {
               "type": "string"
             },
             "code": {

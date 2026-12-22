@@ -23,15 +23,7 @@ type PersistedState struct {
 	// Pairing is the wrong-code count and lockout, kept so that a restart
 	// does not hand a guesser a fresh set of attempts.
 	Pairing *pairingState `json:"pairing,omitempty"`
-	// ScriptPolicy is what scripted automation may do (see script_policy.go).
-	// Empty means the default, scriptPolicyDefault.
-	ScriptPolicy string `json:"script_policy,omitempty"`
-	// TempScriptPolicy is a temporary elevation the owner granted from the
-	// approval page; it applies until TempScriptPolicyUntil (Unix ms) and is
-	// ignored afterwards.
-	TempScriptPolicy      string `json:"temp_script_policy,omitempty"`
-	TempScriptPolicyUntil int64  `json:"temp_script_policy_until,omitempty"`
-	// OwnerSessions are the owner's browser sessions for /approve, filed under
+	// OwnerSessions are the owner's browser sessions for consent pages, filed under
 	// tokenHash of the cookie value. The cookie itself is never stored.
 	OwnerSessions map[string]OwnerSessionRecord `json:"owner_sessions,omitempty"`
 	// Hub is this phone's name and the other phones it reaches as a hub;
@@ -102,7 +94,6 @@ func (a *App) loadState() {
 	if a.state.OwnerSessions == nil {
 		a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
 	}
-	a.normalizeScriptPolicyLocked()
 	a.purgeOwnerSessionsLocked(a.now())
 	a.hashStoredSecretsLocked()
 	a.restorePairingLocked()

@@ -14,7 +14,6 @@ These routes answer without a token:
 - `/` and `/health`, with only `{"ok":true,"service":"secondphone"}`;
 - the icon files (`/favicon.ico`, `/icon.png` and the like);
 - the OAuth routes: the `/.well-known/` metadata, `/oauth/register`, `/oauth/authorize`, `/oauth/device`, `/oauth/verify` and `/oauth/token`. Approving a client on them requires the pairing code from the phone;
-- the script approval pages under `/approve/`. Acting on them requires the owner to sign in in the browser, which also takes a code from the phone.
 
 Every MCP request to `/mcp` requires an `Authorization: Bearer <token>` header with a token issued to an approved client. A request without a valid one gets `401`. The scheme name is matched case-insensitively; the token is not.
 
@@ -102,11 +101,11 @@ Only the owner can revoke clients or change protected apps on the phone.
 
 - **Pause** (Home). While paused, webhooks stop and only minimal `phone_status` remains available. A pause ends only with **Resume** on the phone or `secondphone resume` over adb. Since 0.4.0 an AI cannot resume it unless you switch on **Resume by an AI** (Access card, off by default); then a directly connected AI with control can call `phone_resume`, never through a hub. Revoke a client to block it completely.
 - **Revoke** and **Revoke All** (Home → Access & Protection → Connected clients). The client loses access at once and must pair again with the code.
-- **Protected apps** (Home → Access & Protection). Switch on **Protect sensitive apps** and choose the apps. A protected app is not launched, its screen is not read, captured or touched, and its notifications are neither listed nor answered. **Nothing is protected until you select it.**
-- **Opening other apps** (Home → Access & Protection). `phone_intent`, `phone_open_app` and `phone_open_url` follow one rule: calls, settings, payment, banking, identity and crypto apps, device admin apps, app stores and other app links are not started until you allow that kind here. SecondPhone itself, installers, permission screens and nearby or cross-device sharing are never started. KakaoTalk is opened only by its approved recipes. If a start lands in an app it could not have started, SecondPhone goes home. This guards the way in; an app reached some other way is kept from agents only by **Protected apps**.
+- **Protected apps** (Home → Access & Protection, "보호하는 앱"). A protected app is not launched, its screen is not read, captured or touched, and its notifications are neither listed nor answered. SecondPhone itself is always on the list. Since 0.4.6 a new install starts with the payment, bank and securities apps SecondPhone knows; an update keeps the list you already chose. An agent that meets a protected app gets one answer: "금지 앱 목록에 있는 앱입니다. 폰의 SecondPhone → 보호하는 앱에서 뺄 수 있습니다." This list is the only block on which apps an agent may open: `phone_intent`, `phone_open_app` and `phone_open_url` start anything else, including calls, settings, alarms and install screens. Links with `javascript:`, `file:`, `content:`, `intent:`, `android-app:` and `data:` are never opened ("이 주소 형식은 열 수 없습니다").
 - **Recent activity** (Home → Access & Protection). Which client did what. It is kept on the phone only and does not record screen content, typed text, notifications, app names or links.
 - **Control indicator** (Home → Access & Protection). A border, label and cursor on screen while an agent is in control.
-- **Scripts policy** (Settings → Scripts). The default, **Run freely, approve saves**, lets a client with control run one-off scripts and asks you before a script is saved or deleted. **Off** and **Saved scripts only** are stricter; **Full access** is looser.
+- **Scripts** (Settings → Scripts). Agents with control save, run and delete scripts without asking. Built-in recipes come with the app. You can switch any script or recipe off; it then answers `script_disabled`, and your choice survives updates.
+- **Passwords and the clipboard.** An agent with control can type into password fields and read the clipboard, a copied password too. Those values go only to the agent that asked: they are never written to Recent activity, the phone's journal or its log, and a typed password is not read back (`value_masked`).
 
 ## The phone's identity
 

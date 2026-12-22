@@ -70,16 +70,12 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
 - **Tailnet Only mode.** If no cloud client needs the phone, take it off the public internet altogether:
   see [Network mode](setup.md#network-mode-public-funnel-or-tailnet-only).
 
-- **Scripts run under the owner's policy.** `phone_script` and saved scripts use the same phone functions
-  as the tools, with the same scope checks, guards and outcome contract; a script cannot do anything a
-  client could not do step by step. The policy (`off`, `saved_only`, `run_approve_save` by default, `full`)
-  is set only on the phone or on the owner pages, never through MCP. Saving a script, and under
-  `saved_only` running one, needs the owner's approval; an *allow once* approval covers one run of that
-  exact code with those exact arguments from that client. Approvals, switches and deletes apply only to the
-  version of a script the owner was shown (`script_changed` otherwise). `off` is strict: nothing runs, is
-  saved or deleted, no approval can be requested, and no temporary full access applies; agents can only
-  list and read saved scripts. Temporary full access lasts at most 60 minutes. A policy change that cannot
-  be written to disk is undone. A script stops for good, whatever it catches, on its timeout (at most
+- **Scripts run without approval.** `phone_script`, saved scripts and built-in recipes use the same phone
+  functions as the tools, with the same scope checks, guards and outcome contract; a script cannot do
+  anything a client could not do step by step. Since 0.4.6 there is no script policy and no approval page:
+  the owner's on/off switch per script or recipe (only on the phone or the sealed control API, never through
+  MCP) is the one gate, and a switch applies only to the version of a script the owner was shown
+  (`script_changed` otherwise). A script stops for good, whatever it catches, on its timeout (at most
   60 s), on pause, on Revoke, after 30 inputs, on an `unknown` outcome and on every protection refusal,
   including one nested in a step's answer (`screen.error`, `stopped_by`). Script code, arguments and error
   codes a script chose are never written to the log.
@@ -89,25 +85,12 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   function's options) is converted within fixed limits (depth 16, 4,096 entries, 64 KiB per string,
   256 KiB in all) without running any script code: getters and proxies are skipped. One regular-expression
   search is cut off after 1 second.
-- **Owner approval page.** `/approve/<id>` (one pending script request) is served on the same listener.
-  Signing in takes the pairing code, under the same lockout as pairing; a browser that approves a client
-  with the code is signed in only if the owner ticks *Remember this browser* (off by default; never tick
-  it in a browser on the DroidPod phone itself). The sign-in is a `droidpod_owner` cookie (HttpOnly,
-  SameSite=Strict, and Secure on the Funnel and tailnet listeners) kept for 30 days; the server stores
-  only its hash, and at most 10 sign-ins. Opening `/approve/<id>` never changes anything, not even a
-  sign-in's last use: every decision is a form post that carries a token bound to that sign-in, and the
-  sign-in is checked again together with the change. An approval request expires after 5 minutes.
-  Revoke All and Pause close the approval page; the app offers Revoke All while any owner browser is
-  signed in, and manages policies and saved scripts directly on the phone. Agents cannot open DroidPod's
-  own address on the phone (`protected_ui`).
-
-**What protects your data on the phone**
-
-- **Sensitive App Guard.** The switch is on by default, but **new installs start with no apps selected**.
-  Before pairing, open **Home → Protected apps**. Check installed apps or enter a package name or a
-  prefix such as `com.example.*`. You can uncheck individual apps covered by a prefix.
-  When you upgrade from a version with a built-in list, DroidPod copies the previous rules into your
-  settings once, preserving additions, exceptions and the switch state. You can remove any copied rule.
+- **Sensitive App Guard.** The switch is on by default. Since 0.4.6 a new install starts with the
+  payment, bank and securities apps SecondPhone knows (a frozen list in `DroidPodApplication.PAYMENT_DEFAULTS`);
+  an update adds them once to the rules you had, keeping additions, exceptions and the switch state.
+  Open **Home → Protected apps** to check installed apps, enter a package name or a prefix such as
+  `com.example.*`, or remove any app. This list is the only app block: calls, settings, alarms and
+  install screens are not blocked otherwise.
   Agents cannot launch protected apps, read or capture their screens, interact with them, or read or
   answer their notifications. Blocked app calls return `blocked_app`.
   A change counts at once, also for notifications that are already showing. Agents cannot make one: the

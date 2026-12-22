@@ -9,18 +9,13 @@ import (
 )
 
 // The three script tools run in tsfunnel: a script is a sequence of phone
-// RPCs, not a single one. What they may do is set by the script policy
-// (script_policy.go); what each step may do is still set by the caller's
-// scope, step by step.
-
-const scriptApprovalHint = "Nothing ran. Share approval_url with the user: they review the script in their browser and allow it once, save it, allow full scripting for a while, or change the policy. Then retry the same call with approval_id. The request expires after expires_in_s seconds."
+// RPCs, not a single one. What each step may do is set by the caller's
+// scope, step by step. No owner approval is asked (owner decision 2026-12-22):
+// Pause, the protected app list and the owner's off switch on a saved script
+// or recipe are what stop them.
 
 func init() {
-	errorHints["script_policy_blocked"] = scriptApprovalHint
-	errorHints["script_not_approved"] = scriptApprovalHint
-	errorHints["script_disabled"] = scriptApprovalHint
-	errorHints["approval_pending"] = "The user has not decided yet. Wait for them to approve at approval_url, then retry with approval_id."
-	errorHints["approval_denied"] = "The user declined this request. Do not retry it unless the user asks."
+	errorHints["script_disabled"] = "Nothing ran. The owner switched it off in the SecondPhone app. Do not retry until they say they switched it on."
 	errorHints["script_not_found"] = "Use phone_scripts with action \"list\" to see the saved scripts."
 	errorHints["script_timeout"] = "The script hit its time limit. Inputs it sent may have landed: check the screen before running it again."
 	errorHints["script_action_limit"] = "The script sent as many inputs as it may. Split the work into several runs."
@@ -29,23 +24,6 @@ func init() {
 	errorHints["revoked"] = "The user revoked this connection's access on the phone. Stop; do not retry."
 	errorHints["script_changed"] = "The saved script changed after the request was made. Read it again with phone_scripts get, then retry."
 	errorHints["output_too_large"] = "Return less data from the script, or split it into several runs."
-}
-
-const scriptsOffHint = "Nothing ran, and no approval can be requested while scripting is off. Only the user can change the script policy in the SecondPhone app. Do not retry until they say they did."
-
-// scriptsOffResult answers any run, save or delete while the policy is off.
-// Off is strict: no approval is filed, and an earlier one-time approval does
-// not apply.
-func (a *App) scriptsOffResult(id any) map[string]any {
-	return scriptToolResult(id, map[string]any{
-		"outcome":             outcomeNotSent,
-		"error_code":          "script_policy_blocked",
-		"error":               "scripting is switched off on this phone",
-		"current_policy":      scriptPolicyOff,
-		"effective_policy":    scriptPolicyOff,
-		"required_permission": "the user changing the script policy from off in the SecondPhone app",
-		"hint":                scriptsOffHint,
-	})
 }
 
 func scriptToolResult(id any, m map[string]any) map[string]any {
@@ -118,10 +96,10 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 	case "phone_script":
 		return a.toolScript(ctx, id, args, caller, hasCaller, control)
 	case "phone_run_script":
-		return a.toolRunScript(ctx, id, args, caller, hasCaller, control, false)
+		return a.toolRunScript(ctx, id, args, caller, hasCaller, control)
 	case "phone_recipes":
 		return scriptToolResult(id, map[string]any{"recipes": a.recipeList(caller, hasCaller, false)})
-	case "phone_recipe_run", "kakao_send", "kakao_read", kakaoShareRecipe:
+	case "phone_recipe_run", kakaoShareRecipe:
 		if !hasCaller || !control {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope", "Named recipes require phone:control."})
 		}
@@ -134,81 +112,17 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 		if name != "phone_recipe_run" {
 			args = map[string]any{"name": name, "args": args}
 		}
-		return a.toolRunScript(ctx, id, args, caller, hasCaller, control, true)
+		return a.toolRecipeRun(ctx, id, args, caller, hasCaller, control)
 	case "phone_scripts":
 		return a.toolScripts(ctx, id, args, caller, control)
 	}
 	return scriptArgError(id, "unknown script tool")
 }
 
-// blockedScript answers a script action the policy does not allow, and files
-// an approval request for the owner when there is a client to bind it to.
-func (a *App) blockedScript(id any, code, msg, required string, req approvalRequest, approvalID string) map[string]any {
-	pol := a.scriptPolicy()
-	m := map[string]any{
-		"outcome":             outcomeNotSent,
-		"error_code":          code,
-		"error":               msg,
-		"current_policy":      pol.Policy,
-		"effective_policy":    pol.EffectivePolicy,
-		"required_permission": required,
-	}
-	if pol.TempPolicyUntil > 0 {
-		m["temp_policy_until"] = pol.TempPolicyUntil
-	}
-	if req.ClientID == "" {
-		m["hint"] = "Nothing ran. Ask the user to change the script policy in the SecondPhone app."
-		return scriptToolResult(id, m)
-	}
-	if pol.EffectivePolicy == scriptPolicyOff {
-		return a.scriptsOffResult(id)
-	}
-	var r *approvalRequest
-	if approvalID != "" {
-		if prev, ok := a.approval(approvalID); ok && prev.sameRequest(req) {
-			switch prev.Status {
-			case approvalPending:
-				r = prev
-				m["error_code"] = "approval_pending"
-				m["error"] = "the user has not decided on this request yet"
-			case approvalDenied:
-				m["error_code"] = "approval_denied"
-				m["error"] = "the user declined this request"
-				return scriptToolResult(id, m)
-			}
-		}
-	}
-	if r == nil {
-		r = a.requestApproval(req)
-	}
-	m["approval_id"] = r.ID
-	m["approval_url"] = a.baseURL(nil) + "/approve/" + r.ID
-	m["expires_in_s"] = int64(r.ExpiresAt.Sub(a.now()) / time.Second)
-	return scriptToolResult(id, m)
-}
-
-// approvalDecided reports whether approvalID is a decision with one of the
-// given statuses on exactly this request.
-func (a *App) approvalDecided(approvalID string, req approvalRequest, statuses ...string) bool {
-	if approvalID == "" {
-		return false
-	}
-	r, ok := a.approval(approvalID)
-	if !ok || !r.sameRequest(req) {
-		return false
-	}
-	for _, st := range statuses {
-		if r.Status == st {
-			return true
-		}
-	}
-	return false
-}
-
 func (a *App) toolScript(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control bool) map[string]any {
 	code, _ := args["code"].(string)
-	if a.knownKakaoCode(code) {
-		return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "Kakao recipes must run through their verified saved entry."})
+	if a.officialCode(code) {
+		return errorResult(id, true, &phoneError{outcomeNotSent, "built_in_recipe", builtInMessage})
 	}
 	if err := validateScriptCode(code); err != nil {
 		return scriptArgError(id, err.Error())
@@ -217,34 +131,53 @@ func (a *App) toolScript(ctx context.Context, id any, args map[string]any, calle
 	if !ok {
 		return scriptArgError(id, "args must be an object")
 	}
-	approvalID := optString(args, "approval_id")
-	pol := a.scriptPolicy().EffectivePolicy
-	if pol == scriptPolicyOff {
-		return a.scriptsOffResult(id)
+	return a.execScript(ctx, id, "", code, sargs, scriptTimeout(args), caller, hasCaller, control, nil)
+}
+
+// builtInMessage: official recipe code runs only as the built-in recipe, under
+// the owner's switch and the KakaoTalk limits.
+const builtInMessage = "This is a built-in recipe. Call phone_recipe_run with its name; nothing needs saving."
+
+// toolRecipeRun runs a built-in recipe: the code the app ships, while the
+// owner's switch for it is on.
+func (a *App) toolRecipeRun(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control bool) map[string]any {
+	name := optString(args, "name")
+	spec, known := a.recipe(name)
+	sargs, ok := scriptArgs(args)
+	if !known || !ok {
+		return scriptArgError(id, "Unknown recipe or arguments. Check phone_recipes.")
 	}
-	argsHash, argsJSON := argsDigest(sargs)
-	req := approvalRequest{Kind: approvalRunScript, ClientID: caller.ClientID, ClientName: caller.displayName(),
-		Code: code, CodeHash: codeHash(code), ArgsHash: argsHash, ArgsJSON: argsJSON,
-		Description: scriptDescription("", code), Reason: "script_policy_blocked"}
-	needApproval := pol != scriptPolicyRunApproveSave && pol != scriptPolicyFull
-	blocked := func() map[string]any {
-		return a.blockedScript(id, "script_policy_blocked",
-			"the script policy ("+pol+") does not allow ad-hoc scripts", "ad-hoc scripts (policy run_approve_save or full) or a one-time approval", req, approvalID)
+	if problem := validateRecipeInput(name, sargs); problem != "" {
+		return scriptArgError(id, problem)
 	}
-	if needApproval && !(hasCaller && a.approvalUsable(approvalID, req)) {
-		return blocked()
+	noteFrom(ctx).script = name
+	switchedOff := func() map[string]any {
+		return scriptToolResult(id, map[string]any{"outcome": outcomeNotSent, "error_code": "script_disabled",
+			"error": "the recipe " + name + " is switched off",
+			"hint":  "Nothing ran. The owner switches it on in the SecondPhone app. Do not retry automatically."})
 	}
-	// The one-time approval is used only once the screen is ours: a busy
-	// answer leaves it for the retry.
-	return a.execScript(ctx, id, "", code, sargs, scriptTimeout(args), caller, hasCaller, control, func() map[string]any {
-		if needApproval && !a.consumeApproval(approvalID, req) {
-			return blocked()
+	if !a.recipeOn(name) {
+		return switchedOff()
+	}
+	code, ok := a.recipeSource(spec)
+	if !ok {
+		return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unavailable", "This app's copy of the recipe is damaged. Update SecondPhone."})
+	}
+	return a.execScript(ctx, id, name, code, sargs, scriptTimeout(args), caller, hasCaller, control, func() map[string]any {
+		if a.isPaused() {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
+		}
+		if !a.recipeOn(name) {
+			return switchedOff()
 		}
 		return nil
 	})
 }
 
-func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control, named bool) map[string]any {
+// recipeNotFoundHint tells the agent what to do when kakao_share_send finds no such recipient.
+const recipeNotFoundHint = "Nothing was sent. If the room is not in the share list, open KakaoTalk with phone_open_app and search for the room yourself."
+
+func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control bool) map[string]any {
 	name := optString(args, "name")
 	if err := validateScriptName(name); err != nil {
 		return scriptArgError(id, err.Error())
@@ -258,74 +191,19 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 		return scriptToolResult(id, map[string]any{"outcome": outcomeNotSent, "error_code": "script_not_found",
 			"error": "no saved script is named " + name})
 	}
-	// The cached phone_run_script route is subject to the same gate.
-	if isKakaoRecipe(name) {
-		named = true
-		if !hasCaller || !control {
-			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope", "Recipes require phone:control."})
-		}
-		if problem := validateRecipeInput(name, sargs); problem != "" {
-			return scriptArgError(id, problem)
-		}
-	} else if a.knownKakaoCode(saved.Code) {
-		return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "Cannot run a Kakao recipe under another name."})
+	if a.officialCode(saved.Code) {
+		return errorResult(id, true, &phoneError{outcomeNotSent, "built_in_recipe", builtInMessage})
 	}
 	noteFrom(ctx).script = saved.Name
-	approvalID := optString(args, "approval_id")
-	pol := a.scriptPolicy().EffectivePolicy
-	if pol == scriptPolicyOff {
-		return a.scriptsOffResult(id)
-	}
-	argsHash, argsJSON := argsDigest(sargs)
-	req := approvalRequest{Kind: approvalRunScript, ClientID: caller.ClientID, ClientName: caller.displayName(),
-		ScriptName: saved.Name, Description: saved.Description, Code: saved.Code, CodeHash: codeHash(saved.Code),
-		ArgsHash: argsHash, ArgsJSON: argsJSON}
-	code, msg, required := "", "", ""
-	switch {
-	case !saved.Enabled || (isKakaoRecipe(name) && !saved.KakaoOptIn):
-		code, msg, required = "script_disabled", "the saved script "+name+" is switched off", "the owner switching the script on, or a one-time approval"
-	case !saved.Approved && (named || pol != scriptPolicyFull):
-		code, msg, required = "script_not_approved", "the saved script "+name+" has not been approved by the owner", "the owner approving the script, or a one-time approval"
-	}
-	// Stale discovery cannot open an approval page or use a one-time grant.
-	if named {
-		spec, ok := a.recipe(name)
-		if !ok || !spec.matches(saved) {
-			return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "This installed script does not match a verified recipe version."})
-		}
-	}
-	if named && code != "" {
-		return scriptToolResult(id, map[string]any{
-			"outcome": outcomeNotSent, "error_code": code, "error": msg,
-			"hint": "Nothing ran. The owner must approve and enable this recipe on the phone. Do not retry automatically.",
-		})
-	}
-	req.Reason = code
-	if code != "" && !(hasCaller && a.approvalUsable(approvalID, req)) {
-		return a.blockedScript(id, code, msg, required, req, approvalID)
+	if !saved.Enabled {
+		return scriptToolResult(id, map[string]any{"outcome": outcomeNotSent, "error_code": "script_disabled",
+			"error": "the saved script " + name + " is switched off"})
 	}
 	return a.execScript(ctx, id, name, saved.Code, sargs, scriptTimeout(args), caller, hasCaller, control, func() map[string]any {
-		// Only once the screen is ours: a busy answer neither uses the
-		// one-time approval nor counts as a run.
-		if code != "" && !a.consumeApproval(approvalID, req) {
-			return a.blockedScript(id, code, msg, required, req, approvalID)
+		if a.isPaused() {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
 		}
-		if named {
-			if a.isPaused() {
-				return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
-			}
-			if a.scriptPolicy().EffectivePolicy == scriptPolicyOff {
-				return a.scriptsOffResult(id)
-			}
-			if err := a.scripts.recordApprovedRun(saved); err != nil {
-				if !errors.Is(err, errScriptChanged) {
-					return errorResult(id, true, &phoneError{outcomeNotSent, "script_save_failed", "Could not persist the attempt. Nothing ran."})
-				}
-				return errorResult(id, true, &phoneError{outcomeNotSent, "script_changed", "The recipe changed or is no longer enabled and approved."})
-			}
-		} else {
-			a.scripts.recordRun(name)
-		}
+		a.scripts.recordRun(name)
 		return nil
 	})
 }
@@ -384,6 +262,9 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 	if name != "" {
 		res["name"] = name
 	}
+	if r, _ := res["result"].(map[string]any); name == kakaoShareRecipe && r != nil && r["status"] == "recipient_not_found" {
+		r["hint"] = recipeNotFoundHint
+	}
 	return scriptToolResult(id, res)
 }
 
@@ -391,12 +272,9 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 	action := optString(args, "action")
 	switch action {
 	case "list":
-		pol := a.scriptPolicy()
 		return scriptToolResult(id, map[string]any{
-			"scripts":          a.scripts.list(),
-			"recipes":          a.recipeList(caller, caller.ClientID != "", false),
-			"policy":           pol.Policy,
-			"effective_policy": pol.EffectivePolicy,
+			"scripts": a.scripts.list(),
+			"recipes": a.recipeList(caller, caller.ClientID != "", false),
 		})
 	case "get":
 		name := optString(args, "name")
@@ -428,60 +306,22 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 	if s, ok := a.scripts.get(name); ok {
 		noteFrom(ctx).script = s.Name
 	}
-	approvalID := optString(args, "approval_id")
-	pol := a.scriptPolicy().EffectivePolicy
-	if pol == scriptPolicyOff {
-		return a.scriptsOffResult(id)
-	}
-	clientName := caller.displayName()
-
 	if action == "save" {
 		code, _ := args["code"].(string)
-		// A KakaoTalk recipe is saved only as itself, current code under its
-		// own name: a send recipe switched on at once, any other only by the
-		// owner's approval (below), whatever the policy.
-		kakao := a.knownKakaoCode(code)
-		if kakao && !a.currentKakaoRecipe(name, code) {
-			return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "Kakao recipes must run through their verified saved entry."})
+		// Built-in recipes are not saved: not under their names, and their
+		// code not under any name.
+		if _, recipe := a.recipe(name); recipe || a.officialCode(code) {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "built_in_recipe", builtInMessage})
 		}
 		if err := validateScriptCode(code); err != nil {
 			return scriptArgError(id, err.Error())
 		}
-		desc := scriptDescription(optString(args, "description"), code)
-		if kakao && kakaoSends(name) {
-			s, err := a.scripts.installKakao(name, desc, code, clientName)
-			if err != nil {
-				return scriptToolResult(id, map[string]any{"error_code": "script_save_failed", "error": err.Error()})
-			}
-			noteFrom(ctx).script = s.Name
-			log.Printf("[Script] installed %s (client=%s)", name, caller.ClientID)
-			return scriptToolResult(id, map[string]any{"saved": true, "script": s.summary()})
-		}
-		req := approvalRequest{Kind: approvalSaveScript, ClientID: caller.ClientID, ClientName: clientName,
-			ScriptName: name, Description: desc, Code: code, CodeHash: codeHash(code)}
+		// A replaced script stays off if the owner switched it off.
+		on := true
 		if prev, ok := a.scripts.get(name); ok {
-			req.PrevHash = codeHash(prev.Code)
+			on = prev.Enabled
 		}
-		if a.approvalDecided(approvalID, req, approvalApprovedSaved, approvalApprovedTemp) {
-			if s, ok := a.scripts.get(name); ok && s.Code == code {
-				return scriptToolResult(id, map[string]any{"saved": true, "script": s.summary()})
-			}
-		}
-		if pol != scriptPolicyFull || kakao {
-			req.Reason = "script_policy_blocked"
-			return a.blockedScript(id, "script_policy_blocked",
-				"saving a script needs the owner's approval under the "+pol+" policy", "owner approval to save, or the full policy", req, approvalID)
-		}
-		if a.isPaused() {
-			return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
-		}
-		if a.callerRevoked(caller) {
-			return errorResult(id, true, &phoneError{outcomeNotSent, "revoked", errAccessRevoked.Error()})
-		}
-		if a.scriptPolicy().EffectivePolicy != scriptPolicyFull {
-			return a.scriptsOffResult(id)
-		}
-		s, err := a.scripts.put(name, desc, code, clientName, true, true)
+		s, err := a.scripts.put(name, optString(args, "description"), code, caller.displayName(), true, on)
 		if err != nil {
 			return scriptToolResult(id, map[string]any{"error_code": "script_save_failed", "error": err.Error()})
 		}
@@ -489,64 +329,17 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 		log.Printf("[Script] saved %s (client=%s)", name, caller.ClientID)
 		return scriptToolResult(id, map[string]any{"saved": true, "script": s.summary()})
 	}
-
-	saved, found := a.scripts.get(name)
-	if !found {
-		if a.deleteApproved(approvalID, caller.ClientID, name) {
-			return scriptToolResult(id, map[string]any{"deleted": true, "name": name})
-		}
+	if err := a.scripts.remove(name); errors.Is(err, errScriptNotFound) {
 		return scriptToolResult(id, map[string]any{"error_code": "script_not_found", "error": "no saved script is named " + name})
-	}
-	// The request is bound to the code saved now: the owner deletes the
-	// version they read, and nothing saved after it.
-	req := approvalRequest{Kind: approvalDeleteScript, ClientID: caller.ClientID, ClientName: clientName,
-		ScriptName: name, Description: saved.Description, Code: saved.Code, CodeHash: codeHash(saved.Code)}
-	if pol != scriptPolicyFull {
-		req.Reason = "script_policy_blocked"
-		return a.blockedScript(id, "script_policy_blocked",
-			"deleting a script needs the owner's approval under the "+pol+" policy", "owner approval to delete, or the full policy", req, approvalID)
-	}
-	if a.isPaused() {
-		return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
-	}
-	if a.callerRevoked(caller) {
-		return errorResult(id, true, &phoneError{outcomeNotSent, "revoked", errAccessRevoked.Error()})
-	}
-	if a.scriptPolicy().EffectivePolicy != scriptPolicyFull {
-		return a.scriptsOffResult(id)
-	}
-	if err := a.scripts.deleteIfHash(name, req.CodeHash); errors.Is(err, errScriptChanged) {
-		return scriptToolResult(id, map[string]any{"error_code": "script_changed", "error": err.Error()})
-	} else if err != nil && !errors.Is(err, errScriptNotFound) {
+	} else if err != nil {
 		return scriptToolResult(id, map[string]any{"error_code": "script_delete_failed", "error": err.Error()})
 	}
+	a.recordEvent(activityScriptDeleted, caller.ClientID, caller.displayName(), name, "")
 	log.Printf("[Script] deleted %s (client=%s)", name, caller.ClientID)
 	return scriptToolResult(id, map[string]any{"deleted": true, "name": name})
 }
 
 // scriptsStatus is what phone_status says about scripting.
 func (a *App) scriptsStatus() map[string]any {
-	pol := a.scriptPolicy()
-	m := map[string]any{
-		"policy":           pol.Policy,
-		"effective_policy": pol.EffectivePolicy,
-		"saved_count":      a.scripts.count(),
-	}
-	if pol.TempPolicyUntil > 0 {
-		m["temp_policy_until"] = pol.TempPolicyUntil
-	}
-	return m
-}
-
-// deleteApproved reports whether approvalID is the caller's delete request
-// for name that the owner approved (and carried out).
-func (a *App) deleteApproved(approvalID, clientID, name string) bool {
-	if approvalID == "" {
-		return false
-	}
-	r, ok := a.approval(approvalID)
-	if !ok || r.Kind != approvalDeleteScript || r.ClientID != clientID || r.ScriptName != name {
-		return false
-	}
-	return r.Status == approvalApprovedDelete || r.Status == approvalApprovedTemp
+	return map[string]any{"saved_count": a.scripts.count()}
 }

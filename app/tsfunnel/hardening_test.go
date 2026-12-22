@@ -3,11 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,66 +18,6 @@ import (
 )
 
 // ---------------------------------------------------------------- Secure cookie
-
-// The public listener wraps its TLS listener in limitListener, which hides
-// the *tls.Conn from net/http (r.TLS is nil). The owner cookie must still be
-// Secure, with no X-Forwarded-Proto involved.
-func TestOwnerCookieSecureThroughLimitListenerTLS(t *testing.T) {
-	app, _, _ := newTestApp(t)
-	app.publicBase = "" // only the connection itself can say it is TLS
-	app.pairingCode = func() (string, error) { return testCode, nil }
-
-	certSrv := httptest.NewUnstartedServer(http.NotFoundHandler())
-	certSrv.StartTLS()
-	cfg := certSrv.TLS.Clone()
-	client := certSrv.Client()
-	certSrv.Close()
-
-	raw, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	public := limitListener(tls.NewListener(raw, cfg), 4)
-	srv := newPublicServer(app)
-	go srv.Serve(public)
-	t.Cleanup(func() { srv.Close() })
-
-	req := app.requestApproval(approvalRequest{Kind: approvalRunScript, ClientID: "client_x", ClientName: "Agent", Code: "return 1;", CodeHash: codeHash("return 1;")})
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	base := "https://" + raw.Addr().String()
-	resp, err := client.PostForm(base+"/approve/"+req.ID, url.Values{"login": {"1"}, "pairing_code": {testCode}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.Request.Header.Get("X-Forwarded-Proto") != "" {
-		t.Fatal("test sent X-Forwarded-Proto")
-	}
-	c := ownerCookie(resp)
-	if c == nil || !c.Secure {
-		t.Fatalf("owner cookie over TLS behind limitListener = %+v", c)
-	}
-	// A POST after the session is ended clears the cookie with Secure too.
-	jar := &singleCookieJar{c: c}
-	client.Jar = jar
-	_, page := getPage(t, client, base+"/approve/"+req.ID)
-	csrf := csrfFrom(t, page)
-	app.endOwnerSessions("")
-	resp, err = client.PostForm(base+"/approve/"+req.ID, url.Values{"csrf": {csrf}, "action": {"allow_once"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	var cleared *http.Cookie
-	for _, sc := range resp.Cookies() {
-		if sc.Name == ownerCookieName {
-			cleared = sc
-		}
-	}
-	if cleared == nil || cleared.MaxAge >= 0 || !cleared.Secure {
-		t.Errorf("clearing cookie = %+v", cleared)
-	}
-}
 
 type singleCookieJar struct{ c *http.Cookie }
 
@@ -351,56 +289,13 @@ func (b *blockingBody) Read(p []byte) (int, error) {
 }
 func (b *blockingBody) Close() error { return nil }
 
-// An /approve form whose body is still arriving when the owner taps Revoke All
-// changes nothing.
-func TestOwnerPostRacingRevokeAllFails(t *testing.T) {
-	app, _, srv := newTestApp(t)
-	u, _ := url.Parse(srv.URL)
-	for _, which := range []string{"approve", "approve-signout"} {
-		owner := ownerBrowser(t, srv)
-		cookies := owner.Jar.Cookies(u)
-		req := app.requestApproval(approvalRequest{Kind: approvalRunScript, ClientID: "client_x", ClientName: "Agent", Code: "return 1;", CodeHash: codeHash("return 1;")})
-		_, page := getPage(t, owner, srv.URL+"/approve/"+req.ID)
-		path := "/approve/" + req.ID
-		form := url.Values{"csrf": {csrfFrom(t, page)}, "action": {"temp_full_60m"}}
-		body := &blockingBody{started: make(chan struct{}), release: make(chan struct{}), data: strings.NewReader(form.Encode())}
-		r := httptest.NewRequest(http.MethodPost, path, nil)
-		r.Body = body
-		r.ContentLength = -1
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		for _, ck := range cookies {
-			r.AddCookie(ck)
-		}
-		w := httptest.NewRecorder()
-		done := make(chan struct{})
-		go func() { app.ServeHTTP(w, r); close(done) }()
-		<-body.started
-		if which == "approve-signout" {
-			// Session ended while the body was arriving: the request
-			// itself survives, so only the session check can stop it.
-			app.endOwnerSessions("")
-		} else if _, _, err := app.revokeAll(); err != nil {
-			t.Fatal(err)
-		}
-		close(body.release)
-		<-done
-		// /approve finds its request gone (Revoke All drops them): 404.
-		if w.Code != http.StatusUnauthorized && !(which == "approve" && w.Code == http.StatusNotFound) {
-			t.Errorf("%s after Revoke All mid-body: %d", path, w.Code)
-		}
-		if p := app.scriptPolicy(); p.Policy != scriptPolicyDefault || p.EffectivePolicy != scriptPolicyDefault {
-			t.Errorf("%s changed the policy after Revoke All: %+v", path, p)
-		}
-	}
-}
-
 func TestControlStatusCountsOwnerSessions(t *testing.T) {
-	app, _, srv := newTestApp(t)
+	app, _, _ := newTestApp(t)
 	ctl := newControlServer(t, app)
 	if _, st := control(t, ctl, "secret", "GET", "/control/status", ""); st["owner_session_count"] != float64(0) {
 		t.Errorf("owner_session_count = %v", st["owner_session_count"])
 	}
-	ownerBrowser(t, srv)
+	app.issueOwnerSession(httptest.NewRecorder(), httptest.NewRequest("GET", "/oauth/authorize", nil), "test")
 	_, st := control(t, ctl, "secret", "GET", "/control/status", "")
 	if st["owner_session_count"] != float64(1) || st["client_count"] != float64(0) {
 		t.Errorf("status with one owner browser = %v", st)
@@ -413,185 +308,7 @@ func TestControlStatusCountsOwnerSessions(t *testing.T) {
 
 // ---------------------------------------------------------------- policy
 
-func TestOffIsStrict(t *testing.T) {
-	app, b := newScriptApp(t, nil)
-	srv := ownerServer(t, app)
-	owner := ownerBrowser(t, srv)
-	app.setScriptPolicy(scriptPolicySavedOnly, false)
-	args := map[string]any{"code": "return status().screen_on;"}
-	out, _ := callScriptTool(t, app, fullCaller, "phone_script", args)
-	decideOnPage(t, owner, localURL(srv, out["approval_url"].(string)), url.Values{"action": {"allow_once"}})
-	// A temporary elevation is running when the owner switches to off.
-	if _, err := app.elevateScriptPolicy(30 * time.Minute); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := app.setScriptPolicy(scriptPolicyOff, false); err != nil {
-		t.Fatal(err)
-	}
-	if p := app.scriptPolicy(); p.EffectivePolicy != scriptPolicyOff || p.TempPolicy != "" {
-		t.Errorf("off kept an elevation: %+v", p)
-	}
-	app.mu.Lock()
-	temp := app.state.TempScriptPolicy
-	app.mu.Unlock()
-	if temp != "" {
-		t.Error("the stored elevation survived the switch to off")
-	}
-	if _, err := app.elevateScriptPolicy(time.Minute); err == nil {
-		t.Error("an elevation was granted under off")
-	}
-	// The one-time approval granted before does not lift off.
-	args["approval_id"] = out["approval_id"]
-	if o, _ := callScriptTool(t, app, fullCaller, "phone_script", args); o["ok"] == true || o["approval_url"] != nil {
-		t.Errorf("one-time approval ran under off: %v", o)
-	}
-	if b.count("status") != 0 {
-		t.Error("a script reached the phone under off")
-	}
-	// The owner page refuses everything but deny / set_policy under off.
-	req := app.requestApproval(approvalRequest{Kind: approvalSaveScript, ClientID: "client_x", ScriptName: "x", Code: "return 1;", CodeHash: codeHash("return 1;")})
-	for _, action := range []string{"approve_save", "temp_full_15m"} {
-		status, _ := decideOnPage(t, owner, srv.URL+"/approve/"+req.ID, url.Values{"action": {action}})
-		if status != http.StatusConflict {
-			t.Errorf("%s under off: %d", action, status)
-		}
-	}
-	if _, ok := app.scripts.get("x"); ok {
-		t.Error("a save was approved under off")
-	}
-}
-
-func TestPolicyChangeRollsBackWhenNotSaved(t *testing.T) {
-	app, _, _ := newTestApp(t)
-	if _, err := app.elevateScriptPolicy(10 * time.Minute); err != nil {
-		t.Fatal(err)
-	}
-	before := app.scriptPolicy()
-	// Make the state file unwritable: a directory where the temp file goes.
-	if err := os.Mkdir(app.statePath+".tmp", 0700); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := app.setScriptPolicy(scriptPolicyOff, false); err == nil {
-		t.Fatal("setScriptPolicy reported success with an unwritable state file")
-	}
-	if p := app.scriptPolicy(); p != before {
-		t.Errorf("policy after a failed save = %+v, want %+v", p, before)
-	}
-	if _, err := app.elevateScriptPolicy(30 * time.Minute); err == nil {
-		t.Fatal("elevateScriptPolicy reported success with an unwritable state file")
-	}
-	if p := app.scriptPolicy(); p != before {
-		t.Errorf("policy after a failed elevation = %+v, want %+v", p, before)
-	}
-}
-
 // ---------------------------------------------------------------- approvals
-
-func TestOneTimeApprovalIsBoundToArgs(t *testing.T) {
-	app, b := newScriptApp(t, nil)
-	srv := ownerServer(t, app)
-	owner := ownerBrowser(t, srv)
-	app.setScriptPolicy(scriptPolicySavedOnly, false)
-	code := "return status().screen_on && args.room;"
-	out, _ := callScriptTool(t, app, fullCaller, "phone_script", map[string]any{"code": code, "args": map[string]any{"room": "A<b>"}})
-	u := localURL(srv, out["approval_url"].(string))
-	_, page := getPage(t, owner, u)
-	if !strings.Contains(page, "{&#34;room&#34;:&#34;A\\u003cb\\u003e&#34;}") && !strings.Contains(page, "&#34;room&#34;") {
-		t.Errorf("approval page does not show the args:\n%s", page)
-	}
-	decideOnPage(t, owner, u, url.Values{"action": {"allow_once"}})
-	id := out["approval_id"]
-	if o, _ := callScriptTool(t, app, fullCaller, "phone_script", map[string]any{"code": code, "args": map[string]any{"room": "B"}, "approval_id": id}); o["ok"] == true {
-		t.Errorf("the approval ran with other args: %v", o)
-	}
-	if o, _ := callScriptTool(t, app, fullCaller, "phone_script", map[string]any{"code": code, "args": map[string]any{"room": "A<b>"}, "approval_id": id}); o["ok"] != true || o["result"] != "A<b>" {
-		t.Errorf("the approved args did not run: %v", o)
-	}
-	if b.count("status") != 1 {
-		t.Errorf("phone saw %d runs", b.count("status"))
-	}
-}
-
-// A busy screen neither uses a one-time approval nor counts a run.
-func TestBusyLeaseKeepsApprovalAndRunCount(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
-	srv := ownerServer(t, app)
-	owner := ownerBrowser(t, srv)
-	app.setScriptPolicy(scriptPolicySavedOnly, false)
-	app.scripts.put("job", "", "return status().screen_on;", "x", false, true)
-	out, _ := callScriptTool(t, app, fullCaller, "phone_run_script", map[string]any{"name": "job"})
-	decideOnPage(t, owner, localURL(srv, out["approval_url"].(string)), url.Values{"action": {"allow_once"}})
-
-	other := rpcCaller{ClientID: "client_other", ClientName: "Other", Scope: scopeFull}
-	release, _, conflict := app.lease.acquire(other, "phone_click", screenControl)
-	if conflict != nil {
-		t.Fatal(conflict)
-	}
-	o, _ := callScriptTool(t, app, fullCaller, "phone_run_script", map[string]any{"name": "job", "approval_id": out["approval_id"]})
-	if o["error_code"] != "busy" && o["error_code"] != "screen_busy" {
-		t.Logf("busy answer = %v", o)
-	}
-	if o["ok"] == true {
-		t.Fatalf("ran while another client held the screen: %v", o)
-	}
-	if s, _ := app.scripts.get("job"); s.RunCount != 0 {
-		t.Errorf("a busy answer counted a run: %d", s.RunCount)
-	}
-	release()
-	app.lease.clearOwner(other.ClientID)
-	// The approval is still there for the retry.
-	o, _ = callScriptTool(t, app, fullCaller, "phone_run_script", map[string]any{"name": "job", "approval_id": out["approval_id"]})
-	if o["ok"] != true {
-		t.Fatalf("retry after busy = %v", o)
-	}
-	if s, _ := app.scripts.get("job"); s.RunCount != 1 {
-		t.Errorf("run count = %d", s.RunCount)
-	}
-}
-
-// Delete approvals carry the code hash, and every owner decision applies
-// only to the version the owner read.
-func TestApprovalsAreBoundToTheVersionShown(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
-	srv := ownerServer(t, app)
-	owner := ownerBrowser(t, srv)
-	app.scripts.put("job", "", "return 1;", "x", true, true)
-
-	// delete: requested on v1, the script is replaced by v2, the owner
-	// approves the v1 delete: v2 stays.
-	out, _ := callScriptTool(t, app, fullCaller, "phone_scripts", map[string]any{"action": "delete", "name": "job"})
-	r, _ := app.approval(out["approval_id"].(string))
-	if r.CodeHash != codeHash("return 1;") {
-		t.Fatalf("delete request hash = %q", r.CodeHash)
-	}
-	app.scripts.put("job", "", "return 2;", "x", true, true)
-	if status, _ := decideOnPage(t, owner, localURL(srv, out["approval_url"].(string)), url.Values{"action": {"approve_save"}}); status != http.StatusConflict {
-		t.Errorf("stale delete approval: %d", status)
-	}
-	if s, ok := app.scripts.get("job"); !ok || s.Code != "return 2;" {
-		t.Fatalf("v2 was deleted by an approval for v1: %+v", s)
-	}
-
-	// save: requested while nothing is saved under the name; someone saves
-	// first; the owner's approval does not overwrite it.
-	out, _ = callScriptTool(t, app, fullCaller, "phone_scripts", map[string]any{"action": "save", "name": "fresh", "code": "return 'mine';"})
-	app.scripts.put("fresh", "", "return 'theirs';", "y", false, false)
-	if status, _ := decideOnPage(t, owner, localURL(srv, out["approval_url"].(string)), url.Values{"action": {"approve_save"}}); status != http.StatusConflict {
-		t.Errorf("stale save approval: %d", status)
-	}
-	if s, _ := app.scripts.get("fresh"); s.Code != "return 'theirs';" {
-		t.Errorf("save approval overwrote a script saved after the request: %+v", s)
-	}
-
-	// approve a saved script: v3 appears after the request.
-	app.scripts.put("draft", "", "return 3;", "x", false, true)
-	out, _ = callScriptTool(t, app, fullCaller, "phone_run_script", map[string]any{"name": "draft"})
-	app.scripts.put("draft", "", "click('evil'); return 3;", "x", false, true)
-	decideOnPage(t, owner, localURL(srv, out["approval_url"].(string)), url.Values{"action": {"approve_save"}})
-	if s, _ := app.scripts.get("draft"); s.Approved {
-		t.Error("an approval for one version approved another")
-	}
-}
 
 func TestScriptStoreRejectsOverLimitFile(t *testing.T) {
 	dir := t.TempDir()
@@ -617,30 +334,6 @@ func TestScriptStoreRejectsOverLimitFile(t *testing.T) {
 		if m, _ := filepath.Glob(p + ".unreadable-*"); len(m) != 1 {
 			t.Errorf("%s: file not kept aside", name)
 		}
-	}
-}
-
-// A GET of an owner page changes nothing: not a session's last use, not
-// the approvals, not the stored policy.
-func TestOwnerGetChangesNothing(t *testing.T) {
-	app, clock, srv := newTestApp(t)
-	owner := ownerBrowser(t, srv)
-	req := app.requestApproval(approvalRequest{Kind: approvalRunScript, ClientID: "c", Code: "1", CodeHash: codeHash("1")})
-	app.mu.Lock()
-	app.state.TempScriptPolicy = scriptPolicyFull
-	app.state.TempScriptPolicyUntil = clock.t.Add(-time.Minute).UnixMilli() // expired
-	app.mu.Unlock()
-	snapshot := func() string {
-		app.mu.Lock()
-		defer app.mu.Unlock()
-		b, _ := json.Marshal(app.state)
-		return string(b) + fmt.Sprint(len(app.approvals))
-	}
-	before := snapshot()
-	clock.t = clock.t.Add(time.Hour)
-	getPage(t, owner, srv.URL+"/approve/"+req.ID)
-	if after := snapshot(); after != before {
-		t.Errorf("a GET changed the state:\nbefore %s\nafter  %s", before, after)
 	}
 }
 
@@ -768,50 +461,6 @@ func TestApproveLoginRefusesUnknownRequest(t *testing.T) {
 	}
 	if ownerCookie(resp) != nil || app.ownerSessionCount() != 0 {
 		t.Error("owner session issued for an unknown approval id")
-	}
-}
-
-func TestTempFullRollsBackWhenSaveFails(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
-	srv := ownerServer(t, app)
-	owner := ownerBrowser(t, srv)
-	app.scripts.put("daily", "d", "return 1;", "Agent", true, true)
-	// Request deletion bound to version "return 1;", then change the script.
-	req := app.requestApproval(approvalRequest{
-		Kind: approvalDeleteScript, ClientID: fullCaller.ClientID, ClientName: "Agent",
-		ScriptName: "daily", Code: "return 1;", CodeHash: codeHash("return 1;"),
-	})
-	app.scripts.put("daily", "d", "return 2;", "Agent", true, true)
-
-	status, _ := decideOnPage(t, owner, srv.URL+"/approve/"+req.ID, url.Values{"action": {"temp_full_15m"}})
-	if status != http.StatusConflict {
-		t.Errorf("status = %d, want 409", status)
-	}
-	if p := app.scriptPolicy(); p.TempPolicy != "" || p.EffectivePolicy != scriptPolicyDefault {
-		t.Errorf("temp elevation survived failed approval: %+v", p)
-	}
-}
-
-func TestSwitchToOffStopsRunningScript(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
-	started := make(chan struct{})
-	done := make(chan map[string]any, 1)
-	go func() {
-		close(started)
-		done <- runTestScript(t, app, fullCaller, `for (var i = 0; i < 40; i++) { sleep(200); } return 1;`, nil)
-	}()
-	<-started
-	time.Sleep(100 * time.Millisecond)
-	if _, err := app.setScriptPolicy(scriptPolicyOff, false); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case out := <-done:
-		if out["ok"] != false || out["error_code"] != "script_policy_blocked" {
-			t.Errorf("after switching to off = %v", out)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("running script did not stop when policy switched to off")
 	}
 }
 

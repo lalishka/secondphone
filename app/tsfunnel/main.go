@@ -111,13 +111,13 @@ type App struct {
 	// scripts are the saved scripts (scripts.json next to the state file).
 	scripts *scriptStore
 	recipes []recipeSpec
+	// recipeCode is the code each built-in recipe runs (shippedRecipeCode).
+	recipeCode func(name string) string
 	// activity is the owner's record of tool calls and access changes
 	// (mcp-activity.jsonl next to the state file).
 	activity *activityLog
 	// updates passes on that there is a newer DroidPod.
 	updates updateNotices
-	// approvals are script actions waiting for the owner (memory only).
-	approvals map[string]*approvalRequest
 	// phoneApproval is the one consent waiting for the owner's tap on the
 	// phone; phoneApprovalBlockedUntil ends the fallback to the code after a
 	// contested request (phone_approval.go).
@@ -217,7 +217,6 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		longHTTPClient: &http.Client{Timeout: longPhoneRPCTimeout},
 		now:            time.Now,
 		bodyTimeout:    publicBodyTimeout,
-		approvals:      make(map[string]*approvalRequest),
 		streams:        newStreamRegistry(),
 		csrfKey:        make([]byte, 32),
 		runs:           make(map[uint64]activeRun),
@@ -227,7 +226,9 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a.authGen.Store(1)
 	_, _ = rand.Read(a.csrfKey)
 	a.recipes = loadRecipeCatalog()
+	a.recipeCode = shippedRecipeCode
 	a.scripts = newScriptStore(filepath.Join(stateDir, scriptsFileName), func() time.Time { return a.now() })
+	a.clearSavedRecipes()
 	a.activity = newActivityLog(filepath.Join(stateDir, activityFileName), func() time.Time { return a.now() })
 	a.pairingCode = a.fetchPairingCode
 	a.webhooks = newWebhookSender(a.isPaused)
@@ -356,10 +357,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if a.handleMCP(w, r) {
 			return
 		}
-	}
-	if strings.HasPrefix(r.URL.Path, "/approve/") {
-		a.handleApprove(w, r)
-		return
 	}
 
 	writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found", "path": r.URL.Path})

@@ -105,7 +105,7 @@ func (a *App) callPhoneRPCBudget(ctx context.Context, action string, params map[
 	if params == nil {
 		params = map[string]any{}
 	}
-	// DroidPod's own pages (/approve, /oauth) are the owner's: an
+	// DroidPod's own pages (/oauth) are the owner's: an
 	// agent opening them in the phone's browser, which may hold the owner
 	// cookie, could approve its own requests. The phone checks this too.
 	if action == "open_url" || action == "intent" {

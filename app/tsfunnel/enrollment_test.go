@@ -147,8 +147,8 @@ func TestPairingRequiresOwnerResetAcrossRestarts(t *testing.T) {
 	if resp.StatusCode != 429 || resp.Header.Get("Retry-After") != "" {
 		t.Fatal("hard lock must require reset on phone")
 	}
-	if status, _ := a.ownerLogin(httptest.NewRecorder(), httptest.NewRequest("POST", "/approve", nil), defaultCatalog, testCode); status != 429 {
-		t.Fatal("owner login bypassed hard lock")
+	if res, _ := a.checkPairingCode(testCode); res != pairingLocked {
+		t.Fatal("the right code bypassed the hard lock")
 	}
 	if a.unlockPairing() != 10 {
 		t.Fatal("owner reset failed")
@@ -157,7 +157,7 @@ func TestPairingRequiresOwnerResetAcrossRestarts(t *testing.T) {
 }
 
 func TestPairingNotifiesOnlyOnApprovedConsent(t *testing.T) {
-	app, _, s := newTestApp(t)
+	_, _, s := newTestApp(t)
 	done := captureOutput(t, "secret")
 	id := registerClient(t, s, testRedirect)
 	postAuthorize(t, s, authorizeForm(id, ""))
@@ -166,9 +166,6 @@ func TestPairingNotifiesOnlyOnApprovedConsent(t *testing.T) {
 	_, form := deviceRequest(t, s, url.Values{"client_id": {c.ClientID}}, 200)
 	form.Set("pairing_code", testCode)
 	verifyDevice(t, s, form, true, 200)
-	if status, _ := app.ownerLogin(httptest.NewRecorder(), httptest.NewRequest("POST", "/approve", nil), defaultCatalog, testCode); status != 0 {
-		t.Fatal("owner login failed")
-	}
 	count := 0
 	for _, line := range done() {
 		if strings.Contains(line, testCode) {

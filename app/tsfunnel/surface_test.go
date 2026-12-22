@@ -4,22 +4,18 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestPhonePagesFollowSystemTheme(t *testing.T) {
-	app, _, _ := newTestApp(t)
 	for _, lang := range []string{"en", "ko"} {
 		cat := catalogs[lang]
-		for _, surface := range []string{"consent", "device", "owner"} {
+		for _, surface := range []string{"consent", "device"} {
 			w := httptest.NewRecorder()
 			switch surface {
 			case "consent":
 				renderConsent(w, 200, cat, consentData{ClientName: "<unsafe>", Scope: scopeFull, ReadOnly: true, Error: "Try again"})
 			case "device":
 				renderConsent(w, 200, cat, consentData{UserCode: "XXXX-XXXX-XXXX", Scope: scopeRead})
-			case "owner":
-				app.renderApproval(w, 200, cat, &approvalRequest{Kind: approvalRunScript, Status: approvalPending, ExpiresAt: app.now().Add(time.Minute), Code: "<unsafe>"}, "fixture", "", "")
 			}
 			body := w.Body.String()
 			check := func(fragment string) {
@@ -58,22 +54,7 @@ func TestPhonePagesFollowSystemTheme(t *testing.T) {
 				if strings.Contains(body, `name="grant_scope"`) {
 					t.Error("read-only request gained a scope picker")
 				}
-			case "owner":
-				if strings.Count(body, `name="csrf"`) != 2 {
-					t.Error("both owner forms need CSRF")
-				}
-				check(`value="allow_once"`)
-				check(`value="deny"`)
 			}
-		}
-	}
-}
-
-func TestOwnerLoginAccessibleError(t *testing.T) {
-	page := loginForm(defaultCatalog, "/approve/example", "Try <again>")
-	for _, fragment := range []string{`id="pairing-error"`, `aria-describedby="pairing-error pairing-hint"`, "Try &lt;again&gt;", "autofocus"} {
-		if !strings.Contains(page, fragment) {
-			t.Errorf("login missing %s", fragment)
 		}
 	}
 }

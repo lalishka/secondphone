@@ -23,8 +23,8 @@ line per node.
 | `phone_global_action` | `back`, `home`, `recents`, `notifications`, `quick_settings`, `dismiss_notifications` (Android 12+), `wake`, `lock`. See [the lock screen](#the-lock-screen) |
 | `phone_list_apps` | Installed launchable apps, optionally filtered by `query` |
 | `phone_open_app` | Launch by package or display name and wait for it, up to `timeout_ms` (default 8 s, max 10 s); `launched` reports whether it reached the foreground |
-| `phone_intent` | Start one intent in a named app: SEND/SEND_MULTIPLE text, VIEW a web, map or mail link, DIAL a number (filled in, not called). Calls, settings, payment, device admin, app stores and other app links stay blocked until the owner allows them on the phone. See [Intents](#intents) |
-| `phone_open_url` | Open an `http(s)` URL (app schemes need `allow_deep_link: true`, and, other than `geo:`, `google.navigation:` and `mailto:`, the owner allowing app links on the phone; `tel:`, `intent:`, `file:`, `content:` are refused). `wait_package` names the app the link should end in. See [Opening apps and links](#opening-apps-and-links) |
+| `phone_intent` | Start one intent: any action (SEND, VIEW, DIAL, CALL, SET_ALARM, a settings screen…), optional `package`, `type`, `data` and up to 32 `extras`. Only apps on the protected list and `javascript:`/`file:`/`content:`/`intent:`/`data:` links are refused. See [Intents](#intents) |
+| `phone_open_url` | Open a URL or app link (`https:`, `kakaotalk:`, `tel:`, `market:`…); `javascript:`, `file:`, `content:`, `intent:`, `android-app:` and `data:` are refused with `blocked_scheme`. `wait_package` names the app the link should end in. See [Opening apps and links](#opening-apps-and-links) |
 | `phone_release` | Give up the screen when the task is done. See [One client at a time](#one-client-at-a-time) |
 | `phone_notifications` | Notifications captured in real time, screen on or off; replyable ones carry a `reply_key` |
 | `phone_reply_notification` | Answer through a notification's inline reply without opening the app; `operation_id`, `allow_duplicate` |
@@ -187,7 +187,7 @@ candidate, an ambiguous window or a missing session keeps the usual `no_focused_
 - `method: "ime_direct"` requires one active, input-focused app window matching the keyboard's editor.
   Another app window, such as the other half of a split screen, is allowed only when its app can be
   read, differs from the editor's and is not protected, and the window is neither active nor focused.
-  It accepts ordinary text editors only. It rejects passwords and requires a text argument.
+  It accepts ordinary text editors, password fields included, and requires a text argument.
   To submit an existing draft without editing, inspect the draft and tap the app's action button.
 - The editor must report its text and confirm the selection. An editor that does not say where its
   text starts, such as a Jetpack Compose field, must confirm that Select all covers the whole text.
@@ -324,30 +324,12 @@ return {total: total, count: items.length};
   nothing reaches the phone. A running script holds the screen lease, so no other client's input lands in
   the middle of it.
 - **Saved scripts.** `phone_scripts` saves a script under a name (`^[a-z0-9][a-z0-9_-]{0,63}$`, up to
-  32 KiB of code, 100 scripts) and `phone_run_script` runs it with `args`. A saved script runs only while it
-  is enabled, and only once the owner approved it (unless the policy is `full`).
-- **The owner's policy.** The phone's owner decides what runs without asking in the DroidPod app
-  (Settings → Scripts), or from an approval page when a request is reviewed:
-
-  | Policy | One-off `phone_script` | Saved scripts | Save / delete |
-  | --- | --- | --- | --- |
-  | `off` | Refused, no approval possible | Refused, no approval possible | Refused, no approval possible |
-  | `saved_only` | Needs approval each time | Approved and enabled ones run | Needs approval |
-  | `run_approve_save` (default) | Runs | Approved and enabled ones run | Needs approval |
-  | `full` | Runs | Enabled ones run | Allowed |
-
-  When approval is needed the answer is `not_sent` / `script_policy_blocked` (or `script_not_approved`)
-  with `approval_url` and `approval_id`. Give the link to the user; once they approve on that page, call
-  again with the same code or name, the same `args` and `approval_id`. The page offers *allow once*,
-  *approve and save*, *full access for 15 or 60 minutes*, a policy change, or *deny*. A request expires
-  after 5 minutes, and an *allow once* approval covers that exact code with those exact `args` from that
-  client, once; a `busy` answer does not use it up. Every owner decision applies to the version of the
-  script the owner read: if it was saved again meanwhile, the decision fails with `script_changed`.
-
-  `off` is strict: every run, save and delete answers `script_policy_blocked` with no `approval_url`,
-  an earlier *allow once* approval does not apply, and no temporary full access lifts it
-  (switching to `off` ends one that is running). Only `phone_scripts` `list` and `get` still work, so an
-  agent can see what is saved. Only the user can change the policy in the DroidPod app.
+  32 KiB of code, 100 scripts) and `phone_run_script` runs it with `args`. Saving, running and deleting need
+  no approval. A saved script runs while it is switched on; the owner can switch it off (Settings → Scripts),
+  and then it answers `script_disabled`. Saving it again keeps the owner's choice.
+- **Built-in recipes.** `phone_recipes` lists the recipes that ship in the app and `phone_recipe_run` runs one
+  with `args`. They are on by default and the owner can switch each off. A saved copy of an official recipe
+  is removed at start; a script of your own with a recipe's name is kept as `<name>-mine`.
 - **Revoke.** Revoke All, or Revoke on one client in the app, stops that client's running scripts and the
   rest of its JSON-RPC batch at once: the script ends with `revoked` and the remaining batch items answer
   JSON-RPC error `-32001`.
@@ -423,7 +405,8 @@ the answer of a `phone_update` whose access ended while it asked GitHub.
 - **Type:** by default, use a focused field, `node_id` or `target`. Otherwise expect `no_focused_field`
   with candidates. See [editors missing from the tree](#editors-missing-from-the-tree) for the optional
   fallback. Node edits replace text and report previous nonblank text as `value_before` except for passwords.
-  Password nodes omit both values. Their `value_matches` checks only the displayed character count.
+  Password nodes omit both values (`value_masked: true`), and the activity log, the journal and the app log
+  never hold typed text. Their `value_matches` checks only the displayed character count.
   A matching count permits an explicitly requested `submit` but cannot verify the password.
   `submit` runs only a real IME action. A
   multiline chat box answers `submit_sent: false`, `submit_reason: "no_ime_action"` rather than inserting a
@@ -433,30 +416,26 @@ the answer of a `phone_update` whose access ended while it asked GitHub.
   conversation within 60 s is refused (`duplicate_suspected`) unless `allow_duplicate`; `operation_id`
   makes retries idempotent, belongs to the client that chose it and stands for one message (another
   message under the same id is refused with `operation_id_conflict`); `app_acknowledged` says whether the app updated its notification within 2 s.
-- **Protections:** `blocked_app` and `blocked_notification` (Sensitive App Guard), `protected_ui` (DroidPod's own screen) and, over
+- **Clipboard:** `phone_clipboard` `read` returns what is on the clipboard, a copied password too. It is
+  never written to the activity log, the journal or the app log. SecondPhone's own keys and text from a
+  protected app are refused with `clipboard_protected`.
+- **Protections:** `blocked_app` and `blocked_notification` (the protected list), `protected_ui` (DroidPod's own screen) and, over
   HTTP, `503 server_paused` are refusals by design. `phone_open_url` (and a script's `openUrl`) to
   DroidPod's own address is `protected_ui` too: an agent cannot open the owner pages on the phone. Each `hint` says how to move on; none of them can be
   switched off through MCP.
 
 ## Intents
 
-`phone_intent` starts one intent that SecondPhone builds itself: never a raw `intent:` URL, a selector, flags,
-a ClipData or extras beyond `text` and `subject`. The app must be named (`package`), and the activity is one
-Android lists as taking that very intent in that app, exported and needing no permission. When several do,
-the call returns `ambiguous_target` with the candidates; pass one as `component`.
+`phone_intent` starts one intent that SecondPhone builds itself from `action`, an optional `package` or
+`component`, `type`, `data` and `extras` (up to 32 string, boolean or number values). Never a raw `intent:`
+URL, a selector or flags. With no `package`, Android picks the app, skipping protected ones; when several
+activities in a named app take the intent, the call returns `ambiguous_target` with the candidates.
 
-| Action | Takes | Notes |
-|---|---|---|
-| `android.intent.action.SEND`, `SEND_MULTIPLE` | `type: "text/plain"`, `text`, optional `subject` | Opens the app's share screen with the text filled in. Sending is a further tap. The app's task is cleared first, so the share screen is always new (`fresh_task: true`): KakaoTalk otherwise brings back a share sheet left open with its older text |
-| `android.intent.action.VIEW` | `data`: `http(s)`, `geo:`, `google.navigation:`, `mailto:` (no attachments) | Only activities that take web links (`BROWSABLE`). SecondPhone's own pages are refused |
-| `android.intent.action.DIAL` | `data: "tel:…"` digits, `+`, spaces, `()`, `-` | Fills the number in; never `*`, `#`, `,` or `;` |
-| `android.intent.action.CALL` | as DIAL | Blocked until the owner allows calls |
+Any action is allowed: SEND and SEND_MULTIPLE (the app's task is cleared first, so a share screen is always
+new: `fresh_task: true`), VIEW, DIAL, CALL (only when the user asked for a call; needs `CALL_PHONE`, granted by `setup` and `secondphone update` over USB, otherwise `permission_needed`), `android.intent.action.SET_ALARM`
+and `SET_TIMER`, `INSERT` into the calendar, settings screens, install screens.
 
-Blocked by default, and allowed only by the owner in the app (Settings, **Opening other apps**): calls,
-settings, payment, banking, identity and crypto apps, device admin apps, app stores, and other app links.
-Never started: SecondPhone itself, installers and permission screens, nearby and cross-device sharing.
-KakaoTalk is opened only inside its approved recipes (`kakao_share_send` shares; `phone_open_app` and
-`phone_open_url` refuse it with `recipe_only` too). If the start lands in an app it could not have started,
-SecondPhone goes home and answers `blocked_app`. These blocks guard the way in; the boundary for what an
-agent may see is still **Protected apps**.
-
+Refused (`blocked_app`): SecondPhone itself and every app on the owner's protected list. The message is
+"금지 앱 목록에 있는 앱입니다. 폰의 SecondPhone → 보호하는 앱에서 뺄 수 있습니다." Refused (`blocked_scheme`):
+`javascript:`, `file:`, `content:`, `intent:`, `android-app:` and `data:` links, and `mailto:` attachments.
+If the start lands in a protected app, SecondPhone goes home and answers `blocked_app`.

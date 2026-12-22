@@ -51,14 +51,7 @@ ScrollView
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout
             Text "Scripts" color=#FF162235 size=19
-            Text "" color=#FF145BDE size=14
-          Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF506076 size=14 top=4
-          LinearLayout top=10
-            LinearLayout
-              Text "Policy" color=#FF162235 size=16
-              Text "Unavailable while the server is starting" color=#FF506076 size=14 top=2
-            Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 disabled alpha=0.4 tappable
-          Text "" color=#FF59697D size=14 top=2
+          Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           Text "Updates" color=#FF162235 size=19
           LinearLayout top=14
@@ -423,15 +416,8 @@ ScrollView
   ...
             LinearLayout
 -             Text "Scripts" color=#FF162235 size=19
--             Text "" color=#FF145BDE size=14
--           Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF506076 size=14 top=4
--           LinearLayout top=10
-  ...
-              LinearLayout
--               Text "Policy" color=#FF162235 size=16
--               Text "Unavailable while the server is starting" color=#FF506076 size=14 top=2
--             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 disabled alpha=0.4 tappable
--           Text "" color=#FF59697D size=14 top=2
+-           Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
++             LinearLayout
 +               Text "Paired AI" color=#FF162235 size=19
 +               Text "None paired yet" color=#FF506076 size=14 top=2
 +             Button "Revoke All" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 disabled alpha=0.4 tappable
@@ -454,11 +440,6 @@ ScrollView
 +             LinearLayout
 +               Text "Protected apps" color=#FF162235 size=16
 +               Text "No apps selected" color=#FF506076 size=14 top=2
-+             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
-+           LinearLayout top=10
-+             LinearLayout
-+               Text "Opening other apps" color=#FF162235 size=16
-+               Text "Agents may share text, open links and maps, and fill in a number to dial. Calls, settings, payment and banking apps, device admin apps, app stores and app links stay blocked until you allow them here." color=#FF506076 size=14 top=2
 +             Text "Change" color=#FF145BDE size=14 bg=#00000000 pad=10,8,2,8 tappable
 +           LinearLayout top=10
 +             LinearLayout

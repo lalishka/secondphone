@@ -27,7 +27,42 @@ public final class DroidPodApplication extends Application {
         update.apply();
     }
 
+    /**
+     * Payment, banking, card, securities, identity and crypto apps that
+     * phone_intent refused in code until 0.4.6. They move to the visible
+     * protected list once, on a new install and on update alike, so nothing
+     * the code blocked opens by itself; the owner unticks any of them there.
+     * Frozen snapshot: never add packages here.
+     */
+    static final java.util.List<String> PAYMENT_DEFAULTS = Arrays.asList(
+            "viva.republica.toss", "com.kakaopay.*", "com.kakaobank.*", "com.kbstar.*", "com.kbcard.*",
+            "com.shinhan.*", "com.shcard.*", "com.wooribank.*", "com.wooricard.*", "com.kebhana.*",
+            "com.hanaskcard.*", "nh.smart.*", "com.nh.*", "com.ibk.*", "com.epost.*", "com.sc.danb.*",
+            "com.kbankwith.*", "com.samsungcard.*", "kr.co.samsungcard.*", "com.hyundaicard.*",
+            "com.lcacApp.*", "com.lottecard.*", "com.bccard.*", "com.naverfin.payapp",
+            "com.samsung.android.spay", "com.samsung.android.samsungpay.*",
+            "com.google.android.apps.walletnfcrel", "com.paypal.*", "com.tmoney.*",
+            "com.sktelecom.tauth", "com.kt.ktauth", "com.lguplus.smartotp", "com.dunamu.*", "com.btckorea.*",
+            "io.metamask", "com.wallet.crypto.trustapp",
+            "com.hanabank.*", "com.nonghyup.*", "com.shinhaninvest.*", "com.miraeasset.*", "com.kiwoom.*",
+            "com.truefriend.*", "com.samsungpop.*", "com.nhnent.payapp", "com.ssg.serviceapp.*", "kr.go.mobileid",
+            "kr.go.minwon.*", "com.samsung.android.spayfw", "com.samsung.android.dkey", "com.coinone.*", "com.korbit.*",
+            "com.binance.*", "com.google.android.apps.authenticator2");
+
     static void initializeGuard(SharedPreferences prefs) {
+        initializeOwnerRules(prefs);
+        String marker = "guard_payment_v2";
+        if (prefs.getBoolean(marker, false)) return;
+        // The owner's own choices stay: their exceptions (!package) are respected.
+        String saved = prefs.getString(Prefs.KEY_GUARD_APPS, "");
+        SharedPreferences.Editor editor = prefs.edit()
+                .putString(Prefs.KEY_GUARD_APPS, SensitiveApps.migrate(saved, PAYMENT_DEFAULTS));
+        if (!editor.putBoolean(marker, true).commit()) {
+            Log.w("SecondPhone", "Could not persist protected app migration");
+        }
+    }
+
+    private static void initializeOwnerRules(SharedPreferences prefs) {
         String marker = "guard_owner_rules_v1";
         if (prefs.getBoolean(marker, false)) return;
         SharedPreferences.Editor editor = prefs.edit();

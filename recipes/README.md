@@ -1,25 +1,29 @@
 # Recipes
 
-A recipe is a saved script: one `phone_run_script` call does a whole task on the phone, instead of an AI tapping step by step.
+A recipe does a whole task on the phone in one call, instead of an AI tapping step by step.
 
 | Folder | Recipes |
 |---|---|
-| [`instagram/`](instagram/README.md) | `ig_schedule_carousel` (Mac runner, dry run by default) |
-| [`kakaotalk/`](kakaotalk/README.md) | `kakao_send`, `kakao_read`, `kakao_share_send` |
-| [`system/`](system/README.md) | `notification_summary` |
+| [`instagram/`](instagram/README.md) | `ig_schedule_carousel` (a script file with a Mac runner, dry run by default) |
+| [`kakaotalk/`](kakaotalk/README.md) | `kakao_share_send` (built in) |
+| [`system/`](system/README.md) | `notification_summary` (built in) |
 | [`_template/`](_template/README.md) | Starting point for a new recipe |
 
-Each folder has a `manifest.json` that lists its recipes: the saved name, the arguments, and whether the recipe was verified on a real phone. `secondphone recipes install` builds its list from those files.
+Each folder has a `manifest.json` that lists its recipes: the name, the arguments, and where they were tested. `secondphone recipes install` builds its list from those files.
 
-## Install
+## Built-in recipes
 
-Nothing is installed for you. To add a recipe to your phone:
+Since 0.4.6 the recipes marked `built_in` ship inside the app. Nothing is saved or approved: the AI calls `phone_recipes` for the list and `phone_recipe_run` with the name and `args`. They are on by default; the owner can switch one off under Settings → **Scripts**, and that choice survives updates. An update removes leftover saved copies of an official recipe; a script of your own with the same name is kept as `<name>-mine`.
+
+## Script files
+
+A recipe without `built_in` (for now `ig_schedule_carousel`) is a plain script:
 
 1. Read the script. It is short, and it is what will run on your phone.
-2. Ask your AI to save it: `phone_scripts` with `action: "save"`, the `name` from the manifest (for example `kakao_send`) and the file's contents as `code`. Depending on the policy under Settings → **Scripts**, the phone shows you an approval link first.
-3. Run it: `phone_run_script` with that `name` and `args`, for example, the read-only `notification_summary` with `{}`. The KakaoTalk sending recipes are on once saved (the owner can switch them off in the app); `kakao_read` stays off until the owner turns it on. `kakao_send` and `kakao_read` require `self: true`.
+2. Ask your AI to save it with `phone_scripts` (`action: "save"`, the `name` from the manifest, the file's contents as `code`). It is saved and runs at once.
+3. Run it with `phone_run_script`, that `name` and `args`.
 
-`secondphone recipes install` prints these steps as a prompt you can paste into an AI. It does not save or run anything. A recipe marked "not verified on a real phone" returns `recipe_unverified` or has only been run against a mock; treat it as a draft.
+`secondphone recipes install` prints these steps as a prompt you can paste into an AI. It does not save or run anything. A script marked "not verified on a real phone" returns `recipe_unverified` or has only been run against a mock; treat it as a draft.
 
 ## Result codes
 

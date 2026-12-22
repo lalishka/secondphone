@@ -677,7 +677,7 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	code := randomB64(24)
 	if !a.unlessRevoked(gen, func() {
 		// Only when the owner asked for it does this browser stay signed in
-		// as the owner (/approve). The box is unticked by default: a browser
+		// as the owner. The box is unticked by default: a browser
 		// on the phone itself must never hold the cookie, since an agent
 		// driving the phone could then approve its own requests.
 		if r.PostForm.Get("remember_owner") == "1" {

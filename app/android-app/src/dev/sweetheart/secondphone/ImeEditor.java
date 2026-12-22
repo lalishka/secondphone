@@ -115,7 +115,6 @@ final class ImeEditor {
 
     /** Selection itself can affect the phone. After that point a failure is never safe to retry blindly. */
     boolean write(String text, boolean append, String nodeValue, Check check) throws BridgeException {
-        if (password) throw BridgeException.notSent("ime_password", "Cannot edit a password through the input connection.");
         boolean touched = false;
         try {
             boolean direct = nodeValue == null;
@@ -176,7 +175,6 @@ final class ImeEditor {
     }
 
     void sendKey(int keyCode) throws BridgeException {
-        if (password) throw BridgeException.notSent("ime_password", "Cannot send keys to a password field.");
         long t = SystemClock.uptimeMillis();
         try {
             connection.sendKey(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, keyCode, 0));
@@ -187,7 +185,6 @@ final class ImeEditor {
     }
 
     void selectAllOnly() throws BridgeException {
-        if (password) throw BridgeException.notSent("ime_password", "Cannot select text in a password field.");
         try {
             connection.selectAll();
         } catch (RuntimeException e) {
