@@ -625,7 +625,7 @@ func (p infoPage) root() string {
 	b.WriteString("SecondPhone relay. Pass-through only: phone traffic stays encrypted end to end.\n")
 	b.WriteString(repoURL + "\n\n")
 	b.WriteString("Each name under this domain belongs to one user's phone. The phone holds its own\n")
-	b.WriteString("certificate and key; this relay only forwards encrypted bytes and cannot read them.\n\n")
+	b.WriteString("certificate and key; this relay only forwards encrypted bytes and does not read them.\n\n")
 	b.WriteString("Report abuse (phishing, malware, spam) hosted under this domain:\n")
 	if p.abuse != "" {
 		b.WriteString("  email: " + p.abuse + "\n")
