@@ -3,13 +3,13 @@ module github.com/sweetheart-dev/secondphone/app/tsfunnel
 go 1.27.4
 
 require (
-	github.com/dlclark/regexp2/v2 v2.14.0
+	github.com/dlclark/regexp2/v2 v2.15.0
 	github.com/dop251/goja v0.0.0-20261124180248-00ef7861e082
 	github.com/sweetheart-dev/secondphone/relay v0.0.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
-	tailscale.com v1.106.6
+	tailscale.com v1.106.7
 )
 
 require (
