@@ -525,6 +525,7 @@ func TestScreenshotKeepsImageAndCompactMeta(t *testing.T) {
 		return map[string]any{
 			"mime_type": "image/jpeg", "base64": "QUJD",
 			"screen_width": 1080, "screen_height": 2400, "image_width": 540, "image_height": 1200,
+			"masked_protected": 1,
 		}
 	})
 	resp := app.handleRPC(context.Background(), map[string]any{
@@ -538,6 +539,9 @@ func TestScreenshotKeepsImageAndCompactMeta(t *testing.T) {
 	meta, _ := content[1]["text"].(string)
 	if strings.Contains(meta, "\n") || decode(t, meta)["screen_width"] != float64(1080) {
 		t.Errorf("meta should be compact JSON with the screen size: %q", meta)
+	}
+	if note, _ := decode(t, meta)["note"].(string); decode(t, meta)["masked_protected"] != float64(1) || !strings.Contains(note, "black") {
+		t.Errorf("a blacked-out handle must be told: %q", meta)
 	}
 }
 

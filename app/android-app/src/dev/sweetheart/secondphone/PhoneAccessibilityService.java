@@ -18,6 +18,9 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.Region;
@@ -969,11 +972,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private String sensitiveOnScreen(List<AccessibilityWindowInfo> ws) {
-        return sensitiveOnScreen(ws, false);
-    }
-
-    /** @param pixels for a picture of the whole screen, where a {@link #isSmallHandle} counts too */
-    private String sensitiveOnScreen(List<AccessibilityWindowInfo> ws, boolean pixels) {
         boolean on = Prefs.sensitiveGuardEnabled(this);
         // Every path that reads the screen comes through here first, so this
         // is where the per-node checks below learn the current setting.
@@ -989,7 +987,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
         for (AccessibilityWindowInfo w : ws) {
             String pkg = windowPackage(w);
-            if (apps.covers(pkg) && (pixels || !isSmallHandle(w))) {
+            if (apps.covers(pkg) && !isSmallHandle(w)) {
                 clearScreenshots();
                 return pkg;
             }
@@ -1005,7 +1003,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * such as Samsung Wallet's handle at the bottom of the home screen. The
      * screen under it belongs to the app the user is in, so it stays readable
      * and usable. The handle's own content is in no tree, which holds the
-     * active window only, and {@link #rejectIfCovered} refuses to touch it.
+     * active window only, {@link #rejectIfCovered} refuses to touch it, and a
+     * screenshot shows a black box in its place ({@link #guardPixels}).
      * An app's own window, or one the user is in, never counts as a handle.
      */
     private boolean isSmallHandle(AccessibilityWindowInfo w) {
@@ -1161,21 +1160,35 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * own windows. The tree leaves such content out node by node; pixels
      * cannot be cut out of a picture as reliably, so the picture is not taken.
      * A notification counts while its text can be seen, not for its icon alone.
+     *
+     * <p>Only a {@link #isSmallHandle small handle} is cut out: its window has
+     * exact bounds.
+     *
+     * @return window id -> bounds of the handles to black out, see {@link #blackOut}
      */
-    public void guardPixels() throws BridgeException {
+    public Map<Integer, Rect> guardPixels() throws BridgeException {
         if (LegacyScreenCapture.consentPending()) {
             throw BridgeException.guarded("protected_ui",
                     "SecondPhone is asking for screenshot permission on the phone.");
         }
         List<AccessibilityWindowInfo> ws = windowsSafe();
-        String blocked = sensitiveOnScreen(ws, true);
+        String blocked = sensitiveOnScreen(ws);
         if (blocked != null) throw BridgeException.blockedApp(blocked);
-        if (!guardOn) return;
+        Map<Integer, Rect> handles = new HashMap<>();
+        if (!guardOn) return handles;
         final long screenArea = (long) screenSize()[0] * screenSize()[1];
         final Map<String, String> names = protectedAppNames();
         final Rect r = new Rect();
         for (AccessibilityWindowInfo w : ws) {
-            final boolean systemUi = SYSTEM_UI.equals(windowPackage(w));
+            String owner = windowPackage(w);
+            if (guardedApps.covers(owner)) {
+                // Any other window of a protected app was refused above.
+                Rect b = new Rect();
+                w.getBoundsInScreen(b);
+                handles.put(w.getId(), b);
+                continue;
+            }
+            final boolean systemUi = SYSTEM_UI.equals(owner);
             final boolean app = w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION;
             AccessibilityNodeInfo root;
             try {
@@ -1230,6 +1243,47 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
             if (found[0] != null) throw BridgeException.blockedApp(found[1]);
         }
+        return handles;
+    }
+
+    /**
+     * Adds the handles seen now to those seen before the frame was taken. One
+     * that moved meanwhile is covered from its first place to its last.
+     */
+    private static void addHandles(Map<Integer, Rect> handles, Map<Integer, Rect> now) {
+        for (Map.Entry<Integer, Rect> e : now.entrySet()) {
+            Rect known = handles.get(e.getKey());
+            if (known == null) handles.put(e.getKey(), e.getValue());
+            else known.union(e.getValue());
+        }
+    }
+
+    /** Encodes the frame with the handles of protected apps painted black. The caller keeps the source. */
+    private static JSONObject encodeWithout(Map<Integer, Rect> handles, Screenshot shot, Bitmap source, int quality)
+            throws Exception {
+        Bitmap image = source;
+        // A grid and the black boxes are drawn on the source, which can be immutable.
+        if (!source.isMutable() && (shot.drawOnSource() || !handles.isEmpty())) {
+            image = source.copy(Bitmap.Config.ARGB_8888, true);
+            if (image == null) throw new IllegalStateException("Cannot copy screenshot");
+        }
+        try {
+            blackOut(image, handles);
+            JSONObject out = shot.encode(image, quality);
+            // Tells the client that a black box is not part of the app's screen.
+            if (!handles.isEmpty()) out.put("masked_protected", handles.size());
+            return out;
+        } finally {
+            if (image != source) image.recycle();
+        }
+    }
+
+    private static void blackOut(Bitmap image, Map<Integer, Rect> handles) {
+        if (handles.isEmpty()) return;
+        Canvas canvas = new Canvas(image);
+        Paint black = new Paint();
+        black.setColor(Color.BLACK);
+        for (Rect r : handles.values()) canvas.drawRect(r, black);
     }
 
     /**
@@ -1246,6 +1300,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Screenshot.ScreenContext ctx = screenContext();
         Screenshot shot = Screenshot.create(ctx, p, lastScreenshotFor(p));
         int quality = p.optInt("quality", 75);
+        Map<Integer, Rect> handles = new HashMap<>();
         AgentOverlay ov = overlay;
         Bitmap soft;
         if (ov != null) ov.suppressForScreenshot(true);
@@ -1255,7 +1310,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     throw BridgeException.guarded("paused", "SecondPhone is paused on the phone.");
                 }
                 guardScreen(true);
-                guardPixels();
+                addHandles(handles, guardPixels());
             });
         } finally {
             if (ov != null) ov.suppressForScreenshot(false);
@@ -1263,18 +1318,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         JSONObject out;
         try {
             shot.checkSize(soft.getWidth(), soft.getHeight());
-            // A grid drawn on the source needs a mutable bitmap; a
-            // cropped legacy frame can be an immutable subset.
-            Bitmap enc = soft;
-            if (shot.drawOnSource() && !soft.isMutable()) {
-                enc = soft.copy(Bitmap.Config.ARGB_8888, true);
-                if (enc == null) throw new IllegalStateException("Cannot copy screenshot");
-            }
-            try {
-                out = shot.encode(enc, quality);
-            } finally {
-                if (enc != soft) enc.recycle();
-            }
+            out = encodeWithout(handles, shot, soft, quality);
         } finally {
             soft.recycle();
         }
@@ -2572,6 +2616,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (Build.VERSION.SDK_INT < 30) {
             throw BridgeException.failed("unsupported", "takeScreenshot requires Android 11+ (API 30)");
         }
+        Map<Integer, Rect> handles = guardPixels();
         Screenshot.ScreenContext ctx = screenContext();
         Screenshot shot = Screenshot.create(ctx, p, lastScreenshotFor(p));
         int quality = p.optInt("quality", 75);
@@ -2591,7 +2636,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     Bitmap soft = null;
                     try {
                         soft = screenshotBitmap(screenshot, shot);
-                        outRef.set(shot.encode(soft, quality));
+                        addHandles(handles, guardPixels());
+                        outRef.set(encodeWithout(handles, shot, soft, quality));
                     } catch (BridgeException e) {
                         errRef.set(e);
                     } catch (Exception e) {

@@ -166,19 +166,21 @@ public class GuardAppsTest {
             assertEquals(r.toString(), "sent", r.optString("outcome"));
             assertTrue(r.toString(), r.getJSONObject("screen").getString("tree").contains("Monday"));
         }
-        // The handle itself is neither touched nor photographed.
+        // The handle itself is not touched; a screenshot blacks it out (ScreenshotTest).
         JSONObject tap = rpc.dispatch("click", new JSONObject().put("x", 160).put("y", 462)
                 .put("settle", "none").put("return_tree", false), deadline, "test", 0);
         assertEquals(tap.toString(), "blocked_app", tap.optString("error_code"));
         assertEquals("not_sent", tap.optString("outcome"));
-        refuses(a.service::guardPixels, "blocked_app");
+        assertEquals("[" + new Rect(110, 455, 210, 470) + "]", a.service.guardPixels().values().toString());
 
         // Once the owner is in it, it is a screen of the protected app like any other.
         shadowOf(w).setFocused(true);
         assertEquals(WORK, a.service.sensitiveOnScreen());
+        refuses(a.service::guardPixels, "blocked_app");
         shadowOf(w).setFocused(false);
         shadowOf(w).setBoundsInScreen(new Rect(0, 200, 320, 470));
         assertEquals("a large window still counts", WORK, a.service.sensitiveOnScreen());
+        refuses(a.service::guardPixels, "blocked_app");
     }
 
     @Test

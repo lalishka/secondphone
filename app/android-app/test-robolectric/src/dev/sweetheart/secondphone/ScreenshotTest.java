@@ -5,12 +5,15 @@ import static org.junit.Assert.*;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.util.Base64;
+import android.view.accessibility.AccessibilityWindowInfo;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 @RunWith(RobolectricTestRunner.class)
@@ -230,6 +233,124 @@ public class ScreenshotTest {
                     .put("crop", crop(15, 30, 40, 40)), SystemClock.uptimeMillis() + 5000, "test", 0);
             assertEquals(pkg.equals(BridgeService.PACKAGE) ? "protected_ui" : "blocked_app", result.getString("error_code"));
             assertFalse(result.has("base64"));
+        }
+    }
+
+    private static final String WALLET = "com.x8bit.bitwarden";
+
+    /** A home screen with a protected app's small handle on it, at the given height. */
+    private static A11y homeWithHandle(int top) {
+        A11y a = new A11y();
+        a.window(-1, "Card 1234", new Rect(110, top, 210, top + 15), Node.of(WALLET, "View", 110, top, 210, top + 15)
+                .add(Node.of(WALLET, "View", 110, top, 210, top + 15).text("Card 1234")));
+        a.app("Home", Node.of("com.example.home", "View", 0, 0, 320, 470));
+        return a;
+    }
+
+    /** Takes white screenshots; the screen can change while one is taken. */
+    public static final class WhiteScreenService extends PhoneAccessibilityService {
+        A11y after;
+
+        void show(A11y screen) {
+            org.robolectric.Shadows.shadowOf(this).setWindows(screen.service.getWindows());
+            org.robolectric.Shadows.shadowOf(this).setRootInActiveWindow(screen.service.getRootInActiveWindow());
+        }
+
+        @Override Bitmap screenshotBitmap(ScreenshotResult screenshot, Screenshot shot) {
+            android.hardware.HardwareBuffer hb = screenshot.getHardwareBuffer();
+            if (hb != null) hb.close();
+            return white();
+        }
+
+        @Override public void takeScreenshot(int display, java.util.concurrent.Executor executor, TakeScreenshotCallback callback) {
+            if (after != null) show(after);
+            super.takeScreenshot(display, executor, callback);
+        }
+    }
+
+    private static Bitmap white() {
+        Bitmap b = Bitmap.createBitmap(320, 470, Bitmap.Config.ARGB_8888);
+        b.eraseColor(Color.WHITE);
+        return b;
+    }
+
+    private static Bitmap jpeg(JSONObject shot) throws Exception {
+        assertTrue(shot.toString(), shot.has("base64"));
+        byte[] data = Base64.decode(shot.getString("base64"), Base64.DEFAULT);
+        return BitmapFactory.decodeByteArray(data, 0, data.length);
+    }
+
+    private static void guardWallet() {
+        TestApp.reset();
+        TestApp.prefs().edit().putString(Prefs.KEY_GUARD_APPS, WALLET).commit();
+        A11y.reset();
+    }
+
+    @Test @Config(sdk = 33) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void aProtectedAppsSmallHandleIsBlackedOut() throws Exception {
+        guardWallet();
+        WhiteScreenService svc = org.robolectric.Robolectric.buildService(WhiteScreenService.class).create().get();
+        PhoneAccessibilityService.instance = svc;
+        RpcDispatcher rpc = new RpcDispatcher(svc);
+        svc.show(homeWithHandle(440));
+        JSONObject shot = rpc.dispatch("screenshot", new JSONObject().put("max_width", 320).put("quality", 95),
+                SystemClock.uptimeMillis() + 5000, "test", 0);
+        assertEquals(shot.toString(), 1, shot.optInt("masked_protected"));
+        assertFalse(shot.toString().contains("1234"));
+        Bitmap image = jpeg(shot);
+        for (int[] in : new int[][] {{111, 441}, {160, 447}, {208, 453}}) {
+            assertTrue(Color.red(image.getPixel(in[0], in[1])) < 40);
+        }
+        for (int[] out : new int[][] {{160, 420}, {90, 447}, {230, 447}, {10, 10}}) {
+            assertTrue(Color.red(image.getPixel(out[0], out[1])) > 215);
+        }
+
+        // A crop of just the handle shows nothing of it either.
+        JSONObject crop = rpc.dispatch("screenshot", new JSONObject().put("crop", crop(110, 440, 100, 15)),
+                SystemClock.uptimeMillis() + 5000, "test", 0);
+        Bitmap only = jpeg(crop);
+        assertTrue(Color.red(only.getPixel(only.getWidth() / 2, only.getHeight() / 2)) < 40);
+
+        // Moving while the frame is taken: black from where it was to where it is.
+        svc.after = homeWithHandle(400);
+        // The same window at another height, and the same home window under it.
+        for (int i = 0; i < 2; i++) {
+            org.robolectric.Shadows.shadowOf(svc.after.service.getWindows().get(i)).setId(svc.getWindows().get(i).getId());
+        }
+        Bitmap moved = jpeg(rpc.dispatch("screenshot", new JSONObject().put("max_width", 320),
+                SystemClock.uptimeMillis() + 5000, "test", 0));
+        for (int y : new int[] {402, 425, 452}) assertTrue(Color.red(moved.getPixel(160, y)) < 40);
+        assertTrue(Color.red(moved.getPixel(160, 380)) > 215);
+
+        // Without a handle nothing is painted; a protected app that comes up meanwhile stops the picture.
+        A11y plain = new A11y();
+        plain.app("Home", Node.of("com.example.home", "View", 0, 0, 320, 470));
+        svc.after = null;
+        svc.show(plain);
+        JSONObject clean = rpc.dispatch("screenshot", new JSONObject(), SystemClock.uptimeMillis() + 5000, "test", 0);
+        assertTrue(clean.has("base64"));
+        assertFalse(clean.has("masked_protected"));
+        svc.after = new A11y();
+        svc.after.app("Wallet", Node.of(WALLET, "View", 0, 0, 320, 470));
+        JSONObject refused = rpc.dispatch("screenshot", new JSONObject(), SystemClock.uptimeMillis() + 5000, "test", 0);
+        assertEquals("blocked_app", refused.optString("error_code"));
+        assertFalse(refused.has("base64"));
+    }
+
+    @Test @Config(sdk = 29) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void aHandleIsBlackedOutOnOldAndroidToo() throws Exception {
+        guardWallet();
+        A11y a = homeWithHandle(440);
+        PhoneAccessibilityService.instance = a.service;
+        LegacyScreenCapture.setBackendForTest(ctx -> white());
+        try {
+            JSONObject shot = a.service.takeLegacyScreenshotBase64(new JSONObject().put("max_width", 320));
+            assertEquals(1, shot.optInt("masked_protected"));
+            Bitmap image = jpeg(shot);
+            assertTrue(Color.red(image.getPixel(160, 447)) < 40);
+            assertTrue(Color.red(image.getPixel(160, 420)) > 215);
+        } finally {
+            LegacyScreenCapture.setBackendForTest(null);
         }
     }
 

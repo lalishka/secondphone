@@ -566,8 +566,7 @@ final class RpcDispatcher {
             return ax.find(p);
         }
         if ("screenshot".equals(action)) {
-            ax.guardPixels();
-            return ax.takeScreenshotBase64(p);
+            return ax.takeScreenshotBase64(p); // Guards the pixels itself.
         }
         if ("wait".equals(action)) {
             return ax.waitFor(p, deadline);
