@@ -179,6 +179,22 @@ final class Updater {
         return UpdateRules.RELEASE_CERT.equals(ownCert(ctx));
     }
 
+    /** Whether this copy was built for a test: signed with a debug key, not with anyone's own. */
+    static boolean isDebugSigned(Context ctx) {
+        try {
+            PackageInfo own = ctx.getPackageManager()
+                    .getPackageInfo(ctx.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            Signature[] certs = own.signingInfo == null ? null : own.signingInfo.getApkContentsSigners();
+            if (certs == null || certs.length != 1) return false;
+            java.security.cert.X509Certificate cert = (java.security.cert.X509Certificate)
+                    java.security.cert.CertificateFactory.getInstance("X.509")
+                            .generateCertificate(new java.io.ByteArrayInputStream(certs[0].toByteArray()));
+            return UpdateRules.isDebugSubject(cert.getSubjectX500Principal().getName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** The SHA-256 of the one certificate this copy is signed with, in hex, or "" when there is not exactly one. */
     static String ownCert(Context ctx) {
         try {

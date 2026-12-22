@@ -99,7 +99,15 @@ GOOS=linux GOARCH=amd64 go build -o secondphone-relay ./cmd/secondphone-relay
 ./secondphone-relay -domain sp.example.com -listen :443
 ```
 
-Point `sp.example.com`, `relay.sp.example.com` and `*.sp.example.com` at the server as **DNS only**. A CDN proxy would end TLS in front of the phone, so don't use one. In the app, enter `relay.sp.example.com:443` under Settings → **Network** → **Relay address (host:port)** and tap **Save & Restart**. The phone's address changes to the new domain, so connect your assistants again. `relay/cmd/fakephone` checks a deployment end to end from any computer.
+Point `sp.example.com`, `relay.sp.example.com` and `*.sp.example.com` at the server as **DNS only**. A CDN proxy would end TLS in front of the phone, so don't use one. In the app, enter `relay.sp.example.com:443` under Settings → **Network** → **Relay address (host:port)** and tap **Save & Restart**. The phone's address changes to the new domain, so connect your assistants again. `relay/cmd/fakephone` checks a deployment end to end from any computer, with a staging certificate unless you add `-production`.
+
+### Certificate limits
+
+Each phone gets a certificate for its own name from Let's Encrypt. Let's Encrypt issues up to [50 new certificates per registered domain every 7 days](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-registered-domain), one more every 202 minutes, for all phones on the relay together. Renewals do not count. When the limit is used up, a new phone shows how many hours are left and tries again by itself; phones that already have a certificate are not affected.
+
+- A reinstall that deletes the app's data makes a new name, and so uses one more. An update keeps the name and the certificate.
+- Expecting more than about 40 new phones a week? Ask for a higher limit with the form linked from that page, a few weeks ahead.
+- There is no fallback. ZeroSSL needs an account and does not offer the TLS-ALPN-01 check that works through the relay (checked on 2026-12-22).
 
 Limits and abuse handling (defaults are in brackets):
 

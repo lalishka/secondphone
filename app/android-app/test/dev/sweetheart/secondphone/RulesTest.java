@@ -57,6 +57,11 @@ final class RulesTest {
         Check.eq(1000L, BridgeState.get().certProvisioningSince, "a second one keeps the first time");
         o = apply(bs -> bs.certProvisioning = true, "CERT_ERROR=acme.GetReg: i/o timeout", false);
         Check.eq("acme.GetReg: i/o timeout", BridgeState.get().certError, "CERT_ERROR records the last error");
+        Check.eq("Certificate request failed, retrying: acme.GetReg: i/o timeout", o.status, "and the status names it");
+        o = apply(bs -> bs.certProvisioning = true, "CERT_ERROR=certificate authority rate limit reached; retry after "
+                + java.time.Instant.now().plusSeconds(5 * 3600 - 60), false);
+        Check.that(o.status.startsWith("The certificate authority's limit is reached") && o.status.contains("in about 5 h"),
+                "a used-up limit says when the phone tries again: " + o.status);
         o = apply(bs -> {
             bs.certProvisioning = true;
             bs.certError = "acme.GetReg: i/o timeout";

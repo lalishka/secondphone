@@ -85,7 +85,7 @@ The relay accepts TCP on port 443 and looks only at the server name (SNI) in the
 
 - For `<phone-id>.<domain>`, it copies the raw TLS bytes into that phone's tunnel. It does not terminate TLS and does not have the phone's certificate key.
 - For the control host (`relay.<domain>`), it terminates TLS itself. This is where phones connect. A phone proves it owns its key by signing a fresh challenge, and gets the name derived from that key. Nobody else can claim a phone's name.
-- The phone obtains its own certificate with the TLS-ALPN-01 challenge through the tunnel: Let's Encrypt first, ZeroSSL as a fallback.
+- The phone obtains its own certificate with the TLS-ALPN-01 challenge through the tunnel, from Let's Encrypt. There is no second certificate authority to fall back to (see [relay.md](relay.md#certificate-limits)).
 
 So a relay that only passes traffic on, as the published code does, **cannot** read requests, screens, messages, tokens or pairing codes. That depends on who runs it: the operator, or someone who has broken into the relay server or the domain's DNS, could choose to get a new certificate for a phone's name and sit in the middle.
 

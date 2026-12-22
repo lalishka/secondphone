@@ -57,6 +57,19 @@ final class UpdateRules {
         return out.toString().toUpperCase(java.util.Locale.ROOT);
     }
 
+    /**
+     * Whether a signing certificate's subject is a debug key's: the one build.sh
+     * makes when it gets no key, or Android Studio's.
+     */
+    static boolean isDebugSubject(String subject) {
+        if (subject == null) return false;
+        for (String part : subject.split(",")) {
+            String p = part.trim();
+            if (p.equals("CN=DroidPod Debug") || p.equals("CN=Android Debug")) return true;
+        }
+        return false;
+    }
+
     // What an update is doing, as BridgeState.updatePhase and phone_status.update.state say it.
     static final String IDLE = "idle";
     static final String DOWNLOADING = "downloading";

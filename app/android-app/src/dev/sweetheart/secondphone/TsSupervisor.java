@@ -91,6 +91,14 @@ final class TsSupervisor {
                     env.put("LOCAL_CONTROL_ADDR", "127.0.0.1:" + BridgeService.LOCAL_CONTROL_PORT);
                     env.put("TS_MODE", mode);
                     env.put("RELAY_ADDR", Prefs.relayAddress(svc));
+                    // Every fresh install is a new name. Test installs must not use up the
+                    // weekly certificate limit that all phones on the relay share.
+                    if (Updater.isDebugSigned(svc)) {
+                        env.put("RELAY_ACME", "staging");
+                        Log.i(TAG, "Debug-signed build: the relay certificate is a staging one, which clients do not trust");
+                    } else {
+                        env.remove("RELAY_ACME");
+                    }
                     // The kill switch has to hold across every restart of the child.
                     env.remove("DROIDPOD_PAUSED");
                     if (Prefs.isPaused(svc)) env.put("SECONDPHONE_PAUSED", "1");

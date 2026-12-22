@@ -63,6 +63,7 @@ final class AndroidStrings implements UiStrings {
             case CERT_WAIT_SLOW: return R.string.cert_wait_slow;
             case CERT_ERROR_NETWORK: return R.string.cert_error_network;
             case CERT_ERROR_RATE_LIMIT: return R.string.cert_error_rate_limit;
+            case CERT_ERROR_RATE_LIMIT_HOURS: return R.string.cert_error_rate_limit_hours;
             case CERT_ERROR_GENERIC: return R.string.cert_error_generic;
             case MODE_PUBLIC_FUNNEL: return R.string.mode_public_funnel;
             case MODE_TAILNET_ONLY: return R.string.mode_tailnet_only;

@@ -79,9 +79,13 @@ KEYSTORE_PATH=/path/to/release.keystore KEYSTORE_PASS=... KEY_ALIAS=... KEY_PASS
 ## Relay development
 
 The default relay is `relay.sp.log8.kr:443`. Change the relay address in the app settings for self-hosting.
-For development, set `-X main.relayACMEDirectory=https://acme-staging-v02.api.letsencrypt.org/directory`
-in the Go linker flags. The production APK omits that flag. The two certificate caches are separate,
-but the device key is shared; leave the app data intact when switching builds.
+An APK signed with a debug key (what `build.sh` does without `KEYSTORE_PATH`) gets its relay certificate from
+Let's Encrypt's staging directory: browsers and AI clients do not trust it. Every fresh install is a new name,
+and real certificates for test installs would use up the weekly limit that all phones on the relay share
+([docs/relay.md](../../docs/relay.md#certificate-limits)). To use your own build with a real AI, sign it with your own key.
+`-X main.relayACMEDirectory=https://acme-staging-v02.api.letsencrypt.org/directory` in the Go linker flags does the
+same for any signer. The two certificate caches are separate, but the device key is shared; leave the app data
+intact when switching builds.
 
 ## Sensitive App Guard
 

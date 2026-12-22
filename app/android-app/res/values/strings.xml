@@ -70,6 +70,7 @@
     <string name="cert_wait_slow">%1$s (still working · %2$ds)</string>
     <string name="cert_error_network">Could not reach Let\'s Encrypt. Check mobile data/DNS or try Wi-Fi — retrying automatically.</string>
     <string name="cert_error_rate_limit">Let\'s Encrypt rate limit reached. Retrying automatically later.</string>
+    <string name="cert_error_rate_limit_hours">The certificate authority\'s limit is reached, so this phone cannot get its certificate yet. It tries again by itself in about %1$d h. There is nothing you need to do.</string>
     <string name="cert_error_generic">Certificate request failed — retrying automatically.</string>
 
     <!-- Home Status Hero Banner -->
@@ -262,9 +263,9 @@
     <string name="action_ignore">Ignore</string>
     <string name="action_apply">Apply</string>
     <string name="dialog_revoke_client_title">Revoke %1$s?</string>
-    <string name="dialog_revoke_client_message">This client loses access right away. To connect again, it has to be approved with the pairing code.</string>
+    <string name="dialog_revoke_client_message">This client loses access right away, and the scripts it saved are deleted. To connect again, it has to be approved with the pairing code.</string>
     <string name="dialog_revoke_all_title">Revoke all access?</string>
-    <string name="dialog_revoke_all_message">Every connected client loses access right away, every browser signed in to the script approval pages is signed out, and running scripts stop. To connect again, a client has to be approved with the pairing code.</string>
+    <string name="dialog_revoke_all_message">Every connected client loses access right away, the scripts they saved are deleted, every browser signed in to the script approval pages is signed out, and running scripts stop. To connect again, a client has to be approved with the pairing code.</string>
     <string name="dialog_reset_tailscale_title">Reset Tailscale node?</string>
     <string name="dialog_reset_tailscale_message">This clears local Tailscale sign-in state, any saved auth key, and cached certificates, then restarts Tailscale for a fresh sign-in.\n\nAndroid permissions, paired clients, saved scripts and recent activity stay saved (use Revoke All to disconnect clients). If this device already appears in the Tailscale admin console, remove it there first or its hostname may change (for example, droidpod-1).</string>
     <string name="dialog_incoming_title">Apply Tailscale settings?</string>
@@ -284,6 +285,7 @@
     <string name="toast_client_revoked">Revoked %1$s.</string>
     <string name="toast_client_already_revoked">%1$s was already revoked.</string>
     <string name="toast_revoke_unreachable">Could not reach the server. Nothing was revoked; try again in a moment.</string>
+    <string name="toast_revoke_unsaved">Access is cut off, but the phone could not save that. Free up storage and revoke again, or access may return after a restart.</string>
     <string name="toast_pairing_unlocked">Pairing unlocked. Tap Connect a new AI to get a fresh code.</string>
     <string name="toast_pairing_unlock_unreachable">Could not reach the server. Pairing is still locked; try again in a moment.</string>
     <plurals name="toast_revoked_all">
@@ -501,7 +503,10 @@
     <string name="update_signer_unknown">Unknown</string>
     <string name="action_decline">Decline</string>
     <string name="phone_approval_title">Approve this AI?</string>
-    <string name="phone_approval_message">%1$s (name not verified)\nReturns to: %2$s\nAccess: %3$s\n\nTap the number your browser shows. None match? Tap Decline.</string>
+    <string name="phone_approval_returns_label">Returns to</string>
+    <string name="phone_approval_access_label">Access</string>
+    <string name="phone_approval_name_label">Name (not verified)</string>
+    <string name="phone_approval_hint">Tap the number your browser shows. None match? Tap Decline.</string>
     <string name="phone_approval_unknown_client">An unnamed AI</string>
     <string name="phone_approval_scope_control">read and control</string>
     <string name="phone_approval_scope_read">read only</string>
@@ -510,7 +515,7 @@
     <string name="toast_phone_wrong_number">That number did not match, so the request was declined.</string>
     <string name="toast_phone_approval_gone">This request is no longer waiting. Start again from the browser.</string>
     <string name="hub_window_title">Hub calls: 1 hour after opening</string>
-    <string name="hub_window_desc">Off: whenever the hub calls</string>
+    <string name="hub_window_desc">Off: whenever the hub calls. On: open SecondPhone and tap its screen to start the hour</string>
     <string name="remote_resume_title">Resume by an AI</string>
     <string name="remote_resume_desc">Off: a pause ends only here or over the USB cable</string>
 </resources>

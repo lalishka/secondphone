@@ -85,6 +85,25 @@ async function runSetup(options,version,requests=[]) {
   }
 }
 
+/** A phone whose certificate request met a limit: no healthy address, and the reason in its log. @param {string} certError */
+async function limitedSetup(certError) {
+  const calls=[], phone=readyPhone(calls), shell=phone.shell, saved=globalThis.fetch;
+  phone.shell=args=>args[0]==='pidof'?'4321':args.join(' ').startsWith('dumpsys notification')?shell(args).replace('Serving MCP through the relay.','Starting'):shell(args);
+  phone.adb=args=>args[0]==='logcat'?'I SecondPhone: [tsfunnel] MCP_URL='+URL_MCP+'\nI SecondPhone: [tsfunnel] CERT_ERROR='+certError+'\n':'';
+  const github=fakeFetch([]);
+  globalThis.fetch=async input=>{if(String(input).endsWith('/health'))throw new Error('no certificate');return github(input);};
+  try{return {error:await setup(phone,{noClaude:true},()=>{},{otherPhones:()=>[]}).then(()=>undefined,e=>e),report:await doctor(phone,{})};}
+  finally{globalThis.fetch=saved;}
+}
+
+test('setup and doctor say at once that the certificate limit is reached and when the phone tries again', {timeout:20000}, async () => {
+  const {error,report}=await limitedSetup('certificate authority rate limit reached; retry after '+new Date(Date.now()+4*3600000-60000).toISOString());
+  assert.match(error.message,/certificate authority's limit is reached.*in about 4 h.*Leave SecondPhone on/);
+  const relay=report.checks.find(c=>c.name==='Relay / LIVE');
+  assert.equal(relay.ok,false);
+  assert.match(relay.detail,/in about 4 h/);
+});
+
 test('setup --no-claude never runs the claude command and says that registration was skipped', async () => {
   const {result,claude}=await runSetup({noClaude:true});
   assert.equal(result.mcpUrl,URL_MCP);

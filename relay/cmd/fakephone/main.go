@@ -2,7 +2,11 @@
 // certificate for its own name on this machine, and serves /health. Use it to
 // check a relay deployment end to end.
 //
-//	fakephone -relay relay.sp.example.com:443 -domain sp.example.com -state ./fakephone-state -staging
+//	fakephone -relay relay.sp.example.com:443 -domain sp.example.com -state ./fakephone-state
+//
+// Certificates come from Let's Encrypt's staging directory, which clients do not
+// trust. -production asks for a real one: each new state directory then uses up
+// one of the 50 certificates a week that the whole registered domain gets.
 package main
 
 import (
@@ -27,18 +31,15 @@ func main() {
 	relay := flag.String("relay", "", "relay host:port")
 	domain := flag.String("domain", "", "phone domain on that relay")
 	state := flag.String("state", "fakephone-state", "directory for the device key and certificates")
-	staging := flag.Bool("staging", false, "use the Let's Encrypt staging directory")
+	flag.Bool("staging", true, "use the Let's Encrypt staging directory (the default; kept for older scripts)")
+	production := flag.Bool("production", false, "get a real certificate, which counts toward the domain's weekly limit")
 	flag.Parse()
 	if err := os.MkdirAll(*state, 0o700); err != nil {
 		log.Fatal(err)
 	}
 	key := loadKey(filepath.Join(*state, "device.key"))
 	host := client.Host(key.Public().(ed25519.PublicKey), *domain)
-	dir := ""
-	if *staging {
-		dir = stagingURL
-	}
-	tlsCfg := client.CertManager(host, filepath.Join(*state, "certs"), "", dir)
+	tlsCfg := client.CertManager(host, filepath.Join(*state, "certs"), "", directory(*production))
 	l, err := client.Listen(client.Options{
 		RelayAddr: *relay,
 		Key:       key,
@@ -70,4 +71,11 @@ func loadKey(path string) ed25519.PrivateKey {
 		log.Fatal(err)
 	}
 	return k
+}
+
+func directory(production bool) string {
+	if production {
+		return ""
+	}
+	return stagingURL
 }

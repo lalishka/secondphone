@@ -184,6 +184,22 @@ final class MainUiTest {
         ui = MainUi.of(in);
         Check.that(ui.statusDetail.startsWith("Let's Encrypt rate limit reached."),
                 "rate limit error shows rate-limit guidance");
+
+        in = inputs(bs -> {
+            bs.certProvisioning = true;
+            bs.certError = "certificate authority rate limit reached; retry after 2026-12-22T14:00:00Z";
+        });
+        in.wallNow = java.time.Instant.parse("2026-12-22T10:30:00Z").toEpochMilli();
+        ui = MainUi.of(in);
+        Check.eq("The certificate authority's limit is reached, so this phone cannot get its certificate yet. "
+                + "It tries again by itself in about 4 h. There is nothing you need to do.", ui.statusDetail,
+                "a limit with a time says how long, in plain words and without the raw error");
+        Check.eq(ui.statusDetail, ui.tsSubProgress, "in the setup step too");
+        in.wallNow = java.time.Instant.parse("2026-12-23T00:00:00Z").toEpochMilli();
+        Check.that(MainUi.of(in).statusDetail.contains("in about 1 h"), "a time that has passed is never zero or negative");
+        Check.eq("", MainUi.certLimitNotice("rate limit reached; retry after 2026-99-99T00:00:00Z", 0L, UiStrings.english()),
+                "a time that cannot be is not shown");
+        Check.eq("", MainUi.certLimitNotice(null, 0L, UiStrings.english()), "nor is a missing error");
     }
 
     private static void tailscaleStep() {

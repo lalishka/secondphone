@@ -39,7 +39,15 @@ GOOS=linux GOARCH=amd64 go build -o secondphone-relay ./cmd/secondphone-relay
 ./secondphone-relay -domain sp.example.com -listen :443
 ```
 
-`relay.sp.example.com`과 `*.sp.example.com`을 그 서버로 **DNS 전용**으로 연결합니다. CDN 프록시는 폰 앞에서 TLS를 끝내 버리므로 쓰지 마세요. 앱의 설정 → **네트워크** → **중계 주소 (호스트:포트)**에 `relay.sp.example.com:443`을 넣고 **저장 및 재시작**을 누릅니다. 폰 주소가 새 도메인으로 바뀌므로 AI를 다시 연결해야 합니다. `relay/cmd/fakephone`으로 어느 컴퓨터에서든 배포를 끝에서 끝까지 점검할 수 있습니다.
+`relay.sp.example.com`과 `*.sp.example.com`을 그 서버로 **DNS 전용**으로 연결합니다. CDN 프록시는 폰 앞에서 TLS를 끝내 버리므로 쓰지 마세요. 앱의 설정 → **네트워크** → **중계 주소 (호스트:포트)**에 `relay.sp.example.com:443`을 넣고 **저장 및 재시작**을 누릅니다. 폰 주소가 새 도메인으로 바뀌므로 AI를 다시 연결해야 합니다. `relay/cmd/fakephone`으로 어느 컴퓨터에서든 배포를 끝에서 끝까지 점검할 수 있습니다. `-production`을 붙이지 않으면 시험용(staging) 인증서를 받습니다.
+
+### 인증서 한도
+
+폰은 저마다 자기 이름의 인증서를 Let's Encrypt에서 받습니다. Let's Encrypt는 [등록 도메인 하나에 7일 동안 새 인증서를 50장까지](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-registered-domain) 내주고, 202분마다 한 장씩 자리가 다시 생깁니다. 이 한도는 중계에 붙은 모든 폰이 함께 씁니다. 갱신은 세지 않습니다. 한도를 다 쓰면 새 폰에는 몇 시간 뒤에 다시 시도하는지 나오고, 폰이 알아서 다시 신청합니다. 이미 인증서가 있는 폰은 영향을 받지 않습니다.
+
+- 앱 데이터가 지워지는 재설치는 새 이름을 만들어 한 장을 더 씁니다. 업데이트는 이름과 인증서를 그대로 둡니다.
+- 한 주에 새 폰이 40대 넘게 붙을 것 같으면 몇 주 앞서 위 안내에 있는 양식으로 한도를 올려 달라고 신청하세요.
+- 대신 받을 곳은 없습니다. ZeroSSL은 계정이 필요하고, 중계를 거쳐 쓸 수 있는 TLS-ALPN-01 검증을 제공하지 않습니다(2026-12-22 확인).
 
 ### 연결 제한
 

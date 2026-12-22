@@ -30,6 +30,12 @@ final class UpdateRulesTest {
             Check.that(!UpdateRules.newer("0.8.0", odd), "nothing is newer than the unreadable: " + odd);
         }
 
+        Check.that(UpdateRules.isDebugSubject("CN=DroidPod Debug,O=DroidPod,C=US"), "the key build.sh makes is a debug key");
+        Check.that(UpdateRules.isDebugSubject("C=US, O=Android, CN=Android Debug"), "so is Android Studio's");
+        for (String own : new String[] {null, "", "CN=SecondPhone", "CN=Jane,O=DroidPod Debug", "CN=Not DroidPod Debug"}) {
+            Check.that(!UpdateRules.isDebugSubject(own), "not a debug key: " + own);
+        }
+
         Check.eq("secondphone-v0.8.0.apk", UpdateRules.apkName("0.8.0", new String[] {"arm64-v8a", "armeabi-v7a"}),
                 "a 64-bit phone gets the 64-bit file");
         Check.eq("secondphone-v0.8.0-armeabi-v7a.apk", UpdateRules.apkName("0.8.0", new String[] {"armeabi-v7a", "armeabi"}),

@@ -43,6 +43,7 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -1078,6 +1079,7 @@ public class MainActivity extends Activity {
         in.checksExpanded = checksExpanded;
         in.sdk = Build.VERSION.SDK_INT;
         in.elapsedNow = SystemClock.elapsedRealtime();
+        in.wallNow = System.currentTimeMillis();
         in.nowSeconds = System.currentTimeMillis() / 1000L;
         in.pairingCode = Prefs.getPairingCode(this);
         in.guardOn = Prefs.sensitiveGuardEnabled(this);
@@ -1597,6 +1599,9 @@ public class MainActivity extends Activity {
                 LegacyScreenCapture.release(this);
                 message = getString(revoked ? R.string.toast_client_revoked : R.string.toast_client_already_revoked,
                         c.clientName);
+            } catch (ControlClient.RevokeNotSavedException e) {
+                LegacyScreenCapture.release(this);
+                message = getString(R.string.toast_revoke_unsaved);
             } catch (Exception e) {
                 message = getString(R.string.toast_revoke_unreachable);
             }
@@ -2186,9 +2191,12 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(8), dp(24), 0);
         String name = p.clientName.isEmpty() ? getString(R.string.phone_approval_unknown_client) : p.clientName;
-        box.addView(text(getString(R.string.phone_approval_message, name, p.returnsTo,
-                p.scope.contains("phone:control") ? getString(R.string.phone_approval_scope_control)
-                        : getString(R.string.phone_approval_scope_read)), 15, ink, false));
+        // The name last and on its own: it is whatever the sender chose, and must not pass for the lines above it.
+        approvalField(box, R.string.phone_approval_returns_label, p.returnsTo);
+        approvalField(box, R.string.phone_approval_access_label, getString(p.scope.contains("phone:control")
+                ? R.string.phone_approval_scope_control : R.string.phone_approval_scope_read));
+        approvalField(box, R.string.phone_approval_name_label, name);
+        box.addView(text(getString(R.string.phone_approval_hint), 15, ink, false), topMargin(14));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         final AlertDialog[] holder = new AlertDialog[1];
@@ -2218,6 +2226,13 @@ public class MainActivity extends Activity {
         Button decline = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
         if (decline != null) decline.setFilterTouchesWhenObscured(true);
         phoneApprovalDialog = dialog;
+    }
+
+    private void approvalField(LinearLayout box, int label, String value) {
+        box.addView(text(getString(label), 13, secondary, false), topMargin(8));
+        TextView v = text(value, 16, ink, true);
+        v.setTextDirection(View.TEXT_DIRECTION_LTR);
+        box.addView(v);
     }
 
     private void answerPhoneApproval(AlertDialog dialog, String ref, String pick) {
@@ -2278,6 +2293,9 @@ public class MainActivity extends Activity {
                 int revoked = ControlClient.revokeAll(this);
                 LegacyScreenCapture.release(this);
                 message = getResources().getQuantityString(R.plurals.toast_revoked_all, revoked, revoked);
+            } catch (ControlClient.RevokeNotSavedException e) {
+                LegacyScreenCapture.release(this);
+                message = getString(R.string.toast_revoke_unsaved);
             } catch (Exception e) {
                 message = getString(R.string.toast_revoke_unreachable);
             }
@@ -2510,10 +2528,16 @@ public class MainActivity extends Activity {
         handler.post(refresher);
     }
 
-    /** With the hub window on, opening SecondPhone starts an hour of hub calls. */
+    /** With the hub window on, the owner opening SecondPhone starts an hour of hub calls. */
     private void noteOpened() {
-        if (Prefs.hubWindowEnabled(this)) ControlClient.setHubWindow(true, true);
+        HubWindow.opened(this);
         ControlClient.setRemoteResume(Prefs.remoteResumeEnabled(this));
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_UP) HubWindow.tapped(this);
+        return super.dispatchTouchEvent(event);
     }
 
     @Override

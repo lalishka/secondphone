@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseArgs, selectDevice, mergeComponent, parseSecondPhoneLogs, parseNotificationStatus,
+  parseArgs, selectDevice, mergeComponent, parseSecondPhoneLogs, certLimit, parseNotificationStatus,
   findAutomationOwners, verifyChecksum, versionCompare, planPermissions,
   isAccessibilityBound, validateMcpUrl, parseClaudeConfig, recipePrompt, afterSetup} from '../lib/core.js';
 
@@ -48,6 +48,20 @@ test('relay events track readiness and accept self-hosted HTTPS URLs without cre
   assert.equal(parseSecondPhoneLogs('[tsfunnel] MCP_URL=https://device.example.com/mcp\n').mcpUrl,'https://device.example.com/mcp');
   assert.equal(parseSecondPhoneLogs('[tsfunnel] MCP_URL=https://device.example.com/mcp?token=secret\n').mcpUrl,undefined);
   assert.throws(() => validateMcpUrl('https://device.sp.log8.kr/mcp?token=secret'), /URL/);
+});
+
+test('a used-up certificate limit is told with the time, and forgotten once there is a certificate', () => {
+  const limited='[tsfunnel] MCP_URL=https://device.sp.log8.kr/mcp\n[tsfunnel] CERT_PROVISIONING=relay\n[tsfunnel] CERT_ERROR=certificate authority rate limit reached; retry after 2026-12-22T14:00:00Z\n';
+  assert.equal(parseSecondPhoneLogs(limited).certError,'certificate authority rate limit reached; retry after 2026-12-22T14:00:00Z');
+  assert.equal(parseSecondPhoneLogs(limited+'[tsfunnel] CERT_READY=relay\n').certError,undefined);
+  const now=Date.parse('2026-12-22T10:30:00Z');
+  const said=certLimit(parseSecondPhoneLogs(limited).certError,now);
+  assert.match(said,/limit is reached/);
+  assert.match(said,/in about 4 h/);
+  assert.match(said,/Leave SecondPhone on/);
+  assert.match(certLimit('certificate authority rate limit reached; retry after 2026-12-22T14:00:00Z',Date.parse('2026-12-23T00:00:00Z')),/in about 1 h/);
+  for(const other of [undefined,'','dial tcp: i/o timeout','rate limit reached; retry after soon','rate limit reached; retry after 2026-99-99T00:00:00Z'])
+    assert.equal(certLimit(other,now),undefined);
 });
 
 test('notification differentiates live and paused in English and Korean', () => {

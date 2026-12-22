@@ -107,6 +107,8 @@ final class MainUi {
         int sdk;
         /** SystemClock.elapsedRealtime() at the start of the pass. */
         long elapsedNow;
+        /** The time of day, in milliseconds since 1970: a used-up certificate limit ends at one. */
+        long wallNow;
         /** System.currentTimeMillis() / 1000 at the start of the pass. */
         long nowSeconds;
         String pairingCode;
@@ -299,7 +301,7 @@ final class MainUi {
                 ui.tsSubDone = s.get(UiStrings.Key.RELAY_CONNECTED);
                 ui.tsSubProgress = st.certError.isEmpty()
                         ? certWait(s.get(UiStrings.Key.TS_STEP_SUB_CERT_PREFIX), st.certProvisioningSince, in.elapsedNow, s)
-                        : certErrorDetail(st.certError, s);
+                        : certErrorDetail(st.certError, in.wallNow, s);
             }
         } else if (needsLogin) {
             ui.tsState = TODO;
@@ -334,7 +336,7 @@ final class MainUi {
             if (st.certProvisioning) {
                 ui.tsSubDone = s.get(UiStrings.Key.TS_STEP_SUB_CONNECTED);
                 if (!st.certError.isEmpty()) {
-                    ui.tsSubProgress = certErrorDetail(st.certError, s);
+                    ui.tsSubProgress = certErrorDetail(st.certError, in.wallNow, s);
                 } else {
                     ui.tsSubProgress = certWait(s.get(UiStrings.Key.TS_STEP_SUB_CERT_PREFIX),
                             st.certProvisioningSince, in.elapsedNow, s);
@@ -409,7 +411,7 @@ final class MainUi {
             if (!st.certError.isEmpty()) {
                 ui.status = Status.RETRYING;
                 ui.statusTitle = s.get(UiStrings.Key.BANNER_CERT_RETRYING_TITLE);
-                ui.statusDetail = certErrorDetail(st.certError, s);
+                ui.statusDetail = certErrorDetail(st.certError, in.wallNow, s);
             } else {
                 ui.status = Status.WAITING;
                 ui.statusTitle = s.get(UiStrings.Key.BANNER_CERT_TITLE);
@@ -686,7 +688,27 @@ final class MainUi {
 
     private static final int MAX_CERT_ERROR_CHARS = 140;
 
-    static String certErrorDetail(String rawError, UiStrings s) {
+    /** What tsfunnel says while a certificate authority's limit holds (relay/client/cert.go). */
+    private static final java.util.regex.Pattern LIMIT_UNTIL =
+            java.util.regex.Pattern.compile("rate limit reached; retry after (\\S+Z)");
+
+    /** The plain words for a used-up limit and the hours left, or "" when raw does not say when it ends. */
+    static String certLimitNotice(String raw, long wallNow, UiStrings s) {
+        java.util.regex.Matcher m = LIMIT_UNTIL.matcher(raw == null ? "" : raw);
+        if (!m.find()) return "";
+        long until;
+        try {
+            until = java.time.Instant.parse(m.group(1)).toEpochMilli();
+        } catch (java.time.DateTimeException e) {
+            return "";
+        }
+        long hours = Math.max(1L, (until - wallNow + 3_599_999L) / 3_600_000L);
+        return s.get(UiStrings.Key.CERT_ERROR_RATE_LIMIT_HOURS, hours);
+    }
+
+    static String certErrorDetail(String rawError, long wallNow, UiStrings s) {
+        String limit = certLimitNotice(rawError, wallNow, s);
+        if (!limit.isEmpty()) return limit;
         String clean = rawError == null ? "" : rawError.trim();
         if (clean.isEmpty()) return s.get(UiStrings.Key.CERT_ERROR_GENERIC);
         String lower = clean.toLowerCase(java.util.Locale.US);

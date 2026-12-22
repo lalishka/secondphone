@@ -49,6 +49,7 @@ interface UiStrings {
         CERT_WAIT_SLOW("cert_wait_slow"),
         CERT_ERROR_NETWORK("cert_error_network"),
         CERT_ERROR_RATE_LIMIT("cert_error_rate_limit"),
+        CERT_ERROR_RATE_LIMIT_HOURS("cert_error_rate_limit_hours"),
         CERT_ERROR_GENERIC("cert_error_generic"),
         MODE_PUBLIC_FUNNEL("mode_public_funnel"),
         MODE_TAILNET_ONLY("mode_tailnet_only"),

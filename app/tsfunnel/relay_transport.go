@@ -23,8 +23,8 @@ import (
 const defaultRelayAddr = "relay.sp.log8.kr:443"
 const stagingACMEURL = "https://acme-staging-v02.api.letsencrypt.org/directory"
 
-// Set at link time for a development APK. Production uses Let's Encrypt's
-// default directory. The cache is separate, but both builds share one identity.
+// May be set at link time for a development build; see also acmeDirectory.
+// Production uses Let's Encrypt's default directory. The cache is separate, but both builds share one identity.
 var relayACMEDirectory string
 
 func validDNSName(host string) bool {
@@ -130,6 +130,17 @@ func loadRelayKey(path string) (ed25519.PrivateKey, error) {
 	return read()
 }
 
+// acmeDirectory picks where the certificate comes from. The app sets
+// RELAY_ACME=staging when it is signed with a debug key: every fresh install is
+// a new name, and test installs once used up part of the weekly limit that all
+// phones on the relay share (2026-12-22).
+func acmeDirectory(linked, env string) string {
+	if env == "staging" {
+		return stagingACMEURL
+	}
+	return linked
+}
+
 func relayCertDirectory(stateDir, directoryURL string) string {
 	if directoryURL == stagingACMEURL {
 		return filepath.Join(stateDir, "relay-certs-staging")
@@ -224,11 +235,12 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 	emit("PUBLIC_BASE=%s", app.publicBase)
 	emit("MCP_URL=%s/mcp", app.publicBase)
 
-	cacheDir := relayCertDirectory(stateDir, relayACMEDirectory)
+	directory := acmeDirectory(relayACMEDirectory, os.Getenv("RELAY_ACME"))
+	cacheDir := relayCertDirectory(stateDir, directory)
 	if err := os.MkdirAll(cacheDir, 0700); err != nil {
 		return err
 	}
-	tlsCfg := client.CertManager(host, cacheDir, "", relayACMEDirectory)
+	tlsCfg := client.CertManager(host, cacheDir, "", directory)
 	// The connection limiter wraps TLS connections, so net/http does not
 	// negotiate HTTP/2 automatically. Keep HTTP/1.1 and the ACME challenge.
 	tlsCfg.NextProtos = []string{"http/1.1", acme.ALPNProto}
@@ -239,6 +251,9 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	go func() {
+		if directory == stagingACMEURL {
+			return // nothing trusts a staging certificate, this check included
+		}
 		if err := watchSelf(ctx, probeOwnHealth(host), lifecycle.ready, selfProbeEvery, selfProbeLimit); err != nil {
 			select {
 			case lifecycle.errors <- err:
@@ -262,17 +277,32 @@ func warmRelayCert(cfg *tls.Config, host string, lifecycle *relayLifecycle, wake
 		SupportedProtos:  []string{"http/1.1"},
 	}
 	for {
-		if _, err := cfg.GetCertificate(hello); err == nil {
+		_, err := cfg.GetCertificate(hello)
+		if err == nil {
 			lifecycle.certificateReady()
 			return
 		}
-		emit("CERT_ERROR=certificate issuance failed; retrying")
+		text, wait := relayCertFailure(err, host, backoff, time.Now())
+		emit("CERT_ERROR=%s", text)
 		select {
-		case <-time.After(backoff):
+		case <-time.After(wait):
 		case <-wake:
 		}
-		if backoff < 60*time.Second {
-			backoff *= 2
-		}
+		backoff = min(2*backoff, certMaxBackoff)
 	}
+}
+
+// certLimitReminder is how often a phone that waits for a limit says so again.
+// Asking CertManager again before the limit passes does not reach the CA.
+const certLimitReminder = 30 * time.Minute
+
+// relayCertFailure words a failed request for the app and the setup command,
+// which look for "rate limit" and the time after it, and says how long to wait.
+func relayCertFailure(err error, host string, backoff time.Duration, now time.Time) (string, time.Duration) {
+	var limited *client.RateLimitError
+	if errors.As(err, &limited) {
+		wait := max(limited.RetryAt.Sub(now), 0) + time.Second
+		return limited.Error(), min(wait, certLimitReminder)
+	}
+	return formatCertError(errors.New(strings.ReplaceAll(err.Error(), host, "this phone"))), backoff
 }

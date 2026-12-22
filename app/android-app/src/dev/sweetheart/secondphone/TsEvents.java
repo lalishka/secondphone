@@ -116,6 +116,8 @@ final class TsEvents {
         }
         if ((v = marker(event, "CERT_ERROR=")) != null) {
             bs.certError = v;
+            String limit = MainUi.certLimitNotice(v, System.currentTimeMillis(), text);
+            if (!limit.isEmpty()) return status(limit);
             return status(text.get(UiStrings.Key.STATUS_CERT_RETRYING, v));
         }
         if (marker(event, "CERT_READY=") != null) {

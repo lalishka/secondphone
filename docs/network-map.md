@@ -25,8 +25,8 @@ TLS from the MCP client ends at C, on the phone. The relay sees the server name 
 | `server/server.go` | Peeks the ClientHello and routes by SNI. Control host: terminates TLS with its own certificate; the tunnel ALPN opens a phone tunnel, anything else gets a short info page over HTTP/1.1. `<id>.<domain>`: pipes the raw bytes into that phone's yamux session, waiting up to `-phone-wait` for a phone that is reconnecting. Anything else is closed. `Shutdown` lets calls in flight finish, then closes every tunnel |
 | `internal/proto` | Hello, challenge and proof messages. `DeviceID` is the first 26 base32 characters of the SHA-256 of the phone's ed25519 public key |
 | `client/client.go` | Phone side. Dials the relay, proves the key, and returns a `net.Listener` that yields one connection per public connection. Reconnects until closed. The newest tunnel for a key replaces the older one |
-| `client/cert.go` | Phone side. CertMagic obtains and renews the certificate for the phone's own name with TLS-ALPN-01 through the tunnel: Let's Encrypt first, then ZeroSSL. No HTTP challenge |
-| `cmd/fakephone` | Stands in for a phone to check a relay deployment end to end. Flags: `-relay`, `-domain`, `-state`, `-staging` |
+| `client/cert.go` | Phone side. CertMagic obtains and renews the certificate for the phone's own name with TLS-ALPN-01 through the tunnel, from Let's Encrypt. No HTTP challenge. When a limit is used up it returns the time to ask again, and does not ask before it |
+| `cmd/fakephone` | Stands in for a phone to check a relay deployment end to end. Flags: `-relay`, `-domain`, `-state`, `-production` (a real certificate; the default is a staging one) |
 
 ## Phone (`app/`)
 
