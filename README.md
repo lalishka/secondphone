@@ -38,7 +38,7 @@ You need an Android 9+ phone (arm64), a USB **data** cable, and a Mac or Linux c
 ### 2. Run
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.8 setup --usb --agent claude
+npx -y github:sweetheart-dev/secondphone#v0.4.9 setup --usb --agent claude
 ```
 
 Another AI? Replace `claude` with a name from [the table](#connect-your-ai).
@@ -93,7 +93,7 @@ To stop the AI, tap **Pause** on Home. To cut it off for good, use **Revoke**. A
 This checks everything and changes nothing:
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.8 doctor
+npx -y github:sweetheart-dev/secondphone#v0.4.9 doctor
 ```
 
 | What you see | Do this |

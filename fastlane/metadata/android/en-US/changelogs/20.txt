@@ -1,0 +1,1 @@
+AI can wait for the screen to settle before a screenshot; screenshots no longer show SecondPhone's glow or cursor; fewer failed screenshots.

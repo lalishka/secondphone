@@ -16,7 +16,7 @@ AI 는 첫 폰(허브) 하나에만 연결합니다. 허브가 중계를 거쳐 
 <img src="images/hub.ko.webp" width="100%" alt="AI가 허브 폰에 연결하고 허브가 다른 폰 두 대에 닿는 그림">
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.8 hub add --serial <폰> --hub-serial <허브> --name mp1
+npx -y github:sweetheart-dev/secondphone#v0.4.9 hub add --serial <폰> --hub-serial <허브> --name mp1
 ```
 
 - 두 폰을 한 번 같이 꽂습니다. 폰이 케이블로 허브 키를 고정하고, 그 뒤로는 승인이 없습니다.
