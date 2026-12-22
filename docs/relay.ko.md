@@ -40,3 +40,15 @@ GOOS=linux GOARCH=amd64 go build -o secondphone-relay ./cmd/secondphone-relay
 ```
 
 `relay.sp.example.com`과 `*.sp.example.com`을 그 서버로 **DNS 전용**으로 연결합니다. CDN 프록시는 폰 앞에서 TLS를 끝내 버리므로 쓰지 마세요. 앱의 설정 → **네트워크** → **중계 주소 (호스트:포트)**에 `relay.sp.example.com:443`을 넣고 **저장 및 재시작**을 누릅니다. 폰 주소가 새 도메인으로 바뀌므로 AI를 다시 연결해야 합니다. `relay/cmd/fakephone`으로 어느 컴퓨터에서든 배포를 끝에서 끝까지 점검할 수 있습니다.
+
+### 연결 제한
+
+한 IP 에서 폰 하나로 동시에 여는 연결은 기본 48개입니다(`-max-streams-per-ip`). 회사나 학교처럼 여러 AI 가 IP 하나를 같이 쓰는 경우를 생각한 값입니다. 폰 하나의 전체 한도(`-max-streams`, 64)와 IP 하나의 전체 한도(`-max-conns-per-ip`, 64)보다 작게 두세요.
+
+제한에 걸리면 연결을 끊고 로그에 어떤 제한인지, 시각, 폰 ID 앞 6자리를 남깁니다. IP 는 남기지 않습니다. 되풀이되면 1분에 한 줄로 묶습니다.
+
+```
+2026/12/22 16:28:33 limit reached -max-streams-per-ip phone nnwcwd…
+```
+
+TLS 가 폰에서 끝나 중계기에는 그 이름의 인증서가 없으므로 429 나 503 같은 HTTP 답은 보낼 수 없습니다. 모든 제한은 [relay.md](relay.md#build-and-run-it-yourself)의 표에 있습니다.

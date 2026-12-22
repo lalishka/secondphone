@@ -37,12 +37,17 @@ const (
 	DefaultRegistrationsPerIPHour = 10
 	DefaultIdleTimeout            = 120 * time.Second
 	DefaultMaxStreamsPerPhone     = 64
-	DefaultMaxStreamsPerIP        = 8
-	DefaultMaxConnections         = 4096
-	DefaultMaxConnectionsPerIP    = 64
-	DefaultPhoneWait              = 10 * time.Second
-	DefaultStartGrace             = time.Minute
-	DefaultNewKeysPerHour         = 200
+	// One address is often many clients: an office or a school behind one
+	// NAT, or one computer with a dozen AI sessions, each holding a connection
+	// for its GET /mcp stream. It stays below DefaultMaxStreamsPerPhone, so one
+	// address cannot fill a phone, and below DefaultMaxConnectionsPerIP, so
+	// using one phone to the full leaves that address room for others.
+	DefaultMaxStreamsPerIP     = 48
+	DefaultMaxConnections      = 4096
+	DefaultMaxConnectionsPerIP = 64
+	DefaultPhoneWait           = 10 * time.Second
+	DefaultStartGrace          = time.Minute
+	DefaultNewKeysPerHour      = 200
 	// seenTTL is how long a key that was online counts as known.
 	seenTTL = 30 * 24 * time.Hour
 	// drainQuiet is how long every forwarded connection must stay idle
@@ -105,6 +110,7 @@ type Server struct {
 	seen          map[string]time.Time // keys that got in, and when last
 	newKeys       registrations        // new keys in the last hour, relay-wide
 	conns         map[*activity]struct{}
+	limits        limitLog
 }
 
 // activity records the last byte in each direction on a forwarded connection.
@@ -221,7 +227,7 @@ func New(cfg Config) *Server {
 		t.NextProtos = protos
 		cfg.TLS = t
 	}
-	return &Server{cfg: cfg, phones: map[string]*phone{}, started: time.Now(),
+	return &Server{cfg: cfg, limits: limitLog{logf: cfg.Logf, every: limitLogEvery}, phones: map[string]*phone{}, started: time.Now(),
 		onlineCh: make(chan struct{}), offline: map[string]time.Time{}, seen: map[string]time.Time{}, conns: map[*activity]struct{}{}}
 }
 
@@ -245,13 +251,19 @@ func (s *Server) Serve(ln net.Listener) error {
 		s.mu.Lock()
 		ok := s.connections.acquire(ip, s.cfg.MaxConnections, s.cfg.MaxConnectionsPerIP)
 		pool := &s.connections
+		var over string // the limit that sent it to the tunnel room
 		if !ok {
+			over = limitConns
+			if s.connections.byIP[ip] >= s.cfg.MaxConnectionsPerIP {
+				over = limitConnsPerIP
+			}
 			ok = s.tunnelRoom.acquire(ip, s.cfg.MaxPhones, s.cfg.MaxConnectionsPerIP)
 			pool = &s.tunnelRoom
 		}
 		s.mu.Unlock()
 		if !ok {
 			c.Close()
+			s.limits.hit(over, "")
 			continue
 		}
 		// Shutdown waits for it from here: it may be a call for a phone.
@@ -267,7 +279,7 @@ func (s *Server) Serve(ln net.Listener) error {
 				delete(s.conns, act)
 				s.mu.Unlock()
 			}()
-			s.handle(c, ip, act, pool == &s.tunnelRoom)
+			s.handle(c, ip, act, over)
 		}()
 	}
 }
@@ -280,7 +292,8 @@ func (s *Server) Online(id string) bool {
 	return p != nil && p.sess != nil && !p.sess.IsClosed()
 }
 
-func (s *Server) handle(c net.Conn, ip netip.Addr, act *activity, tunnelOnly bool) {
+func (s *Server) handle(c net.Conn, ip netip.Addr, act *activity, over string) {
+	tunnelOnly := over != ""
 	wait := s.cfg.HelloTimeout
 	if tunnelOnly {
 		// Overflow room: a phone sends its hello at once; anyone else is
@@ -290,11 +303,19 @@ func (s *Server) handle(c net.Conn, ip netip.Addr, act *activity, tunnelOnly boo
 	sni, _, raw, err := proto.PeekClientHello(c, wait)
 	if err != nil {
 		c.Close()
+		if tunnelOnly {
+			s.limits.hit(over, "")
+		}
 		return
 	}
 	sni = strings.ToLower(strings.TrimSuffix(sni, "."))
 	if tunnelOnly && sni != s.cfg.ControlHost {
 		c.Close()
+		id, _ := strings.CutSuffix(sni, "."+s.cfg.Domain)
+		if !s.Online(id) {
+			id = ""
+		}
+		s.limits.hit(over, id)
 		return
 	}
 	pc := proto.NewPrefixConn(c, raw)
@@ -356,8 +377,13 @@ func (s *Server) admit(id string, me *stream) *phone {
 		}
 		if p != nil && p.sess != nil && !p.sess.IsClosed() {
 			ok := p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
+			var over string // the limit that cost someone a connection
+			if !ok {
+				over = limitStreamsPerIP
+			}
 			var victim *stream
 			if !ok && p.streams.byIP[ip] < s.cfg.MaxStreamsPerIP {
+				over = limitStreams
 				// The phone is full. Take the slot of the address holding the
 				// most, if that is more than this one would then hold.
 				if victim = p.busiest(ip); victim != nil {
@@ -376,6 +402,9 @@ func (s *Server) admit(id string, me *stream) *phone {
 			s.mu.Unlock()
 			if victim != nil {
 				victim.conn.Close()
+			}
+			if over != "" {
+				s.limits.hit(over, id)
 			}
 			if !ok {
 				return nil

@@ -71,14 +71,17 @@ func (s *Server) reserve(ip netip.Addr, id string) (*phone, error) {
 	}
 	if old == nil && len(s.phones) >= room {
 		s.mu.Unlock()
+		s.limits.hit(limitPhones, "")
 		return nil, errors.New("phone limit reached")
 	}
 	if !known && !s.newKeys.allow(netip.Addr{}, id, s.cfg.NewKeysPerHour, now) {
 		s.mu.Unlock()
+		s.limits.hit(limitNewKeys, "")
 		return nil, errors.New("registration rate limit reached")
 	}
 	if !s.registrations.allow(ip, id, s.cfg.RegistrationsPerIPHour, now) {
 		s.mu.Unlock()
+		s.limits.hit(limitRegistrations, "")
 		return nil, errors.New("registration rate limit reached")
 	}
 	s.markSeen(id, now)

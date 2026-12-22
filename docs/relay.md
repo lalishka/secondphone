@@ -106,9 +106,22 @@ Limits and abuse handling (defaults are in brackets):
 | Flag | What it does |
 |---|---|
 | `-max-conns` [4096], `-max-conns-per-ip` [64] | Concurrent TCP connections, total and per client IP |
-| `-max-streams` [64], `-max-streams-per-ip` [8] | Concurrent connections to one phone, total and from one IP |
+| `-max-streams` [64], `-max-streams-per-ip` [48] | Concurrent connections to one phone, total and from one IP |
 | `-max-phones` [2000] | Phones online at once |
 | `-registrations-per-ip-hour` [10] | New device keys accepted from one IP per hour |
 | `-idle` [2m] | Close a forwarded connection after this long with no bytes |
 | `-deny-file` | Blocked device IDs, one per line. Reloaded on `SIGHUP` and every 30 s; denied phones are cut off at once |
 | `-abuse-email`, `-security-email` | Contacts on the page at `https://sp.example.com` and in its `/.well-known/security.txt` |
+
+**Why 48 per IP.** One address is often many clients: an office or a school behind one NAT, or one computer with several AI sessions. Each session holds at least one connection for as long as its `GET /mcp` stream is open, and more while it calls tools. The earlier default of 8 was used up on 2026-12-22 by one computer with more than ten sessions, and every new session was cut off. 48 stays below `-max-streams` (64), so one address cannot fill a phone; when a phone is full, a newcomer takes a slot from the address that holds the most. It also stays below `-max-conns-per-ip` (64), which counts everything from an address, for all phones together and including the tunnels of phones on that network. If you raise `-max-streams-per-ip`, keep it below both.
+
+**When a limit is reached** the relay closes the connection and logs which limit it was, with the time and the first six characters of the phone ID, never the IP address:
+
+```
+2026/12/22 16:28:33 limit reached -max-streams-per-ip phone nnwcwd…
+2026/12/22 16:29:33 limit reached -max-streams-per-ip phone nnwcwd…: 251 more in the last 1m0s
+```
+
+The first refusal is logged at once and repeats are counted into one line a minute. The phone is left out when the relay does not know it, for example when the connection is refused before it names a phone. With `-max-streams`, the line can also mean that a connection was closed to make room for a newcomer.
+
+The client sees a closed connection (`ECONNRESET` or EOF), not an HTTP 429 or 503. The relay cannot send one: TLS for a phone's name ends on the phone, and the relay has no certificate for that name.

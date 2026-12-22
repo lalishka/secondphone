@@ -80,8 +80,8 @@ func TestOneIPCannotExhaustPhone(t *testing.T) {
 			t.Fatal("excess connection stalled instead of closing")
 		}
 	}
-	if accepted != 8 {
-		t.Errorf("accepted %d of 65 connections from one IP, want 8", accepted)
+	if want := server.DefaultMaxStreamsPerIP; accepted != want {
+		t.Errorf("accepted %d of 65 connections from one IP, want %d", accepted, want)
 	}
 	other := h.listen(t, "[::1]:0")
 	if got, _, err := other.get(host); err != nil || got != "first" {
