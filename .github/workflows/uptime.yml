@@ -1,0 +1,68 @@
+name: Uptime
+
+# Looks at the public relay from outside every 30 minutes: does it answer, and
+# is its certificate good for at least 7 more days. One bad look only leaves a
+# mark in the cache; the run fails when the run before it was bad too.
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+    inputs:
+      hosts:
+        description: Hosts to look at (give a wrong one to test the alarm)
+        default: sp.log8.kr relay.sp.log8.kr
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look
+        id: look
+        env:
+          HOSTS: ${{ inputs.hosts || 'sp.log8.kr relay.sp.log8.kr' }}
+          RUN: ${{ github.run_number }}
+        run: |
+          bad=0
+          for host in $HOSTS; do
+            # curl also refuses an expired or wrong certificate.
+            if ! curl -fsS -o /dev/null --max-time 15 --retry 2 --retry-delay 5 --retry-all-errors "https://$host/"; then
+              echo "::warning::$host does not answer"
+              bad=1
+            elif ! openssl s_client -connect "$host:443" -servername "$host" </dev/null 2>/dev/null |
+                openssl x509 -noout -enddate -checkend $((7 * 86400)); then
+              echo "::warning::$host: certificate ends within 7 days, or could not be read"
+              bad=1
+            else
+              echo "$host: ok"
+            fi
+          done
+          echo "$RUN" > uptime-bad
+          echo "bad=$bad" >> "$GITHUB_OUTPUT"
+          echo "previous=$((RUN - 1))" >> "$GITHUB_OUTPUT"
+      - name: Was the run before bad too?
+        id: before
+        if: steps.look.outputs.bad == '1'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: uptime-bad
+          key: uptime-bad-${{ steps.look.outputs.previous }}
+          lookup-only: true
+      - name: Leave a mark for the next run
+        if: steps.look.outputs.bad == '1'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: uptime-bad
+          key: uptime-bad-${{ github.run_number }}
+      - name: Fail on the second bad run in a row
+        if: steps.look.outputs.bad == '1' && steps.before.outputs.cache-hit == 'true'
+        run: |
+          echo "::error::The relay looked bad twice in a row"
+          exit 1
