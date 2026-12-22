@@ -94,6 +94,25 @@ test('an up-to-date phone is left alone', async () => {
   assert.ok(!calls.some(c=>c.includes('--method begin')));
 });
 
+test('update grants CALL_PHONE over the cable, also on a phone that is already up to date', async () => {
+  const calls=[]; let granted=false;
+  const d=phone(calls,{version:'0.4.1'});
+  const base=d.shell;
+  d.shell=args=>{
+    const a=args.join(' ');
+    if(a.startsWith('pm grant')){calls.push(a);granted=true;return '';}
+    if(a.startsWith('dumpsys package'))return base(args)+'requested permissions:\n  android.permission.CALL_PHONE\nUser 0: installed=true\n  android.permission.CALL_PHONE: granted='+granted+'\n';
+    return base(args);
+  };
+  const r=await updatePhone(d,{},{...deps(d,calls),fetch:github(approvalFile(payload()))});
+  assert.equal(r.updated,false);
+  assert.equal(r.callsGranted,true);
+  assert.ok(calls.includes('pm grant --user 0 dev.sweetheart.secondphone android.permission.CALL_PHONE'));
+  const check=[];
+  await updatePhone(phone(check,{version:'0.4.1'}),{check:true},{...deps(d,check),fetch:github(approvalFile(payload()))});
+  assert.ok(!check.some(c=>c.startsWith('pm grant')),'--check changes nothing');
+});
+
 test('setUpdates sets the mode and the hub switch through the adb-only provider', () => {
   const calls=[], d=phone(calls);
   const r=setUpdates(d,{mode:'notify',hub:'off'});
