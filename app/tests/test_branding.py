@@ -13,8 +13,8 @@ class BrandingTest(unittest.TestCase):
     def test_manifest_uses_own_package_and_version(self) -> None:
         manifest = ET.parse(ANDROID / "AndroidManifest.xml").getroot()
         self.assertEqual(manifest.attrib["package"], "dev.sweetheart.secondphone")
-        self.assertEqual(manifest.attrib[NS + "versionName"], "0.4.7")
-        self.assertEqual(manifest.attrib[NS + "versionCode"], "18")
+        self.assertEqual(manifest.attrib[NS + "versionName"], "0.4.8")
+        self.assertEqual(manifest.attrib[NS + "versionCode"], "19")
         self.assertNotIn("Tailscale", (ANDROID / "AndroidManifest.xml").read_text())
         self.assertEqual(manifest.attrib[NS + "allowBackup"] if NS + "allowBackup" in manifest.attrib else
                          manifest.find("application").attrib[NS + "allowBackup"], "false")

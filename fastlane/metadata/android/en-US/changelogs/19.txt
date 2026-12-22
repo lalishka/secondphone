@@ -1,0 +1,1 @@
+A protected app's small floating handle no longer blocks the screen; KakaoTalk's share screen is closed after sharing; number pickers take typing; fewer reconnects with many AI sessions.
