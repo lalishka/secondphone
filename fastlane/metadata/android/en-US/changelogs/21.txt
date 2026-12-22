@@ -1,0 +1,1 @@
+Screenshots no longer catch SecondPhone's glow or cursor after the phone has been idle.

@@ -38,7 +38,7 @@ AI가 어떤 AI로 폰을 쓸지 묻고, 나머지를 차례로 안내합니다.
 ### 2. 실행
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.9 setup --usb --agent claude
+npx -y github:sweetheart-dev/secondphone#v0.4.10 setup --usb --agent claude
 ```
 
 다른 AI를 쓰면 `claude` 자리에 [표](#ai-연결)의 이름을 넣습니다.
@@ -93,7 +93,7 @@ AI를 잠깐 멈추려면 홈에서 **일시정지**, 완전히 끊으려면 **�
 아래 명령은 상태를 점검만 하고 아무것도 바꾸지 않습니다.
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.9 doctor
+npx -y github:sweetheart-dev/secondphone#v0.4.10 doctor
 ```
 
 | 이렇게 보이면 | 이렇게 하세요 |
