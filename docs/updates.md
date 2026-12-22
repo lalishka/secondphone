@@ -88,6 +88,14 @@ Restricted settings (Android 13+) block *turning on* accessibility for an app in
 
 **Not yet checked on a device (owner's turn):** on the Galaxy (sp1), with accessibility on, update from v0.3.2 to v0.3.3 with `setup --usb`, then check that Settings → Accessibility still shows SecondPhone on and that an AI's `phone_status` works without any step on the phone. Manufacturers can change framework behaviour, so this is the check that counts.
 
+## Google Play Protect at an update without a cable
+
+Seen on 2026-12-22 with 0.4.5: the first phone to install the new release through `phone_update` (sp1, the hub, updating itself) stopped at Play Protect's **App scan recommended** ("Play Protect has never scanned this app"), with **Scan app** and **Don't install**. SecondPhone cannot answer it: the dialog belongs to Google Play, and SecondPhone is mid-install. Choosing **Scan app** (protection stays on) showed **Judged safe** and **Install**. The next two phones (sp2, mp1) installed the same APK through the hub minutes later with no dialog.
+
+- **Cause, as far as known**: the dialog is about an APK Google has not seen before ([Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance): "Play Protect hasn't seen this app before"). It is not about the phone: sp1's installer of record is SecondPhone itself, the updater already asks for no user action and names the source (`PACKAGE_SOURCE_OTHER`), and **Improve harmful app detection** is on. Once one phone sent the APK for a scan, the others passed.
+- **So a release may stop once**, on the first phone that installs it, until someone taps **Scan app**. Do not answer the dialog by accessibility, and never turn Play Protect off.
+- **How to avoid it (not checked yet)**: let the first install of each release happen where a person or a cable is, then update the rest remotely. Whether an install over adb also makes Google aware of the APK is 확인 필요; earlier adb installs never showed the dialog. Google says to make Play Protect "aware" of an app but names no way to submit one before release; its appeal form (https://support.google.com/googleplay/android-developer/contact/protectappeals) is for wrong warnings, and it says appeals do not remove the send-for-scan prompt. Whether Android developer verification (registering the package and signing key) removes the dialog is 확인 필요.
+
 ## Relay and old apps
 
 The relay forwards encrypted bytes and never sees MCP, so a relay update never needs an app update. It accepts one tunnel protocol, version 1, which every release from v0.1.0 to v0.3.3 speaks. Details and the rule for a future protocol change: [relay.md](relay.md#which-app-versions-a-relay-accepts). Relay restarts drop no calls: [relay.md](relay.md#update-a-running-relay-without-dropping-calls).
