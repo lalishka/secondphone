@@ -2,7 +2,7 @@
 
 The sending recipes (`kakao_send`, `kakao_share_send`) are **on as soon as an AI saves them**: no approval page and no switch on the phone. They send from your own account; to stop them, switch them off in SecondPhone (Settings → Scripts). `kakao_read` stays off until the owner turns it on.
 
-The earlier marked self-chat path was live-tested on KakaoTalk 26.11.0 (Korean interface), Galaxy S24+ SM-S926N, Android 17. The current restricted revision was checked with mocks only. It adds a second self-marker check, removes every search and scrolling path, and requires the app's audit guard. No new live KakaoTalk test was performed. The earlier measurements are in [the benchmark history](../../docs/benchmarks.md).
+The earlier marked self-chat path was live-tested on KakaoTalk 26.11.0 (Korean interface), Galaxy S24+ SM-S926N, Android 17. The current restricted revision was checked with mocks only. It adds a second self-marker check, removes every search and scrolling path, and requires the app's audit guard. No new live KakaoTalk test was performed. `kakao_share_send` v1 once sent a share sheet left open with an older text (2026-12-22); v2 sends only from a new share screen (`share_screen_not_fresh` otherwise) and needs SecondPhone 0.4.5 or later. The earlier measurements are in [the benchmark history](../../docs/benchmarks.md).
 
 | Saved name | File | Required arguments | What it does |
 |---|---|---|---|

@@ -111,6 +111,8 @@ final class IntentTool {
         if (!chosen.ok) throw BridgeException.notSent(chosen.code, chosen.message);
         intent.setComponent(new ComponentName(r.pkg, chosen.component));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean fresh = IntentPolicy.freshTask(r.action);
+        if (fresh) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
 
         screen.require();
         PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
@@ -133,6 +135,8 @@ final class IntentTool {
         out.put("outcome", BridgeException.SENT);
         out.put("package", r.pkg);
         out.put("component", chosen.component);
+        // A recipe sends only from a share screen known to be new.
+        if (fresh) out.put("fresh_task", true);
         boolean launched = ax.waitForForeground(r.pkg, Math.max(0, waitEnd - SystemClock.uptimeMillis()));
         String after = landed(ax, previous, r.pkg, r.recipe, unlocked, protectedApps, admins, started + LAND_WATCH_MS);
         out.put("launched", launched);

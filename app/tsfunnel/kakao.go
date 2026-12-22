@@ -13,12 +13,15 @@ func isKakaoRecipe(name string) bool {
 	return name == "kakao_send" || name == "kakao_read" || name == kakaoShareRecipe
 }
 
-// These previously published versions can open global search. Even a saved
+// These previously published versions can open global search, or send an
+// older text (kakao_share_send v1). Even a saved
 // copy under another name cannot inherit trust from the self-only catalog.
 func retiredKakaoDigest(hash string) bool {
 	switch hash {
 	case "7b4c5b3f0961bfb645d47a9b99f8eeaeeaf46ea8b09033be0098aa15f7a77599",
-		"466e2af79aea0b56b130fa8087c88f3dc81c8048514a6c1c7c4b7114021273fd":
+		"466e2af79aea0b56b130fa8087c88f3dc81c8048514a6c1c7c4b7114021273fd",
+		// kakao_share_send v1: sent a share sheet left open with its older text (2026-12-22).
+		"aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e":
 		return true
 	}
 	return false

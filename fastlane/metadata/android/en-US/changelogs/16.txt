@@ -1,0 +1,1 @@
+Sharing always opens a new share screen. Fixes KakaoTalk sending an older shared text.

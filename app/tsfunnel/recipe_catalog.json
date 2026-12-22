@@ -102,10 +102,10 @@
     "description": "Share one message through KakaoTalk's share screen to one exactly named friend or chat, or to yourself (나에게). One send tap, never retried.",
     "mock_only": true,
     "name": "kakao_share_send",
-    "sha256": "aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e",
-    "verification_note": "Selectors (share screen, search, friend and chat rows, selection chip, 1 보내기, 나에게) were read on a real phone without sending. timing_ms is opening the share screen only (5 runs over adb); the whole run waits longer for search and confirmation.",
+    "sha256": "31b891c9a3cc52e37e14bc1935ba143666987bd386f683abbfa7d163a5984834",
+    "verification_note": "Selectors (share screen, search, friend and chat rows, selection chip, 1 보내기, 나에게) were read on a real phone without sending. v1 sent a share sheet left open with an older text once (2026-12-22); v2 sends only from a new share screen (SecondPhone 0.4.5 clears KakaoTalk's task and reports fresh_task) with nothing chosen yet. timing_ms is opening the share screen only (5 runs over adb).",
     "verified": true,
-    "version": 1
+    "version": 2
   },
   {
     "args": {

@@ -447,7 +447,7 @@ the call returns `ambiguous_target` with the candidates; pass one as `component`
 
 | Action | Takes | Notes |
 |---|---|---|
-| `android.intent.action.SEND`, `SEND_MULTIPLE` | `type: "text/plain"`, `text`, optional `subject` | Opens the app's share screen with the text filled in. Sending is a further tap |
+| `android.intent.action.SEND`, `SEND_MULTIPLE` | `type: "text/plain"`, `text`, optional `subject` | Opens the app's share screen with the text filled in. Sending is a further tap. The app's task is cleared first, so the share screen is always new (`fresh_task: true`): KakaoTalk otherwise brings back a share sheet left open with its older text |
 | `android.intent.action.VIEW` | `data`: `http(s)`, `geo:`, `google.navigation:`, `mailto:` (no attachments) | Only activities that take web links (`BROWSABLE`). SecondPhone's own pages are refused |
 | `android.intent.action.DIAL` | `data: "tel:…"` digits, `+`, spaces, `()`, `-` | Fills the number in; never `*`, `#`, `,` or `;` |
 | `android.intent.action.CALL` | as DIAL | Blocked until the owner allows calls |

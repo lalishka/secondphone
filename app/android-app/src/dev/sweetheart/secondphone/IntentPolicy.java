@@ -24,6 +24,15 @@ final class IntentPolicy {
     static final String SEND_MULTIPLE = "android.intent.action.SEND_MULTIPLE";
     static final String VIEW = "android.intent.action.VIEW";
     static final String DIAL = "android.intent.action.DIAL";
+
+    /**
+     * Whether the target app's task is cleared first, so a share screen is
+     * always new: KakaoTalk kept a share sheet left open with its old text and
+     * sent that instead (2026-12-22).
+     */
+    static boolean freshTask(String action) {
+        return SEND.equals(action) || SEND_MULTIPLE.equals(action);
+    }
     static final String CALL = "android.intent.action.CALL";
     static final String EXTRA_TEXT = "android.intent.extra.TEXT";
     static final String EXTRA_SUBJECT = "android.intent.extra.SUBJECT";

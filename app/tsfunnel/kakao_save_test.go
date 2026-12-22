@@ -72,3 +72,11 @@ func TestKakaoOtherRecipesKeepTheirGates(t *testing.T) {
 		t.Fatalf("saved while paused: %v", out)
 	}
 }
+
+// kakao_share_send v1 could send a share sheet left open with an older text
+// (2026-12-22): a saved copy never runs again.
+func TestShareRecipeV1IsRetired(t *testing.T) {
+	if !retiredKakaoDigest("aeb904369db5ddb9e7063a0ce5ea4af04eae82516569947552204c23b678066e") {
+		t.Fatal("kakao_share_send v1 is still trusted")
+	}
+}

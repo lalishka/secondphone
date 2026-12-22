@@ -193,7 +193,11 @@ func TestRecipeVersionsAndEvidence(t *testing.T) {
 	for _, entry := range a.recipeList(fullCaller, true, false) {
 		name := entry["name"].(string)
 		if name == "notification_summary" || name == kakaoShareRecipe {
-			if entry["version"] != 1 || (name == kakaoShareRecipe && (entry["default_enabled"] != true || entry["installed_match"] != true)) {
+			want := 1
+			if name == kakaoShareRecipe {
+				want = 2 // sends only from a new share screen (2026-12-22)
+			}
+			if entry["version"] != want || (name == kakaoShareRecipe && (entry["default_enabled"] != true || entry["installed_match"] != true)) {
 				t.Error("missing published version")
 			}
 			continue

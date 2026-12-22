@@ -274,7 +274,9 @@ test('Kakao manifest and setup prompt disclose defaults and historical selector 
     // Sending recipes are on once saved (owner decision 2026-12-21); reading stays off.
     assert.equal(r.default_enabled,r.name!=='kakao_read');
     if(r.name==='kakao_share_send'){
-      assert.equal(r.version,1);
+      // v2 sends only from a share screen known to be new (2026-12-22).
+      assert.equal(r.version,2);
+      assert.match(r.verification_note,/new share screen/);
       assert.equal(r.args.to.required,true);
       continue;
     }
@@ -356,6 +358,8 @@ test('notification_summary counts by app and conversation from read-only data an
 /** KakaoTalk's share screen as the share recipe sees it. @param {any} o */
 function sharePhone(o) {
   const s={screen:'home',query:'',chosen:[],calls:[]};
+  // A sheet left open earlier still holds its own text and choice (2026-12-22).
+  const leftover=o.leftover??[];
   const err=code=>Object.assign(new Error(code),{code,outcome:'not_sent'});
   const friends=()=>s.query?(o.friends??[]).filter(f=>f.includes(s.query)).map((f,i)=>({node_id:200+i,text:f,clickable:true,class:'ViewGroup'})):[];
   const chats=()=>s.query?[...(o.chats??[]).map(c=>[c,c+', 마지막 메시지']),...(o.groups??[]).map(g=>[g,g+', 3명, 마지막 메시지'])]
@@ -365,7 +369,8 @@ function sharePhone(o) {
   const api={
     sleep:()=>{}, log:()=>{}, output:()=>{}, openApp:()=>{throw new Error('no openApp');}, readList:()=>{throw err('no_list');}, readField:()=>{throw new Error('no');}, notifications:()=>({notifications:[]}),
     recipeCheckpoint:(stage,cat)=>{s.calls.push('checkpoint:'+stage+':'+cat);return true;},
-    intent:p=>{s.calls.push('intent:'+p.package+':'+p.component+':'+p.text); if(o.noShare)return {}; s.screen='share'; return {};},
+    intent:p=>{s.calls.push('intent:'+p.package+':'+p.component+':'+p.text); const fresh=o.oldApp?{}:{fresh_task:true};
+      if(o.noShare)return fresh; s.screen='share'; s.chosen=[...leftover]; return fresh;},
     globalAction:name=>{s.calls.push('global:'+name); if(name==='home')s.screen='home'; return {};},
     find:sel=>{
       let m=[];
@@ -439,6 +444,17 @@ test('kakao_share_send to yourself uses the 나에게 button, then at most one s
   assert.deepEqual(sendTaps(picked.calls),['self','send:나에게']);
   const missing=runShare({to:'나에게',text:'x'},{noSelf:true});
   assert.equal(missing.result.status,'recipient_not_found'); assert.deepEqual(sendTaps(missing.calls),[]);
+});
+
+test('kakao_share_send never sends from a share screen that is not known to be new', () => {
+  for(const [o,to] of [[{oldApp:true,friends:['Kim Bo']},'Kim Bo'],[{oldApp:true},'나에게'],
+    [{leftover:['Lee'],friends:['Kim Bo']},'Kim Bo'],[{leftover:['나에게']},'나에게']]){
+    const r=runShare({to,text:'new text'},o);
+    assert.equal(r.result.status,'share_screen_not_fresh',JSON.stringify(o)); assert.equal(r.result.sent,false);
+    assert.deepEqual(sendTaps(r.calls),[]);
+    assert.equal(r.calls.some(c=>c.startsWith('choose:')||c.startsWith('type:')),false,r.calls.join(','));
+    assert.equal(r.calls.at(-1),'global:home');
+  }
 });
 
 test('kakao_share_send counts a same-named friend whose row also shows a status, and never picks a group chat', () => {

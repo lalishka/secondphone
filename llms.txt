@@ -12,8 +12,8 @@ If a user gives you this repository and wants to set it up, follow AGENTS.md: as
 
 ## Commands
 
-- `npx -y github:sweetheart-dev/secondphone#v0.4.4 setup --usb --agent claude`: install over USB and register Claude Code (the default way)
-- `npx -y github:sweetheart-dev/secondphone#v0.4.4 setup --wifi --agent claude`: only when there is no cable, pair over Wi-Fi (Android 11+)
-- `npx -y github:sweetheart-dev/secondphone#v0.4.4 connect --agent claude --url <MCP URL>`: register an AI with the phone's address
-- `npx -y github:sweetheart-dev/secondphone#v0.4.4 hub add --serial <phone> --hub-serial <hub> --name <name>`: reach another phone through the hub
-- `npx -y github:sweetheart-dev/secondphone#v0.4.4 doctor`: read-only check over USB
+- `npx -y github:sweetheart-dev/secondphone#v0.4.5 setup --usb --agent claude`: install over USB and register Claude Code (the default way)
+- `npx -y github:sweetheart-dev/secondphone#v0.4.5 setup --wifi --agent claude`: only when there is no cable, pair over Wi-Fi (Android 11+)
+- `npx -y github:sweetheart-dev/secondphone#v0.4.5 connect --agent claude --url <MCP URL>`: register an AI with the phone's address
+- `npx -y github:sweetheart-dev/secondphone#v0.4.5 hub add --serial <phone> --hub-serial <hub> --name <name>`: reach another phone through the hub
+- `npx -y github:sweetheart-dev/secondphone#v0.4.5 doctor`: read-only check over USB

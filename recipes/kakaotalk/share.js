@@ -1,7 +1,8 @@
 // SecondPhone recipe: kakao_share_send
 // Shares one text through KakaoTalk's own share screen to one exactly named friend or chat, or to yourself.
 // args: {"to": "exact name as the share list shows it, or 나에게 for yourself", "text": "message"}
-// Result: {status, sent, to?}. status "unknown" (sent null) when the share screen was not seen to close.
+// Result: {status, sent, to?}. status "unknown" (sent null) when the share screen was not seen to close;
+// "share_screen_not_fresh" when the share screen is not known to be new (it could hold an older text).
 // The send button is tapped at most once and never again.
 // If the result is unclear, do not send again: look at the chat first.
 
@@ -52,6 +53,12 @@ function hasLabel(text, name) {
 
 function nodes() { return read({max_nodes: 200}).nodes; }
 
+function hasChip() {
+  var all = nodes();
+  for (var i = 0; i < all.length; i++) if (String(all[i].text || '').indexOf(UI.chip) === 0) return true;
+  return false;
+}
+
 // One recipient, exactly: one tappable friend row showing the name, or else one one-to-one chat of that name.
 // A row that shows the name next to a status counts too, so two people of one name always stop here.
 function recipientRow(to) {
@@ -85,9 +92,14 @@ if (typeof to !== 'string' || !to || to.length > 100 || !trimmed(to) || /[,\n\r\
 if (typeof text !== 'string' || !text || !text.replace(/\s/g, '') || text.length > 2000) return stop('invalid_args');
 if (typeof recipeCheckpoint !== 'function' || typeof intent !== 'function') return stop('recipe_requires_update');
 
-intent({action: 'android.intent.action.SEND', package: UI.pkg, component: UI.share, type: 'text/plain', text: text,
+// KakaoTalk keeps a share sheet left open, with its old text, and a new share only brings it back.
+// SecondPhone 0.4.5 and later clear KakaoTalk's task first and say so (fresh_task); without that, stop.
+var opened = intent({action: 'android.intent.action.SEND', package: UI.pkg, component: UI.share, type: 'text/plain', text: text,
   return_tree: false});
+if (!opened || opened.fresh_task !== true) { leave(); return stop('share_screen_not_fresh'); }
 try { wait(UI.search, {timeout_ms: 5000}); } catch (e) { leave(); return stop('share_screen_not_found'); }
+// A new sheet has nothing chosen yet: no chip and no send button.
+if (find(UI.submit, {settle: 'none'}).count !== 0 || hasChip()) { leave(); return stop('share_screen_not_fresh'); }
 checkpoint('app_open', 'open');
 
 var button;

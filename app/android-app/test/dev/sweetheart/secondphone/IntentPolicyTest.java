@@ -26,6 +26,18 @@ final class IntentPolicyTest {
         afterLaunchCategories();
         openUrlLinks();
         moreBlockedPackages();
+        sharesOpenFresh();
+    }
+
+    /**
+     * A share always opens in a fresh task: KakaoTalk kept a share sheet left
+     * open with its old text and sent that instead (2026-12-22).
+     */
+    private static void sharesOpenFresh() {
+        Check.eq(true, IntentPolicy.freshTask(IntentPolicy.SEND), "SEND clears the target's task");
+        Check.eq(true, IntentPolicy.freshTask(IntentPolicy.SEND_MULTIPLE), "SEND_MULTIPLE clears the target's task");
+        Check.eq(false, IntentPolicy.freshTask(IntentPolicy.VIEW), "VIEW keeps the target's place");
+        Check.eq(false, IntentPolicy.freshTask(IntentPolicy.DIAL), "DIAL keeps the target's place");
     }
 
     /** open_url's deep links follow phone_intent's VIEW rule (agy review 12-21). */
