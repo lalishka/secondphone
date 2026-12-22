@@ -37,7 +37,7 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
 - **The code never reaches an agent.** It is redacted from every screen tree, DroidPod's own screen cannot be
   screenshotted, tapped or typed into through MCP, and on Android 13+ it is left out of the recents
   thumbnail. A connected agent therefore cannot read the code and hand it to someone else.
-- **Revoke All.** One button (with confirmation) deletes every client registration, access token, refresh
+- **Revoke All.** One button (with confirmation) deletes every client registration, script a client saved, access token, refresh
   token and pending approval, and signs every browser out of the owner pages. Tokens stop working on the
   next request.
 - **Pause** persists across restarts. Only minimal `phone_status` remains callable, and `phone_resume` only when the owner switched on **Resume by an AI** (off by default).

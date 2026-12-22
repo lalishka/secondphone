@@ -238,9 +238,9 @@
     <string name="action_ignore">Ignorar</string>
     <string name="action_apply">Aplicar</string>
     <string name="dialog_revoke_client_title">¿Revocar %1$s?</string>
-    <string name="dialog_revoke_client_message">Este cliente pierde el acceso de inmediato. Para volver a conectarlo, hay que aprobarlo con el código de emparejamiento.</string>
+    <string name="dialog_revoke_client_message">Este cliente pierde el acceso de inmediato y se borran los scripts que guardó, también en los teléfonos detrás de este (en cuanto se pueda contactar con cada uno). Para volver a conectarlo, hay que aprobarlo con el código de emparejamiento.</string>
     <string name="dialog_revoke_all_title">¿Revocar todos los accesos?</string>
-    <string name="dialog_revoke_all_message">Todos los clientes conectados pierden el acceso de inmediato y se cierra la sesión en cualquier navegador recordado para aprobar scripts. Para volver a conectarse, cada cliente debe aprobarse con el código de emparejamiento.</string>
+    <string name="dialog_revoke_all_message">Todos los clientes conectados pierden el acceso de inmediato, se borran los scripts que guardaron, también en los teléfonos detrás de este (en cuanto se pueda contactar con cada uno), y se cierra la sesión en cualquier navegador recordado para aprobar scripts. Para volver a conectarse, cada cliente debe aprobarse con el código de emparejamiento.</string>
     <string name="dialog_reset_tailscale_title">¿Restablecer el nodo de Tailscale?</string>
     <string name="dialog_reset_tailscale_message">Esto borra el estado local de inicio de sesión de Tailscale, cualquier clave de autenticación guardada y los certificados en caché, y luego reinicia Tailscale para iniciar sesión de nuevo.\n\nSe mantienen los permisos de Android, los clientes emparejados, los scripts guardados y la actividad reciente (usa Revocar todos para desconectar los clientes). Si este dispositivo ya aparece en la consola de administración de Tailscale, elimínalo allí primero o su nombre de host podría cambiar (por ejemplo, droidpod-1).</string>
     <string name="dialog_incoming_title">¿Aplicar la configuración de Tailscale?</string>
@@ -260,6 +260,7 @@
     <string name="toast_client_revoked">Se revocó %1$s.</string>
     <string name="toast_client_already_revoked">%1$s ya estaba revocado.</string>
     <string name="toast_revoke_unreachable">No se pudo contactar al servidor. No se revocó nada; inténtalo de nuevo en un momento.</string>
+    <string name="toast_revoke_unsaved">El acceso está cortado, pero el teléfono no pudo guardarlo. Libera espacio y vuelve a revocar, o el acceso podría volver tras reiniciar.</string>
     <string name="toast_pairing_unlocked">Vinculación desbloqueada. Pulsa Conectar una nueva IA para obtener un código.</string>
     <string name="toast_pairing_unlock_unreachable">No se pudo contactar al servidor. El emparejamiento sigue bloqueado; inténtalo de nuevo en un momento.</string>
     <plurals name="toast_revoked_all">
@@ -476,7 +477,7 @@
     <string name="update_signer_not_official">No es la firma oficial. Esta copia no puede actualizarse sola.</string>
     <string name="update_signer_unknown">Desconocido</string>
     <string name="hub_window_title">Llamadas del hub: 1 hora tras abrir</string>
-    <string name="hub_window_desc">Desactivado: siempre que el hub llame</string>
+    <string name="hub_window_desc">Desactivado: siempre que el hub llame. Activado: abre SecondPhone y toca su pantalla para empezar la hora</string>
     <string name="remote_resume_title">Reanudar desde una IA</string>
     <string name="remote_resume_desc">Desactivado: la pausa solo termina aquí o por el cable USB</string>
 </resources>

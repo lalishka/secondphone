@@ -72,9 +72,11 @@ type App struct {
 	// stateReadOnly is set when the state file exists but could neither be
 	// read nor moved aside. Nothing is written over it.
 	stateReadOnly bool
-	devices       map[string]*deviceGrant
-	authCodes     map[string]AuthCodeRecord
-	localRPCURL   string
+	// unsaved are the revokes that are not on disk yet (revoke.go).
+	unsaved     unsavedRevokes
+	devices     map[string]*deviceGrant
+	authCodes   map[string]AuthCodeRecord
+	localRPCURL string
 	// link seals everything exchanged with the Android app over loopback.
 	link       *localLink
 	publicBase string
@@ -87,6 +89,7 @@ type App struct {
 	// immediately, without restarting the Funnel.
 	pairingCode func() (string, error)
 	now         func() time.Time
+	window      windowCache
 
 	// Pairing attempts are limited globally, not per remote address: Funnel
 	// traffic arrives through Tailscale's ingress, and a per-IP limit would
@@ -220,6 +223,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		// A hub call is never sent again to wherever a redirect points.
 		hubClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
+	a.hub.scriptsKick = make(chan struct{}, 1)
 	a.authGen.Store(1)
 	_, _ = rand.Read(a.csrfKey)
 	a.recipes = loadRecipeCatalog()
@@ -419,6 +423,7 @@ func main() {
 		controlAddr = defaultControlAddr
 	}
 	go app.serveControl(controlAddr)
+	go app.hubScriptsLoop(context.Background())
 
 	if mode == modeRelay {
 		if err := serveRelay(app, stateDir, os.Getenv("RELAY_ADDR")); err != nil {

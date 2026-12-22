@@ -7,6 +7,7 @@ public final class Tests {
         SafeUrlsTest.run();
         ManifestTest.run();
         SetupExtrasTest.run();
+        DisplayTextTest.run();
         GuardTextTest.run();
         SensitiveAppsTest.run();
         OperationLogTest.run();

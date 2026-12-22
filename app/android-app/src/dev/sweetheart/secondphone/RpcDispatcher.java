@@ -73,6 +73,9 @@ final class RpcDispatcher {
      */
     private static final ReentrantLock inputLock = new ReentrantLock();
     private static volatile String busyWith = "";
+    /** When an input that may have reached the screen last ended, as an uptime; 0 for never. */
+    private static volatile long lastInputEnd = 0L;
+    private static final long INPUT_SETTLE_MS = 1000L;
     /** The client whose call last used the screen; the display hold and the indicator are that one's. */
     private static volatile String screenCaller = "";
 
@@ -174,6 +177,9 @@ final class RpcDispatcher {
                     hold.checkWindow(null);
                 }
             }
+            if (result == null || !BridgeException.NOT_SENT.equals(result.optString("outcome"))) {
+                lastInputEnd = SystemClock.uptimeMillis();
+            }
             busyWith = "";
             inputLock.unlock();
         }
@@ -238,6 +244,12 @@ final class RpcDispatcher {
             }
         }
         return out;
+    }
+
+    /** Whether a touch now could still be an AI's: an input runs, or one that was sent only just ended. */
+    static boolean inputJustRan() {
+        long end = lastInputEnd;
+        return inputLock.isLocked() || (end > 0L && SystemClock.uptimeMillis() - end < INPUT_SETTLE_MS);
     }
 
     /**

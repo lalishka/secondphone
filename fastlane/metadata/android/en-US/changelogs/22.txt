@@ -1,0 +1,1 @@
+Clearer approvals, and revoking an AI also deletes the scripts it saved, on every phone behind the hub. Please update every phone, the hub first.

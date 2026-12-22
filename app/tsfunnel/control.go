@@ -81,6 +81,8 @@ func (a *App) setPaused(paused bool) bool {
 		a.mu.Lock()
 		a.endUsbArmLocked()
 		a.mu.Unlock()
+	} else {
+		a.kickHubScripts()
 	}
 	log.Printf("[Control] paused=%v", paused)
 	return true
@@ -96,7 +98,22 @@ func (a *App) connectedLocked() map[string]bool {
 	return ids
 }
 
+// clientRowLocked is how a client is listed. The caller holds a.mu.
+func (a *App) clientRowLocked(id string) controlClient {
+	c := controlClient{ClientID: id, ClientName: id}
+	if rec, ok := a.state.Clients[id]; ok {
+		c.CreatedAt = rec.CreatedAt
+		if rec.ClientName != "" {
+			c.ClientName = rec.ClientName
+		}
+	}
+	return c
+}
+
 func (a *App) controlStatus() controlStatus {
+	// The app asks every few seconds: a revoke that could not be saved is
+	// tried again here, and stays on the list until it is.
+	_ = a.settleRevokes()
 	// Before a.mu: the log may be busy writing, and Revoke needs a.mu.
 	activity := a.activity.summary()
 	a.mu.Lock()
@@ -116,21 +133,17 @@ func (a *App) controlStatus() controlStatus {
 	}
 	st.Pairing = a.pairingStatusLocked()
 	st.PhoneApproval = a.phoneApprovalStatusLocked()
-	st.OwnerSessionCount = a.ownerSessionCountLocked()
+	st.OwnerSessionCount = a.ownerSessionCountLocked() + a.unsaved.sessions
 	if a.scripts != nil {
 		st.Scripts = append(a.recipeSummaries(), a.scripts.list()...)
 	}
 	for id := range a.connectedLocked() {
-		c := controlClient{ClientID: id, ClientName: id}
-		if rec, ok := a.state.Clients[id]; ok {
-			c.CreatedAt = rec.CreatedAt
-			if rec.ClientName != "" {
-				c.ClientName = rec.ClientName
-			}
-		}
-		st.Clients = append(st.Clients, c)
+		st.Clients = append(st.Clients, a.clientRowLocked(id))
 	}
 	st.Clients = append(st.Clients, a.hubClientsLocked()...)
+	for _, c := range a.unsaved.clients {
+		st.Clients = append(st.Clients, c)
+	}
 	sort.Slice(st.Clients, func(i, j int) bool {
 		if st.Clients[i].CreatedAt != st.Clients[j].CreatedAt {
 			return st.Clients[i].CreatedAt < st.Clients[j].CreatedAt
@@ -144,17 +157,23 @@ func (a *App) controlStatus() controlStatus {
 // revokeAll drops every client registration, access and refresh token,
 // pending authorization code, owner browser session and pending script
 // approval in one step, so nothing issued before the call
-// works after it. It reports how many connected clients and tokens were cut
-// off; err is set when the empty state could not be written to disk (the
-// in-memory state is cleared either way). Every in-flight MCP request and
-// script is cancelled, and an owner-page change still on its way is refused
+// works after it. The scripts AIs saved go too; the owner's stay. It reports
+// how many connected clients and tokens were cut off; err is set when that
+// could not be written to disk: access ends either way, but everyone stays
+// listed until it is (settleRevokes). Every in-flight MCP request and script
+// is cancelled, and an owner-page change still on its way is refused
 // (ownerGate).
 func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.ownerGate.Lock()
 	defer a.ownerGate.Unlock()
 	a.mu.Lock()
 	a.authGen.Add(1)
-	clients = len(a.connectedLocked())
+	var rows []controlClient
+	for id := range a.connectedLocked() {
+		rows = append(rows, a.clientRowLocked(id))
+	}
+	rows = append(rows, a.hubClientsLocked()...)
+	sessions := a.ownerSessionCountLocked()
 	tokens = len(a.state.Tokens)
 	a.state.Clients = make(map[string]OAuthClient)
 	a.state.Tokens = make(map[string]TokenRecord)
@@ -167,28 +186,39 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.state.HubPins = nil
 	a.phoneApproval = nil
 	a.endUsbArmLocked()
-	err = a.saveStateLocked()
+	a.beginRevokeLocked(rows...)
+	a.unsaved.all = true
+	a.unsaved.sessions += sessions
+	for id := range a.unsaved.clients {
+		if !strings.HasPrefix(id, "hub-") {
+			clients++
+		}
+	}
+	a.dropScriptsLocked("")
+	for id := range a.state.HubScripts {
+		a.dropHubScriptsLocked(id, "")
+	}
+	_ = a.saveRevokesLocked() // settleRevokes reports it
 	a.mu.Unlock()
 	a.cancelRuns("")
 	if a.lease != nil {
 		a.lease.clear()
 	}
-	a.recordEvent(activityAllRevoked, "", "", "", "")
-	return clients, tokens, err
+	return clients, tokens, a.settleRevokes()
 }
 
 // revokeClient drops one client's registration, access/refresh tokens, pending
-// authorization codes, and active screen lease without disturbing other clients.
+// authorization codes, saved scripts, and active screen lease without
+// disturbing other clients. With an err it is cut off but not saved: it stays
+// listed, and found, until it is (settleRevokes).
 func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) {
 	if strings.HasPrefix(clientID, "hub-") {
-		found, name, err := a.unpinHub(clientID)
-		if found {
-			a.recordEvent(activityClientRevoked, clientID, name+" (hub)", "", "")
-		}
+		found, _, err := a.unpinHub(clientID)
 		return found, 0, err
 	}
 	a.mu.Lock()
-	client, hadClient := a.state.Clients[clientID]
+	row := a.clientRowLocked(clientID)
+	_, hadClient := a.state.Clients[clientID]
 	delete(a.state.Clients, clientID)
 	for tok, rec := range a.state.Tokens {
 		if rec.ClientID == clientID {
@@ -208,10 +238,13 @@ func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) 
 			hadCode = true
 		}
 	}
+	_, unsaved := a.unsaved.clients[clientID]
 	found = hadClient || tokens > 0 || hadCode
 	if found {
-		err = a.saveStateLocked()
+		a.beginRevokeLocked(row)
+		_ = a.saveRevokesLocked() // settleRevokes reports it
 	}
+	found = found || unsaved
 	a.mu.Unlock()
 	// Its scripts and requests in flight stop where they stand.
 	a.cancelRuns(clientID)
@@ -219,7 +252,7 @@ func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) 
 		a.lease.clearOwner(clientID)
 	}
 	if found {
-		a.recordEvent(activityClientRevoked, clientID, client.ClientName, "", "")
+		err = a.settleRevokes()
 	}
 	return found, tokens, err
 }

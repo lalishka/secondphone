@@ -92,10 +92,10 @@ ScrollView
 > tap "Share"
   opens: android.intent.action.CHOOSER android.intent.extra.INTENT={android.intent.action.SEND type=text/plain android.intent.extra.TEXT="https://droidpod.tail1234.ts.net/mcp"} android.intent.extra.TITLE="Share MCP URL"
 > tap "Revoke Claude"
-  dialog: "Revoke Claude?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+  dialog: "Revoke Claude?" / "This client loses access right away, and the scripts it saved are deleted, also on phones behind this one (as soon as each can be reached). To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
 > dismiss the dialog ("Cancel")
 > tap "Revoke Claude"
-  dialog: "Revoke Claude?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+  dialog: "Revoke Claude?" / "This client loses access right away, and the scripts it saved are deleted, also on phones behind this one (as soon as each can be reached). To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
 > confirm the dialog ("Revoke")
   sent to tsfunnel: POST /control/revoke {"client_id":"client-claude-0123456789"}
 == while the revoke is on its way (changes)
@@ -135,7 +135,7 @@ ScrollView
 == after the next refresh (changes)
 (nothing changed)
 > tap "Revoke Cursor"
-  dialog: "Revoke Cursor?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+  dialog: "Revoke Cursor?" / "This client loses access right away, and the scripts it saved are deleted, also on phones behind this one (as soon as each can be reached). To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
 > confirm the dialog ("Revoke")
   toast: "Cursor was already revoked."
   sent to tsfunnel: POST /control/revoke {"client_id":"c2"}
@@ -147,7 +147,7 @@ ScrollView
   state clientNames: "Cursor" -> "Claude, Cursor"
   state connectedClients: [c2|Cursor|0] -> [client-claude-0123456789|Claude|1765500000, c2|Cursor|0]
 > tap "Revoke Cursor"
-  dialog: "Revoke Cursor?" / "This client loses access right away. To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
+  dialog: "Revoke Cursor?" / "This client loses access right away, and the scripts it saved are deleted, also on phones behind this one (as soon as each can be reached). To connect again, it has to be approved with the pairing code." [Cancel | Revoke]
 > confirm the dialog ("Revoke")
   state clientCount: 2 -> 1
   state clientNames: "Claude, Cursor" -> "Cursor"
@@ -162,7 +162,7 @@ ScrollView
   state clientNames: "Cursor" -> "Claude, Cursor"
   state connectedClients: [c2|Cursor|0] -> [client-claude-0123456789|Claude|1765500000, c2|Cursor|0]
 > tap "Revoke All"
-  dialog: "Revoke all access?" / "Every connected client loses access right away, every browser signed in to the script approval pages is signed out, and running scripts stop. To connect again, a client has to be approved with the pairing code." [Cancel | Revoke All]
+  dialog: "Revoke all access?" / "Every connected client loses access right away, the scripts they saved are deleted, also on phones behind this one (as soon as each can be reached), every browser signed in to the script approval pages is signed out, and running scripts stop. To connect again, a client has to be approved with the pairing code." [Cancel | Revoke All]
 > confirm the dialog ("Revoke All")
   state clientCount: 2 -> 0
   state clientNames: "Claude, Cursor" -> ""

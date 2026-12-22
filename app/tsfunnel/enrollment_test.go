@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -204,5 +207,194 @@ func TestEnrollmentPagesAndCallbackPolicy(t *testing.T) {
 		if !validRedirectURI(uri) {
 			t.Errorf("refused %s", uri)
 		}
+	}
+}
+
+// openConsent loads the consent page as a browser, with the USB cookie if any.
+func openConsent(t *testing.T, s *httptest.Server, clientID, cookie string) {
+	t.Helper()
+	f := authorizeForm(clientID, "")
+	f.Del("pairing_code")
+	req, _ := http.NewRequest("GET", s.URL+"/oauth/authorize?"+f.Encode(), nil)
+	if cookie != "" {
+		req.AddCookie(&http.Cookie{Name: usbCookie, Value: cookie})
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("consent page: status %d", resp.StatusCode)
+	}
+}
+
+func windowOpen(app *App) {
+	app.pairingCode = func() (string, error) { return testCode, nil }
+	forgetWindow(app)
+}
+
+// Registrations made while the owner is not connecting anything make way for a
+// new one, however fresh they are and however often their page is opened.
+func TestRegistrationsOutsideTheWindowMakeWay(t *testing.T) {
+	app, clock, s := newTestApp(t)
+	windowClosed(app)
+	var ids []string
+	for range maxUnlinkedClients {
+		ids = append(ids, registerClient(t, s, testRedirect))
+	}
+	connect := func(when string) {
+		t.Helper()
+		windowClosed(app)
+		// The usual order: the AI registers, its page opens, and then the
+		// owner taps Connect a new AI and types the code.
+		id := registerClient(t, s, testRedirect)
+		openConsent(t, s, id, "")
+		windowOpen(app)
+		issueToken(t, s, id)
+		if !hasClient(app, id) {
+			t.Fatalf("%s: a paired client is gone", when)
+		}
+		// The other order: the window is open before the AI registers.
+		issueToken(t, s, registerClient(t, s, testRedirect))
+		c := deviceClient(t, s, "none")
+		_, form := deviceRequest(t, s, url.Values{"client_id": {c.ClientID}}, 200)
+		form.Set("pairing_code", testCode)
+		verifyDevice(t, s, form, true, 200)
+		windowClosed(app)
+	}
+	connect("fresh")
+	for range 3 {
+		clock.t = clock.t.Add(deviceTTL - time.Minute)
+		for _, id := range ids {
+			if hasClient(app, id) {
+				openConsent(t, s, id, "")
+			}
+		}
+		for range 4 { // fill up what the last round freed
+			ids = append(ids, registerClient(t, s, testRedirect))
+		}
+		connect("after another round")
+	}
+}
+
+func TestConsentPageOpenedInTheWindowIsKept(t *testing.T) {
+	app, _, s := newTestApp(t)
+	windowClosed(app)
+	id := registerClient(t, s, testRedirect)
+	windowOpen(app)
+	openConsent(t, s, id, "")
+	windowClosed(app)
+	for range maxUnlinkedClients + 10 {
+		registerClient(t, s, testRedirect)
+	}
+	windowOpen(app)
+	issueToken(t, s, id)
+}
+
+// Over USB the pairing window stays closed; the browser that claimed the
+// ticket is the owner's, and only its page is kept.
+func TestConsentPageOfTheClaimedBrowserIsKept(t *testing.T) {
+	app, clock, s := newTestApp(t)
+	windowClosed(app)
+	ticket := armTicket(t, app)
+	_, cookie := claim(t, s.URL, ticket)
+	other := registerClient(t, s, testRedirect)
+	openConsent(t, s, other, "")
+	clock.t = clock.t.Add(time.Second) // the oldest go first, by the second
+	id := registerClient(t, s, testRedirect)
+	openConsent(t, s, id, cookie)
+	for range maxUnlinkedClients + 10 {
+		registerClient(t, s, testRedirect)
+	}
+	if hasClient(app, other) {
+		t.Error("a page opened without the cookie was kept")
+	}
+	if status, waitID := askPhoneAs(t, s.URL, id, cookie); status != http.StatusOK || waitID == "" {
+		t.Fatalf("the claimed browser could not go on: status %d", status)
+	}
+	_, pending := usb(t, app, map[string]string{"action": "pending"})
+	if status, _ := usb(t, app, map[string]string{"action": "approve", "ref": pending["ref"].(string)}); status != http.StatusOK {
+		t.Fatalf("approve over USB: status %d", status)
+	}
+}
+
+func TestClientWaitingForTheOwnersTapIsKept(t *testing.T) {
+	app, _, s := newTestApp(t)
+	ctl := newControlServer(t, app)
+	windowClosed(app)
+	id := registerClient(t, s, testRedirect)
+	openConsent(t, s, id, "")
+	windowOpen(app)
+	waitID, digits := askPhone(t, s.URL, id)
+	windowClosed(app)
+	for range maxUnlinkedClients + 10 {
+		registerClient(t, s, testRedirect)
+	}
+	windowOpen(app)
+	if status, _ := decide(t, ctl, pendingOnPhone(t, ctl)["ref"].(string), digits); status != http.StatusOK {
+		t.Fatalf("decide: status %d", status)
+	}
+	resp, _ := getWait(t, s.URL, waitID)
+	loc, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil || loc.Query().Get("code") == "" {
+		t.Fatalf("no code after the tap: status %d", resp.StatusCode)
+	}
+	if status, body := exchange(t, s, url.Values{"grant_type": {"authorization_code"}, "code": {loc.Query().Get("code")},
+		"code_verifier": {testVerifier}, "client_id": {id}, "redirect_uri": {testRedirect}}); status != http.StatusOK {
+		t.Fatalf("token exchange: status %d body %v", status, body)
+	}
+}
+
+// At the cap a registration only replaces another unpaired one, which is not
+// worth a synced write to flash each time.
+func TestRegistrationAtTheCapIsNotWritten(t *testing.T) {
+	app, _, s := newTestApp(t)
+	windowClosed(app)
+	for range maxUnlinkedClients {
+		registerClient(t, s, testRedirect)
+	}
+	before, err := os.ReadFile(app.statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := registerClient(t, s, testRedirect)
+	after, _ := os.ReadFile(app.statePath)
+	if !bytes.Equal(before, after) {
+		t.Fatal("the state file was rewritten")
+	}
+	windowOpen(app)
+	issueToken(t, s, id)
+	if after, _ = os.ReadFile(app.statePath); !bytes.Contains(after, []byte(id)) {
+		t.Fatal("the paired client was not saved")
+	}
+}
+
+// Registrations and consent pages come from anyone. They do not each cost a
+// call to the app; a code the owner just asked for still counts soon after.
+func TestABurstOfRegistrationsAsksTheAppOnce(t *testing.T) {
+	var asked atomic.Int32
+	var code atomic.Value
+	code.Store("")
+	app := newBridgeApp(t, func(req bridgeRequest) any {
+		if req.Action == "pairing_code" {
+			asked.Add(1)
+		}
+		return map[string]any{"code": code.Load()}
+	})
+	clock := &fakeClock{t: time.Unix(1_800_000_000, 0)}
+	app.now = clock.now
+	srv := httptest.NewServer(app)
+	defer srv.Close()
+	for range 20 {
+		registerClient(t, srv, testRedirect)
+	}
+	if n := asked.Load(); n != 1 {
+		t.Fatalf("the app was asked %d times for 20 registrations, want 1", n)
+	}
+	code.Store(testCode)
+	clock.t = clock.t.Add(1100 * time.Millisecond)
+	if id := registerClient(t, srv, testRedirect); !app.state.Clients[id].inWindow || asked.Load() != 2 {
+		t.Fatalf("a window opened since: inWindow=%v, asked %d times", app.state.Clients[id].inWindow, asked.Load())
 	}
 }

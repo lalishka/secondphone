@@ -219,7 +219,7 @@ final class Prefs {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_REMOTE_RESUME, enabled).apply();
     }
 
-    /** Hub calls only for an hour after SecondPhone is opened. Off by default. */
+    /** Hub calls only for an hour after the owner taps SecondPhone. Off by default. */
     public static boolean hubWindowEnabled(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HUB_WINDOW, false);
     }

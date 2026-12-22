@@ -133,6 +133,7 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 		clientSecret = randomB64(24)
 	}
 	clientName, _ := body["client_name"].(string)
+	clientName = cleanClientName(clientName)
 	if clientName == "" {
 		clientName = "MCP Client"
 	}
@@ -183,6 +184,7 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 		ResponseTypes:           responses,
 		TokenEndpointAuthMethod: authMethod,
 		CreatedAt:               a.now().Unix(),
+		inWindow:                a.phoneWindowOpenLately(),
 	}
 	if clientSecret != "" {
 		rec.ClientSecretHash = tokenHash(clientSecret)
@@ -196,7 +198,12 @@ func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
 		oauthError(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many pending registrations. Try again later.")
 		return
 	}
-	saveErr := a.saveStateLocked()
+	// At the cap it only took the place of another unpaired registration.
+	// Pairing saves it; until then it is not worth a synced write each time.
+	var saveErr error
+	if pruned == 0 {
+		saveErr = a.saveStateLocked()
+	}
 	a.mu.Unlock()
 	// The answer is the only place the secret itself appears.
 	resp := registerResponse{

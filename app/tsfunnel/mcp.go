@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const serverVersion = "0.4.10"
+const serverVersion = "0.4.11"
 
 func textResult(id any, text string, isError bool) map[string]any {
 	result := map[string]any{
@@ -318,7 +318,8 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		name, _ := params["name"].(string)
 		rawArgs, hasArgs := params["arguments"]
 		args, okArgs := rawArgs.(map[string]any)
-		// Every call that gets this far is in the activity log, however it ends.
+		// Every call that gets this far is in the activity log, however it ends
+		// (but see takesBack below).
 		ctx, record := a.startCall(ctx, name, args)
 		defer func() {
 			record(answer)
@@ -377,6 +378,14 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		if name == "phone_resume" && !a.remoteResume() {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "resume_on_phone",
 				"Only the owner resumes this phone: Resume on the phone, or secondphone resume over its USB cable. Do not retry."})
+		}
+		if takesBack(caller, name, params) {
+			// The hub's doing, not a call of the AI it names: only what is
+			// deleted is listed.
+			noteFrom(ctx).unlisted = true
+			if optString(args, "action") != "delete" {
+				return a.takeBackScript(id, args, caller)
+			}
 		}
 		if spec.local {
 			return a.handleScriptTool(ctx, id, name, args, caller, hasCaller)

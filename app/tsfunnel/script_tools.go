@@ -325,12 +325,19 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 		if prev, ok := a.scripts.get(name); ok {
 			on = prev.Enabled
 		}
-		s, err := a.scripts.put(name, optString(args, "description"), code, caller.displayName(), true, on)
+		err := a.saveScriptFor(caller, name, optString(args, "description"), code, on)
+		if errors.Is(err, errAccessRevoked) {
+			return errorResult(id, true, &phoneError{outcomeNotSent, "revoked", err.Error()})
+		}
 		if err != nil {
 			return scriptToolResult(id, map[string]any{"error_code": "script_save_failed", "error": err.Error()})
 		}
-		noteFrom(ctx).script = s.Name
+		noteFrom(ctx).script = name
 		log.Printf("[Script] saved %s (client=%s)", name, caller.ClientID)
+		s, ok := a.scripts.get(name)
+		if !ok { // deleted since, by a revoke or another AI
+			return scriptToolResult(id, map[string]any{"error_code": "script_not_found", "error": "no saved script is named " + name})
+		}
 		return scriptToolResult(id, map[string]any{"saved": true, "script": s.summary()})
 	}
 	if err := a.scripts.remove(name); errors.Is(err, errScriptNotFound) {
@@ -341,6 +348,24 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 	a.recordEvent(activityScriptDeleted, caller.ClientID, caller.displayName(), name, "")
 	log.Printf("[Script] deleted %s (client=%s)", name, caller.ClientID)
 	return scriptToolResult(id, map[string]any{"deleted": true, "name": name})
+}
+
+// saveScriptFor saves a script as caller's, so that revoking the caller also
+// removes it. A caller revoked while it was being saved leaves nothing behind.
+func (a *App) saveScriptFor(caller rpcCaller, name, desc, code string, on bool) error {
+	if _, err := a.scripts.putFor(caller.ClientID, name, desc, code, caller.displayName(), true, on); err != nil {
+		return err
+	}
+	// Revoke takes the access away before it drops the scripts, so one of the
+	// two always sees this script.
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.clientGoneLocked(caller) {
+		a.dropScriptsLocked(caller.runID())
+		_ = a.saveRevokesLocked() // settleRevokes tries again
+		return errAccessRevoked
+	}
+	return nil
 }
 
 // scriptsStatus is what phone_status says about scripting.

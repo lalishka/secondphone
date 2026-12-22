@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -88,6 +89,28 @@ func newPhoneApprovalDigits() (string, []string) {
 func (a *App) phoneWindowOpen() bool {
 	code, err := a.pairingCode()
 	return err == nil && isSixDigits(code)
+}
+
+// windowCacheTTL is how long an answer about the pairing window is good for
+// requests anyone can make.
+const windowCacheTTL = time.Second
+
+type windowCache struct {
+	mu   sync.Mutex
+	at   time.Time
+	open bool
+}
+
+// phoneWindowOpenLately is phoneWindowOpen for registrations and consent
+// pages: a burst of them asks the app once a second, not once each.
+func (a *App) phoneWindowOpenLately() bool {
+	a.window.mu.Lock()
+	defer a.window.mu.Unlock()
+	if age := a.now().Sub(a.window.at); a.window.at.IsZero() || age < 0 || age >= windowCacheTTL {
+		a.window.open = a.phoneWindowOpen()
+		a.window.at = a.now()
+	}
+	return a.window.open
 }
 
 // livePhoneApprovalLocked drops a request that ran out. The caller holds a.mu.
@@ -261,12 +284,8 @@ func (a *App) phoneApprovalStatusLocked() *controlPhoneApproval {
 	if p == nil || p.status != phoneApprovalPending {
 		return nil
 	}
-	host := p.d.RedirectURI
-	if u, err := url.Parse(p.d.RedirectURI); err == nil && u.Host != "" {
-		host = u.Host
-	}
 	return &controlPhoneApproval{
-		Ref: p.ref, ClientName: p.d.ClientName, ReturnsTo: host, Scope: p.granted,
+		Ref: p.ref, ClientName: p.d.ClientName, ReturnsTo: returnAddress(p.d.RedirectURI), Scope: p.granted,
 		Choices: append([]string(nil), p.choices...), ExpiresInMS: p.expires.Sub(a.now()).Milliseconds(),
 	}
 }

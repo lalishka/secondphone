@@ -614,6 +614,8 @@ type callNote struct {
 	code string
 	// device is the other phone a hub sent the call to.
 	device string
+	// unlisted leaves the call out of the log.
+	unlisted bool
 }
 
 type callNoteKey struct{}
@@ -648,6 +650,9 @@ func (a *App) startCall(ctx context.Context, name string, args map[string]any) (
 	caller, _ := callerFromContext(ctx)
 	started := a.now()
 	return context.WithValue(ctx, callNoteKey{}, note), func(answer map[string]any) {
+		if note.unlisted {
+			return
+		}
 		e := activityEntry{Kind: activityCall, At: started.UnixMilli(), Tool: name, Script: note.script,
 			ClientID: caller.ClientID, ClientName: caller.ClientName,
 			DurationMS: a.now().Sub(started).Milliseconds(), Device: note.device}

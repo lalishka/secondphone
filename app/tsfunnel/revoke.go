@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 )
 
 // errAccessRevoked is the cause an in-flight request or script is cancelled
@@ -82,4 +83,136 @@ func (a *App) callerRevoked(c rpcCaller) bool {
 		return true
 	}
 	return rec.ExpiresAt > 0 && a.now().UnixMilli() > rec.ExpiresAt
+}
+
+// clientGoneLocked reports whether the caller's client (or hub pin) itself was
+// revoked. Unlike callerRevoked, a token that only ran out does not count. The
+// caller holds a.mu.
+func (a *App) clientGoneLocked(c rpcCaller) bool {
+	if c.HubID == "" && c.TokenHash == "" {
+		return false // an internal call, a test
+	}
+	if c.AuthGen != a.authGen.Load() {
+		return true
+	}
+	if c.HubID != "" {
+		return !a.hubPinnedLocked(c.HubID)
+	}
+	_, ok := a.state.Clients[c.ClientID]
+	return !ok
+}
+
+// unsavedRevokes are revokes that have ended access in memory but are not on
+// disk yet (a full disk). Until they are, a restart would bring the access
+// back, so the clients stay listed, the app does not call them revoked, and
+// every status request and revoke tries again. Guarded by App.mu.
+type unsavedRevokes struct {
+	state    bool // the state file still has them
+	all      bool // Revoke All was among them
+	clients  map[string]controlClient
+	sessions int // owner browser sessions Revoke All ended
+}
+
+// beginRevokeLocked notes clients whose access was just taken from a.state,
+// and drops the scripts they saved. settleRevokes completes it. The caller
+// holds a.mu, and saves (saveRevokesLocked) before it lets go.
+func (a *App) beginRevokeLocked(rows ...controlClient) {
+	a.unsaved.state = true
+	if a.unsaved.clients == nil {
+		a.unsaved.clients = make(map[string]controlClient)
+	}
+	for _, c := range rows {
+		a.unsaved.clients[c.ClientID] = c
+		a.dropScriptsLocked(c.ClientID)
+		a.dropHubScriptsLocked(c.ClientID, c.ClientName)
+	}
+}
+
+// noteScriptDropsLocked puts client ("" for every AI) into the state as one
+// whose scripts are to go. The state file is written before the script file;
+// if the second fails and the phone restarts, the client is no longer listed,
+// so its scripts could not be revoked again: dropNotedScriptsLocked drops
+// them then. Only a revoke leaves this note. A script whose client is merely
+// missing from the state stays: its sign-in ran out and the registration made
+// room for others, which is no wish of the owner's to lose the script.
+func (a *App) noteScriptDropsLocked(client string) {
+	if a.scripts == nil {
+		return
+	}
+	for _, id := range a.scripts.savers() {
+		if (client == "" || id == client) && !slices.Contains(a.state.ScriptDrops, id) {
+			a.state.ScriptDrops = append(slices.Clone(a.state.ScriptDrops), id)
+			a.unsaved.state = true
+		}
+	}
+}
+
+// dropScriptsLocked drops the scripts client saved, or every AI's for "". They
+// are off the disk after saveRevokesLocked.
+func (a *App) dropScriptsLocked(client string) {
+	if a.scripts != nil {
+		a.noteScriptDropsLocked(client)
+		a.scripts.dropSavedBy(client, "")
+	}
+}
+
+// dropNotedScriptsLocked finishes at the start what a revoke before it could
+// not write. A hub that was pinned again since keeps its scripts.
+func (a *App) dropNotedScriptsLocked() {
+	if a.scripts == nil || len(a.state.ScriptDrops) == 0 {
+		return
+	}
+	for _, id := range a.state.ScriptDrops {
+		if _, known := a.state.Clients[id]; !known && !a.hubPinnedLocked(id) {
+			a.scripts.dropSavedBy(id, "")
+		}
+	}
+	if a.scripts.flush() == nil {
+		a.state.ScriptDrops = nil
+	}
+}
+
+// saveRevokesLocked writes what a revoke changed and is not on disk yet. The
+// caller holds a.mu.
+func (a *App) saveRevokesLocked() error {
+	var err error
+	if a.unsaved.state {
+		err = a.saveStateLocked()
+	}
+	if a.scripts != nil {
+		if serr := a.scripts.flush(); serr != nil {
+			return errors.Join(err, serr)
+		}
+		// The note may stay on disk until the next write: ids are not used
+		// again, and a hub that is pinned again is written with it.
+		a.state.ScriptDrops = nil
+	}
+	return err
+}
+
+// settleRevokes writes the revokes that are not on disk yet. Only when both
+// files are written do they count as revoked: they leave the list of clients
+// and go into the activity log.
+func (a *App) settleRevokes() error {
+	a.mu.Lock()
+	if !a.unsaved.all && !a.unsaved.state && len(a.unsaved.clients) == 0 && len(a.state.ScriptDrops) == 0 {
+		a.mu.Unlock()
+		return nil
+	}
+	if err := a.saveRevokesLocked(); err != nil {
+		a.mu.Unlock()
+		return err
+	}
+	done := a.unsaved
+	a.unsaved = unsavedRevokes{}
+	a.mu.Unlock()
+	// Not under a.mu: the log may be busy writing.
+	if done.all {
+		a.recordEvent(activityAllRevoked, "", "", "", "")
+		return nil
+	}
+	for id, c := range done.clients {
+		a.recordEvent(activityClientRevoked, id, c.ClientName, "", "")
+	}
+	return nil
 }

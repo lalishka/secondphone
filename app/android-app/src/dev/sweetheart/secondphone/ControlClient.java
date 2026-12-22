@@ -58,7 +58,7 @@ final class ControlClient {
             for (int i = 0; clients != null && i < clients.length(); i++) {
                 JSONObject item = clients.getJSONObject(i);
                 String id = item.optString("client_id", "").trim();
-                String name = item.optString("client_name", "").trim();
+                String name = DisplayText.name(item.optString("client_name", ""));
                 long createdAt = item.optLong("created_at", 0L);
                 if (name.isEmpty()) name = id;
                 if (!id.isEmpty()) {
@@ -169,15 +169,38 @@ final class ControlClient {
             dropCachedClient(clientId);
             return false;
         }
+        if (notSaved(res)) {
+            endControlOnScreen(ctx);
+            throw new RevokeNotSavedException();
+        }
         if (status != 200 || !res.optBoolean("ok", false)) {
             throw new IOException("revoke failed (" + status + "): " + res.optString("error", "unknown"));
         }
         dropCachedClient(clientId);
+        endControlOnScreen(ctx);
+        return true;
+    }
+
+    /**
+     * tsfunnel ended the access but could not write that down, so a restart
+     * may bring it back. It keeps the client on its list and tries again; the
+     * app must not call it revoked before that.
+     */
+    static final class RevokeNotSavedException extends IOException {
+        RevokeNotSavedException() {
+            super("persist_failed");
+        }
+    }
+
+    private static boolean notSaved(JSONObject res) {
+        return res.optInt("http_status", 0) == 500 && "persist_failed".equals(res.optString("error"));
+    }
+
+    private static void endControlOnScreen(Context ctx) {
         PhoneAccessibilityService.releaseScreenHold();
         PhoneAccessibilityService.hideOverlayNow();
         if (ctx != null) LegacyScreenCapture.release(ctx);
         PhoneAccessibilityService.clearScreenshotsNow();
-        return true;
     }
 
     private static void dropCachedClient(String clientId) {
@@ -225,6 +248,7 @@ final class ControlClient {
             try {
                 control("POST", "/control/hub-window", new JSONObject().put("limit", limit).put("open", open));
             } catch (Exception e) {
+                if (open) HubWindow.forget();
                 android.util.Log.w("ControlClient", "hub-window: " + e.getMessage());
             }
         });
@@ -240,9 +264,10 @@ final class ControlClient {
             String c = raw.optString(i, "");
             if (c.matches("[1-9][0-9]")) choices.add(c);
         }
-        if (ref.isEmpty() || choices.size() != 3) return null;
-        return new BridgeState.PhoneApproval(ref, p.optString("client_name", "").trim(),
-                p.optString("returns_to", "").trim(), p.optString("scope", "").trim(), choices);
+        String returnsTo = p.optString("returns_to", "");
+        if (ref.isEmpty() || choices.size() != 3 || !DisplayText.isPlainAddress(returnsTo)) return null;
+        return new BridgeState.PhoneApproval(ref, DisplayText.name(p.optString("client_name", "")),
+                returnsTo, p.optString("scope", "").trim(), choices);
     }
 
     /**
@@ -292,10 +317,16 @@ final class ControlClient {
     public static int revokeAll(Context ctx) throws Exception {
         JSONObject res;
         try {
-            res = control("POST", "/control/revoke_all", new JSONObject());
+            res = controlCall("POST", "/control/revoke_all", new JSONObject(), 4000);
         } finally {
             Updater.cancelAgentUpdate(null);
         }
+        if (notSaved(res)) {
+            endControlOnScreen(ctx);
+            throw new RevokeNotSavedException();
+        }
+        int status = res.optInt("http_status", 0);
+        if (status != 200) throw new IOException("control /control/revoke_all answered " + status);
         if (!res.optBoolean("ok", false)) {
             throw new IOException("revoke_all failed: " + res.optString("error", "unknown"));
         }
@@ -305,10 +336,7 @@ final class ControlClient {
             bs.clientNames = "";
             bs.connectedClients = Collections.emptyList();
         });
-        PhoneAccessibilityService.releaseScreenHold();
-        PhoneAccessibilityService.hideOverlayNow();
-        if (ctx != null) LegacyScreenCapture.release(ctx);
-        PhoneAccessibilityService.clearScreenshotsNow();
+        endControlOnScreen(ctx);
         return res.optInt("revoked_clients", 0);
     }
 

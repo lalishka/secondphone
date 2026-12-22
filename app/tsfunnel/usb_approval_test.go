@@ -74,6 +74,15 @@ func askPhoneAs(t *testing.T, srvURL, clientID, cookie string) (status int, id s
 
 func windowClosed(app *App) {
 	app.pairingCode = func() (string, error) { return "", errors.New("closed") }
+	forgetWindow(app)
+}
+
+// forgetWindow stands for the second that passes after the owner's tap
+// (windowCacheTTL), where the clock stands still.
+func forgetWindow(app *App) {
+	app.window.mu.Lock()
+	app.window.at = time.Time{}
+	app.window.mu.Unlock()
 }
 
 func TestUsbApprovalApprovesTheClaimedBrowserOnly(t *testing.T) {

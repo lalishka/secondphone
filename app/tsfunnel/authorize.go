@@ -218,7 +218,7 @@ func (a *App) restorePairingLocked() {
 // Check the current policy even when the registration predates this version.
 func validRedirectURI(raw string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || u.User != nil || u.Opaque != "" || strings.ContainsAny(raw, "#\\") || u.Hostname() == "" {
+	if err != nil || u.User != nil || u.Opaque != "" || strings.ContainsAny(raw, "#\\") || u.Hostname() == "" || len(u.Hostname()) > 253 {
 		return false
 	}
 	switch u.Scheme {
@@ -639,9 +639,13 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
-		// Protect an open browser form even if the registration is older.
+		// Protect an open browser form even if the registration is older, but
+		// only while the owner is connecting an AI: the pairing window is open,
+		// or this is the browser that claimed the USB arm. Anyone can open this
+		// page, and must not hold a place with it the rest of the time.
+		open := a.phoneWindowOpenLately()
 		a.mu.Lock()
-		if current, ok := a.state.Clients[d.ClientID]; ok {
+		if current, ok := a.state.Clients[d.ClientID]; ok && (open || a.usbBoundLocked(r)) {
 			current.consentUntil = a.now().Add(deviceTTL)
 			a.state.Clients[d.ClientID] = current
 		}

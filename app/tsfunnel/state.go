@@ -31,12 +31,20 @@ type PersistedState struct {
 	Hub     *hubState `json:"hub,omitempty"`
 	HubPins []hubPin  `json:"hub_pins,omitempty"`
 	// HubWindow is the owner's choice to take hub calls only for an hour
-	// after opening SecondPhone on this phone (hub.go). Off when absent.
+	// after tapping SecondPhone on this phone (hub.go). Off when absent.
 	HubWindow hubWindow `json:"hub_window,omitempty"`
 	// RemoteResume is the owner's choice to let a directly connected AI
 	// with phone:control call phone_resume. Off when absent: a Pause then
 	// ends only on the phone or over its USB cable.
 	RemoteResume bool `json:"remote_resume,omitempty"`
+	// ScriptDrops are the revoked clients and hubs whose scripts may still be
+	// in the script file, which is written after this one (revoke.go).
+	ScriptDrops []string `json:"script_drops,omitempty"`
+	// HubScripts are the scripts each client saved through this phone on the
+	// phones behind it, by client id; HubScriptDrops are those of revoked
+	// clients that are still to be taken back there (hub_scripts.go).
+	HubScripts     map[string][]hubScript `json:"hub_scripts,omitempty"`
+	HubScriptDrops []hubScriptDrop        `json:"hub_script_drops,omitempty"`
 }
 
 type OAuthClient struct {
@@ -57,6 +65,7 @@ type OAuthClient struct {
 	TokenEndpointAuthMethod string    `json:"token_endpoint_auth_method"`
 	CreatedAt               int64     `json:"created_at"`
 	consentUntil            time.Time // preserve an open consent page during registration churn
+	inWindow                bool      // registered while the owner's pairing window was open
 }
 
 // TokenRecord is one access token and the refresh token issued with it.
@@ -91,12 +100,17 @@ func (a *App) loadState() {
 	if a.state.OwnerSessions == nil {
 		a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
 	}
+	for id, c := range a.state.Clients {
+		c.ClientName = cleanClientName(c.ClientName)
+		a.state.Clients[id] = c
+	}
 	a.purgeOwnerSessionsLocked(a.now())
 	a.hashStoredSecretsLocked()
 	a.restorePairingLocked()
 	a.adoptLegacyTokensLocked(a.now())
 	a.purgeTokensLocked(a.now())
 	a.pruneUnlinkedLocked("")
+	a.dropNotedScriptsLocked()
 	// Rewriting on load also drops fields older versions stored, and replaces
 	// tokens an older version stored in the clear with their hashes.
 	if err := a.saveStateLocked(); err != nil {
@@ -135,15 +149,21 @@ func (a *App) readStateLocked() {
 }
 
 // pruneUnlinkedLocked keeps at most maxUnlinkedClients registrations that
-// hold neither a token nor a pending authorization code, dropping the oldest
-// first. A paired client is never touched, and keep (the registration being
-// answered right now) is shed instead if the oldest candidates are still live.
+// hold neither a token nor a pending approval, dropping the oldest first. A
+// paired client is never touched. keep (the registration being answered right
+// now) is shed instead when all the others belong to a pairing the owner has
+// under way: registered in the pairing window, or with a consent page opened
+// in it. Registrations from outside the window always make way, however fresh:
+// anyone can make them, so they must not keep the owner's next AI out.
 // The caller holds a.mu.
 func (a *App) pruneUnlinkedLocked(keep string) int {
 	linked := a.connectedLocked()
 	a.expireDevicesLocked(a.now())
 	for _, g := range a.devices {
 		linked[g.clientID] = true
+	}
+	if p := a.livePhoneApprovalLocked(); p != nil {
+		linked[p.d.ClientID] = true
 	}
 	now := a.now()
 	for key, rec := range a.authCodes {
@@ -174,7 +194,8 @@ func (a *App) pruneUnlinkedLocked(keep string) int {
 	})
 	removed := 0
 	for _, c := range unlinked {
-		if keep != "" && c.ClientID != keep && (now.Before(time.Unix(c.CreatedAt, 0).Add(deviceTTL)) || now.Before(c.consentUntil)) {
+		fresh := c.inWindow && now.Before(time.Unix(c.CreatedAt, 0).Add(deviceTTL))
+		if keep != "" && c.ClientID != keep && (fresh || now.Before(c.consentUntil)) {
 			continue
 		}
 		delete(a.state.Clients, c.ClientID)
@@ -203,7 +224,11 @@ func (a *App) saveStateLocked() error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(a.statePath, b)
+	if err := writeFileAtomic(a.statePath, b); err != nil {
+		return err
+	}
+	a.unsaved.state = false
+	return nil
 }
 
 // writeFileAtomic replaces path with data through a temporary file, so a

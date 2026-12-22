@@ -55,7 +55,7 @@ const (
 	// hubMaxAnswer bounds what a target may send back (screenshots included).
 	hubMaxAnswer   = 24 << 20
 	hubDefaultSelf = "sp1"
-	// hubWindowLength is how long hub calls are taken after the owner opens
+	// hubWindowLength is how long hub calls are taken after the owner taps
 	// SecondPhone, when the owner turned the hub window on.
 	hubWindowLength = time.Hour
 )
@@ -67,7 +67,8 @@ type hubWindow struct {
 }
 
 // controlHubWindow: {"limit": bool, "open": bool}. limit turns the window on
-// or off; open (the owner opened SecondPhone) starts an hour from now.
+// or off; open (the owner switched it on or tapped SecondPhone) starts an
+// hour from now.
 func (a *App) controlHubWindow(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
@@ -155,7 +156,15 @@ type hubRuntime struct {
 	key    ed25519.PrivateKey
 	nonces map[string]int64 // nonce → Unix ms after which it may be forgotten
 	seen   map[string]int64 // remote name → last answer, Unix ms
+	// Taking scripts back from the phones behind this one (hub_scripts.go).
+	scriptLocks  map[string]chan struct{} // by host
+	scriptsTried time.Time
+	scriptsKick  chan struct{}
+	settleMu     sync.Mutex
 }
+
+// hubIDLen is the length of a hubKeyID.
+const hubIDLen = len("hub-") + 12
 
 func hubKeyID(key string) string {
 	sum := sha256.Sum256([]byte(key))
@@ -176,6 +185,7 @@ func (a *App) setHubKey(key ed25519.PrivateKey) {
 	a.hub.mu.Lock()
 	a.hub.key = key
 	a.hub.mu.Unlock()
+	a.kickHubScripts()
 }
 
 func (a *App) hubPublicKey() string {
@@ -271,13 +281,7 @@ func isHubAuth(r *http.Request) bool {
 // cleanActor keeps a display name a hub sent printable, short enough that
 // " via <hub>" always fits in the activity log, and free of links.
 func cleanActor(s, hubName string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || unicode.Is(unicode.Bidi_Control, r) {
-			return -1
-		}
-		return r
-	}, s)
-	s = strings.Join(strings.Fields(s), " ")
+	s = printable(s)
 	room := maxActivityNameRunes - len([]rune(" via "+hubName))
 	if r := []rune(s); len(r) > room {
 		s = string(r[:room-1]) + "…"
@@ -416,15 +420,19 @@ func (a *App) hubPinnedLocked(id string) bool {
 // row) and stops its calls in flight.
 func (a *App) unpinHub(id string) (found bool, name string, err error) {
 	a.mu.Lock()
+	if u, ok := a.unsaved.clients[id]; ok {
+		found, name = true, strings.TrimSuffix(u.ClientName, " (hub)")
+	}
 	a.state.HubPins = slices.DeleteFunc(a.state.HubPins, func(p hubPin) bool {
 		if hubKeyID(p.Key) == id {
 			found, name = true, p.Name
+			a.beginRevokeLocked(controlClient{ClientID: id, ClientName: p.Name + " (hub)", CreatedAt: p.PinnedAt})
 			return true
 		}
 		return false
 	})
 	if found {
-		err = a.saveStateLocked()
+		_ = a.saveRevokesLocked() // settleRevokes reports it
 	}
 	a.mu.Unlock()
 	if found {
@@ -432,6 +440,7 @@ func (a *App) unpinHub(id string) (found bool, name string, err error) {
 		if a.lease != nil {
 			a.lease.clearHub(id)
 		}
+		err = a.settleRevokes()
 	}
 	return found, name, err
 }
@@ -471,6 +480,15 @@ func (a *App) hubSeen(name string) int64 {
 // callRemote sends one tools/call to a remote and returns its JSON-RPC
 // result, or a phoneError that says how far it got.
 func (a *App) callRemote(ctx context.Context, name string, args map[string]any, caller rpcCaller, r hubRemote, mutating bool) (map[string]any, *phoneError) {
+	out, pe := a.sendRemote(ctx, name, args, caller, r, mutating, nil)
+	if pe == nil {
+		a.hubPhoneAnswered(r)
+	}
+	return out, pe
+}
+
+// sendRemote is callRemote with the hub's own _meta for the call.
+func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, caller rpcCaller, r hubRemote, mutating bool, meta map[string]any) (map[string]any, *phoneError) {
 	// A call that came through a hub goes no further, phone_list included.
 	if caller.viaHub() {
 		return nil, &phoneError{outcomeNotSent, "invalid_args", "A call that came through a hub is not sent on."}
@@ -488,8 +506,11 @@ func (a *App) callRemote(ctx context.Context, name string, args map[string]any, 
 	if args == nil {
 		args = map[string]any{}
 	}
-	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-		"params": map[string]any{"name": name, "arguments": args}})
+	params := map[string]any{"name": name, "arguments": args}
+	if meta != nil {
+		params["_meta"] = meta
+	}
+	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params})
 	if err != nil {
 		return nil, &phoneError{outcomeNotSent, "invalid_args", "arguments could not be sent."}
 	}
@@ -518,7 +539,7 @@ func (a *App) callRemote(ctx context.Context, name string, args map[string]any, 
 	}
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized && hubRefusal(raw) == "hub_window_closed":
-		return nil, &phoneError{outcomeNotSent, "hub_window_closed", r.Name + " takes hub calls only for an hour after SecondPhone is opened on it. Ask its owner to open SecondPhone on " + r.Name + "."}
+		return nil, &phoneError{outcomeNotSent, "hub_window_closed", r.Name + " takes hub calls only for an hour after its owner taps SecondPhone. Ask its owner to open SecondPhone on " + r.Name + " and tap its screen."}
 	case resp.StatusCode == http.StatusUnauthorized:
 		return nil, &phoneError{outcomeNotSent, "hub_not_pinned", r.Name + " does not accept calls from this hub (needs SecondPhone 0.3.4 and this hub pinned over USB: secondphone hub add). It may have been removed on " + r.Name + "."}
 	case resp.StatusCode == http.StatusServiceUnavailable:
@@ -568,7 +589,19 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 		mutating = mutating || name == "phone_script" || name == "phone_run_script" ||
 			name == "phone_scripts" && (optString(args, "action") == "save" || optString(args, "action") == "delete")
 	}
-	out, pe := a.callRemote(ctx, name, args, caller, r, mutating)
+	send := func() (map[string]any, *phoneError) { return a.callRemote(ctx, name, args, caller, r, mutating) }
+	var out map[string]any
+	var pe *phoneError
+	switch name {
+	case "phone_scripts":
+		out, pe = a.forwardScriptChange(ctx, args, caller, r, send)
+	case "phone_run_script":
+		if pe = a.takeBackBeforeRun(ctx, r, optString(args, "name")); pe == nil {
+			out, pe = send()
+		}
+	default:
+		out, pe = send()
+	}
 	if pe != nil {
 		return errorResult(id, mutating, pe)
 	}
@@ -727,7 +760,7 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 			scope = scopeRead
 		}
 		a.mu.Lock()
-		before, hubBefore := slices.Clone(a.state.HubPins), a.state.Hub
+		before, hubBefore, dropsBefore := slices.Clone(a.state.HubPins), a.state.Hub, a.state.ScriptDrops
 		var replaced []string
 		a.state.HubPins = slices.DeleteFunc(a.state.HubPins, func(p hubPin) bool {
 			if p.Key == body.Key || p.Name == name {
@@ -744,10 +777,23 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 			}
 			a.state.Hub = &next
 		}
+		// Another key is another hub: what the old one saved goes with it.
+		var old []string
+		for _, id := range replaced {
+			if id != hubKeyID(body.Key) {
+				old = append(old, id)
+				a.noteScriptDropsLocked(id)
+			}
+		}
 		err = a.saveStateLocked()
 		if err != nil {
 			// Not kept on disk: not kept at all.
-			a.state.HubPins, a.state.Hub = before, hubBefore
+			a.state.HubPins, a.state.Hub, a.state.ScriptDrops = before, hubBefore, dropsBefore
+		} else {
+			for _, id := range old {
+				a.dropScriptsLocked(id)
+			}
+			_ = a.saveRevokesLocked() // settleRevokes tries again
 		}
 		a.mu.Unlock()
 		if err != nil {
@@ -770,6 +816,11 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 		for _, p := range a.state.HubPins {
 			if p.Name == name {
 				id = hubKeyID(p.Key)
+			}
+		}
+		for _, c := range a.unsaved.clients {
+			if id == "" && c.ClientName == name+" (hub)" {
+				id = c.ClientID
 			}
 		}
 		a.mu.Unlock()
@@ -834,6 +885,7 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 			refuse(http.StatusInternalServerError, "persist_failed")
 			return
 		}
+		a.kickHubScripts()
 		log.Printf("[Control] hub: %s added", name)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name, "self": selfName})
 	case "hub_rename":

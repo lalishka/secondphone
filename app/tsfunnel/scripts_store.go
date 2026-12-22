@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -46,6 +47,14 @@ type SavedScript struct {
 	// 0.4.5 and earlier, to carry the owner's switch (clearSavedRecipes).
 	KakaoOptIn bool `json:"kakao_opt_in,omitempty"`
 	OwnerOff   bool `json:"owner_off,omitempty"`
+	// SavedBy is the client that saved this version. Through a hub it is the
+	// hub's id and the AI's (rpcCaller.ClientID), so AIs behind one hub are
+	// told apart; Revoke knows it by saverID. Empty for the owner's, and for those saved up to 0.4.10,
+	// where it was not kept. Replaced is the version of someone else it was
+	// saved over: it comes back when SavedBy is revoked. Neither leaves the
+	// store (copyScript).
+	SavedBy  string       `json:"saved_by,omitempty"`
+	Replaced *SavedScript `json:"replaced,omitempty"`
 }
 
 // scriptSummary is a saved script without its code, for lists.
@@ -92,6 +101,8 @@ type scriptStore struct {
 	scripts  map[string]*SavedScript
 	switches map[string]bool
 	readOnly bool
+	// dirty: scripts dropped by a revoke are still on disk.
+	dirty bool
 }
 
 var (
@@ -167,6 +178,12 @@ func validScriptFile(f scriptFile) (map[string]*SavedScript, error) {
 		if _, dup := out[s.Name]; dup {
 			return nil, errors.New("duplicate script name")
 		}
+		if r := s.Replaced; r != nil {
+			if err := validateScriptCode(r.Code); err != nil {
+				return nil, err
+			}
+			r.Name, r.Replaced = s.Name, nil
+		}
 		s.Description = clipRunes(s.Description, maxScriptDescRunes)
 		s.CreatedBy = clipRunes(s.CreatedBy, maxScriptCreatorRunes)
 		out[s.Name] = s
@@ -184,7 +201,81 @@ func (st *scriptStore) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(st.path, b)
+	if err := writeFileAtomic(st.path, b); err != nil {
+		return err
+	}
+	st.dirty = false
+	return nil
+}
+
+// saverID is what a script's SavedBy is revoked by: the client, or for an AI
+// behind a hub the hub's pin.
+func saverID(savedBy string) string {
+	if strings.HasPrefix(savedBy, "hub-") && len(savedBy) > hubIDLen {
+		return savedBy[:hubIDLen]
+	}
+	return savedBy
+}
+
+// savers are the clients and hubs that have a version of a script here.
+func (st *scriptStore) savers() []string {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	var out []string
+	for _, s := range st.scripts {
+		for v := s; v != nil; v = v.Replaced {
+			if v.SavedBy != "" {
+				out = append(out, saverID(v.SavedBy))
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// dropSavedBy takes back what the client saved ("" for every client; a hub's
+// id for every AI behind it; with only, just that name): its scripts go, and
+// one saved over someone else's gives way to that version. The owner's switch
+// on the name stays as it is. It is not on disk before flush.
+func (st *scriptStore) dropSavedBy(client, only string) (changed bool) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	theirs := func(s *SavedScript) bool {
+		return s != nil && s.SavedBy != "" && (client == "" || s.SavedBy == client || saverID(s.SavedBy) == client)
+	}
+	for name, s := range st.scripts {
+		if only != "" && name != only || !theirs(s) && !theirs(s.Replaced) {
+			continue
+		}
+		changed = true
+		next := *s
+		if theirs(s.Replaced) {
+			next.Replaced = nil
+		}
+		st.dirty = true
+		if !theirs(s) {
+			st.scripts[name] = &next
+			continue
+		}
+		if next.Replaced == nil {
+			delete(st.scripts, name)
+			continue
+		}
+		back := *next.Replaced
+		back.Name, back.Enabled = name, s.Enabled
+		st.scripts[name] = &back
+	}
+	return changed
+}
+
+// flush writes what dropSavedBy changed, if that is not on disk yet.
+func (st *scriptStore) flush() error {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if !st.dirty {
+		return nil
+	}
+	return st.saveLocked()
 }
 
 func (st *scriptStore) sortedLocked() []*SavedScript {
@@ -250,6 +341,7 @@ func copyScript(s *SavedScript) *SavedScript {
 		return nil
 	}
 	cp := *s
+	cp.SavedBy, cp.Replaced = "", nil
 	return &cp
 }
 
@@ -276,16 +368,27 @@ func (st *scriptStore) get(name string) (*SavedScript, bool) {
 	return copyScript(s), ok
 }
 
-// put creates or replaces a script. A replaced script keeps its creation
-// time and run history.
-func (st *scriptStore) put(name, desc, code, createdBy string, approved, enabled bool) (*SavedScript, error) {
-	return st.saveIfHash(name, desc, code, createdBy, approved, enabled, false, "")
+// getUnmarked returns the script if there is no note of the client that saved
+// it: the owner's, or one saved up to 0.4.10.
+func (st *scriptStore) getUnmarked(name string) *SavedScript {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if s := st.scripts[name]; s != nil && s.SavedBy == "" {
+		return copyScript(s)
+	}
+	return nil
 }
 
-// saveIfHash is put that, when check is set, applies only if what is saved
-// under name is still what the owner saw: no script when prevHash is "", or
-// the version whose code hashes to prevHash.
-func (st *scriptStore) saveIfHash(name, desc, code, createdBy string, approved, enabled, check bool, prevHash string) (*SavedScript, error) {
+// put creates or replaces a script as the owner's.
+func (st *scriptStore) put(name, desc, code, createdBy string, approved, enabled bool) (*SavedScript, error) {
+	return st.putFor("", name, desc, code, createdBy, approved, enabled)
+}
+
+// putFor creates or replaces a script as savedBy's. A replaced script keeps
+// its creation time and run history, and what someone else saved under the
+// name is kept for when savedBy is revoked: the owner's version if there is
+// one, or else the last one.
+func (st *scriptStore) putFor(savedBy, name, desc, code, createdBy string, approved, enabled bool) (*SavedScript, error) {
 	if err := validateScriptName(name); err != nil {
 		return nil, err
 	}
@@ -296,15 +399,6 @@ func (st *scriptStore) saveIfHash(name, desc, code, createdBy string, approved, 
 	defer st.mu.Unlock()
 	now := st.now().UnixMilli()
 	prev, exists := st.scripts[name]
-	if check {
-		cur := ""
-		if exists {
-			cur = codeHash(prev.Code)
-		}
-		if cur != prevHash {
-			return nil, errScriptChanged
-		}
-	}
 	if !exists && len(st.scripts) >= maxSavedScripts {
 		return nil, errScriptStoreFull
 	}
@@ -317,6 +411,15 @@ func (st *scriptStore) saveIfHash(name, desc, code, createdBy string, approved, 
 		UpdatedAt:   now,
 		Approved:    approved,
 		Enabled:     enabled && !isKakaoRecipe(name),
+		SavedBy:     savedBy,
+	}
+	if exists && savedBy != "" {
+		s.Replaced = prev.Replaced
+		if prev.SavedBy != savedBy && (s.Replaced == nil || s.Replaced.SavedBy != "") {
+			under := *prev
+			under.Replaced = nil
+			s.Replaced = &under
+		}
 	}
 	if exists {
 		s.CreatedAt = prev.CreatedAt
@@ -436,8 +539,7 @@ func (st *scriptStore) recordRunLocked(s *SavedScript) {
 	_ = st.saveLocked()
 }
 
-// clearAll is not used by Revoke All: scripts are the owner's code, not
-// access. It exists for tests.
+// clearAll exists for tests.
 func (st *scriptStore) clearAll() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
