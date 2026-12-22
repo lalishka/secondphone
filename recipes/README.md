@@ -17,7 +17,7 @@ Nothing is installed for you. To add a recipe to your phone:
 
 1. Read the script. It is short, and it is what will run on your phone.
 2. Ask your AI to save it: `phone_scripts` with `action: "save"`, the `name` from the manifest (for example `kakao_send`) and the file's contents as `code`. Depending on the policy under Settings → **Scripts**, the phone shows you an approval link first.
-3. Run it: `phone_run_script` with that `name` and `args`, for example, the read-only `notification_summary` with `{}`. KakaoTalk recipes are disabled by default; the owner must read the risk notice and explicitly enable them, and they require `self: true`.
+3. Run it: `phone_run_script` with that `name` and `args`, for example, the read-only `notification_summary` with `{}`. The KakaoTalk sending recipes are on once saved (the owner can switch them off in the app); `kakao_read` stays off until the owner turns it on. `kakao_send` and `kakao_read` require `self: true`.
 
 `secondphone recipes install` prints these steps as a prompt you can paste into an AI. It does not save or run anything. A recipe marked "not verified on a real phone" returns `recipe_unverified` or has only been run against a mock; treat it as a draft.
 

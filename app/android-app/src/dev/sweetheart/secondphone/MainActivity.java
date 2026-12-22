@@ -2222,8 +2222,8 @@ public class MainActivity extends Activity {
         box.addView(code);
         // The hash of the code on screen; until it loads, the one in the list.
         final String[] shownHash = {sc.codeHash};
-        boolean confirmRisk = !sc.enabled && ("kakao_send".equals(sc.name) || "kakao_read".equals(sc.name)
-                || "kakao_share_send".equals(sc.name));
+        // Sending recipes switch on with one tap (owner decision 2026-12-21); reading still warns.
+        boolean confirmRisk = !sc.enabled && "kakao_read".equals(sc.name);
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(sc.name)
                 .setView(box)

@@ -27,7 +27,7 @@ A fresh app is **Off** (IzzyOnDroid's rule for self-updaters, [distribution.md](
 - `secondphone update`: checks both keys, asks the phone to stop taking screen work (refused while an agent works or the phone is paused), installs with `adb install -r`, and checks the version. It does not wait for `not_before`; a halted or expired approval stops it.
 - `secondphone update --mode auto|notify|off`, `--hub on|off`: set how the phone updates itself, and whether its hub may start an update (also needs **Let agents update SecondPhone**). These go through an adb-only provider (`UpdateProvider`, shell UID only); no AI can reach them.
 
-**Let agents update SecondPhone** (off by default): an agent that may control the phone can start an update with `phone_update`. It installs only the latest approved release. Through a hub, only when the phone allowed it with `--hub on`; never on a main phone (mp…) unless its owner did so at the cable.
+**Let agents update SecondPhone** (off by default): an agent that may control the phone can start an update with `phone_update`. It installs only the latest approved release. Through a hub, only when the phone allowed it with `--hub on`; a main phone (mp…) follows the same switch.
 
 ## The approval file
 
@@ -73,7 +73,7 @@ The signature covers `secondphone-approval-v1\n` followed by the payload bytes, 
 | Someone with the MacBook key (key 2) | Sign an approval | Point it at an APK key 1 did not sign; Android and the app refuse other signers |
 | GitHub, or a network attacker | Withhold or delay releases | Swap bytes: the approval names the SHA-256; replay an old approval (serials only go up) |
 | An AI connected to the phone | Start `phone_update` if allowed | Pick a file or version; change the update mode (adb only) |
-| A hub | Start the update of a phone that allowed it | Do so on a phone that did not, or on a main phone by default |
+| A hub | Start the update of a phone that allowed it | Do so on a phone that did not |
 
 ## Does accessibility survive an update?
 

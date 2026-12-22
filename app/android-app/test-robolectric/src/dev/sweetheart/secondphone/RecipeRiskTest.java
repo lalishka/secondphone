@@ -59,7 +59,8 @@ public class RecipeRiskTest {
                 ActivityLog.title(TestApp.app(), ActivityLog.parse(result).get(0)));
     }
 
-    @Test public void enablingShareAsksAboutTheRiskFirst() throws Exception {
+    // Sending recipes switch on with one tap (owner decision 2026-12-21); reading still warns.
+    @Test public void enablingShareNeedsNoSecondDialog() throws Exception {
         TestApp.reset();
         try (FakeTsfunnel bridge = new FakeTsfunnel()) {
             bridge.answer("/control/script-get", 200,
@@ -73,9 +74,6 @@ public class RecipeRiskTest {
                     ClassParameter.from(BridgeState.SavedScript.class, saved));
             screen.then("code loaded");
             log.dialog().getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
-            screen.then("risk warning");
-            assertFalse(bridge.takeRequests().contains("/control/script-update"));
-            log.dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             TestApp.settle();
             assertTrue(bridge.takeRequests().contains("\"enabled\":true"));
         }
@@ -86,11 +84,11 @@ public class RecipeRiskTest {
         TestApp.reset();
         try (FakeTsfunnel bridge = new FakeTsfunnel()) {
             bridge.answer("/control/script-get", 200,
-                    "{\"ok\":true,\"script\":{\"name\":\"kakao_send\",\"code\":\"return true;\"},\"code_hash\":\"mock\"}");
+                    "{\"ok\":true,\"script\":{\"name\":\"kakao_read\",\"code\":\"return true;\"},\"code_hash\":\"mock\"}");
             Transcript log = new Transcript(bridge);
             Screen screen = Screen.launch(log);
             BridgeState.SavedScript saved = new BridgeState.SavedScript(
-                    "kakao_send", "", "", true, false, 0, 0, "mock");
+                    "kakao_read", "", "", true, false, 0, 0, "mock");
             ReflectionHelpers.callInstanceMethod(screen.activity, "showScript",
                     ClassParameter.from(BridgeState.SavedScript.class, saved));
             screen.then("fake code shown");

@@ -28,7 +28,7 @@
       ],
       "type": "object"
     },
-    "default_enabled": false,
+    "default_enabled": true,
     "description": "Send one message to the exact, visibly marked KakaoTalk chat with yourself. No search or other chat.",
     "mock_only": true,
     "name": "kakao_send",
@@ -98,7 +98,7 @@
       ],
       "type": "object"
     },
-    "default_enabled": false,
+    "default_enabled": true,
     "description": "Share one message through KakaoTalk's share screen to one exactly named friend or chat, or to yourself (나에게). One send tap, never retried.",
     "mock_only": true,
     "name": "kakao_share_send",

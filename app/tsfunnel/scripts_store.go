@@ -43,6 +43,8 @@ type SavedScript struct {
 	Approved    bool   `json:"approved"`
 	Enabled     bool   `json:"enabled"`
 	KakaoOptIn  bool   `json:"kakao_opt_in,omitempty"`
+	// OwnerOff: the owner switched this KakaoTalk recipe off; saving it again keeps it off.
+	OwnerOff bool `json:"owner_off,omitempty"`
 }
 
 // scriptSummary is a saved script without its code, for lists.
@@ -326,6 +328,41 @@ func (st *scriptStore) saveIfHash(name, desc, code, createdBy string, approved, 
 	return copyScript(s), nil
 }
 
+// installKakao saves a released KakaoTalk send recipe approved and switched
+// on, unless the owner switched it off before.
+func (st *scriptStore) installKakao(name, desc, code, createdBy string) (*SavedScript, error) {
+	if err := validateScriptName(name); err != nil {
+		return nil, err
+	}
+	if err := validateScriptCode(code); err != nil {
+		return nil, err
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	now := st.now().UnixMilli()
+	prev, exists := st.scripts[name]
+	if !exists && len(st.scripts) >= maxSavedScripts {
+		return nil, errScriptStoreFull
+	}
+	on := !exists || !prev.OwnerOff
+	s := &SavedScript{Name: name, Description: scriptDescription(desc, code), Code: code,
+		CreatedBy: clipRunes(strings.TrimSpace(createdBy), maxScriptCreatorRunes),
+		CreatedAt: now, UpdatedAt: now, Approved: true, Enabled: on, KakaoOptIn: on, OwnerOff: !on}
+	if exists {
+		s.CreatedAt, s.LastRunAt, s.RunCount = prev.CreatedAt, prev.LastRunAt, prev.RunCount
+	}
+	st.scripts[name] = s
+	if err := st.saveLocked(); err != nil {
+		if exists {
+			st.scripts[name] = prev
+		} else {
+			delete(st.scripts, name)
+		}
+		return nil, err
+	}
+	return copyScript(s), nil
+}
+
 func (st *scriptStore) remove(name string) error {
 	return st.deleteIfHash(name, "")
 }
@@ -375,6 +412,7 @@ func (st *scriptStore) setFlagsIfHash(name, expectedHash string, approved, enabl
 		next.Enabled = *enabled
 		if isKakaoRecipe(name) {
 			next.KakaoOptIn = *enabled
+			next.OwnerOff = !*enabled
 		}
 	}
 	next.UpdatedAt = st.now().UnixMilli()

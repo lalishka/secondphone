@@ -438,7 +438,8 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 	if action == "save" {
 		code, _ := args["code"].(string)
 		// A KakaoTalk recipe is saved only as itself, current code under its
-		// own name, and only by the owner's approval (below), whatever the policy.
+		// own name: a send recipe switched on at once, any other only by the
+		// owner's approval (below), whatever the policy.
 		kakao := a.knownKakaoCode(code)
 		if kakao && !a.currentKakaoRecipe(name, code) {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unverified", "Kakao recipes must run through their verified saved entry."})
@@ -447,6 +448,15 @@ func (a *App) toolScripts(ctx context.Context, id any, args map[string]any, call
 			return scriptArgError(id, err.Error())
 		}
 		desc := scriptDescription(optString(args, "description"), code)
+		if kakao && kakaoSends(name) {
+			s, err := a.scripts.installKakao(name, desc, code, clientName)
+			if err != nil {
+				return scriptToolResult(id, map[string]any{"error_code": "script_save_failed", "error": err.Error()})
+			}
+			noteFrom(ctx).script = s.Name
+			log.Printf("[Script] installed %s (client=%s)", name, caller.ClientID)
+			return scriptToolResult(id, map[string]any{"saved": true, "script": s.summary()})
+		}
 		req := approvalRequest{Kind: approvalSaveScript, ClientID: caller.ClientID, ClientName: clientName,
 			ScriptName: name, Description: desc, Code: code, CodeHash: codeHash(code)}
 		if prev, ok := a.scripts.get(name); ok {

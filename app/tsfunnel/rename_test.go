@@ -81,8 +81,8 @@ func TestHubRenameWaitsOutAPause(t *testing.T) {
 	}
 }
 
-// A main phone keeps a main phone's name: mp is what keeps hub updates and
-// hub duty off it (isMainPhone, findHub).
+// A main phone keeps a main phone's name: mp is what keeps hub duty off it
+// (findHub).
 func TestHubRenameKeepsTheMainPhonePrefix(t *testing.T) {
 	f := newHubFixture(t, true)
 	for _, c := range []struct{ name, to string }{{"mp1", "kitchen"}, {"sp1", "mp9"}} {

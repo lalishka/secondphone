@@ -1,0 +1,1 @@
+KakaoTalk sending recipes are on once saved; switch them off in Settings → Scripts. Main phones can take updates through the hub.

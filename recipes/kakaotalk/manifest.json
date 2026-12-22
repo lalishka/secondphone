@@ -33,7 +33,7 @@
         "n": 5
       },
       "version": 2,
-      "default_enabled": false,
+      "default_enabled": true,
       "verification_note": "The prior marked self-chat selector path was live-tested on 2026-12-18. This restricted revision (including the additional folded-text check, no search and audit checkpoints) was mock-tested only; historical timings are not revised-code measurements.",
       "mock_only": true
     },
@@ -102,7 +102,7 @@
         "n": 5
       },
       "version": 1,
-      "default_enabled": false,
+      "default_enabled": true,
       "verification_note": "Selectors (share screen, search, friend and chat rows, selection chip, 1 보내기, 나에게) were read on a real phone without sending. timing_ms is opening the share screen only (5 runs over adb); the whole run waits longer for search and confirmation.",
       "mock_only": true
     }

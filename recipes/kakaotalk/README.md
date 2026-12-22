@@ -1,6 +1,6 @@
 # KakaoTalk recipes
 
-**Disabled by default**, because these recipes send messages from your own account. The owner turns them on in SecondPhone.
+The sending recipes (`kakao_send`, `kakao_share_send`) are **on as soon as an AI saves them**: no approval page and no switch on the phone. They send from your own account; to stop them, switch them off in SecondPhone (Settings → Scripts). `kakao_read` stays off until the owner turns it on.
 
 The earlier marked self-chat path was live-tested on KakaoTalk 26.11.0 (Korean interface), Galaxy S24+ SM-S926N, Android 17. The current restricted revision was checked with mocks only. It adds a second self-marker check, removes every search and scrolling path, and requires the app's audit guard. No new live KakaoTalk test was performed. The earlier measurements are in [the benchmark history](../../docs/benchmarks.md).
 
@@ -10,9 +10,7 @@ The earlier marked self-chat path was live-tested on KakaoTalk 26.11.0 (Korean i
 | `kakao_read` | [`read.js`](read.js) | `room`, `n` (1–50), `self: true` | Reads the last visible messages in the exact marked chat with yourself; opening a room marks it read |
 | `kakao_share_send` | [`share.js`](share.js) | `to`, `text` | Shares one message through KakaoTalk's share screen to one exactly named friend or chat, or to yourself with `to: "나에게"` |
 
-The owner must expressly enable KakaoTalk recipes in SecondPhone. Approval of the saved script alone is insufficient.
-
-To install one, an AI saves the file's exact code under its own name with `phone_scripts` (`save`). That always asks the owner, whatever the scripting policy: the owner reviews the code at the `approval_url` and saves it. The saved recipe starts off; the owner opens it in SecondPhone (Settings → Scripts), taps **Enable** and confirms the warning. Code that differs from the release, or the same code under another name, is refused (`recipe_unverified`).
+To install one, an AI saves the file's exact code under its own name with `phone_scripts` (`save`), under any scripting policy but **Off**. A sending recipe is saved approved and switched on; if the owner switched it off before, saving it again keeps it off. `kakao_read` asks the owner at the `approval_url`, starts off, and the owner turns it on in the app after a warning. Code that differs from the release, or the same code under another name, is refused (`recipe_unverified`). If a send result is unclear, do not send again: look at the chat first.
 
 ## Room selection and privacy
 

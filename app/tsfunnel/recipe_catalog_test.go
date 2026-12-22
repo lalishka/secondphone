@@ -88,7 +88,7 @@ func TestRecipeCatalogParity(t *testing.T) {
 			}
 			args := schema(required, props)
 			args["additionalProperties"] = false
-			if r.Version < 1 || (isKakaoRecipe(r.Name) && (!r.MockOnly || r.DefaultEnabled || r.VerificationNote == "")) {
+			if r.Version < 1 || (isKakaoRecipe(r.Name) && (!r.MockOnly || r.DefaultEnabled != kakaoSends(r.Name) || r.VerificationNote == "")) {
 				t.Fatal("missing version or safety evidence")
 			}
 			entry := map[string]any{"name": r.Name, "description": r.Description, "verified": r.Verified, "args": args, "sha256": codeHash(string(body)), "version": r.Version, "default_enabled": r.DefaultEnabled, "mock_only": r.MockOnly}
@@ -193,13 +193,13 @@ func TestRecipeVersionsAndEvidence(t *testing.T) {
 	for _, entry := range a.recipeList(fullCaller, true, false) {
 		name := entry["name"].(string)
 		if name == "notification_summary" || name == kakaoShareRecipe {
-			if entry["version"] != 1 || (name == kakaoShareRecipe && (entry["default_enabled"] != false || entry["installed_match"] != true)) {
+			if entry["version"] != 1 || (name == kakaoShareRecipe && (entry["default_enabled"] != true || entry["installed_match"] != true)) {
 				t.Error("missing published version")
 			}
 			continue
 		}
 		note, _ := entry["verification_note"].(string)
-		if entry["version"] != 2 || entry["default_enabled"] != false || entry["mock_only"] != true || !strings.Contains(note, "mock") || entry["installed_match"] != true {
+		if entry["version"] != 2 || entry["default_enabled"] != kakaoSends(name) || entry["mock_only"] != true || !strings.Contains(note, "mock") || entry["installed_match"] != true {
 			t.Error("restricted revisions must distinguish the published version, exact match and mock-only evidence")
 		}
 	}
@@ -216,7 +216,7 @@ func TestRecipeVersionsAndEvidence(t *testing.T) {
 }
 
 func TestRecipeGuideSafety(t *testing.T) {
-	for _, s := range []string{"phone_recipes", "phone_recipe_run", "self: true", "mock_only", "listChanged", "turn each script on"} {
+	for _, s := range []string{"phone_recipes", "phone_recipe_run", "self: true", "mock_only", "listChanged", "the owner switches them off on the phone", "`kakao_read` starts disabled"} {
 		if !strings.Contains(guideResourceText, s) {
 			t.Errorf("guide omits %s", s)
 		}

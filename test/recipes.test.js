@@ -268,10 +268,11 @@ test('manifests describe every shipped recipe, and the CLI list is built from th
   assert.equal(out.prompt,prompt);
 });
 
-test('Kakao manifest and setup prompt disclose default-off and historical selector evidence', () => {
+test('Kakao manifest and setup prompt disclose defaults and historical selector evidence', () => {
   const recipes=loadRecipes();
   for(const r of recipes.filter(r=>r.name.startsWith('kakao_'))){
-    assert.equal(r.default_enabled,false);
+    // Sending recipes are on once saved (owner decision 2026-12-21); reading stays off.
+    assert.equal(r.default_enabled,r.name!=='kakao_read');
     if(r.name==='kakao_share_send'){
       assert.equal(r.version,1);
       assert.equal(r.args.to.required,true);

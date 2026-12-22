@@ -5,6 +5,10 @@ import (
 	"unicode/utf16"
 )
 
+// kakaoSends: a recipe that sends messages. Its released code installs
+// switched on (owner decision 2026-12-21); the owner switches it off on the phone.
+func kakaoSends(name string) bool { return name == "kakao_send" || name == kakaoShareRecipe }
+
 func isKakaoRecipe(name string) bool {
 	return name == "kakao_send" || name == "kakao_read" || name == kakaoShareRecipe
 }
