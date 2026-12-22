@@ -27,6 +27,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Choreographer;
 import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Gravity;
@@ -81,6 +82,10 @@ public final class AgentOverlay {
     /** Master fade when control begins / when the lease expires. */
     private static final long FADE_IN_MS = 180L;
     private static final long FADE_OUT_MS = 240L;
+    /** Display frames from handing a frame to the compositor until it is on the display. */
+    private static final int LATCH_FRAMES = 2;
+    /** Longest a screenshot waits for the overlay to go; without frames (screen off) nothing reports back. */
+    private static final long BLANK_TIMEOUT_MS = 600L;
     /** Shortest time an action keeps the glow lifted, so quick calls still register. */
     private static final long ACTION_MIN_MS = 360L;
     private static final float ENERGY_RISE_SEC = 0.16f;
@@ -332,7 +337,7 @@ public final class AgentOverlay {
                 if (fresh) view.resetForShow();
                 view.hasTarget = false;
                 view.setOwner(owner);
-                view.setVisibility(suppressed ? View.INVISIBLE : View.VISIBLE);
+                view.setVisibility(View.VISIBLE);
                 view.postInvalidateOnAnimation();
             }
         });
@@ -362,36 +367,60 @@ public final class AgentOverlay {
     /**
      * Blanks the overlay while phone_screenshot captures, so the agent sees the
      * app screen without the glow, the label or the cursor.
+     *
+     * Both windows stay up and draw one empty frame. Hiding them instead takes
+     * a round trip through the window manager, which removes the old picture at
+     * a time nobody reports back; a frame's arrival at the compositor is reported.
      */
     public void suppressForScreenshot(boolean suppress) {
         suppressedHint = suppress;
-        final boolean[] wasAttached = new boolean[1];
-        Runnable apply = () -> {
-            suppressed = suppress;
-            wasAttached[0] = attached;
-            if (suppress && pauseLabel != null) pauseLabel.setVisibility(View.INVISIBLE);
-            if (view != null && attached) {
-                view.setVisibility(suppress ? View.INVISIBLE : View.VISIBLE);
-                if (!suppress) view.postInvalidateOnAnimation();
-            }
-        };
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            apply.run();
+            applySuppressed(suppress, null);
             return;
         }
-        CountDownLatch latch = new CountDownLatch(1);
-        main.post(() -> {
-            apply.run();
-            latch.countDown();
-        });
+        CountDownLatch blank = new CountDownLatch(1);
+        main.post(() -> applySuppressed(suppress, suppress ? blank::countDown : null));
+        if (!suppress) return;
         try {
-            if (latch.await(300, TimeUnit.MILLISECONDS) && suppress && wasAttached[0]) {
-                // Give SurfaceFlinger one vsync to drop the hidden layer before capture.
-                Thread.sleep(40);
+            if (!blank.await(BLANK_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                Log.w(TAG, "The control indicator may be in this screenshot: no empty frame in time");
             }
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** Main thread. Runs onBlank once the display shows neither window's old picture. */
+    private void applySuppressed(boolean suppress, Runnable onBlank) {
+        suppressed = suppress;
+        boolean label = labelAttached && pauseLabel.getVisibility() == View.VISIBLE;
+        if (pauseLabel != null) pauseLabel.setAlpha(suppress ? 0f : 1f);
+        if (view != null && attached) view.postInvalidateOnAnimation();
+        if (onBlank == null) return;
+        if (!attached || view == null) {
+            onBlank.run();
+            return;
+        }
+        AtomicInteger left = new AtomicInteger(label ? 2 : 1);
+        Runnable committed = () -> {
+            // The compositor has the empty frame and shows it from its next pass on.
+            if (left.decrementAndGet() == 0) main.post(() -> afterFrames(LATCH_FRAMES, onBlank));
+        };
+        onNextFrame(view, committed);
+        if (label) onNextFrame(pauseLabel, committed);
+    }
+
+    /** Draws the window again and runs done when that frame has been handed to the compositor. */
+    private static void onNextFrame(View window, Runnable done) {
+        if (Build.VERSION.SDK_INT >= 29) Api29.onFrameCommit(window, done);
+        // Android 9 does not report it: give the frame the time to be drawn.
+        else afterFrames(LATCH_FRAMES, done);
+        window.invalidate();
+    }
+
+    private static void afterFrames(int frames, Runnable done) {
+        if (frames <= 0) done.run();
+        else Choreographer.getInstance().postFrameCallback(t -> afterFrames(frames - 1, done));
     }
 
     /**
@@ -771,6 +800,12 @@ public final class AgentOverlay {
     // ------------------------------------------------------ API-gated helpers
     // Kept in separate classes so newer framework types are only resolved on
     // devices that actually have them.
+
+    private static final class Api29 {
+        static void onFrameCommit(View window, Runnable done) {
+            window.getViewTreeObserver().registerFrameCommitCallback(done);
+        }
+    }
 
     private static final class Api30 {
         static void fitNothing(WindowManager.LayoutParams lp) {

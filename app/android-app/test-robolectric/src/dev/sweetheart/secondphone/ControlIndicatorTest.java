@@ -275,6 +275,56 @@ public class ControlIndicatorTest {
         assertTrue(Prefs.isPaused(service));
     }
 
+    private static void assertBlank(View glow) {
+        Bitmap pixels = Bitmap.createBitmap(glow.getWidth(), glow.getHeight(), Bitmap.Config.ARGB_8888);
+        Bitmap empty = Bitmap.createBitmap(glow.getWidth(), glow.getHeight(), Bitmap.Config.ARGB_8888);
+        glow.draw(new Canvas(pixels));
+        assertTrue("neither glow nor cursor", pixels.sameAs(empty));
+    }
+
+    /** Runs what waits for the next frame of this window, as the display does once it has that frame. */
+    private static void frameReachesTheDisplay(View window) {
+        List<Runnable> waiting = ReflectionHelpers.callInstanceMethod(window.getViewTreeObserver(), "captureFrameCommitCallbacks");
+        if (waiting != null) waiting.forEach(Runnable::run);
+    }
+
+    @Test public void theCaptureWaitsUntilTheEmptyFramesAreOnTheDisplay() throws Exception {
+        TextView label = showLabel();
+        View glow = ReflectionHelpers.getField(overlay, "view");
+        Thread capture = new Thread(() -> overlay.suppressForScreenshot(true));
+        capture.start();
+        // Longer than the 40 ms it used to wait; the display has not shown the empty frames yet.
+        for (int i = 0; i < 10; i++) {
+            Thread.sleep(10);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+        }
+        assertBlank(glow);
+        assertEquals(0f, label.getAlpha(), 0f);
+        assertTrue("waits for both windows", capture.isAlive());
+        frameReachesTheDisplay(glow);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+        Thread.sleep(50);
+        assertTrue("the button is still up", capture.isAlive());
+        frameReachesTheDisplay(label);
+        for (int i = 0; i < 10 && capture.isAlive(); i++) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+            capture.join(10);
+        }
+        assertFalse("goes on once both are gone", capture.isAlive());
+    }
+
+    @Test public void aDisplayThatShowsNoFramesHoldsTheCaptureUpOnlyBriefly() throws Exception {
+        showLabel();
+        Thread capture = new Thread(() -> overlay.suppressForScreenshot(true));
+        capture.start();
+        long end = System.nanoTime() + 3_000_000_000L;
+        while (capture.isAlive() && System.nanoTime() < end) {
+            shadowOf(Looper.getMainLooper()).idle();
+            capture.join(10);
+        }
+        assertFalse(capture.isAlive());
+    }
+
     @Test public void coralDotPulsesWithoutDimmingTheText() throws Exception {
         TextView label = showLabel();
         android.graphics.drawable.Drawable dot = label.getCompoundDrawables()[2];
@@ -352,9 +402,10 @@ public class ControlIndicatorTest {
         glow.draw(new Canvas());
         assertEquals(View.VISIBLE, label.getVisibility());
         overlay.suppressForScreenshot(true);
-        assertEquals(View.INVISIBLE, label.getVisibility());
-        assertEquals(View.INVISIBLE, glow.getVisibility());
+        assertEquals("nothing of the button is drawn", 0f, label.getAlpha(), 0f);
+        assertBlank(glow);
         overlay.suppressForScreenshot(false);
+        assertEquals(1f, label.getAlpha(), 0f);
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60));
         glow.draw(new Canvas());
         assertEquals(View.VISIBLE, label.getVisibility());

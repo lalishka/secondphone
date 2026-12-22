@@ -296,6 +296,31 @@ public class DirectInputTest {
         }
     }
 
+    /** Samsung's Clock answers "9, 시간" for an hour of 9: what follows the comma only describes the number. */
+    @Test public void aNumberPickersDescriptionIsNotPartOfItsValue() throws Exception {
+        String picker = "android:id/numberpicker_input";
+        Object[][] cases = {
+                {picker, "9", "9, 시간", true}, {picker, "35", "35, 분", true}, {picker, "9", "9", true},
+                {picker, "9", "09, 시간", false}, {picker, "3", "35, 분", false}, {picker, "35", "3, 분", false},
+                {"com.example:id/note", "9", "9, 시간", false}, {null, "9", "9, 시간", false}};
+        for (Object[] c : cases) {
+            Node field = Node.of(APP, "android.widget.EditText", 0, 0, 320, 100).edit().focus().text("00");
+            if (c[0] != null) field.id((String) c[0]);
+            a.clear().app("Clock", field);
+            shadowOf(field.info).setOnPerformActionListener((action, args) -> {
+                if (action != AccessibilityNodeInfo.ACTION_SET_TEXT) return false;
+                field.text((String) c[2]);
+                return true;
+            });
+            request = new JSONObject().put("text", c[1]).put("return_tree", false)
+                    .put("target", new JSONObject().put("class", "EditText"));
+            JSONObject r = typeWithClock();
+            assertEquals(r.toString(), "sent", r.optString("outcome"));
+            assertEquals(r.toString(), c[3], r.getBoolean("value_matches"));
+            assertEquals(c[2], r.getString("value"));
+        }
+    }
+
     @Test public void passwordSubmitRequiresMatchingDisplayedLength() throws Exception {
         checkPasswordSubmit("a👋b", "•••", false);
     }

@@ -133,6 +133,31 @@ public class WaitStillTest {
         assertFalse(out.has("settled") || out.has("waited_ms"));
     }
 
+    @Test public void aScreenshotRefusedForComingTooSoonIsTakenOnceMore() throws Exception {
+        svc.refusals = 1;
+        long start = SystemClock.uptimeMillis();
+        JSONObject out = call("screenshot", new JSONObject());
+        assertTrue(out.toString(), out.has("base64"));
+        assertEquals(2, svc.captures.get());
+        assertTrue("waits out Android's 333 ms", SystemClock.uptimeMillis() - start >= 340);
+
+        // Once, not for as long as it takes.
+        svc.captures.set(0);
+        svc.refusals = 5;
+        out = call("screenshot", new JSONObject());
+        assertEquals(out.toString(), "screenshot_failed", out.optString("error_code"));
+        assertEquals(2, svc.captures.get());
+    }
+
+    @Test public void aProtectedAppThatComesUpBeforeTheSecondTryStopsTheScreenshot() throws Exception {
+        svc.refusals = 1;
+        svc.onCapture = () -> svc.show(BANK);
+        JSONObject out = call("screenshot", new JSONObject());
+        assertEquals(out.toString(), "blocked_app", out.optString("error_code"));
+        assertFalse(out.has("base64"));
+        assertEquals(1, svc.captures.get());
+    }
+
     @Test public void waitsForTheMotionToEndAndReturnsThatPicture() throws Exception {
         svc.picture = movesFor(1200);
         JSONObject out = shot("{}");

@@ -2811,55 +2811,72 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Screenshot.ScreenContext ctx = screenContext();
         Screenshot shot = Screenshot.create(ctx, p, lastScreenshotFor(p));
         int quality = p.optInt("quality", 75);
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicReference<JSONObject> outRef = new AtomicReference<>();
-        AtomicReference<BridgeException> errRef = new AtomicReference<>();
+        JSONObject out;
 
         AgentOverlay ov = overlay;
         if (ov != null) ov.suppressForScreenshot(true);
         try {
-            // Copying, scaling and compressing a full-screen bitmap takes long
-            // enough to stall the main thread, which also delivers this
-            // service's accessibility events; the callback runs elsewhere.
-            takeScreenshot(Display.DEFAULT_DISPLAY, SHOT_EXECUTOR, new TakeScreenshotCallback() {
-                @Override
-                public void onSuccess(ScreenshotResult screenshot) {
-                    Bitmap soft = null;
-                    try {
-                        soft = screenshotBitmap(screenshot, shot);
-                        addHandles(handles, guardPixels());
-                        outRef.set(encodeWithout(handles, shot, soft, quality));
-                    } catch (BridgeException e) {
-                        errRef.set(e);
-                    } catch (Exception e) {
-                        errRef.set(BridgeException.failed("screenshot_failed", "Could not encode the screenshot."));
-                    } finally {
-                        if (soft != null) soft.recycle();
-                        latch.countDown();
-                    }
-                }
-
-                @Override
-                public void onFailure(int errorCode) {
-                    errRef.set(BridgeException.failed("screenshot_failed", "takeScreenshot failed with errorCode=" + errorCode));
-                    latch.countDown();
-                }
-            });
-
-            if (!latch.await(10, TimeUnit.SECONDS)) {
-                throw BridgeException.failed("screenshot_timeout", "takeScreenshot timed out");
+            out = captureJpeg(handles, shot, quality);
+            if (out == null) {
+                // Too soon after another capture: wait the interval out, once.
+                sleep(stillPeriodMs());
+                recheckScreen();
+                addHandles(handles, guardPixels());
+                out = captureJpeg(handles, shot, quality);
             }
         } finally {
             if (ov != null) ov.suppressForScreenshot(false);
         }
-        if (errRef.get() != null) {
-            throw errRef.get();
+        if (out == null) {
+            throw BridgeException.failed("screenshot_failed", "takeScreenshot failed with errorCode="
+                    + ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT);
         }
         // A callback that arrives after the timeout must not replace the last delivered geometry.
         recheckScreen();
         guardPixels();
         shot.checkContext(screenContext());
         recordScreenshot(p, shot);
+        return out;
+    }
+
+    /** One capture as the answer to the call, or null when Android refused it for coming too soon after another. */
+    private JSONObject captureJpeg(Map<Integer, Rect> handles, Screenshot shot, int quality) throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<JSONObject> outRef = new AtomicReference<>();
+        AtomicReference<BridgeException> errRef = new AtomicReference<>();
+        // Copying, scaling and compressing a full-screen bitmap takes long
+        // enough to stall the main thread, which also delivers this
+        // service's accessibility events; the callback runs elsewhere.
+        takeScreenshot(Display.DEFAULT_DISPLAY, SHOT_EXECUTOR, new TakeScreenshotCallback() {
+            @Override
+            public void onSuccess(ScreenshotResult screenshot) {
+                Bitmap soft = null;
+                try {
+                    soft = screenshotBitmap(screenshot, shot);
+                    addHandles(handles, guardPixels());
+                    outRef.set(encodeWithout(handles, shot, soft, quality));
+                } catch (BridgeException e) {
+                    errRef.set(e);
+                } catch (Exception e) {
+                    errRef.set(BridgeException.failed("screenshot_failed", "Could not encode the screenshot."));
+                } finally {
+                    if (soft != null) soft.recycle();
+                    latch.countDown();
+                }
+            }
+
+            @Override
+            public void onFailure(int errorCode) {
+                if (errorCode != ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                    errRef.set(BridgeException.failed("screenshot_failed", "takeScreenshot failed with errorCode=" + errorCode));
+                }
+                latch.countDown();
+            }
+        });
+        if (!latch.await(10, TimeUnit.SECONDS)) {
+            throw BridgeException.failed("screenshot_timeout", "takeScreenshot timed out");
+        }
+        if (errRef.get() != null) throw errRef.get();
         return outRef.get();
     }
 
@@ -3066,6 +3083,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     // ---------------------------------------------------------------- type
+
+    private static boolean isNumberPickerInput(AccessibilityNodeInfo n) {
+        return str(n.getViewIdResourceName()).endsWith(":id/numberpicker_input");
+    }
 
     private static String normalize(String s) {
         if (s == null) return "";
@@ -3500,7 +3521,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     matches = displayedLength == finalText.codePointCount(0, finalText.length());
                 } else {
                     value = realText(target);
-                    matches = normalize(value).equals(expected);
+                    String shown = normalize(value);
+                    // Samsung's NumberPicker describes its number: "9, 시간" (9, hours).
+                    matches = shown.equals(expected)
+                            || isNumberPickerInput(target) && shown.startsWith(expected + ", ");
                 }
                 if (matches || now() >= end) break;
                 sleep(50);
