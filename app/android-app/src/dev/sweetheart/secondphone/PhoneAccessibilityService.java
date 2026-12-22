@@ -934,7 +934,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 break;
             }
         }
-        if (top == null || top.isActive()) return;
+        if (top == null) return;
+        String owner = windowPackage(top);
+        if (Prefs.sensitiveGuardEnabled(this) && Prefs.sensitiveApps(this).covers(owner)) {
+            throw BridgeException.blockedApp(owner);
+        }
+        if (top.isActive()) return;
         int type = top.getType();
         if (nodeWindowId >= 0) {
             if (top.getId() == nodeWindowId) return;
@@ -964,6 +969,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private String sensitiveOnScreen(List<AccessibilityWindowInfo> ws) {
+        return sensitiveOnScreen(ws, false);
+    }
+
+    /** @param pixels for a picture of the whole screen, where a {@link #isSmallHandle} counts too */
+    private String sensitiveOnScreen(List<AccessibilityWindowInfo> ws, boolean pixels) {
         boolean on = Prefs.sensitiveGuardEnabled(this);
         // Every path that reads the screen comes through here first, so this
         // is where the per-node checks below learn the current setting.
@@ -979,12 +989,31 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
         for (AccessibilityWindowInfo w : ws) {
             String pkg = windowPackage(w);
-            if (apps.covers(pkg)) {
+            if (apps.covers(pkg) && (pixels || !isSmallHandle(w))) {
                 clearScreenshots();
                 return pkg;
             }
         }
         return null;
+    }
+
+    /** A handle covers at most this part of the screen: one twentieth. */
+    private static final int HANDLE_SCREEN_PART = 20;
+
+    /**
+     * Whether w is only a small window an app keeps floating over other apps,
+     * such as Samsung Wallet's handle at the bottom of the home screen. The
+     * screen under it belongs to the app the user is in, so it stays readable
+     * and usable. The handle's own content is in no tree, which holds the
+     * active window only, and {@link #rejectIfCovered} refuses to touch it.
+     * An app's own window, or one the user is in, never counts as a handle.
+     */
+    private boolean isSmallHandle(AccessibilityWindowInfo w) {
+        if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION || w.isActive() || w.isFocused()) return false;
+        Rect b = new Rect();
+        w.getBoundsInScreen(b);
+        int[] size = screenSize();
+        return !b.isEmpty() && (long) b.width() * b.height() * HANDLE_SCREEN_PART <= (long) size[0] * size[1];
     }
 
     /**
@@ -1139,7 +1168,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     "SecondPhone is asking for screenshot permission on the phone.");
         }
         List<AccessibilityWindowInfo> ws = windowsSafe();
-        String blocked = sensitiveOnScreen(ws);
+        String blocked = sensitiveOnScreen(ws, true);
         if (blocked != null) throw BridgeException.blockedApp(blocked);
         if (!guardOn) return;
         final long screenArea = (long) screenSize()[0] * screenSize()[1];
@@ -1609,6 +1638,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
         // also covers the screen an allowed input led into (a tap on a
         // launcher icon, a link, the back button).
         String blocked = sensitiveOnScreen(ws);
+        // With no other window to read, the root can be a protected app's handle.
+        if (blocked == null && root != null && guardOn && guardedApps.covers(cap.snap.rootPkg)) {
+            blocked = cap.snap.rootPkg;
+        }
         if (blocked != null) {
             current = new Generation(nextGen(), -1);
             screen.put("truncated", false);
@@ -3019,6 +3052,47 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
+    /**
+     * Gives the field the input focus and returns the node to type into. That
+     * is another node when the click put a new field in the old one's place: a
+     * NumberPicker (the Clock app's hour and minute) shows a virtual node until
+     * it is clicked and a real EditText from then on, and the virtual one
+     * refuses text for good.
+     */
+    private AccessibilityNodeInfo focusField(AccessibilityNodeInfo field) {
+        String pkg = str(field.getPackageName()), id = str(field.getViewIdResourceName()), cls = str(field.getClassName());
+        int windowId = field.getWindowId();
+        Rect place = new Rect();
+        field.getBoundsInScreen(place);
+        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        if (waitFocused(field, 300)) return field;
+        field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        long end = now() + 400;
+        while (true) {
+            boolean gone = !field.refresh() || !field.isEditable();
+            if (!gone && field.isFocused()) return field;
+            if (gone) {
+                refreshCache();
+                AccessibilityNodeInfo[] successor = {null};
+                walk(getActiveRoot(), n -> {
+                    if (!n.isFocused() || !n.isEditable() || n.getWindowId() != windowId
+                            || !pkg.equals(str(n.getPackageName())) || !id.equals(str(n.getViewIdResourceName()))
+                            || !cls.equals(str(n.getClassName()))) return true;
+                    Rect r = new Rect();
+                    n.getBoundsInScreen(r);
+                    // The keyboard can move the field up or down, never sideways: the
+                    // minute next to the hour is the same but for its place.
+                    if (r.centerX() < place.left || r.centerX() >= place.right) return true;
+                    successor[0] = n;
+                    return false;
+                }, end);
+                if (successor[0] != null) return successor[0];
+            }
+            if (now() >= end) return field;
+            sleep(40);
+        }
+    }
+
     public JSONObject typeText(JSONObject p, long deadline) throws Exception {
         rejectUnknownKeys(p, TYPE_KEYS, true, "phone_type", TYPE_SELECTOR_HINT_KEYS);
         SettleMode settleMode = parseSettle(p, true);
@@ -3057,20 +3131,20 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
         guardInput(false);
 
-        AccessibilityNodeInfo target;
+        AccessibilityNodeInfo chosen;
         if (targetSel != null) {
-            target = resolveSelector(targetSel, false, true, p);
+            chosen = resolveSelector(targetSel, false, true, p);
         } else if (nodeId != null) {
-            target = resolveNode(nodeId);
-            if (!target.isEditable()) {
+            chosen = resolveNode(nodeId);
+            if (!chosen.isEditable()) {
                 throw BridgeException.notSent("not_editable", "node_id " + nodeId + " is not an input field.")
                         .withScreen();
             }
         } else {
             // Typing into whichever field happens to come first would put text
             // in the wrong place without anyone noticing.
-            target = focusedInput();
-            if (target == null) {
+            chosen = focusedInput();
+            if (chosen == null) {
                 JSONArray candidates = new JSONArray();
                 List<AccessibilityNodeInfo> editables = new ArrayList<>();
                 AccessibilityNodeInfo root = getActiveRoot();
@@ -3107,17 +3181,17 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         .put("screen", screen);
             }
         }
-        if (!target.isEnabled()) {
+        if (!chosen.isEnabled()) {
             throw BridgeException.notSent("node_disabled", "The field is disabled.").withScreen();
         }
 
         // Typing has no touch point; the cursor only goes to the field it is about to fill.
-        aimCursorAt(target, true, waitCursor(settleMode));
+        aimCursorAt(chosen, true, waitCursor(settleMode));
 
         Snapshot before = snapshot();
         boolean imeBefore = imeBounds(windowsSafe()) != null;
-        if (isProtectedNode(target)) throw BridgeException.blockedApp(str(target.getPackageName()));
-        if (BridgeService.PACKAGE.equals(str(target.getPackageName()))) {
+        if (isProtectedNode(chosen)) throw BridgeException.blockedApp(str(chosen.getPackageName()));
+        if (BridgeService.PACKAGE.equals(str(chosen.getPackageName()))) {
             throw BridgeException.guarded("protected_ui", "SecondPhone cannot be operated remotely.");
         }
         JSONObject out = new JSONObject();
@@ -3125,14 +3199,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
         // A focus action can finish before onStartInput arrives for the new field.
         // Never use the previous field's session, even within the same package.
-        ImeEditor previous = target.isFocused() ? null : currentEditor;
-        if (!target.isFocused()) {
-            target.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-            if (!waitFocused(target, 300)) {
-                target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                waitFocused(target, 400);
-            }
-        }
+        ImeEditor previous = chosen.isFocused() ? null : currentEditor;
+        final AccessibilityNodeInfo target = chosen.isFocused() ? chosen : focusField(chosen);
 
         ImeEditor fieldEditor = target.isFocused() ? editorFor(target, previous, previous == null ? 0 : 200) : null;
         recheckScreen();

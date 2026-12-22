@@ -257,6 +257,45 @@ public class DirectInputTest {
         }
     }
 
+    /** A NumberPicker's field is a virtual node until it is clicked; then a real EditText takes its place. */
+    @Test public void aFieldReplacedWhenClickedStillGetsTheText() throws Exception {
+        for (boolean sameField : new boolean[] {true, false}) {
+            Node shown = Node.of(APP, "android.widget.EditText", 100, 100, 200, 140).edit().id("android:id/numberpicker_input").text("6");
+            Node root = Node.of(APP, "NumberPicker", 0, 0, 320, 300).add(shown);
+            a.clear();
+            AccessibilityWindowInfo w = a.app("Alarm", root);
+            a.service.captureScreen(new JSONObject());
+            // The keyboard moved it up. The other one is the field next to it, which must never get this text.
+            int left = sameField ? 100 : 210;
+            Node real = Node.of(APP, "android.widget.EditText", left, 20, left + 100, 60).edit().focus()
+                    .id("android:id/numberpicker_input").text("6");
+            real.into(w);
+            StringBuilder written = new StringBuilder();
+            shadowOf(real.info).setOnPerformActionListener((action, args) -> {
+                if (action != AccessibilityNodeInfo.ACTION_SET_TEXT) return false;
+                written.append(args.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE));
+                return true;
+            });
+            // Set early: the service holds a copy of the node, which a later change would not reach.
+            shadowOf(shown.info).setRefreshReturnValue(false);
+            shadowOf(shown.info).setOnPerformActionListener((action, args) -> {
+                if (action != AccessibilityNodeInfo.ACTION_CLICK) return false;
+                Node after = Node.of(APP, "NumberPicker", 0, 0, 320, 300).add(real);
+                after.into(w);
+                shadowOf(w).setRoot(after.info);
+                shadowOf(a.service).setRootInActiveWindow(after.info);
+                ReflectionHelpers.callInstanceMethod(after.info, "setSealed",
+                        ReflectionHelpers.ClassParameter.from(boolean.class, true));
+                return true;
+            });
+            request = new JSONObject().put("text", "7").put("return_tree", false)
+                    .put("target", new JSONObject().put("res_id", "numberpicker_input"));
+            JSONObject r = typeWithClock();
+            assertEquals(r.toString(), sameField ? "sent" : "not_sent", r.optString("outcome"));
+            assertEquals(sameField ? "7" : "", written.toString());
+        }
+    }
+
     @Test public void passwordSubmitRequiresMatchingDisplayedLength() throws Exception {
         checkPasswordSubmit("a👋b", "•••", false);
     }

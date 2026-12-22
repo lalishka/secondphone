@@ -147,7 +147,7 @@ and can request a screenshot when it needs visual context.
 - **Keep screen on while controlling** is on by default in **Settings**. Each control action can
   hold an already unlocked display on for up to 30 seconds. Only a successful input renews
   the timer; reads and failed inputs do not. **Pause**, revoking access, screen-off, or a
-  protected app appearing in any window releases the hold. This does not unlock the phone
+  protected app appearing in any window but a small floating handle releases the hold. This does not unlock the phone
   or change the system timeout.
 - **Stop access from the phone.** **Pause** blocks requests across restarts.
   **Revoke All** removes paired clients and invalidates their tokens.

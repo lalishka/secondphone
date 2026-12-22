@@ -143,6 +143,57 @@ public class GuardAppsTest {
         assertTrue(a.capture("{}").contains("Vault"));
     }
 
+    /** Samsung Wallet's handle at the bottom of the home screen (sp1, 2026-12-22). */
+    @Test
+    public void aProtectedAppsSmallHandleDoesNotHideTheScreenUnderIt() throws Exception {
+        save(list().protect(WORK));
+        A11y a = new A11y();
+        PhoneAccessibilityService.instance = a.service;
+        Node handle = view(WORK, 455, 470).add(view(WORK, 455, 470).text("Card 1234"));
+        AccessibilityWindowInfo w = a.window(-1, "Card 1234", new Rect(110, 455, 210, 470), handle);
+        a.app("Home", view("com.example.home", 0, 470).add(view("com.example.home", 0, 40).text("Monday").click()));
+
+        assertNull(a.service.sensitiveOnScreen());
+        a.service.guardScreen(true);
+        String tree = a.capture("{}");
+        assertTrue(tree, tree.contains("Monday"));
+        assertFalse("nothing of the handle is told", tree.contains("1234"));
+        RpcDispatcher rpc = new RpcDispatcher(a.service);
+        long deadline = android.os.SystemClock.uptimeMillis() + 5000;
+        for (String action : new String[] {"home", "back"}) {
+            JSONObject r = rpc.dispatch("global_action", new JSONObject().put("action", action)
+                    .put("settle", "none"), deadline, "test", 0);
+            assertEquals(r.toString(), "sent", r.optString("outcome"));
+            assertTrue(r.toString(), r.getJSONObject("screen").getString("tree").contains("Monday"));
+        }
+        // The handle itself is neither touched nor photographed.
+        JSONObject tap = rpc.dispatch("click", new JSONObject().put("x", 160).put("y", 462)
+                .put("settle", "none").put("return_tree", false), deadline, "test", 0);
+        assertEquals(tap.toString(), "blocked_app", tap.optString("error_code"));
+        assertEquals("not_sent", tap.optString("outcome"));
+        refuses(a.service::guardPixels, "blocked_app");
+
+        // Once the owner is in it, it is a screen of the protected app like any other.
+        shadowOf(w).setFocused(true);
+        assertEquals(WORK, a.service.sensitiveOnScreen());
+        shadowOf(w).setFocused(false);
+        shadowOf(w).setBoundsInScreen(new Rect(0, 200, 320, 470));
+        assertEquals("a large window still counts", WORK, a.service.sensitiveOnScreen());
+    }
+
+    @Test
+    public void aProtectedAppsOwnWindowStillCountsHoweverSmall() throws Exception {
+        save(list().protect(WORK));
+        A11y a = new A11y();
+        a.window(AccessibilityWindowInfo.TYPE_APPLICATION, "Popup", new Rect(110, 455, 210, 470), view(WORK, 455, 470));
+        a.app("Home", view("com.example.home", 0, 470));
+        assertEquals(WORK, a.service.sensitiveOnScreen());
+        refuses(() -> a.service.guardScreen(false), "blocked_app");
+        a.clear().app("Acme", view(WORK, 0, 470).add(view(WORK, 0, 40).text("Payroll")));
+        refuses(() -> a.service.guardScreen(true), "blocked_app");
+        assertFalse(a.capture("{}").contains("Payroll"));
+    }
+
     @Test
     public void addedAppsViewsInsideAnotherWindowAreLeftOut() throws Exception {
         A11y a = new A11y();
