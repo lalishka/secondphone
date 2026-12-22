@@ -282,6 +282,8 @@ public final class AgentOverlay {
     private boolean labelAttached;
     private boolean attached;
     private boolean suppressed;
+    /** The glow and the cursor are not drawn; the pause button stays as it is. */
+    private boolean calm;
 
     private boolean inFlight;
     private boolean visible;
@@ -390,6 +392,21 @@ public final class AgentOverlay {
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /**
+     * Stops everything that moves in the overlay while frames are compared with
+     * one another (see StillFrames). The pause button stays up and usable: such
+     * a wait can take seconds, and the owner must be able to end it.
+     *
+     * @return whether the overlay is up
+     */
+    boolean setCalm(boolean on) {
+        main.post(() -> {
+            calm = on;
+            if (view != null) view.postInvalidateOnAnimation();
+        });
+        return shownHint;
     }
 
     public void destroy() {
@@ -1296,6 +1313,12 @@ public final class AgentOverlay {
                 presence = Math.min(1f, presence + dt * 1000f / FADE_IN_MS);
             }
             float alpha = smooth(presence);
+
+            if (calm && !fadingOut) {
+                // One frame that shows the button and nothing else, then none until setCalm(false).
+                positionLabel(now);
+                return;
+            }
 
             boolean acting = inFlight || now < activeUntil;
             float target = acting ? 1f : 0f;

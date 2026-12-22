@@ -11,7 +11,7 @@ line per node.
 | --- | --- |
 | `phone_status` | Screen / lock / keyboard state (`credential_required` while only the user can unlock), `screen_size`, `foreground_package`, top windows, service health (`battery_optimization_ignored`, `post_notifications_granted`, `notification_listener_enabled` for a connected listener, `notification_listener_granted: true` only when access is granted but Android has not connected it, `issues[]` when setup needs attention), `network_mode`, `sensitive_app_active`, `screenshot_consent` (`granted`/`not_granted`, Android 10 and older only), `last_actions` (the 5 most recent inputs with their outcome), `update` (see [updating DroidPod](#updating-droidpod)) and `scripts` (`policy`, `effective_policy`, `temp_policy_until`, `saved_count`) |
 | `phone_get_tree` | The current screen as a compact tree (`format: "json"` for one object per node). `only_interactive`, `max_nodes` |
-| `phone_screenshot` | Visual fallback for canvases, WebViews and images: a JPEG with optional `grid`, `grid_step`, `zoom` and `crop`. See [image coordinates](#image-coordinates). On Android 10 and older the user has to enable it first, as described below |
+| `phone_screenshot` | Visual fallback for canvases, WebViews and images: a JPEG with optional `grid`, `grid_step`, `zoom` and `crop`. See [image coordinates](#image-coordinates). `wait_still` [waits for the picture to stop changing](#wait-until-the-picture-is-still) first. On Android 10 and older the user has to enable it first, as described below |
 | `phone_wait` | Wait up to 10 s for `text`, `text_gone` (optional `exact: true`), `package` and/or a node matching [selector](#selectors) keys (`desc`, `hint`, `text_regex`, `res_id`, `class`, `within`), then return the screen. Use instead of polling |
 | `phone_click` | Click by `node_id`, a [selector](#selectors), or `x`/`y` (`coord_space: "screenshot"` for image pixels); `long_click`, `double_click` and `return_screenshot`. Never delivered twice |
 | `phone_clipboard` | `{"action":"read"}` returns the first clipboard item's text. `{"action":"write","text":"hello"}` replaces the clipboard without pasting. Both require control access and an unlocked screen. Both are refused while DroidPod or a protected app is visible. |
@@ -133,6 +133,24 @@ and `zoom` go together. The factor (1–16, including fractions) divides the sou
 and height. The default source is the full screen in physical pixels. With `coord_space:"screenshot"`
 the source is the last JPEG, even if it was already zoomed. Near edges the region shifts to fit.
 Check the actual target position in the new JPEG before clicking. Its `crop` reports screen pixels.
+
+### Wait until the picture is still
+
+A game or canvas has no nodes for `phone_wait`. Instead of sleeping, call `phone_screenshot` with
+`{"wait_still":{}}`: the phone compares small grey copies of the screen about every 0.4 s and takes the
+picture once it has stopped changing. In a script, `waitStill(opts)` does the same wait without a picture.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `timeout_ms` | 5000 (max 10000) | Longest wait |
+| `quiet_ms` | 800 (300–5000) | How long the picture must hold still |
+| `tolerance` | 0.2 (0–100) | Percent of the area that may change. A blinking text cursor stays below the default |
+| `region` | the whole screen | `{x, y, width, height}` as fractions of the screen (0–1): compare only this part |
+
+The answer adds `settled`, `waited_ms`, `frames` and `changed_percent` (the last difference). When the time
+runs out the picture still comes, with `settled:false`. For a background that always moves, set `region` to
+the part that matters, or raise `tolerance` above the `changed_percent` you see. Protected apps and Pause end
+the wait as they refuse a screenshot. Android 11 allows one capture a second, so the wait is coarser there.
 
 ### Capture after a click, drag or pinch
 
@@ -302,6 +320,7 @@ return {total: total, count: items.length};
 | `wait(text or selector, opts)` | `phone_wait`; `wait("Done")` is `wait({text: "Done"})`, an object may hold selector keys, and `opts` adds `timeout_ms` / `settle`. Defaults to `return_tree: false` (unlike `phone_wait`'s `true`) and throws `wait_timeout` when the condition did not hold |
 | `globalAction(name, opts)`, `openApp(app, opts)`, `openUrl(url, opts)`, `apps(query)` | As the tools of the same name (`opts` accepts e.g. `{return_tree: false, settle: "fast"}`) |
 | `notifications(opts)`, `replyNotification(opts)`, `readList(opts)` | As the tools of the same name |
+| `waitStill(opts)` | Waits until the picture stops changing, see [above](#wait-until-the-picture-is-still). Never throws on timeout: `settled` is `false` |
 | `sleep(ms)` | At most 5000 ms at a time |
 | `log(...)`, `console.log(...)`, `output(key, value)` | Collected into `logs` (200 lines) and `outputs` (100 keys) |
 | `args` | The call's `args`, frozen |

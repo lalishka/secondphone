@@ -125,7 +125,7 @@
         "name": "phone_get_tree"
       },
       {
-        "description": "Visual fallback JPEG (canvas/WebView). Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change).",
+        "description": "Visual fallback JPEG (canvas/WebView). Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change). After an input on a game or canvas, pass wait_still instead of sleeping: it captures once the picture stops changing.",
         "inputSchema": {
           "properties": {
             "center_x": {
@@ -207,6 +207,50 @@
             "screenshot_id": {
               "description": "JPEG id (requires coord_space:\"screenshot\").",
               "type": "string"
+            },
+            "wait_still": {
+              "description": "First wait until the picture stops changing; {} uses the defaults. Out of time still returns the picture, with settled:false. Also returns waited_ms and changed_percent.",
+              "properties": {
+                "quiet_ms": {
+                  "description": "How long it must hold still. Default 800 (300-5000).",
+                  "type": "integer"
+                },
+                "region": {
+                  "description": "Compare only this part, as fractions of the screen (0-1). Default all.",
+                  "properties": {
+                    "height": {
+                      "type": "number"
+                    },
+                    "width": {
+                      "type": "number"
+                    },
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "type": "object"
+                },
+                "timeout_ms": {
+                  "description": "Longest wait. Default 5000 (max 10000).",
+                  "type": "integer"
+                },
+                "tolerance": {
+                  "description": "Percent of the area that may change. Default 0.2; raise it for a moving background.",
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "type": "object"
             },
             "zoom": {
               "maximum": 16,
@@ -1159,7 +1203,7 @@
         "name": "phone_update"
       },
       {
-        "description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
+        "description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), waitStill (until the picture stops changing; use it instead of sleep on games), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
         "inputSchema": {
           "properties": {
             "args": {

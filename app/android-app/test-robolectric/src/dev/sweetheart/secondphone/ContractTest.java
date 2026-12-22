@@ -59,6 +59,8 @@ public class ContractTest {
             if (row[2].equals("yes")) inputs.add(action);
             if (!row[3].equals("none")) onScreen.add(action);
         }
+        // A script step without a tool of its own: it watches the screen for seconds, so the owner sees it.
+        onScreen.add("wait_still");
         assertEquals("the actions the app treats as inputs (RpcDispatcher.MUTATING)", inputs, new TreeSet<>(mutating));
         assertEquals("the actions the app shows the control indicator for (RpcDispatcher.OVERLAY_ACTIONS)",
                 onScreen, new TreeSet<>(overlay));

@@ -471,7 +471,7 @@ func screenshotContent(raw json.RawMessage) (image, meta map[string]any) {
 	}
 	image = map[string]any{"type": "image", "data": data, "mimeType": mime}
 	meta = map[string]any{}
-	for _, k := range []string{"screen_width", "screen_height", "image_width", "image_height", "screenshot_id", "rotation", "package", "grid", "grid_step", "crop", "masked_protected"} {
+	for _, k := range []string{"screen_width", "screen_height", "image_width", "image_height", "screenshot_id", "rotation", "package", "grid", "grid_step", "crop", "masked_protected", "settled", "waited_ms", "frames", "changed_percent"} {
 		if v, ok := shot[k]; ok {
 			meta[k] = v
 		}
@@ -482,6 +482,9 @@ func screenshotContent(raw json.RawMessage) (image, meta map[string]any) {
 	}
 	if meta["masked_protected"] != nil {
 		note = "A small window of a protected app is painted black. " + note
+	}
+	if meta["settled"] == false {
+		note = "The picture was still changing when wait_still ran out of time. " + note
 	}
 	meta["note"] = note + ` For clicks, swipes, drags, pinches or another zoom, pass coord_space:"screenshot" and this screenshot_id with the image coordinates.`
 	return image, meta

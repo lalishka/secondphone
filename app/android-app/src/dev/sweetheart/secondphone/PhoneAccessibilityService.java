@@ -2595,21 +2595,212 @@ public class PhoneAccessibilityService extends AccessibilityService {
         return t;
     });
 
-    /** Package-private so Robolectric tests can supply a software bitmap when HardwareBuffer is absent. */
+    /**
+     * A software copy of the frame. shot is null for a frame that is only compared (see {@link #stillFrame}).
+     * Package-private so Robolectric tests can supply a software bitmap when HardwareBuffer is absent.
+     */
     Bitmap screenshotBitmap(ScreenshotResult screenshot, Screenshot shot) throws BridgeException {
         HardwareBuffer hb = screenshot.getHardwareBuffer();
         Bitmap hw = null;
         try {
             hw = Bitmap.wrapHardwareBuffer(hb, screenshot.getColorSpace());
             if (hw == null) throw new IllegalStateException("Cannot wrap screenshot");
-            shot.checkSize(hw.getWidth(), hw.getHeight());
-            Bitmap soft = hw.copy(Bitmap.Config.ARGB_8888, shot.drawOnSource());
+            if (shot != null) shot.checkSize(hw.getWidth(), hw.getHeight());
+            Bitmap soft = hw.copy(Bitmap.Config.ARGB_8888, shot != null && shot.drawOnSource());
             if (soft == null) throw new IllegalStateException("Cannot copy screenshot");
             return soft;
         } finally {
             if (hw != null) hw.recycle();
             if (hb != null) hb.close();
         }
+    }
+
+    private static final Set<String> STILL_KEYS = keys("timeout_ms", "quiet_ms", "region", "tolerance");
+    private static final Set<String> REGION_KEYS = keys("x", "y", "width", "height");
+    /** Kept back from the call's budget for the picture taken after the wait. */
+    private static final long SHOT_RESERVE_MS = 3000;
+    private static final long STILL_FRAME_TIMEOUT_MS = 3000;
+
+    /**
+     * Time between the starts of two captures. Android refuses a second
+     * takeScreenshot within 333 ms (1 s on Android 11); on Android 10 and older
+     * every frame sets up a mirror of the display.
+     */
+    private static long stillPeriodMs() {
+        return Build.VERSION.SDK_INT == 30 ? 1050 : Build.VERSION.SDK_INT < 30 ? 600 : 400;
+    }
+
+    /** phone_screenshot: with wait_still, once the picture has stopped changing or the time is up. */
+    JSONObject screenshot(JSONObject p, long deadline) throws Exception {
+        if (p.isNull("wait_still")) return takeScreenshot(p);
+        // Refuse a bad request now, not after the wait.
+        Screenshot.create(screenContext(), p, lastScreenshotFor(p));
+        JSONObject opts = p.optJSONObject("wait_still");
+        if (opts == null) throw BridgeException.failed("invalid_args", "wait_still must be an object.");
+        long[] lastAt = new long[1];
+        JSONObject still, out;
+        AgentOverlay ov = calmOverlay();
+        try {
+            still = waitStill(opts, "phone_screenshot.wait_still", deadline - SHOT_RESERVE_MS, lastAt);
+            sleep(lastAt[0] + stillPeriodMs() - now());
+            recheckScreen();
+            out = takeScreenshot(p);
+        } finally {
+            if (ov != null) ov.setCalm(false);
+        }
+        for (java.util.Iterator<String> it = still.keys(); it.hasNext(); ) {
+            String k = it.next();
+            out.put(k, still.get(k));
+        }
+        return out;
+    }
+
+    private JSONObject takeScreenshot(JSONObject p) throws Exception {
+        return LegacyScreenCapture.isLegacy() ? takeLegacyScreenshotBase64(p) : takeScreenshotBase64(p);
+    }
+
+    /** waitStill() in a script: the wait alone, without a picture. */
+    JSONObject waitStill(JSONObject p, long deadline) throws Exception {
+        JSONObject opts = new JSONObject(p.toString());
+        opts.remove(RpcDispatcher.PARAM_CALLER_ID);
+        AgentOverlay ov = calmOverlay();
+        try {
+            return waitStill(opts, "waitStill", deadline - TREE_RESERVE_MS, new long[1]);
+        } finally {
+            if (ov != null) ov.setCalm(false);
+        }
+    }
+
+    /** Stops what moves in the control indicator, which would count as a change of the picture. */
+    private AgentOverlay calmOverlay() {
+        AgentOverlay ov = overlay;
+        // On a Galaxy S20 the glow was still in frames taken 40 ms after it was hidden.
+        if (ov != null && ov.setCalm(true)) sleep(100);
+        return ov;
+    }
+
+    /**
+     * Waits until the picture has stopped changing. Running out of time is an
+     * answer (settled false), not an error. Every frame passes the guards a
+     * screenshot does, so a protected app that comes up ends the wait.
+     */
+    private JSONObject waitStill(JSONObject o, String name, long limit, long[] lastAt) throws Exception {
+        rejectUnknownKeys(o, STILL_KEYS, false, name, null);
+        long timeout = stillInt(o, "timeout_ms", StillFrames.DEFAULT_TIMEOUT_MS, 0, StillFrames.MAX_TIMEOUT_MS);
+        long quiet = stillInt(o, "quiet_ms", StillFrames.DEFAULT_QUIET_MS,
+                StillFrames.MIN_QUIET_MS, StillFrames.MAX_QUIET_MS);
+        double tolerance = o.isNull("tolerance") ? StillFrames.DEFAULT_TOLERANCE : stillNumber(o, "tolerance", 100);
+        double[] region = stillRegion(o, name);
+
+        StillFrames frames = new StillFrames(tolerance, quiet);
+        long start = now(), end = Math.min(start + timeout, limit);
+        boolean settled = false;
+        while (true) {
+            recheckScreen();
+            long at = now();
+            byte[] cells = stillFrame(region);
+            if (cells != null) {
+                lastAt[0] = at;
+                settled = frames.add(cells, at);
+            }
+            // Another capture came too close before this one: a short while later it works.
+            long next = at + (cells != null ? stillPeriodMs() : 120);
+            if (settled || Math.max(next, now()) > end) break;
+            sleep(next - now());
+        }
+        return new JSONObject().put("settled", settled).put("waited_ms", now() - start)
+                .put("frames", frames.frames)
+                .put("changed_percent", Math.round(frames.changedPercent * 100) / 100.0);
+    }
+
+    private static int stillInt(JSONObject o, String key, int def, int min, int max) throws BridgeException {
+        Integer v = strictInt(o, key, false);
+        return v == null ? def : Math.max(min, Math.min(v, max));
+    }
+
+    private static double stillNumber(JSONObject o, String key, double max) throws BridgeException {
+        Object v = o.opt(key);
+        double d = v instanceof Number ? ((Number) v).doubleValue() : -1;
+        if (!(d >= 0 && d <= max)) {
+            throw BridgeException.failed("invalid_args", key + " must be a number from 0 to " + (int) max + ".");
+        }
+        return d;
+    }
+
+    private static double[] stillRegion(JSONObject o, String name) throws BridgeException {
+        if (o.isNull("region")) return null;
+        JSONObject r = o.optJSONObject("region");
+        if (r == null) throw BridgeException.failed("invalid_args", "region needs x, y, width and height.");
+        rejectUnknownKeys(r, REGION_KEYS, false, name + ".region", null);
+        double[] out = {stillNumber(r, "x", 1), stillNumber(r, "y", 1), stillNumber(r, "width", 1), stillNumber(r, "height", 1)};
+        if (out[2] <= 0 || out[3] <= 0 || out[0] + out[2] > 1.0001 || out[1] + out[3] > 1.0001) {
+            throw BridgeException.failed("invalid_args",
+                    "region is x, y, width and height as fractions of the screen (0 to 1), inside the screen.");
+        }
+        return out;
+    }
+
+    /** One frame as a grid of grey cells, or null when Android refused it for coming too soon after another. */
+    private byte[] stillFrame(double[] region) throws Exception {
+        Map<Integer, Rect> handles = guardPixels();
+        Bitmap soft;
+        if (LegacyScreenCapture.isLegacy()) {
+            soft = LegacyScreenCapture.capture(this, () -> {
+                recheckScreen();
+                addHandles(handles, guardPixels());
+            });
+        } else {
+            soft = stillBitmap();
+            if (soft == null) return null;
+        }
+        try {
+            recheckScreen();
+            addHandles(handles, guardPixels());
+            Bitmap frame = soft;
+            return StillFrames.cells(StillFrames.Area.of(frame.getWidth(), frame.getHeight(), region),
+                    (left, y, width, out) -> {
+                        frame.getPixels(out, 0, width, left, y, width, 1);
+                        // A protected app's handle is black here as in a screenshot.
+                        for (Rect h : handles.values()) {
+                            if (y < h.top || y >= h.bottom) continue;
+                            int from = Math.max(0, h.left - left), to = Math.min(width, h.right - left);
+                            if (from < to) Arrays.fill(out, from, to, Color.BLACK);
+                        }
+                    });
+        } finally {
+            soft.recycle();
+        }
+    }
+
+    private Bitmap stillBitmap() throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Bitmap> got = new AtomicReference<>();
+        AtomicReference<BridgeException> err = new AtomicReference<>();
+        takeScreenshot(Display.DEFAULT_DISPLAY, SHOT_EXECUTOR, new TakeScreenshotCallback() {
+            @Override
+            public void onSuccess(ScreenshotResult screenshot) {
+                try {
+                    got.set(screenshotBitmap(screenshot, null));
+                } catch (Exception e) {
+                    err.set(BridgeException.failed("screenshot_failed", "Could not read the screen."));
+                } finally {
+                    latch.countDown();
+                }
+            }
+
+            @Override
+            public void onFailure(int errorCode) {
+                if (errorCode != ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                    err.set(BridgeException.failed("screenshot_failed", "takeScreenshot failed with errorCode=" + errorCode));
+                }
+                latch.countDown();
+            }
+        });
+        if (!latch.await(STILL_FRAME_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            throw BridgeException.failed("screenshot_timeout", "takeScreenshot timed out");
+        }
+        if (err.get() != null) throw err.get();
+        return got.get();
     }
 
     public JSONObject takeScreenshotBase64(JSONObject p) throws Exception {

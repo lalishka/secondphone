@@ -20,7 +20,8 @@ var (
 		"resume":             keySet(),
 		"update":             keySet(),
 		"get_tree":           keySet("format", "only_interactive", "max_nodes", "settle"),
-		"screenshot":         keySet("max_width", "quality", "grid", "grid_step", "center_x", "center_y", "zoom", "coord_space", "screenshot_id", "crop"),
+		"screenshot":         keySet("max_width", "quality", "grid", "grid_step", "center_x", "center_y", "zoom", "coord_space", "screenshot_id", "crop", "wait_still"),
+		"wait_still":         stillKeys,
 		"click":              keySet("node_id", "text", "desc", "hint", "text_regex", "res_id", "class", "within", "index", "x", "y", "coord_space", "screenshot_id", "long_click", "double_click", "return_screenshot", "return_tree", "settle"),
 		"clipboard":          keySet("action", "text"),
 		"type":               keySet("text", "node_id", "target", "append", "ime_fallback", "submit", "return_tree", "settle"),
@@ -51,6 +52,8 @@ var (
 		"phone_scripts":    keySet("action", "name", "description", "code"),
 	}
 
+	stillKeys          = keySet("timeout_ms", "quiet_ms", "region", "tolerance")
+	stillRegionKeys    = keySet("x", "y", "width", "height")
 	screenshotCropKeys = keySet("x", "y", "width", "height", "coord_space", "screenshot_id")
 )
 
@@ -386,6 +389,49 @@ func validateActionArgs(action, displayName string, m map[string]any) *phoneErro
 	return &phoneError{outcomeNotSent, "invalid_args", msg}
 }
 
+// checkStill checks the options of a wait for a still picture: wait_still in
+// phone_screenshot and waitStill() in a script.
+func checkStill(ctx string, m map[string]any) string {
+	if msg := rejectUnknownKeys(ctx, m, stillKeys, nil); msg != "" {
+		return msg
+	}
+	for _, k := range []string{"timeout_ms", "quiet_ms"} {
+		if n, ok, msg := checkInt(m, k); msg != "" {
+			return msg
+		} else if ok && n < 0 {
+			return k + " must be 0 or more."
+		}
+	}
+	if nonNil(m, "tolerance") {
+		if x, ok := asFloat64(m["tolerance"]); !ok || !(x >= 0 && x <= 100) {
+			return "tolerance must be a number from 0 to 100 (percent of the area)."
+		}
+	}
+	if !nonNil(m, "region") {
+		return ""
+	}
+	const want = "region needs x, y, width and height as fractions of the screen (0 to 1), inside the screen."
+	region, ok := m["region"].(map[string]any)
+	if !ok {
+		return want
+	}
+	if msg := rejectUnknownKeys(ctx+".region", region, stillRegionKeys, nil); msg != "" {
+		return msg
+	}
+	var v [4]float64
+	for i, k := range []string{"x", "y", "width", "height"} {
+		x, ok := asFloat64(region[k])
+		if !ok || !(x >= 0 && x <= 1) {
+			return want
+		}
+		v[i] = x
+	}
+	if v[2] == 0 || v[3] == 0 || v[0]+v[2] > 1.0001 || v[1]+v[3] > 1.0001 {
+		return want
+	}
+	return ""
+}
+
 func checkActionArgs(action, ctx string, m map[string]any) string {
 	allowed, ok := actionAllowedKeys[action]
 	if !ok {
@@ -419,7 +465,19 @@ func checkActionArgs(action, ctx string, m map[string]any) string {
 			return msg
 		}
 
+	case "wait_still":
+		return checkStill(ctx, m)
+
 	case "screenshot":
+		if nonNil(m, "wait_still") {
+			still, ok := m["wait_still"].(map[string]any)
+			if !ok {
+				return "wait_still must be an object; {} uses the defaults."
+			}
+			if msg := checkStill(ctx+".wait_still", still); msg != "" {
+				return "wait_still: " + msg
+			}
+		}
 		if _, _, msg := checkInt(m, "max_width"); msg != "" {
 			return msg
 		}

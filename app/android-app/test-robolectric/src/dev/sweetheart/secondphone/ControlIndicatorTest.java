@@ -250,6 +250,31 @@ public class ControlIndicatorTest {
         assertEquals("Pickle is controlling", label.getText().toString());
     }
 
+    @Test public void whileFramesAreComparedNothingMovesButPauseStaysUsable() throws Exception {
+        // Also when the wait is the first thing the agent does: the button still comes up.
+        Prefs.setShowOverlay(service, true);
+        overlay.onActionStart("Muse", "wait_still");
+        overlay.setCalm(true);
+        drawAfter(100);
+        TextView label = ReflectionHelpers.getField(overlay, "pauseLabel");
+        assertEquals(View.VISIBLE, label.getVisibility());
+        overlay.moveTo(100, 200);
+        View glow = ReflectionHelpers.getField(overlay, "view");
+        Bitmap pixels = Bitmap.createBitmap(glow.getWidth(), glow.getHeight(), Bitmap.Config.ARGB_8888);
+        Bitmap empty = Bitmap.createBitmap(glow.getWidth(), glow.getHeight(), Bitmap.Config.ARGB_8888);
+        for (int i = 0; i < 3; i++) drawAfter(200);
+        glow.draw(new Canvas(pixels));
+        assertTrue("neither glow nor cursor", pixels.sameAs(empty));
+        overlay.setCalm(false);
+        drawAfter(400);
+        glow.draw(new Canvas(pixels));
+        assertFalse(pixels.sameAs(empty));
+        overlay.setCalm(true);
+        drawAfter(100);
+        assertTrue(label.performLongClick());
+        assertTrue(Prefs.isPaused(service));
+    }
+
     @Test public void coralDotPulsesWithoutDimmingTheText() throws Exception {
         TextView label = showLabel();
         android.graphics.drawable.Drawable dot = label.getCompoundDrawables()[2];

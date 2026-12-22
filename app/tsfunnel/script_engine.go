@@ -944,6 +944,9 @@ func (s *scriptRun) install() error {
 			}
 			return vm.ToValue(res)
 		}),
+		// Running out of time is an answer here (settled false), not an error:
+		// on a screen that never rests the script goes on with what there is.
+		"waitStill": phone("waitStill", "wait_still", false, firstObj("waitStill", false), nil),
 		"globalAction": phone("globalAction", "global_action", true, func(call goja.FunctionCall) map[string]any {
 			p := s.selectorArg("globalAction", true, call.Argument(0), "action", false)
 			s.mergeOpts("globalAction", true, p, s.objArg("globalAction", true, call.Argument(1)))

@@ -38,7 +38,7 @@ final class Screenshot {
 
     private static final Set<String> SHOT_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "max_width", "quality", "grid", "grid_step", "center_x", "center_y", "zoom",
-            "coord_space", "screenshot_id", "crop")));
+            "coord_space", "screenshot_id", "crop", "wait_still")));
     private static final Set<String> CROP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "x", "y", "width", "height", "coord_space", "screenshot_id")));
     final String id = UUID.randomUUID().toString();

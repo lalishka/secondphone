@@ -38,12 +38,12 @@ final class RpcDispatcher {
             "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action", "open_app", "open_url",
             "intent", "reply_notification", "read_list", "update", "resume"));
     private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
-            "get_tree", "screenshot", "wait", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
+            "get_tree", "screenshot", "wait", "wait_still", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
             "open_app", "open_url", "intent", "read_list", "update"));
 
     /** Actions that capture or touch whatever is on screen right now. */
     private static final Set<String> SCREEN_INPUTS = new HashSet<>(Arrays.asList(
-            "screenshot", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "read_list"));
+            "screenshot", "wait_still", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "read_list"));
     // The condition can clear before the input returns; the original refusal still ends the hold.
     private static final Set<String> HOLD_CANCELLATIONS = new HashSet<>(Arrays.asList(
             "paused", "screen_off", "device_locked", "blocked_app", "protected_ui", "blocked_notification"));
@@ -475,7 +475,7 @@ final class RpcDispatcher {
             }
             ax.guardScreen(true);
             ax.guardPixels();
-            return ax.takeLegacyScreenshotBase64(p);
+            return ax.screenshot(p, deadline);
         }
 
         if ("list_apps".equals(action)) {
@@ -566,7 +566,10 @@ final class RpcDispatcher {
             return ax.find(p);
         }
         if ("screenshot".equals(action)) {
-            return ax.takeScreenshotBase64(p); // Guards the pixels itself.
+            return ax.screenshot(p, deadline); // Guards the pixels itself.
+        }
+        if ("wait_still".equals(action)) {
+            return ax.waitStill(p, deadline);
         }
         if ("wait".equals(action)) {
             return ax.waitFor(p, deadline);

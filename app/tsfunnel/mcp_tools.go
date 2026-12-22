@@ -153,7 +153,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_screenshot",
-		"description": "Visual fallback JPEG (canvas/WebView). Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change).",
+		"description": "Visual fallback JPEG (canvas/WebView). Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change). After an input on a game or canvas, pass wait_still instead of sleeping: it captures once the picture stops changing.",
 		"inputSchema": schema(nil, map[string]any{
 			"max_width":     prop("integer", "Default 720 (240-1080)."),
 			"quality":       prop("integer", "30-95 (default 75)."),
@@ -164,6 +164,23 @@ var mcpTools = []map[string]any{
 			"zoom":          map[string]any{"type": "number", "minimum": 1, "maximum": 16},
 			"coord_space":   enumProp("Default screen.", "screen", "screenshot"),
 			"screenshot_id": screenshotIDProp,
+			"wait_still": map[string]any{
+				"type":        "object",
+				"description": "First wait until the picture stops changing; {} uses the defaults. Out of time still returns the picture, with settled:false. Also returns waited_ms and changed_percent.",
+				"properties": map[string]any{
+					"timeout_ms": prop("integer", "Longest wait. Default 5000 (max 10000)."),
+					"quiet_ms":   prop("integer", "How long it must hold still. Default 800 (300-5000)."),
+					"tolerance":  map[string]any{"type": "number", "minimum": 0, "maximum": 100, "description": "Percent of the area that may change. Default 0.2; raise it for a moving background."},
+					"region": map[string]any{
+						"type":        "object",
+						"description": "Compare only this part, as fractions of the screen (0-1). Default all.",
+						"required":    []string{"x", "y", "width", "height"},
+						"properties": map[string]any{
+							"x": prop("number", ""), "y": prop("number", ""), "width": prop("number", ""), "height": prop("number", ""),
+						},
+					},
+				},
+			},
 			"crop": map[string]any{
 				"type":     "object",
 				"required": []string{"x", "y", "width", "height"},
@@ -416,7 +433,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_script",
-		"description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
+		"description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), waitStill (until the picture stops changing; use it instead of sleep on games), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
 		"inputSchema": schema([]string{"code"}, map[string]any{
 			"code":       prop("string", "JS body (<= 32 KiB)."),
 			"args":       scriptArgsProp,
