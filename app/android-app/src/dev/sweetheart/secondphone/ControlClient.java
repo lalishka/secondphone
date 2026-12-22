@@ -49,7 +49,7 @@ final class ControlClient {
                 control("POST", "/control/pause", new JSONObject().put("paused", want));
             }
             boolean hub = Prefs.hubUpdatesEnabled(ctx);
-            if (st.optBoolean("hub_updates", false) != hub) {
+            if (st.optBoolean("hub_updates", true) != hub) {
                 control("POST", "/control/update", new JSONObject().put("action", "policy").put("hub_updates", hub));
             }
             StringBuilder names = new StringBuilder();

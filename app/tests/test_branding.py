@@ -13,8 +13,8 @@ class BrandingTest(unittest.TestCase):
     def test_manifest_uses_own_package_and_version(self) -> None:
         manifest = ET.parse(ANDROID / "AndroidManifest.xml").getroot()
         self.assertEqual(manifest.attrib["package"], "dev.sweetheart.secondphone")
-        self.assertEqual(manifest.attrib[NS + "versionName"], "0.4.3")
-        self.assertEqual(manifest.attrib[NS + "versionCode"], "14")
+        self.assertEqual(manifest.attrib[NS + "versionName"], "0.4.4")
+        self.assertEqual(manifest.attrib[NS + "versionCode"], "15")
         self.assertNotIn("Tailscale", (ANDROID / "AndroidManifest.xml").read_text())
         self.assertEqual(manifest.attrib[NS + "allowBackup"] if NS + "allowBackup" in manifest.attrib else
                          manifest.find("application").attrib[NS + "allowBackup"], "false")
@@ -43,7 +43,8 @@ class BrandingTest(unittest.TestCase):
         text = prefs.read_text()
         self.assertIn("DEFAULT_HOSTNAME = \"secondphone\"", text)
         self.assertIn("getBoolean(KEY_UPDATE_CHECKS, false)", text)
-        self.assertIn("getBoolean(KEY_AGENT_UPDATES, false)", text)
+        # Agents may update unless the owner turns it off (owner decision 2026-12-22).
+        self.assertIn("getBoolean(KEY_AGENT_UPDATES, true)", text)
         update = (prefs.parent / "UpdateRules.java").read_text()
         self.assertIn("https://github.com/sweetheart-dev/secondphone/releases", update)
         self.assertNotIn("https://github.com/HyunSeob/droidpod/releases", update)

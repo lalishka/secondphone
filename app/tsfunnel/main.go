@@ -233,6 +233,8 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a.webhooks = newWebhookSender(a.isPaused)
 	a.lease = newScreenLease(func() time.Time { return a.now() })
 	a.net = newNetworkManager(func() time.Time { return a.now() })
+	// Like the app's switch: on unless the owner turned it off (owner decision 2026-12-22).
+	a.hubUpdates.Store(true)
 	a.loadState()
 	return a
 }

@@ -96,7 +96,7 @@ ScrollView
             LinearLayout
               Text "Let agents update SecondPhone" color=#FF162235 size=16
               Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF506076 size=14 top=2
-            Switch "" color=#FF000000 size=14 off desc="Let agents update SecondPhone"
+            Switch "" color=#FF000000 size=14 on desc="Let agents update SecondPhone"
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           LinearLayout bg=#00000000 tappable
             Text "System checks" color=#FF162235 size=19

@@ -383,7 +383,8 @@ most once a day per client and version. `phone_status` and `phone_update` do not
 | `error_code` | How the last update ended, if it did not install |
 | `checked_at` | When GitHub was last asked, in Unix milliseconds; `auto_check: false` while the daily check is off |
 
-`phone_update` asks GitHub again, then starts the download and answers at once: `sent` with `from` and `to`,
+`phone_update` asks GitHub again, then starts the download and answers at once, without the automatic mode's
+day's wait or idle and charging conditions: `sent` with `from` and `to`,
 or `not_sent` with `up_to_date: true`. It needs `phone:control`, and answers `busy` while another client is
 using the phone. Nothing in the call says which version or file to install: it is always the latest official
 release, and DroidPod checks it before Android installs it
@@ -402,7 +403,7 @@ DroidPod then restarts, so the connection drops for about a minute. Read `phone_
 
 | Code | Meaning |
 | --- | --- |
-| `update_agents_off` | The owner keeps updates to themselves (**Settings → Updates**) |
+| `update_agents_off` | The owner turned off **Let agents update SecondPhone** (**Settings → Updates**; on by default since 0.4.4) |
 | `update_permission_missing` | Android does not let DroidPod install its updates yet. The owner allows it once under **Settings → Updates** |
 | `update_not_official` | This copy is not signed with the release key, so no release can be installed over it |
 | `update_running` | An update is already in progress |

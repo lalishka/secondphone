@@ -44,7 +44,10 @@ final class IntentTool {
         PhoneAccessibilityService.parseSettle(p, true);
         for (Iterator<String> it = p.keys(); it.hasNext(); ) {
             String k = it.next();
-            if (!KEYS.contains(k)) throw BridgeException.notSent("invalid_args", "Unknown argument: " + k);
+            // Every call carries the caller's id, a script's intent() too.
+            if (!KEYS.contains(k) && !RpcDispatcher.PARAM_CALLER_ID.equals(k)) {
+                throw BridgeException.notSent("invalid_args", "Unknown argument: " + k);
+            }
         }
         IntentPolicy.Request r = new IntentPolicy.Request();
         r.action = str(p, "action");

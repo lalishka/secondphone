@@ -27,7 +27,7 @@ A fresh app is **Off** (IzzyOnDroid's rule for self-updaters, [distribution.md](
 - `secondphone update`: checks both keys, asks the phone to stop taking screen work (refused while an agent works or the phone is paused), installs with `adb install -r`, and checks the version. It does not wait for `not_before`; a halted or expired approval stops it.
 - `secondphone update --mode auto|notify|off`, `--hub on|off`: set how the phone updates itself, and whether its hub may start an update (also needs **Let agents update SecondPhone**). These go through an adb-only provider (`UpdateProvider`, shell UID only); no AI can reach them.
 
-**Let agents update SecondPhone** (off by default): an agent that may control the phone can start an update with `phone_update`. It installs only the latest approved release. Through a hub, only when the phone allowed it with `--hub on`; a main phone (mp…) follows the same switch.
+**Let agents update SecondPhone** (on by default since 0.4.4): an agent that may control the phone can start an update with `phone_update`, on the phone itself or through the hub (`device`). It downloads and installs the latest approved release **now**: no day's wait, no idle or charging condition; both keys are still checked. Through a hub it also needs the phone's hub switch (`--hub`, on by default since 0.4.4); a main phone (mp…) follows the same switches. The owner turns either off: the switch in Settings → Updates, or `--hub off` over the cable. Automatic mode keeps its day's wait.
 
 ## The approval file
 

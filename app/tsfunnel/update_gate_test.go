@@ -82,6 +82,14 @@ func TestUpdateWaitsForAnApprovalOfTheOwner(t *testing.T) {
 func TestTheHubUpdatesAPhoneOnlyWhereTheOwnerAllowedIt(t *testing.T) {
 	app, _ := newLeasedBridgeApp(t, func(req bridgeRequest) any { return map[string]any{"outcome": "sent"} })
 	ctx := withCaller(context.Background(), rpcCaller{ClientID: "hub-1-client", HubID: "hub-1", Scope: scopeControl})
+	// Allowed unless the owner turned it off (owner decision 2026-12-22).
+	text, _ := callTool(t, app, ctx, "phone_update", map[string]any{})
+	if m := decode(t, text); m["error_code"] == "hub_cannot_update" {
+		t.Fatalf("refused by default: %s", text)
+	}
+	if m := postUpdate(t, app, `{"action":"policy","hub_updates":false}`); m["ok"] != true {
+		t.Fatalf("policy: %v", m)
+	}
 	text, isErr := callTool(t, app, ctx, "phone_update", map[string]any{})
 	if m := decode(t, text); !isErr || m["error_code"] != "hub_cannot_update" {
 		t.Fatalf("not allowed: %s", text)

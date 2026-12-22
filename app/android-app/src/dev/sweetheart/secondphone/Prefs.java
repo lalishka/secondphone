@@ -74,7 +74,7 @@ final class Prefs {
     static final String KEY_UPDATE_NOTES = "update_notes";
     /** When this phone last moved to a newer version, and which, for Home. */
     static final String KEY_UPDATE_LAST_AT = "update_last_at";
-    /** Whether the hub may start this phone's update (phone_update through the hub). Off by default. */
+    /** Whether the hub may start this phone's update (phone_update through the hub). On by default since 0.4.4. */
     static final String KEY_HUB_UPDATES = "hub_updates";
     private static volatile Pattern pairingCodePattern;
     /** The saved webhook URL and signing secret, blanked out of SecondPhone's own screen like the code. */
@@ -273,8 +273,9 @@ final class Prefs {
         Log.i(TAG, "update_mode=" + m);
     }
 
+    /** On unless the owner turned it off (owner decision 2026-12-22: updates without a cable). */
     static boolean hubUpdatesEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HUB_UPDATES, false);
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HUB_UPDATES, true);
     }
 
     /** Over adb only (UpdateProvider): which phone may be updated through the hub is the owner's call at the cable. */
@@ -283,8 +284,9 @@ final class Prefs {
         Log.i(TAG, "hub_updates=" + enabled);
     }
 
+    /** On unless the owner turned it off (owner decision 2026-12-22: updates without a cable). */
     static boolean agentUpdatesEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_UPDATES, false);
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_UPDATES, true);
     }
 
     /** Only the app's own screen calls this, so no client can give itself the right. */

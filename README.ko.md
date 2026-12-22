@@ -25,14 +25,14 @@
 4. **실행:**
 
    ```sh
-   npx -y github:sweetheart-dev/secondphone#v0.4.3 setup --usb --agent claude
+   npx -y github:sweetheart-dev/secondphone#v0.4.4 setup --usb --agent claude
    ```
 
    다른 AI는 `codex`, `agy`, `muse`, `pickle`, `chatgpt`, `duet`.
 5. **승인.** Claude Code에 `/reload-plugins`, 그다음 `/mcp` → **secondphone** → **Authenticate**. (목록에 없으면 새 세션을 엽니다.) 열린 화면에서 **코드 대신 폰에서 승인**을 누르면 케이블이 승인합니다. 그때까지 케이블을 꽂아 두세요(30분).
 6. **시켜 보기:** "계산기 열고 321 × 654 계산해 줘."
 
-막히면 `npx -y github:sweetheart-dev/secondphone#v0.4.3 doctor`(읽기만 함). 충전은 되는데 폰을 못 찾으면 데이터 케이블을 컴퓨터에 바로 꽂고 폰에서 **파일 전송**을 고릅니다.
+막히면 `npx -y github:sweetheart-dev/secondphone#v0.4.4 doctor`(읽기만 함). 충전은 되는데 폰을 못 찾으면 데이터 케이블을 컴퓨터에 바로 꽂고 폰에서 **파일 전송**을 고릅니다.
 
 AI에게 이 저장소 링크를 주고 "이거 하고 싶어"라고 해도 됩니다. [AGENTS.md](AGENTS.md)를 따라 합니다.
 
@@ -81,13 +81,13 @@ AI에게 이 저장소 링크를 주고 "이거 하고 싶어"라고 해도 됩�
 [시작](#시작-usb로-5분) 단계를 자세히 적은 것입니다. USB 디버깅을 켠 폰을 꽂고:
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.3 setup --usb --agent claude
+npx -y github:sweetheart-dev/secondphone#v0.4.4 setup --usb --agent claude
 ```
 
 이 명령 하나가 아래를 다 합니다.
 
 - `adb`를 찾고, 컴퓨터에 없으면 내려받습니다([adb에 대해](#adb에-대해) 참고).
-- 자기 버전과 같은 릴리스의 APK를 받아(`#v0.4.3`은 0.4.3을 깝니다. `--latest`는 최신 릴리스) 릴리스의 `SHA256SUMS.txt`와 대조하고, SecondPhone 릴리스 인증서로 서명됐는지 확인한 뒤 설치합니다(폰에 같거나 더 새 버전이 있으면 그대로 둡니다).
+- 자기 버전과 같은 릴리스의 APK를 받아(`#v0.4.4`은 0.4.4를 깝니다. `--latest`는 최신 릴리스) 릴리스의 `SHA256SUMS.txt`와 대조하고, SecondPhone 릴리스 인증서로 서명됐는지 확인한 뒤 설치합니다(폰에 같거나 더 새 버전이 있으면 그대로 둡니다).
 - 권한을 전부 USB로 켭니다. 알림, 제한된 설정, 접근성, 알림 접근, 배터리 예외까지라 폰 설정을 뒤질 일이 없습니다.
 - 접근성이 켜져만 있는 게 아니라 실제로 연결됐는지 검사합니다.
 - 필요하면 앱을 열고, 폰이 중계에 붙을 때까지 기다렸다가 MCP 주소를 알려 줍니다.
@@ -97,7 +97,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.3 setup --usb --agent claude
 
 끝나면 USB를 뽑으면 됩니다. 케이블은 앱을 설치하고 권한을 켜는 데만 필요했습니다. 그 뒤로는 AI가 중계 서버를 거쳐 폰에 닿으므로, 폰은 충전돼 있고 인터넷에 연결돼 있기만 하면 됩니다. 폰이 다시 시작되면 잠금을 한 번 풀어 주세요. 안드로이드는 재부팅 뒤 처음 잠금을 풀어야 SecondPhone 같은 앱을 다시 시작합니다. 그 뒤 다시 연결되기까지 걸리는 시간은 아직 재지 않았습니다.
 
-이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx -y github:sweetheart-dev/secondphone#v0.4.3 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
+이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx -y github:sweetheart-dev/secondphone#v0.4.4 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 하고 아무것도 바꾸지 않습니다.
 
 > **USB 디버깅 켜는 법**
 >
@@ -131,7 +131,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.3 setup --usb --agent claude
 2. 컴퓨터에서 아래를 실행합니다.
 
    ```sh
-   npx -y github:sweetheart-dev/secondphone#v0.4.3 setup --wifi --agent claude
+   npx -y github:sweetheart-dev/secondphone#v0.4.4 setup --wifi --agent claude
    ```
 
 3. 터미널에 QR 코드가 뜹니다. 폰에서 **무선 디버깅** → **QR 코드로 기기 페어링**을 눌러 그 코드를 찍습니다.
@@ -158,7 +158,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.3 setup --usb --agent claude
 
 | 단계 | 일어나는 일 | 건너뛰기·되돌리기 |
 |---|---|---|
-| `npx github:sweetheart-dev/secondphone#v0.4.3` 실행 | npm이 이 저장소의 `v0.4.0` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
+| `npx github:sweetheart-dev/secondphone#v0.4.4` 실행 | npm이 이 저장소의 `v0.4.0` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
 | `adb` | `PATH`에 `adb`가 있으면 그대로 씁니다. 없으면 공식 Android Platform-Tools를 `dl.google.com`에서 받아 크기와 SHA-1을 확인한 뒤 `~/.secondphone/`에 풉니다. [adb에 대해](#adb에-대해) 참고 | `adb`를 직접 설치하세요. `~/.secondphone`을 삭제하면 지워집니다 |
 | 앱 | GitHub에 자기 버전의 릴리스(`--latest`면 최신 릴리스)를 물어 APK와 `SHA256SUMS.txt`를 받고, SHA-256이 맞고 **동시에** SecondPhone 릴리스 인증서(SHA-256 `e87b2d11…2290c923`, 전체 값은 [docs/security.md](docs/security.md))로 서명된 APK만 설치합니다. 같거나 더 새 버전이 깔려 있으면 그대로 둡니다 | 직접 받은 파일은 `--apk 파일`. 앱을 삭제하면 지워집니다 |
 | 폰 상태 읽기 | 안드로이드 버전, CPU 종류, 앱의 패키지 상태, 접근성·알림 설정, 프로세스 목록, 알림 목록(SecondPhone 자신의 항목만 씁니다), SecondPhone 자신의 로그를 읽습니다. 아래의 MCP 주소 말고는 저장하거나 보내지 않습니다 | — |
@@ -252,7 +252,7 @@ AI 는 첫 폰(허브) 하나에만 연결합니다. 허브가 중계를 거쳐 
 ![첫 폰을 거쳐 여러 폰으로](docs/images/phone-hub.jpg)
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.3 hub add --serial <폰> --hub-serial <허브> --name mp1
+npx -y github:sweetheart-dev/secondphone#v0.4.4 hub add --serial <폰> --hub-serial <허브> --name mp1
 ```
 
 - 두 폰을 한 번 같이 꽂습니다. 폰이 케이블로 허브 키를 고정하고, 그 뒤로는 승인이 없습니다.

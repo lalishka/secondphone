@@ -38,6 +38,8 @@ public class UpdateProviderTest {
         assertEquals(UpdateRules.MODE_AUTO, Prefs.updateMode(TestApp.app()));
         provider.call("mode", "off", null);
         assertEquals(UpdateRules.MODE_OFF, Prefs.updateMode(TestApp.app()));
+        assertTrue("the hub may update a fresh install (owner decision 2026-12-22)", Prefs.hubUpdatesEnabled(TestApp.app()));
+        assertFalse(provider.call("hub", "off", null).getBoolean("hub"));
         assertFalse(Prefs.hubUpdatesEnabled(TestApp.app()));
         Bundle b = provider.call("hub", "on", null);
         assertTrue(b.getBoolean("hub"));

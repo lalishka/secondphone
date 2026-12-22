@@ -188,6 +188,11 @@ func TestHubUnpinnedHubIsRefused(t *testing.T) {
 	if _, tgt := f.calls(); len(tgt) != 0 {
 		t.Fatalf("target ran %v", tgt)
 	}
+	f.target.hubUpdates.Store(true)
+	text, _ = callTool(t, f.hub, asCaller(fullCaller), "phone_update", map[string]any{"device": "mp1"})
+	if strings.Contains(text, "hub_cannot_update") {
+		t.Fatalf("allowed, still refused: %s", text)
+	}
 }
 
 func TestHubCannotResumeAPausedTarget(t *testing.T) {
@@ -485,8 +490,10 @@ func TestHubNameAlwaysEndsTheLabel(t *testing.T) {
 	}
 }
 
+// The hub updates a phone, main phones included, unless its owner turned that off.
 func TestHubCannotUpdateTheTarget(t *testing.T) {
 	f := newHubFixture(t, true)
+	f.target.hubUpdates.Store(false)
 	text, isErr := callTool(t, f.hub, asCaller(fullCaller), "phone_update", map[string]any{"device": "mp1"})
 	if !isErr || decode(t, text)["error_code"] != "hub_cannot_update" {
 		t.Fatalf("update through the hub: %s", text)

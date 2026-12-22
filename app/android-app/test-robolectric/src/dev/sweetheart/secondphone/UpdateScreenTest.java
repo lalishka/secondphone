@@ -118,10 +118,12 @@ public class UpdateScreenTest {
         s.tap("Settings").tap("Check now");
         assertEquals(1, github.asked.size());
         assertFalse(Prefs.updateChecksEnabled(TestApp.app()));
-        assertFalse(Prefs.agentUpdatesEnabled(TestApp.app()));
+        assertTrue("agents may update a fresh install (owner decision 2026-12-22)", Prefs.agentUpdatesEnabled(TestApp.app()));
         assertEquals("a fresh install has updates off", UpdateRules.MODE_OFF, Prefs.updateMode(TestApp.app()));
         s.tap("Automatic (recommended)").tap("Let agents update SecondPhone");
         assertEquals(UpdateRules.MODE_AUTO, Prefs.updateMode(TestApp.app()));
+        assertFalse(Prefs.agentUpdatesEnabled(TestApp.app()));
+        s.tap("Let agents update SecondPhone");
         assertTrue(Prefs.agentUpdatesEnabled(TestApp.app()));
         s.tap("Tell me, I tap Update");
         assertEquals(UpdateRules.MODE_NOTIFY, Prefs.updateMode(TestApp.app()));
