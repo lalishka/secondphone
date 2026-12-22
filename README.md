@@ -148,7 +148,7 @@ What always stays: your block list, Pause, the phone's PIN, your approval of eac
 
 ## More
 
-| | |
+| Page | What is in it |
 |---|---|
 | [Install in detail](docs/install.md) | Options, Wi-Fi, no computer, checking the download, updates |
 | [Stay in control](docs/control.md) | Pause, revoke, blocked apps, activity |

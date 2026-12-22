@@ -148,7 +148,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.6 doctor
 
 ## 더 보기
 
-| | |
+| 문서 | 내용 |
 |---|---|
 | [설치 자세히](docs/install.ko.md) | 옵션, Wi-Fi, 컴퓨터 없이, 받은 파일 확인, 업데이트 |
 | [내 손으로 통제하기](docs/control.ko.md) | 일시정지, 연결 해제, 금지 앱, 활동 기록 |
