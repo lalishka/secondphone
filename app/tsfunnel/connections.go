@@ -109,6 +109,9 @@ func (a *App) markApproverLocked(clientID, granted string, by rpcCaller) {
 	a.state.Clients[clientID] = c
 }
 
+// activityWithApprover is the detail of a client that ended with the AI that had let it in.
+const activityWithApprover = "with_approver"
+
 const numberIsOnThePage = "The two-digit number is shown on the new AI's consent page in the browser, after Approve on the phone instead is pressed."
 
 func init() {
@@ -120,15 +123,17 @@ func init() {
 		"too_many_changes":   "Nothing was done. An AI may approve and revoke only a few connections an hour. Wait for retry_after_ms, or let the owner do it on the phone.",
 		"approved_by_ai":     "Nothing was done. An AI let this connection in, so it can only use action \"list\". The user can ask an AI they approved themselves, or approve this one on the phone.",
 		"approval_not_noted": "Nothing was approved. The phone you are connected to could not write the approval down (storage full?), so it could not take it back later.",
+		"hub_ai_approved":    "Nothing was done. That phone takes such a connection only while its own switch AIs connect other AIs is on. The user can turn that on there, or approve this AI on the hub themselves (Connect a new AI).",
 		"client_not_found":   "Nothing was revoked. Use a client_id from connected in action \"list\".",
 		"own_connection":     "Nothing was revoked. This is the connection you are using; another connected AI or the owner can revoke it.",
 		"revoke_not_saved":   "Its access has ended, but the phone could not write that down (storage full?), so a restart could bring it back. The phone keeps trying; revoke again later to check.",
 	} {
 		errorHints[code] = hint
 	}
-	for _, code := range []string{"too_many_changes", "approved_by_ai", "approval_not_noted"} {
+	for _, code := range []string{"too_many_changes", "approved_by_ai", "approval_not_noted", "hub_ai_approved"} {
 		activityCodes[code] = true
 	}
+	activityDetails[activityClientRevoked] = append(activityDetails[activityClientRevoked], activityWithApprover)
 }
 
 var connectionsTool = map[string]any{
@@ -444,6 +449,12 @@ func (a *App) revokeByAgent(id any, clientID string, caller rpcCaller) map[strin
 	rows, gone := a.clientRowsLocked(), a.clientGoneLocked(caller)
 	i := slices.IndexFunc(rows, func(c controlClient) bool { return c.ClientID == clientID })
 	wait := a.changesBlockedLocked(caller, now)
+	also := []string{}
+	for id, c := range a.state.Clients {
+		if c.ApprovedBy != nil && (c.ApprovedBy.ClientID == clientID || c.ApprovedBy.HubID == clientID) {
+			also = append(also, a.clientRowLocked(id).ClientName)
+		}
+	}
 	if !gone && i >= 0 && wait <= 0 {
 		a.agentTries = append(a.agentTries, agentTry{clientID: caller.ClientID, at: now, change: true})
 	}
@@ -463,6 +474,9 @@ func (a *App) revokeByAgent(id any, clientID string, caller rpcCaller) map[strin
 	}
 	log.Printf("[Connections] a client was revoked by an AI (saved=%v)", err == nil)
 	m := map[string]any{"outcome": outcomeSent, "revoked": true, "client_name": rows[i].ClientName}
+	if len(also) > 0 {
+		m["also_ended"] = also // what it had let in
+	}
 	if err == nil {
 		a.noticeConnection("revoked", clientID, rows[i].ClientName, caller)
 	} else {

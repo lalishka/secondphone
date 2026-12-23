@@ -27,8 +27,12 @@ type controlClient struct {
 	ClientID   string `json:"client_id"`
 	ClientName string `json:"client_name"`
 	CreatedAt  int64  `json:"created_at"`
+	// ApprovedBy is the name of the AI that let it in, "" for the owner.
+	ApprovedBy string `json:"approved_by,omitempty"`
 	// by is the AI that revoked it, "" for the owner (unsavedRevokes).
 	by string
+	// with is the approver it ended with (dropApprovedLocked), if it did.
+	with *approver
 }
 
 type controlStatus struct {
@@ -114,6 +118,9 @@ func (a *App) clientRowLocked(id string) controlClient {
 		c.CreatedAt = rec.CreatedAt
 		if rec.ClientName != "" {
 			c.ClientName = rec.ClientName
+		}
+		if rec.ApprovedBy != nil {
+			c.ApprovedBy = rec.ApprovedBy.Name
 		}
 	}
 	return c
@@ -246,26 +253,7 @@ func (a *App) revokeClientBy(clientID, by string) (found bool, tokens int, err e
 	a.mu.Lock()
 	row := a.clientRowLocked(clientID)
 	row.by = by
-	_, hadClient := a.state.Clients[clientID]
-	delete(a.state.Clients, clientID)
-	for tok, rec := range a.state.Tokens {
-		if rec.ClientID == clientID {
-			delete(a.state.Tokens, tok)
-			tokens++
-		}
-	}
-	hadCode := false
-	for key, g := range a.devices {
-		if g.clientID == clientID {
-			delete(a.devices, key)
-		}
-	}
-	for code, rec := range a.authCodes {
-		if rec.ClientID == clientID {
-			delete(a.authCodes, code)
-			hadCode = true
-		}
-	}
+	hadClient, hadCode, tokens := a.dropClientLocked(clientID)
 	_, unsaved := a.unsaved.clients[clientID]
 	found = hadClient || tokens > 0 || hadCode
 	if found {

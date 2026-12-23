@@ -19,6 +19,10 @@ import (
 // script instead; the hub then sends phone_scripts delete if the code is still
 // the AI's own.
 //
+// The AIs it let in there (phone_connections approve) go the same way: they
+// are noted as hubApprovals, a name no script can have, and the phone ends
+// their access when it is asked for that name (takeBackApproved).
+//
 // A save that was cut off can still arrive while its signature holds
 // (hubClockSkew). A script such a save was sent for is taken back once more
 // after that.
@@ -32,6 +36,9 @@ const (
 	// maxHubScriptHashes bounds the versions kept while it is not known
 	// which of them arrived.
 	maxHubScriptHashes = 16
+	// hubApprovals stands in hubScript.Name for the connections an AI approved.
+	hubApprovals    = ""
+	hubApprovedNote = "approved"
 )
 
 // hubScript is a script one client saved on the phone at Host. Hashes are the
@@ -130,6 +137,40 @@ func (a *App) forwardScriptChange(ctx context.Context, args map[string]any, call
 		if !before.Unsure {
 			note.Hashes, note.Unsure = []string{hash}, false
 		}
+		a.setHubNoteLocked(caller.ClientID, note)
+	case pe == nil || pe.Outcome == outcomeNotSent:
+		a.setHubNoteLocked(caller.ClientID, before)
+	}
+	return out, pe
+}
+
+// forwardApproval sends a phone_connections approve to r with send. That
+// caller approved something there is on disk first, as for a script.
+func (a *App) forwardApproval(ctx context.Context, caller rpcCaller, r hubRemote, send func() (map[string]any, *phoneError)) (map[string]any, *phoneError) {
+	if !scopeAllowsControl(caller.Scope) {
+		return send()
+	}
+	unlock, ok := a.lockHubScripts(ctx, r.Host)
+	if !ok {
+		return nil, &phoneError{outcomeNotSent, "request_cancelled", "The request ended before it was its turn to be sent to " + r.Name + "."}
+	}
+	defer unlock()
+	before, pe := a.noteHubSave(caller, r.Host, hubApprovals, hubApprovedNote)
+	if pe != nil {
+		if pe.Code == "script_save_failed" {
+			pe = &phoneError{outcomeNotSent, "approval_not_noted", "This phone could not write the approval down, so it was not sent."}
+		}
+		return nil, pe
+	}
+	out, pe := send()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	note := a.hubNoteLocked(caller.ClientID, r.Host, hubApprovals)
+	switch {
+	case len(note.Hashes) == 0:
+		// Revoked since: it is among what is to be taken back.
+	case pe == nil && remoteStatusFields(out)["approved"] == true:
+		note.Unsure = before.Unsure
 		a.setHubNoteLocked(caller.ClientID, note)
 	case pe == nil || pe.Outcome == outcomeNotSent:
 		a.setHubNoteLocked(caller.ClientID, before)
@@ -386,6 +427,13 @@ func (a *App) takeBackOn(ctx context.Context, r hubRemote, d hubScriptDrop) (gon
 	ctx, cancel := context.WithTimeout(ctx, hubTakeBackBudget)
 	defer cancel()
 	as := rpcCaller{ClientID: d.ClientID, ClientName: d.ClientName, Scope: scopeFull}
+	if d.Name == hubApprovals {
+		out, pe := a.sendRemote(ctx, "phone_connections", map[string]any{"action": "list"}, as, r, true, map[string]any{hubRevokedMeta: true})
+		if pe != nil {
+			return false, pe
+		}
+		return remoteStatusFields(out)["taken_back"] == true, nil
+	}
 	out, pe := a.sendRemote(ctx, "phone_scripts", map[string]any{"action": "get", "name": d.Name}, as, r, true, map[string]any{hubRevokedMeta: true})
 	if pe != nil {
 		return false, pe
@@ -426,7 +474,7 @@ func (a *App) othersSaved(d hubScriptDrop, hash string) bool {
 // takesBack: a hub says it revoked the AI it speaks for (hubRevokedMeta).
 func takesBack(caller rpcCaller, tool string, params map[string]any) bool {
 	meta, _ := params["_meta"].(map[string]any)
-	return caller.viaHub() && tool == "phone_scripts" && meta[hubRevokedMeta] == true
+	return caller.viaHub() && (tool == "phone_scripts" || tool == "phone_connections") && meta[hubRevokedMeta] == true
 }
 
 // takeBackScript answers it on the phone behind the hub: what that AI saved
@@ -450,4 +498,17 @@ func (a *App) takeBackScript(id any, args map[string]any, caller rpcCaller) map[
 		return scriptToolResult(id, map[string]any{"script": s})
 	}
 	return scriptToolResult(id, map[string]any{"taken_back": true})
+}
+
+// takeBackApproved is the same for the connections that AI let in here. It
+// works with the switch off too: it only takes access away.
+func (a *App) takeBackApproved(id any, caller rpcCaller) map[string]any {
+	a.mu.Lock()
+	a.dropApprovedLocked(controlClient{ClientID: caller.ClientID})
+	_ = a.saveRevokesLocked() // settleRevokes reports it
+	a.mu.Unlock()
+	if err := a.settleRevokes(); err != nil {
+		return errorResult(id, true, &phoneError{outcomeUnknown, "revoke_not_saved", "The access ended, but the phone could not save that."})
+	}
+	return textResult(id, marshalResult(map[string]any{"taken_back": true}), false)
 }

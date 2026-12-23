@@ -383,6 +383,9 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			// The hub's doing, not a call of the AI it names: only what is
 			// deleted is listed.
 			noteFrom(ctx).unlisted = true
+			if name == "phone_connections" {
+				return a.takeBackApproved(id, caller)
+			}
 			if optString(args, "action") != "delete" {
 				return a.takeBackScript(id, args, caller)
 			}

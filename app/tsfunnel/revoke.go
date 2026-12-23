@@ -141,7 +141,7 @@ func (a *App) dropApprovedLocked(gone controlClient) {
 			continue
 		}
 		row := a.clientRowLocked(id)
-		row.by = gone.by
+		row.by, row.with = gone.by, c.ApprovedBy
 		a.dropClientLocked(id)
 		a.beginRevokeLocked(row)
 		a.cancelRuns(id)
@@ -260,7 +260,12 @@ func (a *App) settleRevokes() error {
 		return nil
 	}
 	for id, c := range done.clients {
-		a.activity.add(activityEntry{Kind: activityClientRevoked, ClientID: id, ClientName: c.ClientName, By: c.by})
+		e := activityEntry{Kind: activityClientRevoked, ClientID: id, ClientName: c.ClientName, By: c.by}
+		if c.with != nil {
+			e.Detail = activityWithApprover
+			a.tellConnection("ended_with", id, c.ClientName, rpcCaller{ClientID: c.with.ClientID, ClientName: c.with.Name})
+		}
+		a.activity.add(e)
 	}
 	return nil
 }

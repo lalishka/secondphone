@@ -151,6 +151,10 @@ type hubClaims struct {
 	ActorID string `json:"actor_id"`
 	Scope   string `json:"scope"`
 	Body    string `json:"body"`
+	// ByAI: an AI let the actor in at the hub (connections.go). A phone that
+	// does not know the field refuses the call, and so do phones whose own
+	// switch is off.
+	ByAI bool `json:"by_ai,omitempty"`
 }
 
 // hubRuntime is the hub's memory-only state.
@@ -262,12 +266,12 @@ func quoteName(s string) string {
 }
 
 // signHubCall returns the Authorization header for one call to aud.
-func signHubCall(key ed25519.PrivateKey, aud, actor, actorID, scope string, body []byte, now time.Time) string {
+func signHubCall(key ed25519.PrivateKey, aud, actor, actorID, scope string, byAI bool, body []byte, now time.Time) string {
 	sum := sha256.Sum256(body)
 	claims := hubClaims{
 		V: 1, Key: base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey)),
 		Aud: aud, TS: now.UnixMilli(), Nonce: randomB64(18),
-		Actor: actor, ActorID: actorID, Scope: scope,
+		Actor: actor, ActorID: actorID, Scope: scope, ByAI: byAI,
 		Body: base64.RawURLEncoding.EncodeToString(sum[:]),
 	}
 	raw, _ := json.Marshal(claims)
@@ -377,6 +381,10 @@ func (a *App) authenticateHub(w http.ResponseWriter, r *http.Request) (rpcCaller
 	if scopeAllowsControl(pin.Scope) && scopeAllowsControl(c.Scope) {
 		scope = scopeFull
 	}
+	// Who an AI let in at the hub is let in here only by this phone's own switch.
+	if c.ByAI && !a.agentConn.Load() {
+		return rpcCaller{}, nil, "hub_ai_approved"
+	}
 	id := hubKeyID(pin.Key)
 	return rpcCaller{
 		ClientID:   id + "-" + cleanActorID(c.ActorID),
@@ -384,6 +392,7 @@ func (a *App) authenticateHub(w http.ResponseWriter, r *http.Request) (rpcCaller
 		Scope:      scope,
 		AuthGen:    a.authGen.Load(),
 		HubID:      id,
+		ByAI:       c.ByAI,
 	}, body, ""
 }
 
@@ -515,6 +524,9 @@ func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, 
 	if key == nil {
 		return nil, &phoneError{outcomeNotSent, "hub_unavailable", "This phone has no relay identity yet, so it cannot reach " + r.Name + "."}
 	}
+	a.mu.Lock()
+	byAI := a.aiApprovedLocked(caller)
+	a.mu.Unlock()
 	if args == nil {
 		args = map[string]any{}
 	}
@@ -530,7 +542,7 @@ func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, 
 	if err != nil {
 		return nil, &phoneError{outcomeNotSent, "device_unreachable", r.Name + " has an address this phone cannot use."}
 	}
-	req.Header.Set("Authorization", signHubCall(key, r.Host, caller.displayName(), caller.ClientID, normalizeScope(caller.Scope), body, a.now()))
+	req.Header.Set("Authorization", signHubCall(key, r.Host, caller.displayName(), caller.ClientID, normalizeScope(caller.Scope), byAI, body, a.now()))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	resp, err := a.hubClient.Do(req)
@@ -552,6 +564,9 @@ func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, 
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized && hubRefusal(raw) == "hub_window_closed":
 		return nil, &phoneError{outcomeNotSent, "hub_window_closed", r.Name + " takes hub calls only for an hour after its owner taps SecondPhone. Ask its owner to open SecondPhone on " + r.Name + " and tap its screen."}
+	case resp.StatusCode == http.StatusUnauthorized && byAI && (hubRefusal(raw) == "hub_ai_approved" || hubRefusal(raw) == "hub_bad_signature"):
+		// Before 0.4.12 a phone does not know by_ai and calls it a bad signature.
+		return nil, &phoneError{outcomeNotSent, "hub_ai_approved", r.Name + " does not take calls from a connection that an AI, not the owner, let in here."}
 	case resp.StatusCode == http.StatusUnauthorized:
 		return nil, &phoneError{outcomeNotSent, "hub_not_pinned", r.Name + " does not accept calls from this hub (needs SecondPhone 0.3.4 and this hub pinned over USB: secondphone hub add). It may have been removed on " + r.Name + "."}
 	case resp.StatusCode == http.StatusServiceUnavailable:
@@ -605,6 +620,12 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 	var out map[string]any
 	var pe *phoneError
 	switch name {
+	case "phone_connections":
+		if optString(args, "action") == "approve" {
+			out, pe = a.forwardApproval(ctx, caller, r, send)
+		} else {
+			out, pe = send()
+		}
 	case "phone_scripts":
 		out, pe = a.forwardScriptChange(ctx, args, caller, r, send)
 	case "phone_settings":
@@ -810,6 +831,7 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 		} else {
 			for _, id := range old {
 				a.dropScriptsLocked(id)
+				a.dropApprovedLocked(controlClient{ClientID: id})
 			}
 			_ = a.saveRevokesLocked() // settleRevokes tries again
 		}
@@ -826,6 +848,7 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 				a.lease.clearHub(id)
 			}
 		}
+		_ = a.settleRevokes() // what the old hub's AIs had let in
 		log.Printf("[Control] hub %s pinned (scope %s)", name, scope)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name, "id": hubKeyID(body.Key), "scope": scope})
 	case "hub_unpin":

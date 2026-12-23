@@ -25,6 +25,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.11 hub add --serial <phone> --hub-
 - Only while you are around: on that phone, Home → **Protection & activity** → **Hub calls: 1 hour after opening**. Then it takes hub calls only for an hour after you open SecondPhone and tap its screen; switching it on opens the first hour. Off by default. It does nothing on the hub itself.
 - Pause on the hub stops the phones behind it too.
 - Cut it off on the phone: Connected clients → "sp1 (hub)" → Revoke.
-- Revoking an AI on the hub also deletes the scripts it saved on the phones behind it. A phone that is off: once it is back.
+- An AI that another AI let in on the hub reaches a phone behind it only while **AIs connect other AIs** is on there too. One you approved yourself is not affected.
+- Revoking an AI on the hub also deletes the scripts it saved on the phones behind it, and ends the connections it let in there. A phone that is off: once it is back.
 - Linked with 0.3.4 or 0.3.5? Run `hub add` again so the phone knows its own name.
 - Another name: `secondphone rename sp2 kitchen` with the phone and the hub plugged in (0.4.1 or newer). Keys and approvals stay.

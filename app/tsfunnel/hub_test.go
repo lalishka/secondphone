@@ -278,7 +278,7 @@ func (f *hubFixture) signedCall(t *testing.T, key ed25519.PrivateKey, aud, tool 
 		args = map[string]any{}
 	}
 	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tool, "arguments": args}})
-	return f.post(t, signHubCall(key, aud, "Muse", "client_muse", scopeFull, body, at), body)
+	return f.post(t, signHubCall(key, aud, "Muse", "client_muse", scopeFull, false, body, at), body)
 }
 
 func (f *hubFixture) post(t *testing.T, auth string, body []byte) (int, string) {
@@ -302,7 +302,7 @@ func TestHubSignatureIsChecked(t *testing.T) {
 		t.Fatalf("a good call was refused: %d %s", code, out)
 	}
 	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "phone_status", "arguments": map[string]any{}}})
-	auth := signHubCall(f.hubKey, f.targetHost, "Muse", "c", scopeFull, body, now)
+	auth := signHubCall(f.hubKey, f.targetHost, "Muse", "c", scopeFull, false, body, now)
 	if code, _ := f.post(t, auth, body); code != 200 {
 		t.Fatalf("first use: %d", code)
 	}
@@ -310,7 +310,7 @@ func TestHubSignatureIsChecked(t *testing.T) {
 		t.Fatalf("replay: %d, want 401", code)
 	}
 	other := bytes.Replace(body, []byte("phone_status"), []byte("phone_click!"), 1)
-	if code, _ := f.post(t, signHubCall(f.hubKey, f.targetHost, "Muse", "c", scopeFull, body, now), other); code != 401 {
+	if code, _ := f.post(t, signHubCall(f.hubKey, f.targetHost, "Muse", "c", scopeFull, false, body, now), other); code != 401 {
 		t.Fatalf("changed body: %d, want 401", code)
 	}
 	if code, _ := f.signedCall(t, f.hubKey, "other."+f.targetHost, "phone_status", nil, now); code != 401 {

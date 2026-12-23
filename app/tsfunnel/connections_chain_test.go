@@ -50,7 +50,10 @@ func TestRevokingTheApproverEndsWhatItLetIn(t *testing.T) {
 	for name, revoke := range map[string]func(t *testing.T, f *connFixture, other rpcCaller){
 		"the owner": func(t *testing.T, f *connFixture, _ rpcCaller) { f.app.revokeClient("driver") },
 		"another AI": func(t *testing.T, f *connFixture, other rpcCaller) {
-			f.must(t, other, map[string]any{"action": "revoke", "client_id": "driver"})
+			out := f.must(t, other, map[string]any{"action": "revoke", "client_id": "driver"})
+			if also := mustJSON(out["also_ended"]); also != `["Test Client"]` {
+				t.Fatalf("also_ended = %s", also)
+			}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -82,7 +85,21 @@ func TestRevokingTheApproverEndsWhatItLetIn(t *testing.T) {
 			}
 			logged := false
 			for _, e := range f.app.activity.list() {
-				logged = logged || e.Kind == activityClientRevoked && e.ClientName == "Test Client"
+				logged = logged || e.Kind == activityClientRevoked && e.ClientName == "Test Client" && e.Detail == activityWithApprover
+			}
+			told := func() bool {
+				for _, n := range f.seen() {
+					if n.Params["kind"] == "ended_with" && n.Params["client_id"] == in.ClientID && n.CallerName == "Claude" {
+						return true
+					}
+				}
+				return false
+			}
+			for i := 0; i < 200 && !told(); i++ {
+				time.Sleep(10 * time.Millisecond)
+			}
+			if !told() {
+				t.Error("the phone does not say that it ended")
 			}
 			if !logged {
 				t.Error("the log does not say that it ended")
