@@ -16,7 +16,7 @@ Each AI keeps one connection, to the first phone (the hub). The hub reaches the 
 <img src="images/hub.en.webp" width="100%" alt="The AI connects to the hub, and the hub reaches two more phones">
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.12 hub add --serial <phone> --hub-serial <hub> --name mp1
+npx -y github:sweetheart-dev/secondphone#v0.4.13 hub add --serial <phone> --hub-serial <hub> --name mp1
 ```
 
 - Plug in both phones once. The phone pins the hub's key over the cable; no approval afterwards.
