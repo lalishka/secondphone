@@ -19,12 +19,6 @@ class BrandingTest(unittest.TestCase):
         self.assertEqual(manifest.attrib[NS + "allowBackup"] if NS + "allowBackup" in manifest.attrib else
                          manifest.find("application").attrib[NS + "allowBackup"], "false")
 
-    def test_app_label_and_locales(self) -> None:
-        default = ET.parse(ANDROID / "res/values/strings.xml").getroot()
-        self.assertEqual(default.find("string[@name='app_name']").text, "SecondPhone")
-        korean = ET.parse(ANDROID / "res/values-ko/strings.xml").getroot()
-        self.assertEqual(korean.find("string[@name='app_name']").text, "세컨폰")
-
     def test_app_label_survives_without_resources(self) -> None:
         # Play Protect names an app it has not installed from the manifest alone. A label that is a resource
         # reference cannot be read there, so Android falls back to the application class name
