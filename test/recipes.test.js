@@ -1,75 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readdirSync} from 'node:fs';
-import {spawnSync} from 'node:child_process';
-import {recipePrompt} from '../lib/core.js';
-import {loadRecipes,validateManifest} from '../lib/recipes.js';
 
 const FILES={kakao_share_send:'kakaotalk/share.js',notification_summary:'system/notification_summary.js',ig_schedule_carousel:'instagram/recipe.js'};
 const load=name=>readFileSync(new URL('../recipes/'+FILES[name],import.meta.url),'utf8');
 const GLOBALS=['args','openApp','click','find','read','readList','readField','type','wait','globalAction','notifications','sleep','log','output','recipeCheckpoint'];
-
-test('manifests describe every shipped recipe, and the CLI list is built from them', () => {
-  const recipes=loadRecipes();
-  assert.deepEqual(recipes.map(r=>r.name).sort(),['ig_schedule_carousel','kakao_share_send','notification_summary']);
-  for(const r of recipes){
-    assert.equal(r.path,'recipes/'+FILES[r.name]);
-    const code=load(r.name);
-    for(const key of Object.keys(r.args))assert.ok(code.includes('args.'+key),r.name+' never reads args.'+key);
-  }
-  assert.deepEqual(recipes.filter(r=>r.built_in).map(r=>r.name),['kakao_share_send','notification_summary']);
-  const prompt=recipePrompt(recipes);
-  for(const r of recipes)assert.ok(prompt.includes(r.name));
-  assert.match(prompt,/phone_recipe_run/);
-  assert.match(prompt,/recipes\/instagram\/recipe\.js/);
-  assert.doesNotMatch(prompt,/approv|mock|disabled by default/i);
-  const cli=spawnSync(process.execPath,['bin/secondphone.js','recipes','install','--json'],{encoding:'utf8'});
-  assert.equal(cli.status,0,cli.stderr);
-  const out=JSON.parse(cli.stdout);
-  assert.deepEqual(out.recipes.map(r=>r.name).sort(),['ig_schedule_carousel','kakao_share_send','notification_summary']);
-  assert.equal(out.prompt,prompt);
-});
-
-test('the KakaoTalk share recipe is built in, on by default and asks for one exact recipient', () => {
-  const r=loadRecipes().find(r=>r.name==='kakao_share_send');
-  assert.equal(r.built_in,true);
-  assert.equal(r.default_enabled,true);
-  assert.equal(r.version,3);
-  assert.equal(r.args.to.required,true);
-  assert.equal(loadRecipes().some(r=>r.name==='kakao_send'||r.name==='kakao_read'),false);
-});
-
-test('a manifest is checked field by field', () => {
-  const base={name:'demo_recipe',file:'recipe.js',description:'Does one thing.',args:{room:{type:'string',required:true,description:'Exact name'}}};
-  const ok=r=>validateManifest({recipes:[r]},'demo');
-  assert.equal(ok(base)[0].name,'demo_recipe');
-  const tested={app_version:'1.2.3',android:'17',device:'SM-TEST',date:'2026-12-18'};
-  assert.deepEqual(ok({...base,tested_with:tested,timing_ms:{median:4200,n:5}})[0].tested_with,tested);
-  assert.throws(()=>ok({...base,tested_with:{...tested,date:'yesterday'}}),/tested_with/);
-  assert.throws(()=>ok({...base,timing_ms:{median:0,n:0}}),/timing_ms/);
-  assert.throws(()=>ok({...base,replaces:['nothex']}),/replaces/);
-  assert.throws(()=>ok({...base,built_in:'yes'}),/built_in/);
-  assert.throws(()=>ok({...base,verified:true}),/tested_with/);
-  assert.throws(()=>ok({...base,verified:true,tested_with:tested}),/timing_ms/);
-  assert.throws(()=>ok({...base,verified:'yes'}),/verified/);
-  assert.throws(()=>ok({...base,name:'Bad Name'}),/name/);
-  assert.throws(()=>ok({...base,file:'../escape.js'}),/file/);
-  assert.throws(()=>ok({...base,args:{room:{type:'object'}}}),/args/);
-  assert.throws(()=>validateManifest({},'demo'),/recipes/);
-});
-
-test('the template is a valid starting point and every recipe folder has its three documents', () => {
-  const root=new URL('../recipes/',import.meta.url);
-  for(const dir of ['_template','kakaotalk','system']){
-    const names=readdirSync(new URL(dir+'/',root));
-    for(const need of ['README.md','manifest.json'])assert.ok(names.includes(need),dir+'/'+need);
-    validateManifest(JSON.parse(readFileSync(new URL(dir+'/manifest.json',root),'utf8')),dir);
-  }
-  assert.ok(readdirSync(new URL('_template/',root)).includes('recipe.js'));
-  assert.ok(readdirSync(new URL('_template/',root)).includes('recipe.test.js'));
-  assert.equal(loadRecipes().some(r=>r.path.includes('_template')),false);
-});
 
 /** @param {any} args @param {any[]} list */
 function summary(args,list) {

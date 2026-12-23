@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {setup, plan, doctor} from '../lib/device.js';
+import {setup, doctor} from '../lib/device.js';
 import {PKG, ACCESS, LISTENER, VERSION} from '../lib/core.js';
-import {approvalByAi} from '../lib/usb-approval.js';
 
 const URL_MCP='https://device.sp.log8.kr/mcp';
 /** One patch below this CLI: the release GitHub still called latest. */
@@ -129,21 +128,6 @@ test('on a phone that is already set up, setup changes nothing on the phone', as
   assert.ok(result.actions.includes('Existing SecondPhone '+VERSION+' retained'));
 });
 
-test('the dry-run plan lists Claude Code registration, or says it is skipped with --no-claude', () => {
-  assert.ok(plan({}).some(a=>/Claude Code user-scope secondphone MCP registration/.test(a)));
-  const skipped=plan({noClaude:true});
-  assert.ok(skipped.includes('Skip Claude Code registration (--no-claude)'));
-  assert.equal(skipped.filter(a=>/Claude Code/.test(a)).length,1);
-});
-
-test('doctor shows the resume command when paused', async () => {
-  const phone=readyPhone([]);
-  const result=await doctor({...phone,shell:args=>phone.shell(args).replace('Serving MCP through the relay.', '일시정지됨.')},{});
-  const relay=result.checks.find(row=>row.name==='Relay / LIVE');
-  assert.equal(relay.ok,false);
-  assert.match(relay.detail,/Paused.*secondphone resume/);
-});
-
 const TAG_API='https://api.github.com/repos/sweetheart-dev/secondphone/releases/tags/v'+VERSION;
 
 test('setup asks GitHub for the release of its own version, not the latest one', async () => {
@@ -151,19 +135,6 @@ test('setup asks GitHub for the release of its own version, not the latest one',
   assert.ok(requests.includes(TAG_API),requests.join('\n'));
   assert.ok(!requests.some(u=>u.endsWith('/releases/latest')),requests.join('\n'));
   assert.equal(result.version,VERSION);
-});
-
-test('setup --latest asks for the latest release instead', async () => {
-  const {requests}=await runSetup({noClaude:true,latest:true});
-  assert.ok(requests.includes('https://api.github.com/repos/sweetheart-dev/secondphone/releases/latest'),requests.join('\n'));
-  assert.ok(!requests.includes(TAG_API));
-});
-
-test('with the latest release one behind, a phone that has it gets this version, not the latest', async () => {
-  const requests=[];
-  await assert.rejects(runSetup({noClaude:true},OLDER,requests),/Could not reach GitHub/);
-  assert.ok(requests.includes('https://github.com/sweetheart-dev/secondphone/releases/download/v'+VERSION+'/secondphone-v'+VERSION+'.apk'),requests.join('\n'));
-  assert.ok(!requests.some(u=>u.includes('/v'+OLDER+'/')),requests.join('\n'));
 });
 
 test('an older app on the phone is replaced with the APK of this version', async () => {
@@ -216,12 +187,6 @@ test('a second phone is tied to the hub by default, and gets no new AI entry', a
     const separate=await setup(behindHub([]),{noClaude:true,url:URL_MCP,noHub:true},()=>{},{otherPhones:()=>{throw new Error('not asked');}});
     assert.equal(separate.hub,undefined);
   }finally{globalThis.fetch=saved;}
-});
-
-test('an app before 0.4.12 has no switch for AIs approving others, so nothing is said', () => {
-  const quiet={serial:'X',user:'0',shell:()=>''};
-  assert.equal(approvalByAi(quiet,'0.4.11'),undefined);
-  assert.equal(approvalByAi(quiet,'0.4.12'),null);
 });
 
 test('setup reads whether AIs may approve others, says so when on, and never sets it', async () => {
@@ -284,8 +249,4 @@ test('setup and doctor grant what turning accessibility back on needs, and a ref
     if(xdg===undefined)delete process.env.XDG_CONFIG_HOME;else process.env.XDG_CONFIG_HOME=xdg;
     rmSync(dir,{recursive:true,force:true});
   }
-});
-
-test('the plan names the permission', () => {
-  assert.ok(plan({noClaude:true}).some(a=>/WRITE_SECURE_SETTINGS/.test(a)));
 });

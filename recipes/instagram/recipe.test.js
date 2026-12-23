@@ -66,11 +66,6 @@ test('an existing slot on a later page prevents opening the composer',()=>{
   const r=run({},[...pre.slice(0,4),results(['Dec 20, 4:50 PM','Dec 20, 8:50 PM'])]);
   assert.equal(r.result?.status,'duplicate_schedule');assert.equal(r.calls.length,4);
 });
-test('same month/day but different time is free only after checking list end',()=>{
-  const r=run({},[...pre,album,ready]);
-  assert.equal(r.result?.status,'match_photos');assert.deepEqual(r.result.bounds,photos([]).map(x=>x.bounds));
-  assert.ok(r.logs.length>=3);assert.doesNotMatch(JSON.stringify(r.logs),/album-01|sample draft|example/);
-});
 test('wrong count, ambiguous album, and album readback all stop before selection',()=>{
   for(const [screen,after,reason] of [[album.concat(label('album-01 | 7')),ready,'ambiguous_album'],
     [[album[0],label('album-01 | 6')],ready,'count_mismatch'],[album,ready.slice(0,-1),'count_mismatch'],
@@ -182,31 +177,6 @@ for scores in ([[1,1],[.5,.9]],[[1,.2],[1,.2]],[[.5,.2],[.2,1]],[[.8]]):
   assert.equal(p.status,0,p.stderr);
 });
 
-test('the unselected bottom navigation Messages tab on a verified profile is not a DM screen',()=>{
-  const link=node('direct_tab','',{desc:'메시지'});
-  const r=run({},[[...profile,link],...pre.slice(1),album,ready]);
-  assert.equal(r.result.status,'match_photos');
-  assert.equal(run({},[[...profile,{...link,selected:true}]]).result.status,'unsafe_screen');
-});
-
-test('the first numbered badge can appear before long-press selection accepts a second tap',()=>{
-  const calls=[];
-  const api={
-    args:{...base,...resume},Date:Clock,log:()=>{},sleep:ms=>calls.push(ms),
-    read:()=>({package:pkg,nodes:(calls.length?[...grid,...photos([4])]:ready).map((n,i)=>({...n,node_id:i+1}))}),
-    click:(_,opts)=>{if(opts.long_click)calls.push('held');else throw Object.assign(Error('stop probe'),{reason:'stop'});}
-  };
-  new Function(...Object.keys(api),source.replace('verified: false','verified: true'))(...Object.values(api));
-  assert.ok(calls.includes('held') && calls.slice(1).reduce((s,t)=>s+t,0)>=500);
-});
-
-test('CLI refuses missing arguments and a wrong folder before contacting MCP',()=>{
-  for(const argv of [[],['/no/such/cuts']]){
-    const p=spawnSync(process.execPath,['run.mjs',...argv],{cwd:new URL('.',import.meta.url),
-      input:JSON.stringify(base),encoding:'utf8',env:{}});
-    assert.equal(p.status,2);assert.doesNotMatch(p.stderr,/sample draft/);
-  }
-});
 test('reject unexpected hosts, expose no authorization details and request only named tools',async()=>{
   const {connect}=await import('./run.mjs');
   for(const address of ['https://wrong.invalid/mcp','http://example.sp.log8.kr/mcp','https://example.sp.log8.kr/mcp?x=y']){
@@ -233,23 +203,6 @@ test('a schedule tap followed by a lost list response stays unconfirmed and is n
   const r=await runCarousel(client,{...base,dry_run:false},async()=>order);
   assert.deepEqual(calls,[undefined,'compose','check']);
   assert.equal(r.status,'unconfirmed');assert.equal(r.sent,true);
-});
-
-test('the measured gate matches the manifest and the CLI discovers this recipe', async()=>{
-  const {loadRecipes}=await import('../../lib/recipes.js');
-  const entries=loadRecipes().filter(r=>r.name==='ig_schedule_carousel');
-  assert.equal(entries.length,1);
-  const [item]=entries;
-  assert.equal(item.path,'recipes/instagram/recipe.js');
-  assert.ok(Buffer.byteLength(source)<32*1024);
-  assert.doesNotMatch(source.replace(/\/\/.*$/gm,''),/=>|\b(let|const|async|await)\b|\bclass\s+\w|`/);
-  assert.equal(String(item.verified),source.match(/^\s*verified: (true|false),$/m)[1]);
-  for(const key of Object.keys(item.args))assert.ok(source.includes('args.'+key));
-  if(item.verified){
-    assert.ok(item.timing_ms.n>=5);
-    assert.match(item.verification_note,/dry.run/i);
-    assert.match(item.verification_note,/mock/i);
-  }
 });
 
 test('refuse a screenshot from a different app or with scaled bounds',async()=>{

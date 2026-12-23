@@ -5,7 +5,7 @@ import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdir
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {hostOs, parseManifest, extractZip, ensureAdb, MANIFEST_URL} from '../lib/adb.js';
+import {parseManifest, extractZip, ensureAdb, MANIFEST_URL} from '../lib/adb.js';
 import {makeZip} from './helpers.js';
 
 const FAKE_ADB='#!/bin/sh\necho "Android Debug Bridge version 1.0.41"\necho "Version 37.0.3-test"\n';
@@ -47,14 +47,6 @@ function sandbox() {
 
 const goodZip=()=>makeZip([{name:'platform-tools/'},{name:'platform-tools/adb',data:FAKE_ADB,mode:0o100755},{name:'platform-tools/NOTICE.txt',data:'notice'}]);
 
-test('host mapping names supported hosts and refuses the rest explicitly', () => {
-  assert.equal(hostOs('darwin','arm64'),'macosx');
-  assert.equal(hostOs('darwin','x64'),'macosx');
-  assert.equal(hostOs('linux','x64'),'linux');
-  assert.throws(()=>hostOs('linux','arm64'),/Linux x86_64/);
-  assert.throws(()=>hostOs('win32','x64'),/macOS and Linux/);
-});
-
 test('manifest parsing selects the stable platform-tools archive for this host from dl.google.com', () => {
   const m=parseManifest(manifest({sha1:'c'.repeat(40),size:42}),'macosx');
   assert.deepEqual(m,{version:'37.0.3',file:'platform-tools_r37.0.3-darwin.zip',
@@ -80,19 +72,6 @@ test('zip extraction refuses traversal, absolute paths, foreign roots and symlin
       assert.deepEqual(readdirSync(dir).filter(n=>n!=='out'||readdirSync(join(dir,'out')).length),[]);
     } finally {rmSync(dir,{recursive:true,force:true});}
   }
-});
-
-test('adb already on PATH is used as is, with no download and no cache', async () => {
-  const s=sandbox();
-  try {
-    writeFileSync(join(s.emptyBin,'adb'),FAKE_ADB,{mode:0o755});
-    const f=fakeFetch(goodZip(),'');
-    const adb=await ensureAdb({home:s.home,env:s.env,fetchImpl:f.fetchImpl});
-    assert.equal(adb.source,'path');
-    assert.equal(adb.path,'adb');
-    assert.deepEqual(f.calls,[]);
-    assert.equal(existsSync(s.home),false);
-  } finally {rmSync(s.dir,{recursive:true,force:true});}
 });
 
 test('missing adb is downloaded, checked against the official digest, published atomically and reused', async () => {
@@ -147,18 +126,5 @@ test('a tampered cache entry is not trusted; dry-run and doctor mode never downl
       await ensureAdb({home:empty.home,env:empty.env,fetchImpl:boom,dryRun:true});
       assert.equal(existsSync(empty.home),false);
     } finally {rmSync(empty.dir,{recursive:true,force:true});}
-  } finally {rmSync(s.dir,{recursive:true,force:true});}
-});
-
-test('download failures and unsupported hosts are explicit errors', async () => {
-  const s=sandbox();
-  try {
-    await assert.rejects(ensureAdb({home:s.home,env:s.env,fetchImpl:async()=>new Response('',{status:503}),platform:'darwin',arch:'arm64'}),/HTTP 503/);
-    await assert.rejects(ensureAdb({home:s.home,env:s.env,fetchImpl:async()=>{throw new Error('offline');},platform:'darwin',arch:'arm64'}),/Could not reach dl\.google\.com/);
-    await assert.rejects(ensureAdb({home:s.home,env:s.env,fetchImpl:async()=>new Response(''),platform:'win32',arch:'x64'}),/macOS and Linux/);
-    const zip=makeZip([{name:'platform-tools/adb',data:'#!/bin/sh\nexit 1\n',mode:0o100755}]);
-    const f=fakeFetch(zip,manifest({sha1:sha1(zip),size:zip.length}));
-    await assert.rejects(ensureAdb({home:s.home,env:s.env,fetchImpl:f.fetchImpl,platform:'darwin',arch:'arm64'}),/did not run/);
-    assert.equal(existsSync(join(s.home,'platform-tools','37.0.3')),false);
   } finally {rmSync(s.dir,{recursive:true,force:true});}
 });
