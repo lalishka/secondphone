@@ -442,7 +442,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_restore_access",
-		"description": "Turn SecondPhone's own accessibility service on again after Android or an update turned it off, and reconnect its notification listener. Use it on accessibility_disabled or notification_listener_unbound. Takes no arguments and changes no other setting. Refused when the owner turned the service off or stopped SecondPhone (accessibility_off_by_owner), when that cannot be told (accessibility_off_unknown), and on a phone never set up over USB with 0.4.12 or newer (restore_permission_missing). Cannot allow notification access itself.",
+		"description": "Turn SecondPhone's own accessibility service on again after Android turned it off, and reconnect its notification listener. Use it on accessibility_disabled or notification_listener_unbound. Takes no arguments and changes no other setting. Refused when the owner turned the service off or stopped SecondPhone (accessibility_off_by_owner), when that cannot be told (accessibility_off_unknown), and on a phone never set up over USB with 0.4.12 or newer (restore_permission_missing). Cannot allow notification access itself.",
 		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
 		"annotations": map[string]any{"readOnlyHint": false, "idempotentHint": true, "destructiveHint": false, "openWorldHint": false},
 	},

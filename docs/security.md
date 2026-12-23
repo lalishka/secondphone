@@ -115,11 +115,11 @@ What it does not stop: an AI that was tricked can switch on a script the owner h
 
 ## Turning accessibility back on
 
-Android can turn an app's accessibility service off by itself, for example around an update. Without it an AI sees and touches nothing, and until 0.4.12 somebody had to pick the phone up. `phone_restore_access` turns it on again.
+Android can turn an app's accessibility service off by itself. Without it an AI sees and touches nothing, and until 0.4.12 somebody had to pick the phone up. `phone_restore_access` turns it on again.
 
-**The permission.** Setup, `doctor` and `update` over the cable run `pm grant` for `android.permission.WRITE_SECURE_SETTINGS`. Android gives it to an ordinary app only over adb. It is strong: an app holding it can change every secure and global setting, such as which accessibility services run, which keyboard is used, or USB debugging. If somebody took over SecondPhone's code, they would have that too.
+**The permission.** Setup, `doctor` and `update` over the cable run `pm grant` for `android.permission.WRITE_SECURE_SETTINGS`. Android gives it to an ordinary app only over adb. It is strong: an app holding it can change every secure and global setting, such as which accessibility services run, which keyboard is used, or USB debugging. If somebody took over SecondPhone's code, they would have that too. Each of the three commands says when it gives the permission or the phone refuses it; `update --check` does not give it.
 
-**What SecondPhone does with it.** `AccessRestore.java` is the only code that writes a setting, and it writes two: its own entry in `enabled_accessibility_services` (other services in the list stay) and `accessibility_enabled`, to 1. The tool takes no arguments, so a caller cannot name a setting, a value or another service; tests fail if any other write appears in the app. It needs `phone:control`, is refused during Pause, and is in Recent activity.
+**What SecondPhone does with it.** `AccessRestore.java` is the only code that writes a setting, and it writes two: its own entry in `enabled_accessibility_services` (other services in the list stay) and `accessibility_enabled`, to 1. The tool takes no arguments, so a caller cannot name a setting, a value or another service; a test searches the app's source for any other write. It needs `phone:control`, is refused during Pause, and is in Recent activity.
 
 An approved AI can already change settings by tapping in the Settings app, as you could. This permission gives it no other way to do so.
 
@@ -128,16 +128,18 @@ An approved AI can already change settings by tapping in the Settings app, as yo
 | What happened | Counts as | Turned back on |
 |---|---|---|
 | Switched off while Settings, or another app that can change it (a maker's device care), was in front or used in the last 30 seconds | You | No (`accessibility_off_by_owner`) |
-| **Force stop**, or **Stop** under Active apps (Android 11 and newer) | You | No |
-| Switched off with the screen off, or with no such app in use | Android | Yes |
-| Gone after an app update | Android | Yes |
-| An accessibility shortcut is set for SecondPhone, or it went off while the app was not running and nothing explains it | Not known | No (`accessibility_off_unknown`) |
+| Switched off with the screen off, or with no such app in use, and none of the rows below | Android | Yes |
+| **Force stop**, or **Stop** under Active apps (Android 11 and newer), also after Android had switched it off | You | No |
+| An accessibility shortcut (volume keys, button or gesture) is set for SecondPhone | Not known | No (`accessibility_off_unknown`) |
+| Switched off with the screen on while the system UI (quick settings, navigation buttons) was in front or used in the last 30 seconds | Not known | No |
+| Gone from Android's list without the service being told, also after an app update | Not known | No |
 
 Where this is wrong:
 
 - Android turning the service off while Settings is open counts as you, and so does a maker's battery manager that force stops the app. The service then stays off until you turn it on.
-- Something that switches it off from outside, such as adb or an app of the maker that is not in front, counts as Android.
-- Android 9 and 10 do not say why an app ended. After a force stop there, it is "not known", unless the app was updated since: then it counts as Android.
+- Something that switches it off from outside, such as adb, an app of the maker that is not in front, or a security scan in the background, counts as Android.
+- Android 9 and 10 do not say why an app ended. Once the app has restarted there, "Android" becomes "not known".
+- Android 15 and newer keep some shortcut settings from apps. That is why the system UI in use counts as "not known"; a shortcut on a keyboard key is not noticed.
 - A phone set up without a cable, or updated to 0.4.12 without one since, has no permission. The tool then only says what to tap (`restore_permission_missing`). One `secondphone doctor` over the cable adds it.
 
 **Notification access is different.** Android lets no app allow it for itself, not even with this permission. The tool reconnects a listener you allowed that lost its connection. If notification access itself is off, it says so and changes nothing.

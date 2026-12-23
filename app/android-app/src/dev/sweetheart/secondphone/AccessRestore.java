@@ -39,10 +39,13 @@ import org.json.JSONObject;
  * <li>while the app runs, the service hears that it is being taken down. An app
  *     that can change the setting (Settings, a maker's device care) in front or
  *     just used means the owner did it there; an accessibility shortcut set for
- *     this service means that cannot be told;
+ *     this service, or the system UI in use, means that cannot be told;
  * <li>a force stop, which also turns the service off, counts as the owner's, and
- *     so does Stop under Active apps, which leaves it in the list, unconnected;
- * <li>an app update since the service last ran means Android dropped it.
+ *     so does Stop under Active apps, which leaves it in the list, unconnected.
+ *     Either one counts also after something else had turned the service off;
+ * <li>gone while nothing here saw it go says nothing about who did it, also
+ *     after an app update: the owner may have switched off a service that was
+ *     not connected.
  * </ul>
  * What cannot be told apart is "unknown" and is not turned back on.
  */
@@ -74,6 +77,9 @@ final class AccessRestore {
     /** While this class itself takes the service out of the list and puts it back. */
     private static volatile boolean restoring;
 
+    /** This process saw the service go off. Before Android 11 a later one cannot rule out a force stop in between. */
+    private static volatile boolean sawItGoOff;
+
     private static final String LISTENER_OFF_NOTE = "Android lets no app allow notification access for itself, so this tool "
             + "cannot. If the owner wants it on, they can allow it, or you can on their screen: phone_intent with action "
             + "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, then SecondPhone.";
@@ -99,6 +105,7 @@ final class AccessRestore {
     static void disconnected(Context ctx, String front) {
         if (restoring || listed(ctx) || !prefs(ctx).getString(KEY_OFF_BY, "").isEmpty()) return;
         String by = whoNow(ctx, front);
+        sawItGoOff = true;
         // At once: the owner may force stop the app next.
         prefs(ctx).edit().putString(KEY_OFF_BY, by).commit();
         Log.i(TAG, "accessibility turned off by=" + by);
@@ -114,13 +121,15 @@ final class AccessRestore {
     /** Who turned the accessibility service off, or empty while Android has it on. */
     static String offBy(Context ctx) {
         if (listed(ctx)) return PhoneAccessibilityService.instance == null && stoppedByOwner(ctx) ? OWNER : "";
-        String by = prefs(ctx).getString(KEY_OFF_BY, "");
-        if (!by.isEmpty()) return by;
         // Never on since this was recorded: turning it on for the first time is the owner's.
         if (prefs(ctx).getLong(KEY_ON_AT, 0L) == 0L) return UNKNOWN;
-        // Kept: a later update must not make an answer of today look different.
-        by = whoWhileAway(ctx);
-        prefs(ctx).edit().putString(KEY_OFF_BY, by).commit();
+        String saved = prefs(ctx).getString(KEY_OFF_BY, "");
+        if (OWNER.equals(saved)) return OWNER;
+        String by = saved;
+        if (stoppedByOwner(ctx)) by = OWNER;
+        else if (saved.isEmpty() || (Build.VERSION.SDK_INT < 30 && !sawItGoOff)) by = UNKNOWN;
+        // Kept: Android forgets why the app ended.
+        if (!by.equals(saved)) prefs(ctx).edit().putString(KEY_OFF_BY, by).commit();
         return by;
     }
 
@@ -277,11 +286,16 @@ final class AccessRestore {
         for (Map.Entry<String, Long> e : recent.entrySet()) {
             if (now - e.getValue() <= RECENT_MS && canSwitch(ctx, e.getKey())) return OWNER;
         }
+        // Before the screen: a shortcut on the volume keys may work with it off.
+        if (onShortcut(ctx)) return UNKNOWN;
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         // Nobody uses a phone whose screen is off.
         if (pm != null && !pm.isInteractive()) return SYSTEM;
         if (canSwitch(ctx, front)) return OWNER;
-        return onShortcut(ctx) ? UNKNOWN : SYSTEM;
+        // Shortcuts are in the system UI, and Android does not show an app all of their settings.
+        Long systemUi = recent.get(IntentPolicy.SYSTEM_UI);
+        if (IntentPolicy.SYSTEM_UI.equals(front) || (systemUi != null && now - systemUi <= RECENT_MS)) return UNKNOWN;
+        return SYSTEM;
     }
 
     /** Whether an owner could turn an accessibility service off in this app. */
@@ -291,7 +305,7 @@ final class AccessRestore {
         if (pkg.equals(opens(pm, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                 || pkg.equals(opens(pm, new Intent(Settings.ACTION_SETTINGS)))) return true;
         // Home and the system UI hold the permission too, and are in use all the time.
-        // Their way to switch a service is the shortcut, which onShortcut checks.
+        // Their way to switch a service is a shortcut, which whoNow looks at by itself.
         if (pkg.equals(IntentPolicy.SYSTEM_UI)
                 || pkg.equals(opens(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)))) return false;
         return pm.checkPermission(Manifest.permission.WRITE_SECURE_SETTINGS, pkg) == PackageManager.PERMISSION_GRANTED;
@@ -302,16 +316,17 @@ final class AccessRestore {
         return r == null || r.activityInfo == null ? "" : r.activityInfo.packageName;
     }
 
-    /** Volume keys, the accessibility button or a quick settings tile set to switch this service. */
+    /** Volume keys, the accessibility button, a quick settings tile, a gesture or a key set to switch this service. */
     private static boolean onShortcut(Context ctx) {
         ComponentName own = service(ctx);
         for (String key : new String[] {
-                "accessibility_shortcut_target_service", "accessibility_button_targets", "accessibility_qs_targets"}) {
+                "accessibility_shortcut_target_service", "accessibility_button_targets", "accessibility_qs_targets",
+                "accessibility_gesture_targets", "accessibility_key_gesture_targets"}) {
             String targets;
             try {
                 targets = Settings.Secure.getString(ctx.getContentResolver(), key);
             } catch (SecurityException e) {
-                continue; // Android does not show this one to apps.
+                continue; // Android does not show this one to apps: whoNow goes by the system UI instead.
             }
             if (targets == null) continue;
             for (String t : targets.split(":")) {
@@ -319,18 +334,6 @@ final class AccessRestore {
             }
         }
         return false;
-    }
-
-    /** The service left the list while the app was not running to see it. */
-    private static String whoWhileAway(Context ctx) {
-        if (stoppedByOwner(ctx)) return OWNER;
-        long onAt = prefs(ctx).getLong(KEY_ON_AT, 0L);
-        try {
-            if (ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).lastUpdateTime > onAt) return SYSTEM;
-        } catch (PackageManager.NameNotFoundException ignored) {
-            // Cannot happen for the own package.
-        }
-        return UNKNOWN;
     }
 
     /** Force stop, or Stop under Active apps, since the service was last connected. Android 9 and 10 do not tell. */

@@ -21,9 +21,15 @@ import android.provider.Settings;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -98,6 +104,12 @@ public class AccessRestoreTest {
         return AccessRestore.offBy(TestApp.app());
     }
 
+    /** Android has it on and connected again. */
+    private static void onAgain() {
+        list(OTHER + ":" + OWN);
+        AccessRestore.connected(TestApp.app());
+    }
+
     private static JSONObject call(String args) throws Exception {
         return new RpcDispatcher(TestApp.app()).dispatch("restore_access", new JSONObject(args),
                 SystemClock.uptimeMillis() + 15_000L, "Claude", 0L);
@@ -137,8 +149,24 @@ public class AccessRestoreTest {
 
     @Test public void offFromTheHomeScreenIsTheSystemAlthoughHomeMayWriteSettings() {
         AccessRestore.used("com.example.home");
-        AccessRestore.used("com.android.systemui");
         assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.example.home"));
+    }
+
+    /** Its tiles and the accessibility button switch services, and Android hides some of those settings from apps. */
+    @Test public void offWithTheSystemUiInUseIsUnknown() {
+        AccessRestore.used("com.android.systemui");
+        assertEquals("just used", AccessRestore.UNKNOWN, turnedOffIn("com.example.home"));
+
+        onAgain();
+        ShadowSystemClock.advanceBy(Duration.ofMillis(AccessRestore.RECENT_MS + 1));
+        assertEquals("in front", AccessRestore.UNKNOWN, turnedOffIn("com.android.systemui"));
+
+        onAgain();
+        assertEquals("used a while ago", AccessRestore.SYSTEM, turnedOffIn("com.example.home"));
+
+        onAgain();
+        screen(false);
+        assertEquals("lock screen, screen off", AccessRestore.SYSTEM, turnedOffIn("com.android.systemui"));
     }
 
     @Test public void offInSettingsIsTheOwner() {
@@ -154,10 +182,9 @@ public class AccessRestoreTest {
         ShadowSystemClock.advanceBy(Duration.ofMillis(AccessRestore.RECENT_MS));
         assertEquals(AccessRestore.OWNER, turnedOffIn("com.android.systemui"));
 
-        list(OWN);
-        AccessRestore.connected(TestApp.app());
+        onAgain();
         ShadowSystemClock.advanceBy(Duration.ofMillis(1));
-        assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.android.systemui"));
+        assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.example.chat"));
     }
 
     @Test public void offWithTheScreenOffIsTheSystemEvenIfSettingsWasLeftOpen() {
@@ -166,8 +193,19 @@ public class AccessRestoreTest {
     }
 
     @Test public void aShortcutForTheServiceMakesItUnknown() {
-        Settings.Secure.putString(cr(), "accessibility_shortcut_target_service", OWN);
-        assertEquals(AccessRestore.UNKNOWN, turnedOffIn("com.example.chat"));
+        for (String key : new String[] {"accessibility_shortcut_target_service", "accessibility_button_targets",
+                "accessibility_qs_targets", "accessibility_gesture_targets", "accessibility_key_gesture_targets"}) {
+            onAgain();
+            Settings.Secure.putString(cr(), key, OTHER + ":" + OWN);
+            assertEquals(key, AccessRestore.UNKNOWN, turnedOffIn("com.example.chat"));
+            onAgain();
+            screen(false);
+            assertEquals(key + ", screen off", AccessRestore.UNKNOWN, turnedOffIn("com.example.chat"));
+            screen(true);
+            Settings.Secure.putString(cr(), key, OTHER);
+            onAgain();
+            assertEquals(key + " for another service", AccessRestore.SYSTEM, turnedOffIn("com.example.chat"));
+        }
     }
 
     @Test public void aDisconnectThatLeavesItInTheListIsNotOff() {
@@ -192,10 +230,46 @@ public class AccessRestoreTest {
         TestApp.prefs().edit().remove(AccessRestore.KEY_OFF_BY).commit();
         PackageInfo own = shadowOf(TestApp.app().getPackageManager()).getInternalMutablePackageInfo(BridgeService.PACKAGE);
         own.lastUpdateTime = System.currentTimeMillis() + 60_000L;
-        assertEquals("an update came after it was on", AccessRestore.SYSTEM, AccessRestore.offBy(TestApp.app()));
+        assertEquals("an update does not say who", AccessRestore.UNKNOWN, AccessRestore.offBy(TestApp.app()));
 
         TestApp.prefs().edit().remove(AccessRestore.KEY_OFF_BY).remove(AccessRestore.KEY_ON_AT).commit();
         assertEquals("never seen on", AccessRestore.UNKNOWN, AccessRestore.offBy(TestApp.app()));
+    }
+
+    /** No onUnbind comes for a service that was not connected, so the owner's tap in Settings leaves no trace. */
+    @Test public void switchedOffWhileNotConnectedAfterAnUpdateStaysOff() throws Exception {
+        PhoneAccessibilityService.instance = null;
+        PackageInfo own = shadowOf(TestApp.app().getPackageManager()).getInternalMutablePackageInfo(BridgeService.PACKAGE);
+        own.lastUpdateTime = System.currentTimeMillis() + 60_000L;
+        assertEquals("listed, not connected", "", AccessRestore.offBy(TestApp.app()));
+        list(OTHER);
+        assertEquals("accessibility_off_unknown", call("{}").optString("error_code"));
+        assertEquals(OTHER, list());
+    }
+
+    @Test public void aForceStopAfterTheSystemTurnedItOffIsTheOwners() throws Exception {
+        assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.example.chat"));
+        PhoneAccessibilityService.instance = null;
+        ended(ApplicationExitInfo.REASON_CRASH, "crash", 60_000L);
+        assertEquals("a crash changes nothing", AccessRestore.SYSTEM, AccessRestore.offBy(TestApp.app()));
+        ended(ApplicationExitInfo.REASON_USER_REQUESTED, "stop dev.sweetheart.secondphone due to from pid 4242", 60_000L);
+        assertEquals("accessibility_off_by_owner", call("{}").optString("error_code"));
+        assertEquals(OTHER, list());
+        ReflectionHelpers.<Collection<?>>getStaticField(ShadowActivityManager.class, "appExitInfoList").clear();
+        assertEquals("kept when Android forgets the exit", AccessRestore.OWNER, AccessRestore.offBy(TestApp.app()));
+    }
+
+    /** Android 9 and 10 do not tell about a force stop, so a new process cannot rule one out. */
+    @Test public void beforeAndroid11TheSystemsOffCountsOnlyInTheProcessThatSawIt() {
+        int sdk = android.os.Build.VERSION.SDK_INT;
+        ReflectionHelpers.setStaticField(android.os.Build.VERSION.class, "SDK_INT", 29);
+        try {
+            assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.example.chat"));
+            ReflectionHelpers.setStaticField(AccessRestore.class, "sawItGoOff", false);
+            assertEquals(AccessRestore.UNKNOWN, AccessRestore.offBy(TestApp.app()));
+        } finally {
+            ReflectionHelpers.setStaticField(android.os.Build.VERSION.class, "SDK_INT", sdk);
+        }
     }
 
     @Test public void aForceStopIsTheOwnersAndAnUpdateIsNot() {
@@ -303,18 +377,37 @@ public class AccessRestoreTest {
 
     /** The permission covers every secure and global setting; the source may write only these two. */
     @Test public void onlyTwoFixedSettingsAreEverWritten() throws Exception {
-        File dir = new File(System.getProperty("golden.dir"), "../../src/dev/sweetheart/secondphone").getCanonicalFile();
+        File dir = new File(System.getProperty("golden.dir"), "../../src").getCanonicalFile();
         assertTrue("sources at " + dir.getAbsolutePath(), dir.isDirectory());
         StringBuilder writes = new StringBuilder();
-        for (File f : dir.listFiles((d, n) -> n.endsWith(".java"))) {
-            for (String line : new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n")) {
-                if (line.matches(".*(Secure|Global|System)\\.put(String|Int|Long|Float)\\(.*")
-                        || line.contains("content://settings")) {
-                    writes.append(f.getName()).append(": ").append(line.trim()).append('\n');
+        try (Stream<Path> files = Files.walk(dir.toPath())) {
+            for (Path f : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java")).sorted()::iterator) {
+                for (String w : settingWrites(new String(Files.readAllBytes(f), StandardCharsets.UTF_8))) {
+                    writes.append(f.getFileName()).append(": ").append(w).append('\n');
                 }
             }
         }
-        assertEquals("AccessRestore.java: Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, services.toString());\n"
-                + "AccessRestore.java: if (on) Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1);\n", writes.toString());
+        assertEquals("AccessRestore.java: Secure.putString(cr,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,\n"
+                + "AccessRestore.java: Secure.putInt(cr,Settings.Secure.ACCESSIBILITY_ENABLED,\n", writes.toString());
+    }
+
+    @Test public void theScanFindsOtherWaysToWriteASetting() {
+        for (String code : new String[] {
+                "import static android.provider.Settings.Secure.putString;", "import static android.provider.Settings.Global.*;",
+                "Settings.Global\n    .putInt(cr, \"adb_enabled\", 1);", "cr.insert(Settings.Secure.CONTENT_URI, v);",
+                "Uri.parse(\"content://settings/secure\")", "import android.provider.Settings.Secure;"}) {
+            assertEquals(code, 1, settingWrites(code).size());
+        }
+        assertEquals(0, settingWrites("Settings.Secure.getString(cr, \"x\"); prefs.edit().putString(\"x\", v);").size());
+    }
+
+    /** Every place in the source that writes a setting, or that would let a write look like something else. */
+    private static List<String> settingWrites(String source) {
+        Matcher m = Pattern.compile("(Secure|Global|System)\\.put[A-Z]\\w*\\([^,]*,[^,]*,"
+                + "|importstaticandroid\\.provider\\.Settings|importandroid\\.provider\\.Settings\\.(Secure|Global|System|\\*)"
+                + "|(Secure|Global|System)\\.CONTENT_URI|content://settings").matcher(source.replaceAll("\\s+", ""));
+        List<String> found = new ArrayList<>();
+        while (m.find()) found.add(m.group());
+        return found;
     }
 }
