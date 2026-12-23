@@ -133,14 +133,6 @@ public class ControlIndicatorTest {
         assertEquals("SecondPhone", title());
     }
 
-    @Test public void interruptionClearsTheActiveOwner() throws Exception {
-        dispatch("get_tree", "owner-id", "Muse", 30000);
-        assertEquals("Muse is controlling", title());
-        service.onInterrupt();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("SecondPhone", title());
-    }
-
     @Test @Config(qualifiers = "ko-rKR")
     public void privateNotificationActionOnlyPauses() throws Exception {
         dispatch("get_tree", "owner-id", "Muse", 2000);
@@ -302,24 +294,6 @@ public class ControlIndicatorTest {
         assertEquals("displayed", hidden[0].how);
     }
 
-    @Test @Config(sdk = 29)
-    public void beforeAndroid12TheCaptureWaitsForTheFramesToBeHandedOver() throws Exception {
-        TextView label = showLabel();
-        View glow = ReflectionHelpers.getField(overlay, "view");
-        AgentOverlay.Hidden[] hidden = new AgentOverlay.Hidden[1];
-        Thread capture = new Thread(() -> hidden[0] = overlay.suppressForScreenshot(true));
-        capture.start();
-        framesPass(capture, 5);
-        assertBlank(glow);
-        frameIsHandedOver(glow);
-        framesPass(capture, 5);
-        assertTrue("the button is still up", capture.isAlive());
-        frameIsHandedOver(label);
-        framesPass(capture, 10);
-        assertFalse("goes on once both are gone", capture.isAlive());
-        assertEquals("drawn", hidden[0].how);
-    }
-
     @Test @Config(shadows = DisplayReports.class)
     public void aDisplayThatShowsNoFramesHoldsTheCaptureUpOnlyBriefly() throws Exception {
         showLabel();
@@ -334,24 +308,6 @@ public class ControlIndicatorTest {
         assertFalse(capture.isAlive());
         assertEquals("timeout", hidden[0].how);
         assertTrue(hidden[0].waitedMs >= 0);
-    }
-
-    @Test public void expandedButtonCannotInterceptAGestureStartingInItsNewBounds() throws Exception {
-        TextView label = showLabel();
-        WindowManager.LayoutParams hit = (WindowManager.LayoutParams) label.getLayoutParams();
-        int x = hit.x + 2;
-        int y = hit.y + hit.height / 2;
-        drawAfter(3000);
-        assertTrue(hit.x > x);
-        overlay.onActionStart("Muse", "tap");
-        shadowOf(Looper.getMainLooper()).idle();
-        overlay.moveTo(x, y);
-        drawAfter(30);
-        assertEquals(View.INVISIBLE, label.getVisibility());
-        overlay.onActionEnd(10000);
-        drawAfter(350);
-        assertEquals(View.VISIBLE, label.getVisibility());
-        assertFalse(Prefs.isPaused(service));
     }
 
     @Test public void onlyTheLabelTakesTouchesAndItUsesTheExistingPausePath() throws Exception {

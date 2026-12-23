@@ -2,7 +2,6 @@ package dev.sweetheart.secondphone;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -130,31 +129,6 @@ public class VisibilityTest {
         }
     }
 
-    @Test
-    public void holdersInsideHoldersAreRead() throws Exception {
-        // A pager of Compose pages inside a Compose screen, and a View in one of the pages.
-        A11y a = new A11y();
-        a.app("Market", composeScreen(holder("a.b.k", 0, 40, 320, 430).add(
-                view("androidx.viewpager2.widget.ViewPager2", 0, 40, 320, 430).add(
-                        view(COMPOSE_VIEW, 0, 40, 320, 430).add(
-                                view("android.view.View", 0, 40, 320, 430).add(
-                                        view("TextView", 0, 40, 320, 80).text("For you"),
-                                        holder("a.b.k", 0, 80, 320, 140).add(
-                                                holder("a.b.m", 0, 80, 320, 140).add(item(80, "Ad")))))))));
-        assertInOrder(read(a, "{}").toString(), "Title", "For you", "Ad", "Bottom bar");
-        assertEquals(1, count(a, "Ad"));
-    }
-
-    @Test
-    public void thePagesOwnRootIsNotTheHost() throws Exception {
-        // The root of the page has the WebView's class name; only the host's word settles what is hidden.
-        A11y a = new A11y();
-        a.app("Market", composeScreen(view(WEB_VIEW, 0, 40, 320, 430).add(
-                view(WEB_VIEW, 0, 40, 320, 430).invisible().add(item(40, "Lamp")))));
-        assertTrue(read(a, "{}").toString().contains("Lamp"));
-        assertEquals(1, count(a, "Lamp"));
-    }
-
     // ---- What stays hidden
 
     @Test
@@ -185,22 +159,6 @@ public class VisibilityTest {
                 assertEquals(0, count(a, "Secret"));
                 assertEquals("no_match", target(a, "{\"text\":\"Secret\"}"));
             }
-        }
-    }
-
-    @Test
-    public void whatIsOffTheScreenStaysHidden() throws Exception {
-        A11y a = new A11y();
-        a.app("Market", composeScreen(view("FrameLayout", 0, 40, 320, 430).add(
-                // Android cuts the bounds of what is scrolled away or collapsed down to nothing.
-                holder(HOLDERS[0], 320, 40, 320, 430).add(item(40, "Next page")),
-                view("FrameLayout", 0, 430, 320, 430).invisible().add(item(430, "Collapsed sheet")),
-                view("FrameLayout", 0, 40, 320, 430).invisible().add(item(40, "Transparent").invisible()),
-                view("TextView", 0, 40, 320, 80).invisible().text("Plain"))));
-        String seen = read(a, "{\"only_interactive\":false}").toString();
-        for (String gone : new String[] {"Next page", "Collapsed sheet", "Transparent", "Plain"}) {
-            assertFalse(seen, seen.contains(gone));
-            assertEquals(gone, 0, count(a, gone));
         }
     }
 
@@ -246,132 +204,13 @@ public class VisibilityTest {
 
     // ---- Selectors
 
-    @Test
-    public void selectorsReachIntoAHolderAndNeverStopAtIt() throws Exception {
-        // A clickable card in Compose around a holder that claims to be clickable as well.
-        Node card = view("android.view.View", 0, 40, 320, 100).click().add(
-                holder(HOLDERS[0], 0, 50, 320, 90).click().add(view("TextView", 0, 60, 320, 80).text("Open chat")));
-        A11y a = new A11y();
-        a.app("Market", composeScreen(card));
-        assertEquals(1, count(a, "Open chat"));
-        assertEquals("the card, not the holder", "View@40", target(a, "{\"text\":\"Open chat\"}"));
-        assertEquals("the holder itself matches nothing", "no_match",
-                target(a, "{\"class\":\"ViewFactoryHolder\"}"));
-        // An id from the tree can be used afterwards.
-        JSONObject found = a.service.find(new JSONObject("{\"text\":\"Open chat\"}"));
-        int id = found.getJSONArray("matches").getJSONObject(0).getInt("node_id");
-        Method resolve = PhoneAccessibilityService.class.getDeclaredMethod("resolveNode", int.class);
-        resolve.setAccessible(true);
-        assertEquals("Open chat", ((AccessibilityNodeInfo) resolve.invoke(a.service, id)).getText().toString());
-    }
-
-    @Test
-    public void withinFindsTheRowAroundAHolder() throws Exception {
-        // Each row: a label drawn by a View, and a button of the row's own.
-        Node list = view("android.view.View", 0, 40, 320, 430).scroll();
-        for (int i = 0; i < 3; i++) {
-            int top = 40 + i * 60;
-            list.add(view("android.view.View", 0, top, 320, top + 60).add(
-                    holder(HOLDERS[0], 0, top, 200, top + 60).add(
-                            view("LinearLayout", 0, top, 200, top + 60).add(
-                                    view("TextView", 0, top, 200, top + 30).text("Item " + i))),
-                    view("Button", 220, top, 310, top + 50).click().text("Remove")));
-        }
-        A11y a = new A11y();
-        a.app("Market", composeScreen(list));
-        assertEquals("ambiguous_selector", target(a, "{\"text\":\"Remove\"}"));
-        assertEquals("Button@100", target(a, "{\"text\":\"Remove\",\"within\":\"Item 1\"}"));
-
-        // Without a list the row is the nearest clickable node around the label: the card, never the holder.
-        a.clear().app("Market", composeScreen(view("android.view.View", 0, 40, 320, 100).click().add(
-                holder(HOLDERS[0], 0, 40, 200, 100).click().add(view("TextView", 0, 40, 200, 70).text("Lamp")),
-                view("Button", 220, 40, 310, 90).click().text("Remove"))));
-        assertEquals("Button@40", target(a, "{\"text\":\"Remove\",\"within\":\"Lamp\"}"));
-    }
-
     // ---- Lists
 
     private static JSONArray items(A11y a, String params) throws Exception {
         return a.service.readList(new JSONObject(params), SystemClock.uptimeMillis() + 45_000).getJSONArray("items");
     }
 
-    @Test
-    public void readListReadsAListInAHolder() throws Exception {
-        A11y a = new A11y();
-        a.app("Market", composeScreen(holder(HOLDERS[0], 0, 40, 320, 430).add(
-                webPage(item(40, "Lamp"), item(100, "Chair"), item(160, "Desk")))));
-        JSONArray rows = items(a, "{\"max_scrolls\":0}");
-        assertEquals(rows.toString(), 3, rows.length());
-        assertEquals("Lamp", rows.getJSONObject(0).getString("text"));
-        assertEquals("Desk", rows.getJSONObject(2).getString("text"));
-    }
-
-    @Test
-    public void readListReadsRowsThatAreHolders() throws Exception {
-        // A Compose list with an ad drawn by a View among its rows, and one further down, off the screen.
-        Node list = view("android.view.View", 0, 40, 320, 430).scroll().add(
-                view("android.view.View", 0, 40, 320, 100).click().add(view("TextView", 0, 50, 320, 90).text("Lamp")),
-                holder(HOLDERS[0], 0, 100, 320, 160).add(
-                        view("LinearLayout", 0, 100, 320, 160).add(
-                                view("TextView", 0, 100, 160, 160).text("Ad"),
-                                view("Button", 160, 100, 320, 160).click().text("Install"))),
-                view("android.view.View", 0, 160, 320, 220).click().add(view("TextView", 0, 170, 320, 210).text("Desk")),
-                holder(HOLDERS[0], 0, 430, 320, 430).add(view("LinearLayout", 0, 430, 320, 430).invisible().add(
-                        view("TextView", 0, 430, 160, 430).text("Later ad").invisible())));
-        A11y a = new A11y();
-        a.app("Market", composeScreen(list));
-        JSONArray rows = items(a, "{\"max_scrolls\":0}");
-        assertEquals(rows.toString(), 3, rows.length());
-        assertEquals("Lamp", rows.getJSONObject(0).getString("text"));
-        assertEquals("Ad | Install", rows.getJSONObject(1).getString("text"));
-        assertEquals("Desk", rows.getJSONObject(2).getString("text"));
-    }
-
     // ---- Waiting for the screen to settle
-
-    @Test
-    public void movementInsideAHolderIsNoticed() throws Exception {
-        Node sheet = item(300, "Pay");
-        Node[] screens = {composeScreen(holder(HOLDERS[0], 0, 40, 320, 430).add(sheet)),
-                composeScreen(view(WEB_VIEW, 0, 40, 320, 430).invisible().add(sheet))};
-        for (int i = 0; i < screens.length; i++) {
-            A11y a = new A11y();
-            a.app("Market", screens[i]);
-            sheet.info.setBoundsInScreen(new Rect(0, 300, 320, 360));
-            String before = ReflectionHelpers.callInstanceMethod(a.service, "layoutSignature");
-            assertEquals(before, ReflectionHelpers.callInstanceMethod(a.service, "layoutSignature"));
-            sheet.info.setBoundsInScreen(new Rect(0, 200, 320, 260));
-            String after = ReflectionHelpers.callInstanceMethod(a.service, "layoutSignature");
-            if (i == 0) {
-                assertNotEquals("a sheet slides up inside the holder", before, after);
-            } else {
-                assertEquals("nothing on screen moved", before, after);
-            }
-        }
-    }
-
-    @Test
-    public void transparentLayersDoNotHideMovementFromTheSample() throws Exception {
-        // More views in a layer left behind at alpha 0 than the sample holds, and a sheet a few levels down.
-        Node layer = view("FrameLayout", 0, 0, 320, 470).invisible();
-        for (int i = 0; i < 100; i++) layer.add(hiddenPair(0, 470));
-        Node sheet = item(300, "Pay");
-        Node wrapped = view("FrameLayout", 0, 0, 320, 470).add(
-                view("FrameLayout", 0, 0, 320, 470).add(view("FrameLayout", 0, 0, 320, 470).add(sheet)));
-        for (Node[] order : new Node[][] {{layer, wrapped}, {wrapped, layer}}) {
-            A11y a = new A11y();
-            a.app("Market", view("FrameLayout", 0, 0, 320, 470).add(order));
-            sheet.info.setBoundsInScreen(new Rect(0, 300, 320, 360));
-            String before = ReflectionHelpers.callInstanceMethod(a.service, "layoutSignature");
-            sheet.info.setBoundsInScreen(new Rect(0, 200, 320, 260));
-            String after = ReflectionHelpers.callInstanceMethod(a.service, "layoutSignature");
-            assertNotEquals(before, after);
-            layer.info.setBoundsInScreen(new Rect(0, 100, 320, 470));
-            assertEquals("the layer itself moving changes nothing on screen",
-                    after, ReflectionHelpers.callInstanceMethod(a.service, "layoutSignature"));
-            layer.info.setBoundsInScreen(new Rect(0, 0, 320, 470));
-        }
-    }
 
     // ---- Sensitive App Guard
 

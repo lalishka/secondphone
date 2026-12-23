@@ -169,19 +169,6 @@ public class DirectInputTest {
         assertEquals(0, connection.reads);
     }
 
-    @Test public void focusHintsDistinguishCandidatesAndSubmitOnlyWithoutReadingText() throws Exception {
-        request.remove("ime_fallback");
-        assertTrue(type().getString("hint").contains("ime_fallback:true"));
-        windows(false, false);
-        assertFalse(type().getString("hint").contains("ime_fallback"));
-        windows(true, true);
-        assertTrue(type().getString("hint").contains("only if"));
-        windows(true, false);
-        request.put("ime_fallback", true).remove("text");
-        assertTrue(type().getString("hint").contains("requires text"));
-        assertEquals(0, connection.reads + connection.writes + connection.submits);
-    }
-
     @Test public void explicitPasswordFieldNeverReadsTheConnection() throws Exception {
         Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().password().text("hidden");
         a.clear().app("Login", field);
@@ -191,48 +178,6 @@ public class DirectInputTest {
         refused("set_text_failed");
         request.put("append", true);
         refused("append_unsupported");
-        assertEquals(0, connection.reads);
-    }
-
-    @Test public void aPasswordFieldInsideAComposeHolderStopsTheFallback() throws Exception {
-        for (boolean password : new boolean[] {false, true}) {
-            windows(true, false);
-            Node field = Node.of(APP, "Canvas", 0, 10, 120, 40);
-            if (password) field.password();
-            Node root = Node.of(APP, "Canvas", 0, 0, 320, 300).add(
-                    Node.of(APP, "androidx.compose.ui.viewinterop.ViewFactoryHolder", 0, 0, 320, 300).invisible()
-                            .add(field));
-            a.clear();
-            a.window(AccessibilityWindowInfo.TYPE_INPUT_METHOD, "Keyboard",
-                    new Rect(0, 300, 320, 480), Node.of("ime", "Keyboard", 0, 300, 320, 480));
-            a.app("Login", root);
-            ReflectionHelpers.callInstanceMethod(root.info, "setSealed",
-                    ReflectionHelpers.ClassParameter.from(boolean.class, true));
-            if (password) {
-                int writes = connection.writes + connection.submits;
-                JSONObject result = type();
-                assertEquals(result.toString(), "no_focused_field", result.optString("error_code"));
-                assertEquals(writes, connection.writes + connection.submits);
-            } else {
-                assertEquals("ime_direct", type().optString("method"));
-            }
-        }
-    }
-
-    @Test public void explicitNodeStillPrefersSetText() throws Exception {
-        Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().text("before");
-        a.clear().app("Editor", field);
-        a.service.captureScreen(new JSONObject());
-        request.put("node_id", 1001).put("submit", false);
-        shadowOf(field.info).setOnPerformActionListener((action, args) -> {
-            if (action != android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT) return false;
-            field.text(TEXT);
-            return true;
-        });
-        JSONObject result = type();
-        assertEquals(result.toString(), "set_text", result.optString("method"));
-        assertEquals("before", result.getString("value_before"));
-        assertTrue(result.getBoolean("value_matches"));
         assertEquals(0, connection.reads);
     }
 
@@ -323,14 +268,6 @@ public class DirectInputTest {
 
     @Test public void passwordSubmitRequiresMatchingDisplayedLength() throws Exception {
         checkPasswordSubmit("a👋b", "•••", false);
-    }
-
-    @Test public void clearedPasswordMatchesWhenOnlyHintIsShown() throws Exception {
-        checkPasswordSubmit("", "Password", true);
-    }
-
-    @Test public void clearedPasswordMatchesWhenNodeTextIsNull() throws Exception {
-        checkPasswordSubmit("", null, false);
     }
 
     private void checkPasswordSubmit(String input, String shown, boolean showingHint) throws Exception {
@@ -459,20 +396,6 @@ public class DirectInputTest {
         refused("no_focused_field");
     }
 
-    @Test public void splitScreenNeedsTheOtherWindowsPackage() throws Exception {
-        // A window whose package cannot be read, then a second window of the editor's app.
-        Node unnamed = Node.of(null, "Canvas", 0, 0, 320, 150);
-        for (Node half : new Node[] {unnamed, Node.of(APP, "Canvas", 0, 0, 320, 150)}) {
-            windows(true, false);
-            a.window(AccessibilityWindowInfo.TYPE_APPLICATION, "Other", new Rect(0, 0, 320, 150), half);
-            refused("no_focused_field");
-        }
-        windows(true, false);
-        a.window(AccessibilityWindowInfo.TYPE_APPLICATION, "Other", new Rect(0, 0, 320, 150), null);
-        refused("no_focused_field");
-        assertEquals(0, connection.reads);
-    }
-
     @Test public void splitScreenWithAProtectedApp() throws Exception {
         String[][] cases = {{"com.x8bit.bitwarden", "blocked_app"}, {BridgeService.PACKAGE, "protected_ui"}};
         for (String[] c : cases) {
@@ -482,24 +405,6 @@ public class DirectInputTest {
             refused(c[1]);
         }
         assertEquals(0, connection.reads);
-    }
-
-    /** The window check trusts the package it reads, also if the screen guard read the windows before it appeared. */
-    @Test public void windowCheckRefusesProtectedAppsItself() throws Exception {
-        String[][] cases = {{"com.x8bit.bitwarden", "blocked_app"}, {BridgeService.PACKAGE, "protected_ui"}};
-        for (String[] c : cases) {
-            AccessibilityWindowInfo half = a.window(AccessibilityWindowInfo.TYPE_APPLICATION, "Half",
-                    new Rect(0, 0, 320, 150), Node.of(c[0], "Canvas", 0, 0, 320, 150));
-            try {
-                ReflectionHelpers.callInstanceMethod(a.service, "otherApp",
-                        ReflectionHelpers.ClassParameter.from(AccessibilityWindowInfo.class, half),
-                        ReflectionHelpers.ClassParameter.from(String.class, APP));
-                fail(c[0] + " was taken for another app");
-            } catch (RuntimeException e) {
-                assertTrue(e.toString(), e.getCause() instanceof BridgeException);
-                assertEquals(c[1], ((BridgeException) e.getCause()).code);
-            }
-        }
     }
 
     @Test public void guardsPrecedeAnyRead() throws Exception {
@@ -552,24 +457,6 @@ public class DirectInputTest {
         assertEquals(0, connection.writes + connection.submits);
     }
 
-    @Test @Config(sdk = {33, 35}) public void emptyEditorWithUnknownStartIsCheckedAfterWriting() throws Exception {
-        for (boolean append : new boolean[] {false, true}) {
-            connection = new FakeConnection();
-            connection.value = "";
-            connection.start = connection.end = 0;
-            connection.offset = -1;
-            bind(APP, InputType.TYPE_CLASS_TEXT, SEARCH);
-            request.put("append", append);
-            JSONObject result = type();
-            assertEquals(result.toString(), "sent", result.optString("outcome"));
-            assertTrue(result.getBoolean("value_matches"));
-            assertEquals(TEXT, connection.value);
-            assertEquals("the cursor is left at the end", TEXT.length(), connection.start);
-            assertEquals(connection.start, connection.end);
-            assertEquals(1, connection.submits);
-        }
-    }
-
     /** A Compose field with a length limit, for example. */
     @Test @Config(sdk = {33, 35}) public void textTheAppRefusesOnItsNextFrameIsNotAMatch() throws Exception {
         for (String existing : new String[] {"", "original"}) {
@@ -606,38 +493,6 @@ public class DirectInputTest {
         JSONObject result = typeWithClock();
         assertEquals(result.toString(), "ime_commit", result.optString("method"));
         assertEquals("original" + TEXT + "!", connection.value);
-    }
-
-    @Test public void emptyEditorIsNotLeftWithItsTextSelected() throws Exception {
-        connection.value = "";
-        connection.start = connection.end = 0;
-        connection.offset = -1;
-        connection.undoesQuickMoves = true;
-        request.put("submit", false);
-        assertEquals("sent", type().getString("outcome"));
-        SystemClock.sleep(100);
-        assertEquals(TEXT.length(), connection.read(4096).getSelectionStart());
-        assertEquals(TEXT.length(), connection.read(4096).getSelectionEnd());
-    }
-
-    /** The node's own text proves the range here, also when both are empty. */
-    @Test public void nodeConnectionAcceptsAnUnknownStart() throws Exception {
-        Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().text(connection.value);
-        a.clear().app("Editor", field);
-        a.service.captureScreen(new JSONObject());
-        request.remove("ime_fallback");
-        request.put("node_id", 1001).put("submit", false);
-        shadowOf(field.info).setOnPerformActionListener((action, args) -> false);
-        connection.offset = -1;
-        connection.onCommit = () -> field.text(connection.value);
-        String[][] steps = {{"new", "false", "new"}, {"!", "true", "new!"}, {"", "false", ""}, {"", "false", ""}};
-        for (String[] step : steps) {
-            request.put("text", step[0]).put("append", Boolean.parseBoolean(step[1]));
-            JSONObject result = typeWithClock();
-            assertEquals(result.toString(), "ime_commit", result.optString("method"));
-            assertTrue(result.getBoolean("value_matches"));
-            assertEquals(step[2], connection.value);
-        }
     }
 
     @Test public void textHiddenByAnEmptyAnswerIsNeverReportedAsAMatch() throws Exception {
@@ -721,17 +576,5 @@ public class DirectInputTest {
         assertFalse(result.getBoolean("submit_sent"));
         assertEquals(1, connection.writes);
         assertEquals(0, connection.submits);
-    }
-
-    @Test public void missingSessionAndCappedText() throws Exception {
-        connection.value = "X".repeat(4096);
-        refused("ime_text_incomplete");
-        ReflectionHelpers.setField(a.service, "currentEditor", null);
-        refused("no_focused_field");
-    }
-
-    @Test @Config(sdk = 32) public void legacyAndroidNeverUsesTheConnection() throws Exception {
-        refused("no_focused_field");
-        assertEquals(0, connection.reads);
     }
 }

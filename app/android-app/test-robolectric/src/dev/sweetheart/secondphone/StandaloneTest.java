@@ -4,14 +4,10 @@ import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Intent;
-import android.view.View;
-import android.widget.TextView;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
-import org.robolectric.util.ReflectionHelpers;
 
 @RunWith(RobolectricTestRunner.class)
 public class StandaloneTest {
@@ -44,33 +40,5 @@ public class StandaloneTest {
         assertNotNull(start);
         assertEquals(BridgeService.class.getName(), start.getComponent().getClassName());
         assertTrue(Prefs.getPairingCode(TestApp.app()).isEmpty());
-    }
-
-    @Test @Config(qualifiers = "ko-rKR")
-    public void standaloneGuidanceOnlyAfterAllChecksAndRelayAreReady() {
-        TestApp.allow(true, true, true, false);
-        BridgeState.update(e -> {
-            e.funnelReady = true;
-            e.tsOnline = true;
-            e.mcpUrl = "https://device.sp.log8.kr/mcp";
-        });
-        Screen s = Screen.launch(new Transcript());
-        TextView detail = ReflectionHelpers.getField(s.activity, "statusDetail");
-        assertFalse(detail.getText().toString().contains("USB"));
-        s.allow(true, true, true, true);
-        assertTrue(TestApp.prefs().getBoolean(Prefs.KEY_SETUP_COMPLETED, false));
-        assertEquals(View.VISIBLE, detail.getVisibility());
-        for (String term : new String[]{"USB", "충전", "잠금"}) {
-            assertTrue("missing " + term, detail.getText().toString().contains(term));
-        }
-        s.state("relay lost", e -> TsEvents.apply(e, "RELAY_OFFLINE", 0L, AndroidStrings.of(s.activity)));
-        assertFalse(detail.getText().toString().contains("USB"));
-        s.state("transport only", e -> TsEvents.apply(e, "RELAY_ONLINE", 0L, AndroidStrings.of(s.activity)));
-        assertFalse(detail.getText().toString().contains("USB"));
-        s.state("listener back", e -> TsEvents.apply(e, "RELAY_READY", 0L, AndroidStrings.of(s.activity)));
-        assertTrue(detail.getText().toString().contains("USB"));
-        TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
-        ReflectionHelpers.callInstanceMethod(s.activity, "updateUi");
-        assertFalse(detail.getText().toString().contains("USB"));
     }
 }

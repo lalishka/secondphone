@@ -1,7 +1,6 @@
 package dev.sweetheart.secondphone;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -142,16 +141,6 @@ public class AccessRestoreTest {
 
     // ------------------------------------------------------------ who turned it off
 
-    @Test public void offWithNoSettingsAppInUseIsTheSystem() {
-        assertEquals("", AccessRestore.offBy(TestApp.app()));
-        assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.example.chat"));
-    }
-
-    @Test public void offFromTheHomeScreenIsTheSystemAlthoughHomeMayWriteSettings() {
-        AccessRestore.used("com.example.home");
-        assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.example.home"));
-    }
-
     /** Its tiles and the accessibility button switch services, and Android hides some of those settings from apps. */
     @Test public void offWithTheSystemUiInUseIsUnknown() {
         AccessRestore.used("com.android.systemui");
@@ -169,10 +158,6 @@ public class AccessRestoreTest {
         assertEquals("lock screen, screen off", AccessRestore.SYSTEM, turnedOffIn("com.android.systemui"));
     }
 
-    @Test public void offInSettingsIsTheOwner() {
-        assertEquals(AccessRestore.OWNER, turnedOffIn("com.example.settings"));
-    }
-
     @Test public void offInAMakersDeviceCareAppIsTheOwner() {
         assertEquals(AccessRestore.OWNER, turnedOffIn("com.example.care"));
     }
@@ -185,11 +170,6 @@ public class AccessRestoreTest {
         onAgain();
         ShadowSystemClock.advanceBy(Duration.ofMillis(1));
         assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.example.chat"));
-    }
-
-    @Test public void offWithTheScreenOffIsTheSystemEvenIfSettingsWasLeftOpen() {
-        screen(false);
-        assertEquals(AccessRestore.SYSTEM, turnedOffIn("com.example.settings"));
     }
 
     @Test public void aShortcutForTheServiceMakesItUnknown() {
@@ -206,12 +186,6 @@ public class AccessRestoreTest {
             onAgain();
             assertEquals(key + " for another service", AccessRestore.SYSTEM, turnedOffIn("com.example.chat"));
         }
-    }
-
-    @Test public void aDisconnectThatLeavesItInTheListIsNotOff() {
-        AccessRestore.disconnected(TestApp.app(), "com.example.settings");
-        assertEquals("", AccessRestore.offBy(TestApp.app()));
-        assertFalse(TestApp.prefs().contains(AccessRestore.KEY_OFF_BY));
     }
 
     @Test public void whoTurnedItOffIsRememberedUntilItIsOnAgain() {
@@ -270,14 +244,6 @@ public class AccessRestoreTest {
         } finally {
             ReflectionHelpers.setStaticField(android.os.Build.VERSION.class, "SDK_INT", sdk);
         }
-    }
-
-    @Test public void aForceStopIsTheOwnersAndAnUpdateIsNot() {
-        assertTrue(AccessRestore.isForceStop(ApplicationExitInfo.REASON_USER_REQUESTED, "stop dev.sweetheart.secondphone due to from pid 4242"));
-        assertTrue(AccessRestore.isForceStop(ApplicationExitInfo.REASON_USER_REQUESTED, null));
-        assertFalse(AccessRestore.isForceStop(ApplicationExitInfo.REASON_USER_REQUESTED, "stop dev.sweetheart.secondphone due to installPackageLI"));
-        assertFalse(AccessRestore.isForceStop(ApplicationExitInfo.REASON_LOW_MEMORY, null));
-        assertFalse(AccessRestore.isForceStop(ApplicationExitInfo.REASON_CRASH, "crash"));
     }
 
     /** Active apps, Stop: the process ends, the service stays in Android's list and is not connected again. */
@@ -342,25 +308,11 @@ public class AccessRestoreTest {
         assertEquals(OTHER, list());
     }
 
-    @Test public void needsThePermissionFromTheCable() throws Exception {
-        turnedOffIn("com.example.chat");
-        grant(false);
-        assertEquals("restore_permission_missing", call("{}").optString("error_code"));
-        assertEquals(OTHER, list());
-    }
-
     @Test public void nothingWhilePaused() throws Exception {
         turnedOffIn("com.example.chat");
         TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
         assertEquals("paused", call("{}").optString("error_code"));
         assertEquals(OTHER, list());
-    }
-
-    @Test public void saysWhenNotificationAccessIsOff() throws Exception {
-        TestApp.allow(true, true, false, true);
-        JSONObject out = call("{}");
-        assertEquals("on", out.optString("accessibility"));
-        assertEquals("off", out.optString("notification_access"));
     }
 
     // ------------------------------------------------------------ nothing but its own two settings

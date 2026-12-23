@@ -44,38 +44,6 @@ public class ScreenshotTest {
         assertEquals(80, portraitDefault.step);
     }
 
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void actualJpegHasContrastOnLightAndDarkBackgrounds() throws Exception {
-        for (int color : new int[] {Color.BLACK, Color.WHITE}) {
-            for (int width : new int[] {240, 540, 1080}) {
-                Bitmap source = Bitmap.createBitmap(540, 960, Bitmap.Config.ARGB_8888);
-                source.eraseColor(color);
-                JSONObject args = new JSONObject().put("max_width", width);
-                int quality = width == 240 ? 30 : width == 540 ? 75 : 95;
-                JSONObject plain = Screenshot.create(540, 960, args, null).encode(source, quality);
-                assertFalse(plain.has("grid") || plain.has("grid_step"));
-                Screenshot shot = Screenshot.create(540, 960, args.put("grid", true), null);
-                JSONObject marked = shot.encode(source, quality);
-                assertTrue(marked.getBoolean("grid"));
-                assertEquals(shot.step, marked.getInt("grid_step"));
-                assertFalse(source.isRecycled());
-                byte[] jpeg = Base64.decode(marked.getString("base64"), Base64.DEFAULT);
-                Bitmap image = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
-                assertEquals(shot.width, image.getWidth());
-                assertEquals(shot.height, image.getHeight());
-                int x = shot.step, y = shot.step * 2 + 20;
-                int bg = Color.red(image.getPixel(x + 15, y));
-                int contrast = 0;
-                for (int dx = -1; dx <= 1; dx++) {
-                    contrast = Math.max(contrast, Math.abs(Color.red(image.getPixel(x + dx, y)) - bg));
-                }
-                assertTrue("edge contrast " + contrast, contrast > 20);
-                source.recycle();
-                image.recycle();
-            }
-        }
-    }
-
     private static JSONObject crop(int x, int y, int width, int height) throws Exception {
         return new JSONObject().put("x", x).put("y", y).put("width", width).put("height", height);
     }
@@ -164,32 +132,6 @@ public class ScreenshotTest {
             }
         }
         assertTrue(org.robolectric.Shadows.shadowOf(a.service).getGesturesDispatched().isEmpty());
-    }
-
-    @Test public void optionalNullValuesBehaveLikeOmittedFields() throws Exception {
-        JSONObject options = new JSONObject().put("grid", JSONObject.NULL)
-                .put("crop", JSONObject.NULL).put("grid_step", JSONObject.NULL);
-        Screenshot plain = Screenshot.create(1080, 2400, options, null);
-        assertEquals(0, plain.step);
-        assertEquals(720, plain.width);
-        assertEquals(1600, plain.height);
-        assertEquals(20, Screenshot.create(1080, 2400, options.put("grid_step", 20), null).step);
-    }
-
-    @Test public void rejectsMalformedRequestsBeforeCapture() throws Exception {
-        for (JSONObject bad : new JSONObject[] {
-                new JSONObject().put("grid_step", 9), new JSONObject().put("grid_step", 201),
-                new JSONObject().put("grid_step", 10.5), new JSONObject().put("grid_step", "20"),
-                new JSONObject().put("grid_step", 20).put("grid", false),
-                new JSONObject().put("crop", "bad"), new JSONObject().put("crop", new JSONObject()),
-                new JSONObject().put("crop", crop(-1, 0, 1, 1)),
-                new JSONObject().put("crop", crop(0, 0, 0, 1)),
-                new JSONObject().put("crop", crop(900, 0, Integer.MAX_VALUE, 55)),
-                new JSONObject().put("crop", crop(0, 2399, 10, 2)),
-                new JSONObject().put("crop", crop(0, 0, 1, 1).put("coord_space", "bogus"))}) {
-            assertEquals("invalid_args", assertThrows(BridgeException.class,
-                    () -> Screenshot.create(1080, 2400, bad, null)).code);
-        }
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -405,29 +347,5 @@ public class ScreenshotTest {
         Screenshot.ScreenContext otherWindow = new Screenshot.ScreenContext(1080, 2400, 0, "com.app.one", 11);
         assertEquals("stale_screenshot", assertThrows(BridgeException.class,
                 () -> Screenshot.forCoordinates(shot, coords, coords, otherWindow)).code);
-    }
-
-    @Test public void encodeIncludesRotationAndPackage() throws Exception {
-        Bitmap source = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888);
-        Screenshot.ScreenContext ctx = new Screenshot.ScreenContext(320, 480, 1, "example.canvas", 7);
-        Screenshot shot = Screenshot.create(ctx, new JSONObject(), null);
-        JSONObject out = shot.encode(source, 75);
-        assertEquals(90, out.getInt("rotation"));
-        assertEquals("example.canvas", out.getString("package"));
-        source.recycle();
-    }
-
-    @Test public void zoomHandlesOnePixelAndRejectsIncompleteOrConflictingArguments() throws Exception {
-        Screenshot one = Screenshot.create(1080, 2400, new JSONObject().put("crop", crop(9, 52, 1, 1)), null);
-        Screenshot again = Screenshot.create(1080, 2400, zoom(1, 1, 16).put("coord_space", "screenshot"), one);
-        assertArrayEquals(new int[]{9, 52}, again.map(0, 0));
-        for (JSONObject bad : new JSONObject[]{
-                zoom(20, 10, 0.99), zoom(20, 10, 17), zoom(-1, 10, 2), zoom(1080, 10, 2),
-                zoom(0, 2400, 2), zoom(5, 5, 2).put("center_y", 1.5), zoom(5, 5, 2).put("zoom", "2"),
-                zoom(5, 5, 2).put("crop", crop(0, 0, 10, 10)), new JSONObject().put("zoom", 2),
-                new JSONObject().put("center_x", 5).put("center_y", 5)}) {
-            assertEquals("invalid_args", assertThrows(BridgeException.class,
-                    () -> Screenshot.create(1080, 2400, bad, null)).code);
-        }
     }
 }

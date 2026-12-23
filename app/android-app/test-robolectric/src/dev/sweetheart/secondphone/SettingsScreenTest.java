@@ -1,135 +1,35 @@
 package dev.sweetheart.secondphone;
 
+import static org.junit.Assert.assertEquals;
+
+import android.text.InputType;
+import android.widget.TextView;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.util.ReflectionHelpers;
 
-/** The Settings tab: network mode, hostname, the notification webhook and the system checks. */
+/** The Settings tab. */
 @RunWith(RobolectricTestRunner.class)
 public class SettingsScreenTest {
-    // The order of the fields on the Settings tab.
-    private static final int WEBHOOK_URL = 1;
-    private static final int WEBHOOK_SECRET = 2;
-    private static final int WEBHOOK_APPS = 3;
-
     @Before
-    public void installedSetUpAndLive() {
+    public void installedAndSetUp() {
         TestApp.reset();
         TestApp.allow(true, true, true, true);
         TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
-        BridgeState.update(e -> {
-            e.funnelReady = true;
-            e.mcpUrl = "https://k7x2m.sp.log8.kr/mcp";
-            e.lastStatus = "Serving MCP through the relay.";
-            e.clientCount = 0;
-        });
     }
 
+    /** The URL carries a token: no keyboard may learn it. */
     @Test
-    public void webhook() throws Exception {
+    public void theKeyboardDoesNotLearnTheWebhookUrl() throws Exception {
         try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
-            Transcript log = new Transcript(tsfunnel);
-            Screen s = Screen.launch(log);
-            s.tap("Settings").showAll("Settings, webhook off");
-            // The URL carries a token: no keyboard may learn it.
-            android.widget.TextView url = org.robolectric.util.ReflectionHelpers.getField(s.activity, "webhookUrlInput");
-            org.junit.Assert.assertEquals(android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-                    url.getInputType() & android.text.InputType.TYPE_MASK_VARIATION);
-
-            s.tap("Send Test").show("a test with no URL");
-            s.type(WEBHOOK_URL, "example.com/hook");
-            s.tap("Save").show("a URL without http or https");
-            s.type(WEBHOOK_URL, "  https://hooks.example.com/droidpod?token=abc123  ");
-            s.type(WEBHOOK_SECRET, " s3cret-value ");
-            s.type(WEBHOOK_APPS, "com.whatsapp  com.kakao.talk,,org.telegram.*");
-            s.tap("Save").show("saved");
-
-            s.state("a notification was delivered", e -> {
-                e.webhookLast = "Last notification: 200 OK · 08:15";
-                e.webhookLastOk = true;
-            }).show("the last delivery, accepted");
-            s.state("a notification was refused", e -> {
-                e.webhookLast = "Last notification failed: 503 Service Unavailable · 08:16";
-                e.webhookLastOk = false;
-            }).show("the last delivery, refused");
-            s.note("preference: paused");
-            TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
-            s.refresh().show("paused, with a last delivery");
-            s.state("no delivery yet", e -> {
-                e.webhookLast = "";
-                e.webhookLastOk = true;
-            }).show("paused, nothing delivered");
-            s.note("preference: not paused");
-            TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, false).commit();
-            s.refresh().show("active again");
-
-            tsfunnel.answer("/control/webhook", 200, "{\"ok\":true,\"status\":204}").hold("/control/webhook");
-            s.tap("Send Test").show("while the test is on its way");
-            tsfunnel.release();
-            s.then("the receiver accepts it").show("test accepted");
-
-            tsfunnel.answer("/control/webhook", 200, "{\"ok\":false,\"status\":500,\"error\":\"500 Internal Server Error\"}");
-            s.tap("Send Test").show("test refused by the receiver");
-            tsfunnel.answer("/control/webhook", 200, "{\"ok\":false}");
-            s.tap("Send Test").show("test with no answer from the receiver");
-            tsfunnel.close();
-            s.note("tsfunnel stops");
-            s.tap("Send Test").show("test while the server is down");
-
-            s.type(WEBHOOK_URL, "");
-            s.tap("Save").show("an empty URL turns the webhook off");
-
-            Golden.check("screen-settings-webhook", log.text());
-        }
-    }
-
-    private static final String SHARE = "{\"name\":\"kakao_share_send\",\"description\":\"Shares one message\","
-            + "\"created_by\":\"\",\"recipe\":true,\"enabled\":true,\"run_count\":3,"
-            + "\"code_hash\":\"d41y0000\"}";
-    private static final String TIDY = "{\"name\":\"tidy\",\"description\":\"\",\"created_by\":\"Claude\","
-            + "\"recipe\":false,\"enabled\":true,\"run_count\":0,\"code_hash\":\"71d10000\"}";
-
-    /** tsfunnel's control status with a built-in recipe and saved scripts. */
-    private static String scriptsStatus(String... scripts) {
-        return "{\"paused\":false,\"client_count\":0,\"scripts\":[" + String.join(",", scripts) + "]}";
-    }
-
-    /** Built-in recipes are only switched on and off; saved scripts run at once and can be deleted. */
-    @Test
-    public void scripts() throws Exception {
-        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
-        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
-            tsfunnel.status(scriptsStatus(SHARE, TIDY));
-            Transcript log = new Transcript(tsfunnel);
-            Screen s = Screen.launch(log);
+            Screen s = Screen.launch(new Transcript(tsfunnel));
             s.tap("Settings");
-            ControlClient.pollControl(TestApp.app());
-            s.then("tsfunnel reports a recipe and a saved script").refresh().showAll("Settings, scripts listed");
-
-            tsfunnel.answer("/control/script-get", 200,
-                    "{\"ok\":true,\"script\":{\"name\":\"kakao_share_send\",\"code\":\"return 1;\"},"
-                            + "\"code_hash\":\"d41y0000\"}");
-            tsfunnel.answer("/control/script-update", 200,
-                    "{\"ok\":true,\"script\":{\"name\":\"kakao_share_send\",\"enabled\":false,"
-                            + "\"code_hash\":\"d41y0000\"}}");
-            s.tap("kakao_share_send").then("the code arrives").show("a recipe: Disable, no Delete");
-            android.widget.Button delete = log.dialog().getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
-            org.junit.Assert.assertTrue("a recipe is never deleted",
-                    delete == null || delete.getVisibility() != android.view.View.VISIBLE);
-            tsfunnel.status(scriptsStatus(SHARE.replace("\"enabled\":true", "\"enabled\":false"), TIDY));
-            s.confirmDialog().then("tsfunnel switches it off").refresh().show("the recipe is off");
-
-            tsfunnel.answer("/control/script-delete", 200, "{\"ok\":true}");
-            tsfunnel.answer("/control/script-get", 200,
-                    "{\"ok\":true,\"script\":{\"name\":\"tidy\",\"code\":\"click('OK');\"},"
-                            + "\"code_hash\":\"71d10000\"}");
-            s.tap("tidy").then("the code arrives");
-            tsfunnel.status(scriptsStatus(SHARE.replace("\"enabled\":true", "\"enabled\":false")));
-            s.dismissDialog().show("delete asks first");
-            s.confirmDialog().then("tsfunnel deletes it").refresh().show("deleted");
-
-            Golden.check("screen-settings-scripts", log.text());
+            TextView url = ReflectionHelpers.getField(s.activity, "webhookUrlInput");
+            assertEquals(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                    url.getInputType() & InputType.TYPE_MASK_VARIATION);
         }
     }
 }

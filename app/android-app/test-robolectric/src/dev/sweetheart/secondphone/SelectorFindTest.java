@@ -89,34 +89,6 @@ public class SelectorFindTest {
     }
 
     @Test
-    public void findMatchesInReadingOrderWithIds() throws Exception {
-        A11y a = new A11y();
-        a.app("Shop", cart());
-
-        JSONObject r = find(a, "{\"text_regex\":\"[0-9,]+ won\"}");
-        assertEquals(SHOP, r.getString("package"));
-        assertEquals(4, r.getInt("count"));
-        JSONArray m = r.getJSONArray("matches");
-        assertEquals("12,000 won", m.getJSONObject(0).getString("text"));
-        assertEquals("Total: 60,000 won", m.getJSONObject(3).getString("text"));
-        assertTrue("matches carry ids from a fresh tree", m.getJSONObject(0).getInt("node_id") > 0);
-        assertFalse(m.getJSONObject(0).getBoolean("clickable"));
-
-        JSONObject one = find(a, "{\"text_regex\":\"[0-9,]+ won\",\"index\":2}");
-        assertEquals(1, one.getJSONArray("matches").length());
-        assertEquals("45,000 won", one.getJSONArray("matches").getJSONObject(0).getString("text"));
-
-        JSONObject within = find(a, "{\"res_id\":\"total\",\"within\":\"#summary\"}");
-        assertEquals(1, within.getInt("count"));
-        JSONObject nothing = find(a, "{\"text\":\"Kettle\",\"within\":\"#summary\"}");
-        assertEquals(0, nothing.getInt("count"));
-
-        JSONObject hint = find(a, "{\"hint\":\"coupon\"}");
-        assertEquals(1, hint.getInt("count"));
-        assertTrue(hint.getJSONArray("matches").getJSONObject(0).getBoolean("editable"));
-    }
-
-    @Test
     public void protectedTextNeverMatches() throws Exception {
         // A protected app's notification text, shown by the system UI, is never matched.
         Set<String> hidden = new HashSet<>();

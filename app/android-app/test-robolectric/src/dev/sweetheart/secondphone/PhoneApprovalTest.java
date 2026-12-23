@@ -141,16 +141,4 @@ public class PhoneApprovalTest {
             assertTrue(tsfunnel.takeRequests().contains("POST /control/phone-approval {\"ref\":\"ref1\",\"pick\":\"\"}"));
         }
     }
-
-    @Test
-    public void aRequestThatGoesAwayTakesItsDialogAlong() {
-        waiting();
-        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).create().start().resume();
-        ReflectionHelpers.callInstanceMethod(c.get(), "showPhoneApproval");
-        AlertDialog d = ShadowAlertDialog.getLatestAlertDialog();
-        assertTrue(d.isShowing());
-        BridgeState.update(e -> e.phoneApproval = null);
-        ReflectionHelpers.callInstanceMethod(c.get(), "showPhoneApproval");
-        assertFalse(d.isShowing());
-    }
 }

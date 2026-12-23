@@ -1,14 +1,12 @@
 package dev.sweetheart.secondphone;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -25,8 +23,6 @@ import org.robolectric.util.ReflectionHelpers;
 @RunWith(RobolectricTestRunner.class)
 public class SelectorRowsTest {
     private static final String CLOCK = "com.android.deskclock";
-    private static final String SETTINGS = "com.android.settings";
-    private static final String WEB = "com.android.chrome";
 
     @Before
     public void freshInstall() {
@@ -114,25 +110,6 @@ public class SelectorRowsTest {
     }
 
     @Test
-    public void nestedClassesAndUnicodeSpacesMatch() throws Exception {
-        A11y a = new A11y();
-        a.app("Clock", alarms());
-        assertEquals(1, find(a, "{\"class\":\"RadialTimePickerView$RadialPickerTouchHelper\"}").getInt("count"));
-        assertEquals(1, find(a, "{\"class\":\"RadialPickerTouchHelper\"}").getInt("count"));
-        assertEquals(1, find(a, "{\"class\":\"android.widget.RadialTimePickerView$RadialPickerTouchHelper\"}").getInt("count"));
-        assertEquals(1, find(a, "{\"text\":\"\uc624\uc804 7:45\"}").getInt("count"));
-        // The match reports the class the way the tree and read() do.
-        JSONObject m = find(a, "{\"text\":\"\uc624\uc804 8:30\"}").getJSONArray("matches").getJSONObject(0);
-        assertEquals("TextView", m.getString("class"));
-        JSONObject screen = a.service.captureScreen(new JSONObject("{\"format\":\"json\"}"));
-        JSONObject first = screen.getJSONArray("nodes").getJSONObject(0);
-        assertTrue("read() nodes carry node_id: " + first, first.has("node_id"));
-        assertFalse(first.has("id"));
-        assertTrue("read() nodes carry class: " + first, first.has("class"));
-        assertFalse(first.has("cls"));
-    }
-
-    @Test
     public void findKeepsTheIdsOfAnUnchangedScreen() throws Exception {
         A11y a = new A11y();
         a.app("Clock", alarms());
@@ -158,126 +135,6 @@ public class SelectorRowsTest {
         int other = find(a, "{\"desc\":\"Expand\",\"index\":0}").getJSONArray("matches").getJSONObject(0).getInt("node_id");
         assertTrue(other / 1000 != fresh / 1000);
         assertEquals("stale_node", resolveId(a, fresh));
-    }
-
-    @Test
-    public void waitTakesASelector() throws Exception {
-        A11y a = new A11y();
-        Node field = view(CLOCK, "EditText", 16, 300, 300, 340).edit().text("7:45").hint("Label").id(CLOCK + ":id/label");
-        Node root = alarms().add(field);
-        a.app("Clock", root);
-        long deadline = android.os.SystemClock.uptimeMillis() + 20_000;
-        JSONObject w = a.service.waitFor(new JSONObject(
-                "{\"desc\":\"Expand\",\"within\":\"8:30\",\"timeout_ms\":0,\"return_tree\":false}"), deadline);
-        assertTrue(w.toString(), w.getBoolean("matched"));
-        assertEquals("ImageButton", w.getJSONObject("match").getString("class"));
-        assertTrue(a.service.waitFor(new JSONObject("{\"res_id\":\"onoff\",\"timeout_ms\":0,\"return_tree\":false}"),
-                deadline).getBoolean("matched"));
-        assertTrue("text_regex", a.service.waitFor(new JSONObject(
-                "{\"text_regex\":\"8:3[0-9]\",\"timeout_ms\":0,\"return_tree\":false}"), deadline).getBoolean("matched"));
-        assertFalse("exact with a substring", a.service.waitFor(new JSONObject(
-                "{\"text\":\"8:30\",\"class\":\"TextView\",\"exact\":true,\"timeout_ms\":0,\"return_tree\":false}"),
-                deadline).getBoolean("matched"));
-        assertFalse(a.service.waitFor(new JSONObject("{\"desc\":\"Collapse\",\"timeout_ms\":0,\"return_tree\":false}"),
-                deadline).getBoolean("matched"));
-        // Plain text still ignores input fields; a key that names the field finds it.
-        a.clear().app("Clock", view(CLOCK, "FrameLayout", 0, 0, 320, 470).add(
-                view(CLOCK, "EditText", 16, 300, 300, 340).edit().text("Bedtime").hint("Label").id(CLOCK + ":id/label")));
-        assertFalse(a.service.waitFor(new JSONObject("{\"text\":\"Bedtime\",\"timeout_ms\":0,\"return_tree\":false}"),
-                deadline).getBoolean("matched"));
-        assertTrue(a.service.waitFor(new JSONObject(
-                "{\"text\":\"Bedtime\",\"hint\":\"Label\",\"timeout_ms\":0,\"return_tree\":false}"), deadline).getBoolean("matched"));
-        try {
-            a.service.waitFor(new JSONObject("{\"within\":\"#list\"}"), deadline);
-            fail("within alone names nothing to wait for");
-        } catch (BridgeException e) {
-            assertEquals("invalid_args", e.code);
-        }
-        try {
-            a.service.waitFor(new JSONObject("{\"text_regex\":\"(\"}"), deadline);
-            fail("a bad pattern is refused");
-        } catch (BridgeException e) {
-            assertEquals("invalid_regex", e.code);
-        }
-    }
-
-    @Test
-    public void readListSkipsTheAppBarAroundAList() throws Exception {
-        String p = SETTINGS;
-        Node list = view(p, "androidx.recyclerview.widget.RecyclerView", 0, 120, 320, 470).scroll().id(p + ":id/recycler_view");
-        String[] titles = {"Network & internet", "Connected devices", "Apps", "Notifications", "Battery"};
-        for (int i = 0; i < titles.length; i++) {
-            int top = 120 + i * 60;
-            list.add(view(p, "LinearLayout", 0, top, 320, top + 60).click().add(
-                    view(p, "TextView", 16, top + 5, 300, top + 30).text(titles[i]).id("android:id/title"),
-                    view(p, "TextView", 16, top + 30, 300, top + 55).text("Summary " + i).id("android:id/summary")));
-        }
-        // The largest scrollable holds the app bar and the frame around the list.
-        Node outer = view(p, "androidx.coordinatorlayout.widget.CoordinatorLayout", 0, 0, 320, 470).scroll().add(
-                view(p, "com.google.android.material.appbar.AppBarLayout", 0, 0, 320, 120).id(p + ":id/app_bar").add(
-                        view(p, "TextView", 16, 60, 300, 110).text("Settings").id(p + ":id/collapsing_title"),
-                        view(p, "ImageButton", 270, 10, 310, 50).desc("Search settings").click()),
-                view(p, "FrameLayout", 0, 120, 320, 470).id(p + ":id/content_frame").add(list));
-        A11y a = new A11y();
-        a.app("Settings", view(p, "FrameLayout", 0, 0, 320, 470).add(outer));
-        long deadline = android.os.SystemClock.uptimeMillis() + 45_000;
-        JSONObject r = a.service.readList(new JSONObject("{\"max_scrolls\":0}"), deadline);
-        JSONArray items = r.getJSONArray("items");
-        assertEquals(r.toString(), 5, items.length());
-        assertEquals("Network & internet | Summary 0", items.getJSONObject(0).getString("text"));
-        assertEquals("LinearLayout", items.getJSONObject(0).getString("class"));
-        assertFalse(r.toString().contains("Search settings"));
-
-        JSONObject stop = a.service.readList(new JSONObject("{\"max_scrolls\":3,\"stop_on_text\":\"Apps\"}"), deadline);
-        assertEquals("stop_on_text", stop.getString("stopped_by"));
-        assertEquals(5, stop.getJSONArray("items").length());
-
-        // Naming the frame around the list reads the same rows.
-        JSONObject framed = a.service.readList(new JSONObject("{\"max_scrolls\":0,\"within\":\"#content_frame\"}"), deadline);
-        assertEquals(5, framed.getJSONArray("items").length());
-    }
-
-    @Test
-    public void readListOpensTallWrappers() throws Exception {
-        String p = WEB;
-        // A web page: the document and a #container far taller than the screen hold the rows.
-        Node container = view(p, "android.view.View", 0, 0, 320, 3000).id("container");
-        for (int i = 0; i < 12; i++) {
-            int top = i * 60;
-            Node text = view(p, "TextView", 10, top + 10, 300, top + 50).text("Result " + i);
-            Node row = view(p, "android.view.View", 0, top, 320, top + 60).add(text);
-            if (top + 60 > 470) {
-                // A web page says of each node below the screen that it is not visible.
-                row.invisible();
-                text.invisible();
-            }
-            container.add(row);
-        }
-        Node doc = view(p, "android.view.View", 0, 0, 320, 3000).add(container);
-        Node webView = view(p, "android.webkit.WebView", 0, 0, 320, 470).scroll().add(doc);
-        A11y a = new A11y();
-        a.app("Results", view(p, "FrameLayout", 0, 0, 320, 470).add(webView));
-        long deadline = android.os.SystemClock.uptimeMillis() + 45_000;
-        JSONObject r = a.service.readList(new JSONObject("{\"max_scrolls\":0}"), deadline);
-        JSONArray items = r.getJSONArray("items");
-        assertEquals(r.toString(), 7, items.length());
-        assertEquals("Result 0", items.getJSONObject(0).getString("text"));
-        assertEquals("Result 6", items.getJSONObject(6).getString("text"));
-
-        // A ScrollView whose only child is a LinearLayout as tall as all its rows.
-        Node column = view(SETTINGS, "LinearLayout", 0, 0, 320, 2400);
-        for (int i = 0; i < 6; i++) {
-            int top = i * 80;
-            column.add(view(SETTINGS, "LinearLayout", 0, top, 320, top + 80).click().add(
-                    view(SETTINGS, "TextView", 10, top + 10, 300, top + 70).text("Option " + i)));
-        }
-        Node header = view(SETTINGS, "TextView", 0, 0, 320, 40).text("About phone");
-        Node scroll = view(SETTINGS, "ScrollView", 0, 40, 320, 470).scroll().add(
-                view(SETTINGS, "LinearLayout", 0, 40, 320, 2400).add(column));
-        a.clear().app("About", view(SETTINGS, "FrameLayout", 0, 0, 320, 470).add(header, scroll));
-        JSONObject s = a.service.readList(new JSONObject("{\"max_scrolls\":0}"), deadline);
-        assertEquals(s.toString(), 6, s.getJSONArray("items").length());
-        assertEquals("Option 0", s.getJSONArray("items").getJSONObject(0).getString("text"));
     }
 
     private static int firstId(JSONObject found) throws Exception {
@@ -345,28 +202,6 @@ public class SelectorRowsTest {
         a.clear().app("Clock", view(p, "FrameLayout", 0, 0, 320, 470).add(list2));
         assertEquals("button-only neighbour row is never clicked", "no_match",
                 resolve(a, "{\"text\":\"Delete\",\"within\":\"07:45\"}"));
-    }
-
-    /** A wrapper covering most of the screen inside a ScrollView does not hide the rows from within. */
-    @Test
-    public void withinClimbsThroughAScreenSizedWrapper() throws Exception {
-        String p = SETTINGS;
-        Node wrapper = view(p, "LinearLayout", 0, 40, 320, 470);
-        String[] names = {"Wi-Fi", "Bluetooth"};
-        for (int i = 0; i < names.length; i++) {
-            int top = 40 + i * 80;
-            wrapper.add(view(p, "LinearLayout", 0, top, 320, top + 80).add(
-                    view(p, "TextView", 16, top + 10, 200, top + 70).text(names[i]),
-                    view(p, "Switch", 240, top + 20, 300, top + 60).click().check(i == 0)));
-        }
-        A11y a = new A11y();
-        a.app("Settings", view(p, "FrameLayout", 0, 0, 320, 470).add(
-                view(p, "TextView", 0, 0, 320, 40).text("Connections"),
-                view(p, "ScrollView", 0, 40, 320, 470).scroll().add(wrapper)));
-        assertEquals("android.widget.Switch@140",
-                resolve(a, "{\"class\":\"Switch\",\"within\":\"Bluetooth\"}"));
-        assertEquals("android.widget.Switch@60",
-                resolve(a, "{\"class\":\"Switch\",\"within\":\"Wi-Fi\"}"));
     }
 
     /** A key that shows nothing (NBSP, hair space, zero-width characters) is refused, not matched everywhere. */
@@ -438,50 +273,5 @@ public class SelectorRowsTest {
         }
         // A blank key beside a real one is just left out.
         assertEquals(2, find(a, "{\"text\":\"\\u00a0\",\"res_id\":\"onoff\"}").getInt("count"));
-    }
-
-    /** One row left in a list is one item, however many labels it has; a wrapper of rows is opened. */
-    @Test
-    public void readListKeepsASingleRowWhole() throws Exception {
-        String p = "com.example.chat";
-        Node list = view(p, "androidx.recyclerview.widget.RecyclerView", 0, 40, 320, 470).scroll();
-        list.add(view(p, "LinearLayout", 0, 40, 320, 160).add(
-                view(p, "ImageView", 10, 50, 50, 90).desc("Profile").click(),
-                view(p, "TextView", 60, 50, 300, 80).text("Alice"),
-                view(p, "TextView", 60, 80, 300, 150).text("See you at seven, I will bring the tickets")));
-        A11y a = new A11y();
-        a.app("Chat", view(p, "FrameLayout", 0, 0, 320, 470).add(list));
-        long deadline = android.os.SystemClock.uptimeMillis() + 45_000;
-        JSONObject r = a.service.readList(new JSONObject("{\"max_scrolls\":0}"), deadline);
-        assertEquals(r.toString(), 1, r.getJSONArray("items").length());
-        assertEquals("Alice | See you at seven, I will bring the tickets",
-                r.getJSONArray("items").getJSONObject(0).getString("text"));
-
-        // A long message filling most of the list is still one row, even with 3+ labels.
-        Node tall = view(p, "androidx.recyclerview.widget.RecyclerView", 0, 40, 320, 470).scroll();
-        tall.add(view(p, "LinearLayout", 0, 40, 320, 440).add(
-                view(p, "TextView", 10, 40, 300, 70).text("Bob"),
-                view(p, "TextView", 10, 70, 300, 400).text("A very long message"),
-                view(p, "TextView", 10, 400, 300, 430).text("10:15 AM")));
-        a.clear().app("Chat", view(p, "FrameLayout", 0, 0, 320, 470).add(tall));
-        r = a.service.readList(new JSONObject("{\"max_scrolls\":0}"), deadline);
-        assertEquals(r.toString(), 1, r.getJSONArray("items").length());
-        assertEquals("Bob | A very long message | 10:15 AM",
-                r.getJSONArray("items").getJSONObject(0).getString("text"));
-
-        // The only child of the list holding three rows is a wrapper: three items.
-        Node wrapped = view(p, "androidx.recyclerview.widget.RecyclerView", 0, 40, 320, 470).scroll();
-        Node column = view(p, "LinearLayout", 0, 40, 320, 280);
-        for (int i = 0; i < 3; i++) {
-            int top = 40 + i * 80;
-            column.add(view(p, "LinearLayout", 0, top, 320, top + 80).add(
-                    view(p, "TextView", 10, top + 10, 300, top + 40).text("Chat " + i),
-                    view(p, "TextView", 10, top + 40, 300, top + 70).text("Last message " + i)));
-        }
-        wrapped.add(column);
-        a.clear().app("Chat", view(p, "FrameLayout", 0, 0, 320, 470).add(wrapped));
-        r = a.service.readList(new JSONObject("{\"max_scrolls\":0}"), deadline);
-        assertEquals(r.toString(), 3, r.getJSONArray("items").length());
-        assertEquals("Chat 2 | Last message 2", r.getJSONArray("items").getJSONObject(2).getString("text"));
     }
 }

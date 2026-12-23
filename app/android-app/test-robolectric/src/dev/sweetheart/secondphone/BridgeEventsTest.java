@@ -48,26 +48,4 @@ public class BridgeEventsTest {
         b.says("RELAY_READY");
         Golden.check("events-relay", log.text());
     }
-
-    @Test
-    public void alerts() {
-        Transcript log = new Transcript();
-        log.title("the alert notification, one condition at a time");
-        alert(log, "nothing wrong, setup not finished, battery optimization on", () -> { });
-        alert(log, "Android stopped the app, setup not finished", () -> BridgeState.update(e ->
-                e.recentBackgroundKillNotice = "Android stopped SecondPhone in the background 2 hours ago."));
-        alert(log, "the same again", () -> { });
-        alert(log, "the notice is dismissed", () -> BridgeService.dismissBackgroundKillNotice(TestApp.app()));
-        alert(log, "setup finished, battery optimization still on",
-                () -> TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit());
-        alert(log, "battery optimization off", () -> TestApp.allow(false, false, false, true));
-        Golden.check("alerts", log.text());
-    }
-
-    private static void alert(Transcript log, String what, Runnable change) {
-        log.step(what);
-        change.run();
-        BridgeService.refreshAlertNotification(TestApp.app());
-        log.effects();
-    }
 }

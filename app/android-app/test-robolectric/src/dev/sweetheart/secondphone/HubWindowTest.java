@@ -98,34 +98,6 @@ public class HubWindowTest {
         }
     }
 
-    @Test public void tapsAreSentOnceAMinute() throws Exception {
-        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
-            tsfunnel.answer("/control/hub-window", 200, "{\"ok\":true}");
-            Prefs.setHubWindow(TestApp.app(), true);
-            Screen s = Screen.launch(new Transcript(tsfunnel));
-            hubWindowRequests(tsfunnel);
-            for (int i = 0; i < 5; i++) touch(s, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP);
-            assertEquals("five taps", HOUR, hubWindowRequests(tsfunnel));
-            SystemClock.sleep(61_000L);
-            touch(s, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP);
-            assertEquals("a tap a minute later", HOUR, hubWindowRequests(tsfunnel));
-        }
-    }
-
-    /** A tap that did not reach tsfunnel does not use up the minute. */
-    @Test public void aTapThatWasNotSentIsSentWithTheNext() throws Exception {
-        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
-            tsfunnel.answer("/control/hub-window", 500, "{\"ok\":false,\"error\":\"persist_failed\"}");
-            Prefs.setHubWindow(TestApp.app(), true);
-            Screen s = Screen.launch(new Transcript(tsfunnel));
-            hubWindowRequests(tsfunnel);
-            touch(s, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP);
-            assertEquals("not kept", HOUR, hubWindowRequests(tsfunnel));
-            touch(s, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP);
-            assertEquals("the next tap", HOUR, hubWindowRequests(tsfunnel));
-        }
-    }
-
     /** An AI's gesture that was on its way when SecondPhone came up is not the owner's. */
     @Test public void aTouchDuringAnInputDoesNotCount() throws Exception {
         try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {

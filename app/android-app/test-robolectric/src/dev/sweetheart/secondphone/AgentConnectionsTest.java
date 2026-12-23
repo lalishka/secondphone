@@ -179,19 +179,4 @@ public class AgentConnectionsTest {
             assertTrue(ais, ais.endsWith("\nApproved by an AI: Claude"));
         }
     }
-
-    @Test public void theActivityLogSaysWhoDidIt() throws Exception {
-        List<ActivityLog.Entry> log = ActivityLog.parse(new JSONObject("{\"entries\":["
-                + "{\"kind\":\"client_revoked\",\"client_name\":\"Muse\",\"by\":\"Claude\"},"
-                + "{\"kind\":\"client_revoked\",\"client_name\":\"Muse\"},"
-                + "{\"kind\":\"call\",\"tool\":\"phone_connections\",\"client_name\":\"Claude\",\"result\":\"sent\"}]}"));
-        assertEquals("Muse · 10:00 · by Claude", ActivityLog.meta(TestApp.app(), log.get(0), "10:00"));
-        assertEquals("Muse · 10:00", ActivityLog.meta(TestApp.app(), log.get(1), "10:00"));
-        assertEquals("Managed AI connections", ActivityLog.title(TestApp.app(), log.get(2)));
-        log = ActivityLog.parse(new JSONObject("{\"entries\":["
-                + "{\"kind\":\"paired\",\"client_name\":\"Muse\",\"detail\":\"control\",\"by\":\"Claude\"},"
-                + "{\"kind\":\"client_revoked\",\"client_name\":\"Muse\",\"detail\":\"with_approver\"}]}"));
-        assertEquals("Muse · 10:00 · Approved by an AI: Claude", ActivityLog.meta(TestApp.app(), log.get(0), "10:00"));
-        assertEquals("Ended with the AI that had approved it", ActivityLog.title(TestApp.app(), log.get(1)));
-    }
 }

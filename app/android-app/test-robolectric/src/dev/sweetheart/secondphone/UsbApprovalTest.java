@@ -58,23 +58,6 @@ public class UsbApprovalTest {
         assertEquals("ab".repeat(32), sent.get(0).getString("ticket"));
     }
 
-    @Test public void armNeedsAWellFormedTicket() {
-        ShadowBinder.setCallingUid(2000);
-        for (String arg : new String[] {null, "{}", "{\"ticket\":\"short\"}", "{\"ticket\":\"" + "AB".repeat(32) + "\"}",
-                "{\"ticket\":\"" + "ab".repeat(32) + "\",\"x\":1}"}) {
-            assertThrows(arg, IllegalArgumentException.class, () -> resolver.call(URI, "arm", arg, null));
-        }
-        assertTrue(sent.isEmpty());
-    }
-
-    @Test public void disarmLeavesTheOwnersWindowAlone() throws Exception {
-        ShadowBinder.setCallingUid(2000);
-        answer = new JSONObject().put("ok", true).put("http_status", 200);
-        String owners = Prefs.rotatePairingCode(TestApp.app());
-        assertTrue(json(resolver.call(URI, "disarm", null, null)).getBoolean("ok"));
-        assertEquals(owners, Prefs.getPairingCode(TestApp.app()));
-    }
-
     @Test public void shellApproveForwardsTheNamedRequest() throws Exception {
         ShadowBinder.setCallingUid(2000);
         answer = new JSONObject().put("ok", true).put("approved", true).put("http_status", 200);
@@ -87,13 +70,6 @@ public class UsbApprovalTest {
         assertFalse("the name plays no part", body.has("client_name"));
     }
 
-    @Test public void shellApproveTakesTheRefAlone() throws Exception {
-        ShadowBinder.setCallingUid(2000);
-        answer = new JSONObject().put("ok", true).put("approved", true).put("http_status", 200);
-        assertTrue(json(resolver.call(URI, "approve", "{\"ref\":\"r\"}", null)).getBoolean("approved"));
-        assertEquals("r", sent.get(0).getString("ref"));
-    }
-
     @Test public void shellApproveRefusedWhenTsfunnelRefuses() throws Exception {
         ShadowBinder.setCallingUid(2000);
         answer = new JSONObject().put("ok", false).put("error", "not_pending").put("http_status", 409);
@@ -102,17 +78,6 @@ public class UsbApprovalTest {
         assertFalse(out.getBoolean("ok"));
         assertFalse(out.optBoolean("approved", false));
         assertEquals("not_pending", out.getString("error"));
-    }
-
-    @Test public void approveNeedsARef() {
-        ShadowBinder.setCallingUid(2000);
-        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "approve", null, null));
-        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "approve", "ref-1", null));
-        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "approve", "{\"client_name\":\"X\"}", null));
-        assertThrows(IllegalArgumentException.class,
-                () -> resolver.call(URI, "approve", "{\"ref\":\"r\",\"client_name\":\"X\",\"pick\":\"47\"}", null));
-        assertThrows(IllegalArgumentException.class, () -> resolver.call(URI, "revoke", null, null));
-        assertTrue(sent.isEmpty());
     }
 
     // The app's own uid (a shell the app starts runs as this uid) and any

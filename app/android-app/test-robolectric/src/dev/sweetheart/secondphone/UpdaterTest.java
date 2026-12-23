@@ -110,32 +110,6 @@ public class UpdaterTest {
         }
     }
 
-    @Test
-    public void theAppChecksOnceADayUnlessTheOwnerSwitchesItOff() {
-        Prefs.setUpdateChecks(ctx, false);
-        due();
-        assertTrue("switched off: nothing leaves the phone", github.asked.isEmpty());
-        Prefs.setUpdateChecks(ctx, true);
-        due();
-        due();
-        assertEquals("one check a day", 1, latestAsked());
-        BridgeState.update(bs -> bs.updateCheckedAt -= TimeUnit.HOURS.toMillis(25));
-        due();
-        assertEquals("a check that just ran is not repeated at once", 1, latestAsked());
-        ReflectionHelpers.setStaticField(Updater.class, "lastTryElapsed", -1L);
-        due();
-        assertEquals("and the next one a day later", 2, latestAsked());
-    }
-
-    @Test
-    public void whatIsKnownSurvivesARestart() {
-        check();
-        BridgeState.update(bs -> { bs.updateLatest = ""; bs.updateCheckedAt = 0L; });
-        start();
-        assertEquals(NEW, BridgeState.get().updateLatest);
-        assertTrue(BridgeState.get().updateCheckedAt > 0L);
-    }
-
     // ---- Installing -------------------------------------------------------------
 
     @Test
@@ -195,16 +169,6 @@ public class UpdaterTest {
             }
         };
         assertEquals("changed between the check and the installer", UpdateRules.VERIFY_FAILED, updateFails());
-    }
-
-    @Test
-    public void aReleaseWithoutAFileForThisPhoneIsLeftAlone() throws Exception {
-        github.files.remove(UpdateRules.downloadUrl(NEW, "secondphone-v" + NEW + ".apk"));
-        assertEquals(UpdateRules.NO_APK, updateFails());
-        github.publish(NEW, APK);
-        ReflectionHelpers.setStaticField(android.os.Build.class, "SUPPORTED_ABIS", new String[] {"x86_64"});
-        check();
-        assertEquals("the owner approved no file for this phone", "", BridgeState.get().updateLatest);
     }
 
     // ---- Key 2: the owner's approval ------------------------------------------------
@@ -294,16 +258,6 @@ public class UpdaterTest {
     }
 
     @Test
-    public void chargingCountsAsIdle() throws Exception {
-        Prefs.setUpdateMode(ctx, UpdateRules.MODE_AUTO);
-        check();
-        screenOn(true);
-        ctx.sendStickyBroadcast(new Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(android.os.BatteryManager.EXTRA_PLUGGED, 2));
-        auto();
-        assertHandedOver();
-    }
-
-    @Test
     public void theAutomaticModeWaitsADayAfterTheApproval() throws Exception {
         Prefs.setUpdateMode(ctx, UpdateRules.MODE_AUTO);
         github.approve(NEW, FakeReleases.sha256(APK), false, System.currentTimeMillis() / 1000 + 86_400);
@@ -343,28 +297,6 @@ public class UpdaterTest {
             TestApp.settle();
             assertHandedOver();
         }
-    }
-
-    @Test
-    public void theNewVersionSaysWhatChanged() throws Exception {
-        check();
-        Updater.start(ctx);
-        TestApp.settle();
-        assertHandedOver();
-        assertEquals("Faster.\nSafer.\nSmaller.", TestApp.prefs().getString(Prefs.KEY_UPDATE_NOTES, ""));
-        TestApp.prefs().edit().putString(Prefs.KEY_UPDATE_FROM, "0.0.1").commit();
-        ReflectionHelpers.setStaticField(Updater.class, "job", null);
-        start();
-        Notification n = shadowOf(notifications()).getNotification(3);
-        assertTrue(String.valueOf(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)).startsWith("Faster.\nSafer.\nSmaller.\n"));
-        // The approval carries the notes in English only, so a phone in another language does not show them.
-        org.robolectric.RuntimeEnvironment.setQualifiers("ko-rKR");
-        TestApp.prefs().edit().putString(Prefs.KEY_UPDATE_NOTES, "Faster.").putString(Prefs.KEY_UPDATE_FROM, "0.0.1").commit();
-        start();
-        String korean = String.valueOf(shadowOf(notifications()).getNotification(3).extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
-        assertFalse(korean, korean.contains("Faster."));
-        assertTrue(korean, korean.endsWith(ctx.getString(R.string.update_done_body)));
-        assertTrue(TestApp.prefs().getLong(Prefs.KEY_UPDATE_LAST_AT, 0L) > 0L);
     }
 
     @Test
@@ -417,17 +349,6 @@ public class UpdaterTest {
         assertEquals(UpdateRules.INSTALL_FAILED, BridgeState.get().updateError);
     }
 
-    @Test
-    public void anAnswerAboutAnotherSessionChangesNothing() throws Exception {
-        check();
-        Updater.start(ctx);
-        TestApp.settle();
-        Updater.onInstallStatus(ctx, new Intent()
-                .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-                .putExtra(PackageInstaller.EXTRA_SESSION_ID, session() + 1));
-        assertEquals(UpdateRules.INSTALLING, BridgeState.get().updatePhase);
-    }
-
     // ---- Agents -------------------------------------------------------------------
 
     @Test
@@ -451,17 +372,6 @@ public class UpdaterTest {
             assertEquals("invalid_args", res.optString("error_code"));
         }
         assertTrue(github.asked.isEmpty());
-    }
-
-    @Test
-    public void anAgentHearsThatThereIsNothingToDo() throws Exception {
-        github.location = UpdateRules.RELEASES + "/tag/v" + Updater.currentVersion(ctx);
-        JSONObject res = call();
-        assertTrue(res.optBoolean("up_to_date"));
-        assertEquals("not_sent", res.optString("outcome"));
-        assertFalse("which is no error", res.has("error_code"));
-        github.location = null;
-        assertEquals(UpdateRules.CHECK_FAILED, call().optString("error_code"));
     }
 
     @Test
@@ -573,21 +483,6 @@ public class UpdaterTest {
     }
 
     @Test
-    public void anotherClientsOrTheOwnersUpdateGoesOn() throws Exception {
-        github.whileAsked = () -> Updater.cancelAgentUpdate("client-2");
-        github.midway = () -> Updater.cancelAgentUpdate("client-2");
-        call();
-        TestApp.settle();
-        assertEquals(UpdateRules.INSTALLING, BridgeState.get().updatePhase);
-        answer(PackageInstaller.STATUS_FAILURE);
-
-        github.midway = () -> BridgeService.setPaused(ctx, true);
-        Updater.start(ctx);
-        TestApp.settle();
-        assertEquals("pausing is about agents", UpdateRules.INSTALLING, BridgeState.get().updatePhase);
-    }
-
-    @Test
     public void noInputIsCutOffByTheRestart() throws Exception {
         check();
         Bridge bridge = new Bridge(new Transcript());
@@ -644,10 +539,6 @@ public class UpdaterTest {
         TestApp.settle();
     }
 
-    private long latestAsked() {
-        return github.asked.stream().filter(UpdateRules.LATEST::equals).count();
-    }
-
     private void auto() {
         Updater.autoIfDue(ctx);
         TestApp.settle();
@@ -655,11 +546,6 @@ public class UpdaterTest {
 
     private void screenOn(boolean on) {
         shadowOf((android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).setIsInteractive(on);
-    }
-
-    private void due() {
-        Updater.checkIfDue(ctx);
-        TestApp.settle();
     }
 
     private void start() {

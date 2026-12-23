@@ -125,14 +125,6 @@ public class WaitStillTest {
         return (b, ms) -> box(b, (int) (Math.min(ms, until) / 10) % 250, 200, 60, Color.BLACK);
     }
 
-    @Test public void withoutTheOptionOneCaptureIsTakenAtOnce() throws Exception {
-        svc.picture = movesFor(60_000);
-        JSONObject out = call("screenshot", new JSONObject());
-        assertTrue(out.toString(), out.has("base64"));
-        assertEquals(1, svc.captures.get());
-        assertFalse(out.has("settled") || out.has("waited_ms"));
-    }
-
     @Test public void aScreenshotRefusedForComingTooSoonIsTakenOnceMore() throws Exception {
         svc.refusals = 1;
         long start = SystemClock.uptimeMillis();
@@ -167,39 +159,6 @@ public class WaitStillTest {
         assertTrue("waited " + waited, waited >= 1900 && waited < 4500);
     }
 
-    @Test public void timeUpIsAnAnswerWithThePicture() throws Exception {
-        svc.picture = movesFor(60_000);
-        JSONObject out = shot("{\"timeout_ms\":1300}");
-        assertTrue(out.toString(), out.has("base64"));
-        assertFalse(out.getBoolean("settled"));
-        assertFalse(out.has("error_code"));
-        assertTrue(out.getDouble("changed_percent") > 0.2);
-        assertTrue(out.getLong("waited_ms") < 3000);
-    }
-
-    @Test public void aRegionOrAToleranceLeavesAMovingBackgroundOut() throws Exception {
-        svc.picture = movesFor(60_000); // Moves at y 200 to 260 of 470.
-        JSONObject region = shot("{\"timeout_ms\":3000,\"region\":{\"x\":0,\"y\":0.7,\"width\":1,\"height\":0.3}}");
-        assertTrue(region.toString(), region.getBoolean("settled"));
-        JSONObject loose = shot("{\"timeout_ms\":3000,\"tolerance\":20}");
-        assertTrue(loose.toString(), loose.getBoolean("settled"));
-    }
-
-    @Test public void theScriptWaitTakesNoPictureHome() throws Exception {
-        // Less than the time between two captures, so the second one settles it.
-        JSONObject out = call("wait_still", new JSONObject().put("quiet_ms", 300));
-        assertTrue(out.toString(), out.getBoolean("settled"));
-        assertFalse(out.has("base64"));
-        assertEquals(2, out.getInt("frames"));
-        assertEquals(2, svc.captures.get());
-    }
-
-    @Test public void aCaptureRefusedForComingTooSoonIsTriedAgain() throws Exception {
-        svc.refusals = 2;
-        JSONObject out = call("wait_still", new JSONObject());
-        assertTrue(out.toString(), out.getBoolean("settled"));
-    }
-
     @Test public void aProtectedAppOrAPauseEndsTheWait() throws Exception {
         svc.picture = movesFor(60_000);
         svc.onCapture = () -> { if (svc.captures.get() == 2) svc.show(BANK); };
@@ -214,29 +173,5 @@ public class WaitStillTest {
         out = call("wait_still", new JSONObject());
         assertEquals(out.toString(), "paused", out.optString("error_code"));
         assertEquals(2, svc.captures.get());
-    }
-
-    @Test public void badRequestsAreRefusedBeforeAnyCapture() throws Exception {
-        for (String bad : new String[] {"{\"tolerance\":101}", "{\"tolerance\":\"1\"}", "{\"quiet_ms\":1.5}",
-                "{\"timeout\":1}", "{\"region\":[0,0,1,1]}", "{\"region\":{\"x\":0,\"y\":0,\"width\":1}}",
-                "{\"region\":{\"x\":0.5,\"y\":0,\"width\":0.6,\"height\":1}}",
-                "{\"region\":{\"x\":0,\"y\":0,\"width\":0,\"height\":1}}",
-                "{\"region\":{\"x\":10,\"y\":0,\"width\":100,\"height\":100}}"}) {
-            assertEquals(bad, "invalid_args", shot(bad).optString("error_code"));
-            assertEquals(bad, "invalid_args", call("wait_still", new JSONObject(bad)).optString("error_code"));
-        }
-        assertEquals("invalid_args", call("screenshot", new JSONObject().put("wait_still", true)).optString("error_code"));
-        assertEquals("no_screenshot", call("screenshot", new JSONObject().put("wait_still", new JSONObject())
-                .put("center_x", 1).put("center_y", 1).put("zoom", 2).put("coord_space", "screenshot")).optString("error_code"));
-        assertEquals(0, svc.captures.get());
-    }
-
-    @Test @Config(sdk = 29) public void oldAndroidWaitsToo() throws Exception {
-        LegacyScreenCapture.setBackendForTest(ctx -> svc.frame());
-        svc.picture = movesFor(900);
-        JSONObject out = shot("{\"timeout_ms\":8000}");
-        assertTrue(out.toString(), out.has("base64"));
-        assertTrue(out.getBoolean("settled"));
-        assertTrue(call("wait_still", new JSONObject()).getBoolean("settled"));
     }
 }

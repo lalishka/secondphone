@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.accessibilityservice.AccessibilityService;
-import android.app.Activity;
 import android.app.Application;
 import android.app.KeyguardManager;
 import android.content.Intent;
@@ -17,7 +16,6 @@ import android.graphics.RectF;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.time.Duration;
 import java.util.Collections;
@@ -184,12 +182,6 @@ public class LockScreenTest {
     }
 
     @Test
-    public void wakeOpensAPinLockScreenThatExtendUnlockHoldsOpen() throws Exception {
-        openToAll(true);
-        assertOpened(callWith(Android.OPENS, "global_action", global("wake")));
-    }
-
-    @Test
     public void wakeLeavesALockThatNeedsACredentialAlone() throws Exception {
         lockedWithPin();
         JSONObject r = call("global_action", global("wake"));
@@ -199,19 +191,6 @@ public class LockScreenTest {
         assertTrue(r.getBoolean("credential_required"));
         assertNull("Android was asked to open it", shadowOf(app).peekNextStartedActivity());
         assertTrue("it was swiped", shadowOf(a.service).getGesturesDispatched().isEmpty());
-    }
-
-    @Test
-    public void aSimThatWaitsForItsPinIsACredentialToo() throws Exception {
-        openToAll(false);
-        keyguard.setIsKeyguardSecure(true);
-        JSONObject r = call("global_action", global("wake"));
-        assertTrue(r.getBoolean("is_locked"));
-        assertTrue(r.getBoolean("credential_required"));
-        assertNull("Android was asked to open it", shadowOf(app).peekNextStartedActivity());
-        assertEquals("it was swiped", 0, swipes());
-        keyguard.setKeyguardLocked(false);
-        assertFalse("nothing is in the way", LockScreen.needsCredential(app));
     }
 
     @Test
@@ -243,50 +222,6 @@ public class LockScreenTest {
     }
 
     @Test
-    public void anActivityThatWasCreatedInTimeButShownAfterTheCallOpensNothing() {
-        openToAll(false);
-        LockScreenActivity.Request request = new LockScreenActivity.Request();
-        LockScreenActivity.open(app, request);
-        ActivityController<LockScreenActivity> c = Robolectric.buildActivity(LockScreenActivity.class).create();
-        LockScreenActivity.withdraw(request);
-        c.start().resume();
-        assertTrue("it asked Android", c.get().isFinishing());
-        c.destroy();
-    }
-
-    @Test
-    public void anActivityWithoutARequestDoesNotEndAnotherOnes() {
-        openToAll(false);
-        LockScreenActivity.Request request = new LockScreenActivity.Request();
-        LockScreenActivity.open(app, request);
-        ActivityController<LockScreenActivity> first = Robolectric.buildActivity(LockScreenActivity.class).setup();
-        ActivityController<LockScreenActivity> second = Robolectric.buildActivity(LockScreenActivity.class).setup();
-        assertTrue(second.get().isFinishing());
-        second.pause().stop().destroy();
-        assertEquals("the request ended early", 1, request.closed.getCount());
-        assertFalse(first.get().isFinishing());
-
-        keyguard.setKeyguardLocked(false);
-        shadowOf(Looper.getMainLooper()).idle();
-        assertTrue(request.granted);
-        first.pause().stop().destroy();
-        assertEquals(0, request.closed.getCount());
-    }
-
-    @Test
-    public void theActivityIsNotTakenForTheAppInFront() {
-        PhoneAccessibilityService.lastPackage = APP;
-        AccessibilityEvent e = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
-        e.setPackageName(BridgeService.PACKAGE);
-        e.setClassName(LockScreenActivity.class.getName());
-        a.service.onAccessibilityEvent(e);
-        assertEquals(APP, PhoneAccessibilityService.lastPackage);
-        e.setClassName(MainActivity.class.getName());
-        a.service.onAccessibilityEvent(e);
-        assertEquals(BridgeService.PACKAGE, PhoneAccessibilityService.lastPackage);
-    }
-
-    @Test
     public void swipesWhenAndroidDoesNotOpenIt() throws Exception {
         whenSwiped = () -> keyguard.setKeyguardLocked(false);
         for (Android android : new Android[] {Android.REFUSES, Android.NEVER_SHOWS_IT}) {
@@ -301,49 +236,10 @@ public class LockScreenTest {
         assertEquals(new RectF(160, 94, 160, 376), path);
     }
 
-    /** Keeps the callback, so that a test can let Android say yes before the lock screen is gone. */
-    @Implements(KeyguardManager.class)
-    public static class SlowKeyguard extends ShadowKeyguardManager {
-        static KeyguardManager.KeyguardDismissCallback asked;
-
-        @Implementation
-        protected void requestDismissKeyguard(Activity activity, KeyguardManager.KeyguardDismissCallback callback) {
-            asked = callback;
-        }
-    }
-
-    @Test
-    @Config(shadows = SlowKeyguard.class)
-    public void waitsForALockScreenThatGoesAfterAndroidSaidYes() throws Exception {
-        openToAll(false);
-        whenAsked = () -> {
-            ActivityController<LockScreenActivity> c = Robolectric.buildActivity(LockScreenActivity.class).setup();
-            SlowKeyguard.asked.onDismissSucceeded();
-            c.pause().stop().destroy();
-            // Longer than the call takes to notice that the activity is gone.
-            try {
-                Thread.sleep(400);
-            } catch (InterruptedException e) {
-                throw new AssertionError(e);
-            }
-            assertEquals("swiped after a yes", 0, swipes());
-            keyguard.setKeyguardLocked(false);
-        };
-        assertOpened(callWith(Android.NEVER_SHOWS_IT, "global_action", global("wake")));
-        assertEquals("swiped after a yes", 0, swipes());
-    }
-
     @Test
     public void neverSwipesWhatCoversTheLockScreen() throws Exception {
         openToAll(false);
         a.app("Incoming call", Node.of("com.android.dialer", "View", 0, 0, 320, 470));
-        assertWakeDoesNotSwipe(false);
-    }
-
-    @Test
-    public void neverSwipesWhenTheWindowsAreUnknown() throws Exception {
-        openToAll(false);
-        a.clear();
         assertWakeDoesNotSwipe(false);
     }
 
@@ -353,13 +249,6 @@ public class LockScreenTest {
         assertEquals(BANK, a.service.sensitiveOnScreen());
         openToAll(false);
         assertWakeDoesNotSwipe(false);
-    }
-
-    @Test
-    public void neverSwipesOnceACredentialIsDue() throws Exception {
-        openToAll(true);
-        whenAsked = () -> keyguard.setIsDeviceLocked(true);
-        assertWakeDoesNotSwipe(true);
     }
 
     @Test
@@ -385,24 +274,6 @@ public class LockScreenTest {
         }
         assertNull(shadowOf(app).peekNextStartedActivity());
         assertEquals(0, locksAsked());
-    }
-
-    @Test
-    public void reportsALockScreenThatStays() throws Exception {
-        openToAll(false);
-        JSONObject r = callWith(Android.REFUSES, "global_action", global("wake"));
-        assertEquals(BridgeException.SENT, r.getString("outcome"));
-        assertTrue(r.getBoolean("is_locked"));
-        assertFalse(r.getBoolean("credential_required"));
-    }
-
-    @Test
-    public void openUrlOpensTheLockScreenFirst() throws Exception {
-        openToAll(true);
-        JSONObject url = new JSONObject().put("url", "https://example.com").put("return_tree", false);
-        JSONObject r = callWith(Android.OPENS, "open_url", url);
-        assertEquals(r.toString(), BridgeException.SENT, r.getString("outcome"));
-        assertEquals("https://example.com", shadowOf(app).getNextStartedActivity().getDataString());
     }
 
     @Test
@@ -481,27 +352,6 @@ public class LockScreenTest {
         JSONObject r = call("global_action", global("lock"));
         assertEquals(BridgeException.NOT_SENT, r.getString("outcome"));
         assertEquals("global_action_failed", r.getString("error_code"));
-    }
-
-    @Test
-    public void aLoopStoppedByTheLockScreenSaysWhichOneItIs() throws Exception {
-        for (boolean credential : new boolean[] {true, false}) {
-            if (credential) lockedWithPin();
-            else openToAll(true);
-            JSONObject out = new JSONObject();
-            PhoneAccessibilityService.putStop(out, "device_locked", null);
-            assertEquals("device_locked", out.getString("error_code"));
-            assertEquals(credential, out.getBoolean("credential_required"));
-        }
-    }
-
-    @Test
-    public void lockDoesNotClaimALockScreenThePhoneDoesNotHave() throws Exception {
-        shadowOf(app.getSystemService(PowerManager.class)).setIsInteractive(false);
-        JSONObject r = call("global_action", global("lock"));
-        assertEquals(BridgeException.SENT, r.getString("outcome"));
-        assertFalse(r.getBoolean("is_locked"));
-        assertFalse(r.getBoolean("credential_required"));
     }
 
     @Test

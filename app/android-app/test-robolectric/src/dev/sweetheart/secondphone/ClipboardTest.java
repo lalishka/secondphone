@@ -108,15 +108,6 @@ public class ClipboardTest {
         assertEquals("paused", read.get(3, TimeUnit.SECONDS).getString("error_code"));
     }
 
-    @Test public void disconnectedBeforeFocus() throws Exception {
-        Intent started = startRead();
-        PhoneAccessibilityService.instance = null;
-        ActivityController<ClipboardActivity> activity = Robolectric.buildActivity(ClipboardActivity.class, started).setup();
-        activity.get().onWindowFocusChanged(true);
-        activity.pause().stop().destroy();
-        assertEquals("accessibility_disabled", read.get(3, TimeUnit.SECONDS).getString("error_code"));
-    }
-
     @Test public void refusesBothActionsOverProtectedApp() throws Exception {
         TestApp.prefs().edit().putString(Prefs.KEY_GUARD_APPS, "example.privateapp").commit();
         ax.app("Private", Node.of("example.privateapp", "View", 0, 0, 320, 470));

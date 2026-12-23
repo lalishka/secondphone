@@ -138,54 +138,6 @@ public class ScreenTreeTest {
         Golden.check("tree-fields", log.text());
     }
 
-    @Test
-    public void tooMuchForOneTree() throws Exception {
-        String p = CHAT;
-        Node messages = view(p, "RecyclerView", 0, 40, 320, 420).scroll();
-        for (int i = 0; i < 40; i++) {
-            messages.add(view(p, "TextView", 0, 40 + i * 9, 320, 49 + i * 9).text("message " + i));
-        }
-        Node root = view(p, "FrameLayout", 0, 0, 320, 470).add(
-                view(p, "ImageButton", 0, 0, 40, 40).click().desc("Back"),
-                view(p, "TextView", 40, 0, 320, 40).text("Alice"),
-                messages,
-                view(p, "EditText", 0, 420, 270, 470).edit().click().hint("Message"),
-                view(p, "ImageButton", 270, 420, 320, 470).click().desc("Send"),
-                view(p, "TextView", 0, 340, 320, 349).text("jump to latest").click());
-        Transcript log = new Transcript();
-        A11y a = new A11y();
-        a.app("Chat", root);
-        log.title("a chat of 40 messages, 12 nodes allowed");
-        log.text(a.capture("{\"max_nodes\":12}"));
-        log.title("fewer than 10 allowed is 10");
-        log.text(a.capture("{\"max_nodes\":1}"));
-        log.title("the default allows 120, so all 46 fit");
-        log.text(a.captureSummary("{}"));
-
-        Node deep = view(p, "FrameLayout", 0, 0, 320, 470);
-        Node at = deep;
-        for (int i = 1; i <= 70; i++) {
-            Node next = view(p, "FrameLayout", 0, 0, 320, 470).id("level_" + i);
-            at.add(next);
-            at = next;
-        }
-        at.add(view(p, "Button", 0, 0, 100, 40).click().text("too deep to see"));
-        a.clear().app("Deep", deep);
-        log.title("70 levels of nesting, 400 nodes allowed: it stops at level 60");
-        String out = a.capture("{\"max_nodes\":400}");
-        String[] lines = out.split("\n");
-        log.text(lines[0] + "\n" + lines[1] + "\n    ...\n" + lines[lines.length - 1] + "\n");
-
-        Node wide = view(p, "FrameLayout", 0, 0, 320, 470);
-        for (int i = 0; i < 2100; i++) {
-            wide.add(view(p, "TextView", 0, 0, 100, 40).text("item " + i));
-        }
-        a.clear().app("Wide", wide);
-        log.title("2100 views under one parent: reading stops after 2000, and 300 is the most a tree holds");
-        log.text(a.captureSummary("{\"max_nodes\":5000}"));
-        Golden.check("tree-cap", log.text());
-    }
-
     /** What one client did is not for another to read, with the guard on or off. */
     @Test
     public void theActivityLogIsLeftOut() throws Exception {

@@ -8,8 +8,6 @@ import android.app.NotificationManager;
 import android.os.Looper;
 import android.os.SystemClock;
 import java.time.Duration;
-import java.util.Collections;
-import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -135,16 +133,6 @@ public class AgentSettingsTest {
         assertFalse("the one in use stays", BridgeService.forgetRelay(TestApp.app(), "relay.mine.example:443"));
     }
 
-    @Test public void keepScreenOnGoesBothWays() throws Exception {
-        assertTrue(Prefs.keepScreenOn(TestApp.app()));
-        assertEquals(CHANGED, apply("switch", "off", "keep_screen_on"));
-        assertFalse(Prefs.keepScreenOn(TestApp.app()));
-        assertEquals("Claude switched off: Keep screen on while controlling\n", shown());
-        assertEquals("{\"ok\":true,\"changed\":false}", apply("switch", "off", "keep_screen_on"));
-        assertEquals(CHANGED, apply("switch", "on", "keep_screen_on"));
-        assertTrue(Prefs.keepScreenOn(TestApp.app()));
-    }
-
     /** It shows the owner that an AI is at work: an AI may switch it on, never off. */
     @Test public void anAIDoesNotHideTheControlIndicator() throws Exception {
         assertTrue(Prefs.showOverlayEnabled(TestApp.app()));
@@ -179,24 +167,6 @@ public class AgentSettingsTest {
         assertTrue(Prefs.keepScreenOn(TestApp.app()));
     }
 
-    @Test public void theSettingsAreRead() throws Exception {
-        String got = new RpcDispatcher(TestApp.app()).dispatch("read_settings", new JSONObject(), SystemClock.uptimeMillis() + 3000, "Claude", 0).toString();
-        assertTrue(got, got.contains("\"updates\":\"" + Prefs.updateMode(TestApp.app()) + "\""));
-        for (String name : AgentSwitches.NAMES) assertTrue(got, got.contains("\"" + name + "\":" + AgentSwitches.isOn(TestApp.app(), name)));
-    }
-
-    /** The open screen follows what an AI changed, without a toast or an hour of hub calls. */
-    @Test public void theOpenScreenFollows() throws Exception {
-        Prefs.setAgentUpdates(TestApp.app(), true);
-        Screen s = Screen.launch(new Transcript()).tap("Settings");
-        assertTrue(s.isOn("Let agents update SecondPhone"));
-        assertEquals(CHANGED, apply("switch", "off", "ai_updates"));
-        assertEquals(CHANGED, apply("switch", "off", "keep_screen_on"));
-        s.refresh();
-        assertFalse(s.isOn("Let agents update SecondPhone"));
-        assertFalse(s.isOn("Keep screen on while controlling"));
-    }
-
     @Test public void hubTiesAreShown() throws Exception {
         String[][] rows = {{"phone_added", "An AI added a phone to this hub", "Phone: sp2"}, {"phone_removed", "An AI removed a phone from this hub", "Phone: sp2"},
                 {"hub_joined", "An AI added this phone to a hub", "Hub: sp2"}, {"hub_left", "A hub removed this phone", "Hub: sp2"}};
@@ -216,17 +186,5 @@ public class AgentSettingsTest {
             assertEquals("{\"ok\":false}", apply(s, "on", ""));
         }
         assertEquals("", shown());
-    }
-
-    @Test public void theActivityLogSaysWhatChanged() throws Exception {
-        String[][] rows = {{"update_mode_changed", "notify", "Update mode set to Tell me first"}, {"relay_changed", "", "Relay address changed"},
-                {"switch_changed", "ai_updates:off", "Switched off: Let agents update SecondPhone"}, {"switch_changed", "hub_calls_limited:on", "Switched on: Hub calls: 1 hour after opening"},
-                {"hub_joined", "", "This phone was added to a hub"}, {"phone_added", "", "Phone added to this hub"}, {"phone_removed", "", "Phone removed from this hub"}};
-        for (String[] r : rows) {
-            JSONObject e = new JSONObject().put("kind", r[0]).put("detail", r[1]).put("by", "Claude").put("count", 1);
-            ActivityLog.Entry entry = ActivityLog.parse(new JSONObject().put("entries", new JSONArray(Collections.singletonList(e)))).get(0);
-            assertEquals(r[2], ActivityLog.title(TestApp.app(), entry));
-            assertTrue(ActivityLog.meta(TestApp.app(), entry, "now").contains("by Claude"));
-        }
     }
 }

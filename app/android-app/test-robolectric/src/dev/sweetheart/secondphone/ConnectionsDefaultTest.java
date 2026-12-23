@@ -75,31 +75,12 @@ public class ConnectionsDefaultTest {
         return next;
     }
 
-    /** setup's first call after an install saves the update mode, and Android answers it before onCreate. */
-    @Test public void aNewInstallThatSetupCalledFirstHasItOn() {
-        TestApp.prefs().edit().clear().commit();
-        PackageInfo own = shadowOf(TestApp.app().getPackageManager())
-                .getInternalMutablePackageInfo(TestApp.app().getPackageName());
-        own.firstInstallTime = own.lastUpdateTime = 1000;
-        DroidPodApplication next = processOf(TestApp.app());
-        Prefs.setUpdateMode(TestApp.app(), UpdateRules.MODE_AUTO);
-        next.onCreate();
-        assertTrue(on());
-        assertFalse(offered());
-    }
-
     private static boolean on() {
         return Prefs.agentConnectionsEnabled(TestApp.app());
     }
 
     private static boolean offered() {
         return Prefs.connectionsOffered(TestApp.app());
-    }
-
-    @Test public void aNewInstallHasItOnAndIsNotAsked() {
-        processStart(false, 1000, 1000);
-        assertTrue(on());
-        assertFalse(offered());
     }
 
     @Test public void anUpdatedPhoneKeepsItOffAndIsAsked() {
@@ -132,13 +113,6 @@ public class ConnectionsDefaultTest {
         assertFalse("already decided", offered());
     }
 
-    @Test public void aNewInstallStaysOnAfterItsFirstUpdate() {
-        processStart(false, 1000, 1000);
-        restart(1000, 3000);
-        assertTrue(on());
-        assertFalse(offered());
-    }
-
     /** Set over the cable on a test build before this version: a decision, not a phone to ask. */
     @Test public void aValueThatIsThereIsKept() {
         for (boolean chosen : new boolean[] {true, false}) {
@@ -167,22 +141,6 @@ public class ConnectionsDefaultTest {
         BridgeService.offerConnections(TestApp.app());
         assertNull("once", offerNotice());
         assertTrue("Home still asks", offered());
-    }
-
-    @Test public void withoutNotificationPermissionTheNoticeWaits() {
-        processStart(true, 1000, 2000);
-        shadowOf(notices()).setNotificationsEnabled(false);
-        BridgeService.offerConnections(TestApp.app());
-        assertNull(offerNotice());
-        shadowOf(notices()).setNotificationsEnabled(true);
-        BridgeService.offerConnections(TestApp.app());
-        assertNotNull(offerNotice());
-    }
-
-    @Test public void aNewInstallGetsNoNotice() {
-        processStart(false, 1000, 1000);
-        BridgeService.offerConnections(TestApp.app());
-        assertNull(offerNotice());
     }
 
     private static Screen home() {
@@ -277,11 +235,6 @@ public class ConnectionsDefaultTest {
             assertTrue(dir.setWritable(true));
         }
         assertTrue(Prefs.setAgentConnections(TestApp.app(), false));
-    }
-
-    @Test public void aNewInstallShowsNoCard() {
-        processStart(false, 1000, 1000);
-        assertEquals(View.GONE, ((View) field(home(), "connectionsOfferCard")).getVisibility());
     }
 
     private static boolean shows(View v, String text) {

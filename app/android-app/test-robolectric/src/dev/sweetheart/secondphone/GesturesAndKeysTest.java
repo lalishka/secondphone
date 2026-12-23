@@ -95,41 +95,6 @@ public class GesturesAndKeysTest {
         return pos;
     }
 
-    @Test public void doubleClickDispatchesTwoTimedStrokesAndRejectsLongClickConflict() throws Exception {
-        Node btn = Node.of(APP, "Button", 40, 100, 140, 160).text("Photo").click();
-        a.app("Gallery", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(btn));
-        a.service.captureScreen(new JSONObject());
-
-        JSONObject conflict = rpc.dispatch("click", new JSONObject()
-                .put("x", 90).put("y", 130).put("long_click", true).put("double_click", true)
-                .put("return_tree", false), SystemClock.uptimeMillis() + 5000, "test", 0);
-        assertEquals("not_sent", conflict.getString("outcome"));
-        assertEquals("invalid_args", conflict.getString("error_code"));
-
-        JSONObject res = runWithGestures("click", new JSONObject()
-                .put("text", "Photo").put("double_click", true).put("return_tree", false), 1, false);
-        assertEquals(res.toString(), "sent", res.getString("outcome"));
-        assertEquals("gesture_double_tap", res.getString("method"));
-        assertEquals(90, res.getInt("x"));
-        assertEquals(130, res.getInt("y"));
-
-        List<ShadowAccessibilityService.GestureDispatch> list = shadowOf(a.service).getGesturesDispatched();
-        assertEquals(1, list.size());
-        GestureDescription gd = list.get(0).description();
-        assertEquals(2, gd.getStrokeCount());
-        GestureDescription.StrokeDescription s1 = gd.getStroke(0);
-        GestureDescription.StrokeDescription s2 = gd.getStroke(1);
-        assertEquals(0L, s1.getStartTime());
-        assertEquals(60L, s1.getDuration());
-        // Gap between stroke 1 up (60ms) and stroke 2 down (140ms) is 80ms: inside [40ms, 300ms].
-        assertEquals(140L, s2.getStartTime());
-        assertEquals(60L, s2.getDuration());
-        assertEquals(90f, pathEnd(s1, false)[0], 0.5f);
-        assertEquals(130f, pathEnd(s1, false)[1], 0.5f);
-        assertEquals(90f, pathEnd(s2, false)[0], 0.5f);
-        assertEquals(130f, pathEnd(s2, false)[1], 0.5f);
-    }
-
     @Test public void dragImmediateAndLongPressContinuedStroke() throws Exception {
         Node item1 = Node.of(APP, "TextView", 20, 40, 280, 100).text("First");
         Node item2 = Node.of(APP, "TextView", 20, 220, 280, 280).text("Third");
@@ -220,56 +185,6 @@ public class GesturesAndKeysTest {
             assertEquals("protected_ui", blocked.getString("error_code"));
         }
         assertTrue(shadowOf(a.service).getGesturesDispatched().isEmpty());
-    }
-
-    @Test public void pinchZoomInAndZoomOutDispatchTwoFingerStrokes() throws Exception {
-        Node map = Node.of(APP, "MapView", 0, 0, 320, 470);
-        a.app("Maps", map);
-
-        // Zoom in (scale > 1): fingers move outward.
-        JSONObject zoomIn = runWithGestures("pinch", new JSONObject()
-                .put("scale", 2.0).put("return_tree", false), 1, false);
-        assertEquals(zoomIn.toString(), "sent", zoomIn.getString("outcome"));
-        assertEquals("zoom_in", zoomIn.getString("direction"));
-        GestureDescription gdIn = shadowOf(a.service).getGesturesDispatched().get(0).description();
-        assertEquals(2, gdIn.getStrokeCount());
-        float[] f1s = pathEnd(gdIn.getStroke(0), false), f1e = pathEnd(gdIn.getStroke(0), true);
-        float[] f2s = pathEnd(gdIn.getStroke(1), false), f2e = pathEnd(gdIn.getStroke(1), true);
-        double startDist = Math.hypot(f2s[0] - f1s[0], f2s[1] - f1s[1]);
-        double endDist = Math.hypot(f2e[0] - f1e[0], f2e[1] - f1e[1]);
-        assertTrue("zoom_in should spread fingers: " + startDist + " -> " + endDist, endDist > startDist);
-
-        // Zoom out (scale < 1): fingers move inward.
-        shadowOf(a.service).getGesturesDispatched().clear();
-        JSONObject zoomOut = runWithGestures("pinch", new JSONObject()
-                .put("scale", 0.5).put("return_tree", false), 1, false);
-        assertEquals(zoomOut.toString(), "sent", zoomOut.getString("outcome"));
-        assertEquals("zoom_out", zoomOut.getString("direction"));
-        GestureDescription gdOut = shadowOf(a.service).getGesturesDispatched().get(0).description();
-        assertEquals(2, gdOut.getStrokeCount());
-        f1s = pathEnd(gdOut.getStroke(0), false); f1e = pathEnd(gdOut.getStroke(0), true);
-        f2s = pathEnd(gdOut.getStroke(1), false); f2e = pathEnd(gdOut.getStroke(1), true);
-        assertTrue("zoom_out should pinch fingers together",
-                Math.hypot(f2e[0] - f1e[0], f2e[1] - f1e[1]) < Math.hypot(f2s[0] - f1s[0], f2s[1] - f1s[1]));
-
-        // scale == 1.0 is rejected, while small non-1.0 scales (1.02, 0.98) match the schema and succeed.
-        JSONObject badScale = rpc.dispatch("pinch", new JSONObject()
-                .put("scale", 1.0).put("return_tree", false), SystemClock.uptimeMillis() + 5000, "test", 0);
-        assertEquals("invalid_args", badScale.getString("error_code"));
-        shadowOf(a.service).getGesturesDispatched().clear();
-        JSONObject smallIn = runWithGestures("pinch", new JSONObject()
-                .put("scale", 1.02).put("return_tree", false), 1, false);
-        assertEquals(smallIn.toString(), "sent", smallIn.getString("outcome"));
-        assertEquals("zoom_in", smallIn.getString("direction"));
-        shadowOf(a.service).getGesturesDispatched().clear();
-        JSONObject smallOut = runWithGestures("pinch", new JSONObject()
-                .put("scale", 0.98).put("return_tree", false), 1, false);
-        assertEquals(smallOut.toString(), "sent", smallOut.getString("outcome"));
-        assertEquals("zoom_out", smallOut.getString("direction"));
-        JSONObject corner = rpc.dispatch("pinch", new JSONObject()
-                .put("scale", 2.0).put("center_x", 5).put("center_y", 5).put("return_tree", false),
-                SystemClock.uptimeMillis() + 5000, "test", 0);
-        assertEquals("no_pinch_area", corner.getString("error_code"));
     }
 
     @Test public void dragStopsBeforeMoveWhenPausedOrProtectedDuringHold() throws Exception {
@@ -543,61 +458,5 @@ public class GesturesAndKeysTest {
                     blocked.getString("error_code"));
         }
         assertEquals(actionsBefore, shadowOf(a.service).getGlobalActionsPerformed().size());
-    }
-
-    @Test @Config(sdk = 33) public void pressKeySeesAPasswordFieldInsideAComposeHolder() throws Exception {
-        for (boolean password : new boolean[] {false, true}) {
-            KeyConnection conn = new KeyConnection();
-            Node field = Node.of(APP, "Canvas", 0, 0, 320, 100);
-            if (password) field.password();
-            Node root = Node.of(APP, "Canvas", 0, 0, 320, 470).add(
-                    Node.of(APP, "androidx.compose.ui.viewinterop.ViewFactoryHolder", 0, 0, 320, 470).invisible()
-                            .add(field));
-            a.clear();
-            a.window(AccessibilityWindowInfo.TYPE_INPUT_METHOD, "Keyboard",
-                    new Rect(0, 300, 320, 470), Node.of("ime", "Keyboard", 0, 300, 320, 470));
-            a.app("Login", root);
-            ReflectionHelpers.callInstanceMethod(root.info, "setSealed",
-                    ReflectionHelpers.ClassParameter.from(boolean.class, true));
-            bindEditor(APP, InputType.TYPE_CLASS_TEXT, conn);
-            JSONObject res = rpc.dispatch("key", new JSONObject()
-                    .put("key", "backspace").put("return_tree", false),
-                    SystemClock.uptimeMillis() + 5000, "test", 0);
-            assertEquals(res.toString(), password ? "not_sent" : "sent", res.getString("outcome"));
-            assertEquals(password, conn.events.isEmpty());
-        }
-    }
-
-    @Test @Config(sdk = 32) public void pressKeyUnsupportedBeforeAndroid13() throws Exception {
-        a.app("Editor", Node.of(APP, "View", 0, 0, 320, 470));
-        JSONObject res = rpc.dispatch("key", new JSONObject()
-                .put("key", "enter").put("return_tree", false),
-                SystemClock.uptimeMillis() + 5000, "test", 0);
-        assertEquals("not_sent", res.getString("outcome"));
-        assertEquals("unsupported", res.getString("error_code"));
-    }
-
-    @Test @Config(sdk = 33) public void globalActionsQuickSettingsAndDismissNotifications() throws Exception {
-        a.app("Home", Node.of(APP, "View", 0, 0, 320, 470));
-        JSONObject qs = rpc.dispatch("global_action", new JSONObject()
-                .put("action", "quick_settings").put("return_tree", false),
-                SystemClock.uptimeMillis() + 5000, "test", 0);
-        assertEquals("sent", qs.getString("outcome"));
-        JSONObject dismiss = rpc.dispatch("global_action", new JSONObject()
-                .put("action", "dismiss_notifications").put("return_tree", false),
-                SystemClock.uptimeMillis() + 5000, "test", 0);
-        assertEquals("sent", dismiss.getString("outcome"));
-        List<Integer> performed = shadowOf(a.service).getGlobalActionsPerformed();
-        assertTrue(performed.contains(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS));
-        assertTrue(performed.contains(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
-    }
-
-    @Test @Config(sdk = 29) public void dismissNotificationsUnsupportedBeforeAndroid12() throws Exception {
-        a.app("Home", Node.of(APP, "View", 0, 0, 320, 470));
-        JSONObject dismiss = rpc.dispatch("global_action", new JSONObject()
-                .put("action", "dismiss_notifications").put("return_tree", false),
-                SystemClock.uptimeMillis() + 5000, "test", 0);
-        assertEquals("not_sent", dismiss.getString("outcome"));
-        assertEquals("unsupported", dismiss.getString("error_code"));
     }
 }

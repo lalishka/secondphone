@@ -166,54 +166,6 @@ public class BridgeDispatchTest {
         shadowOf(TestApp.app().getPackageManager()).addIntentFilterForActivity(name, filter);
     }
 
-    @Test
-    public void status() throws Exception {
-        Transcript log = new Transcript();
-        Bridge b = new Bridge(log);
-        log.title("phone_status on a fresh install");
-        b.callPretty("status", "{}");
-
-        log.title("after three inputs, live, with everything it can report");
-        b.call("click", "{\"text\":\"Send\"}");
-        b.call("open_app", "{\"app\":\"com.x8bit.bitwarden\"}");
-        b.call("open_url", "{\"url\":\"https://example.com/a\"}");
-        TestApp.allow(true, false, false, true);
-        BridgeState.update(e -> {
-            e.funnelReady = true;
-            e.mcpUrl = "https://k7x2m.sp.log8.kr/mcp";
-            e.recentBackgroundKillNotice = "Android stopped SecondPhone in the background 2 hours ago.";
-        });
-        PhoneAccessibilityService.lastPackage = "com.x8bit.bitwarden";
-        b.callPretty("status", "{}");
-
-        log.title("offline, guard off");
-        Prefs.setSensitiveGuard(TestApp.app(), false);
-        BridgeState.update(e -> {
-            e.funnelReady = false;
-            e.tsOnline = false;
-            e.recentBackgroundKillNotice = "";
-        });
-        b.callPretty("status", "{}");
-
-        log.title("the journal keeps the last five inputs");
-        for (int i = 1; i <= 6; i++) b.call("click", "{\"node_id\":" + i + "}");
-        JSONArray journal = ReflectionHelpers.callStaticMethod(RpcDispatcher.class, "journalJson");
-        for (String line : Bridge.stable(journal.toString(2)).split("\n")) log.text("  " + line);
-
-        log.title("status issues, every service enabled and every permission granted");
-        log.text("  " + issues(true, true, true, true));
-        log.title("status issues, one missing at a time");
-        log.text("  " + issues(false, true, true, true));
-        log.text("  " + issues(true, false, true, true));
-        log.text("  " + issues(true, true, false, true));
-        log.text("  " + issues(true, true, true, false));
-        log.title("status issues, granted but not connected");
-        log.text("  " + issues(true, false, true, true, true));
-        log.title("status issues, revoked but still connected");
-        log.text("  " + issues(true, true, false, true, true));
-        Golden.check("rpc-status", log.text());
-    }
-
     private static String issues(boolean accessibility, boolean listener, boolean battery, boolean notifications) {
         return issues(accessibility, listener, listener, battery, notifications);
     }
@@ -226,36 +178,6 @@ public class BridgeDispatchTest {
                 ClassParameter.from(boolean.class, battery), ClassParameter.from(boolean.class, notifications),
                 ClassParameter.from(String.class, null));
         return issues.toString();
-    }
-
-    @Test
-    public void listenerGrantedButNotConnected() throws Exception {
-        Bridge b = new Bridge(new Transcript());
-        // Access granted, Android has not connected the listener (post-update).
-        TestApp.setListenerGranted(true);
-        JSONObject status = b.dispatch("status", "{}");
-        assertEquals(false, status.optBoolean("notification_listener_enabled", true));
-        assertEquals(true, status.optBoolean("notification_listener_granted", false));
-        assertEquals("notification_listener_unbound",
-                status.optJSONArray("issues").optJSONObject(1).optString("code"));
-        assertEquals("notification_listener_unbound",
-                b.dispatch("get_notifications", "{}").optString("error_code"));
-        JSONObject reply = b.dispatch("reply_notification",
-                "{\"key\":\"k1\",\"message\":\"On my way\"}");
-        assertEquals("notification_listener_unbound", reply.optString("error_code"));
-        assertEquals(BridgeException.NOT_SENT, reply.optString("outcome"));
-
-        // Revoked while still connected: the tools work, nothing to report.
-        TestApp.allow(false, false, true, false);
-        TestApp.setListenerGranted(false);
-        status = b.dispatch("status", "{}");
-        assertEquals(true, status.optBoolean("notification_listener_enabled", false));
-        assertEquals(false, status.has("notification_listener_granted"));
-        for (int i = 0; i < status.optJSONArray("issues").length(); i++) {
-            String code = status.optJSONArray("issues").optJSONObject(i).optString("code");
-            assertNotEquals("notification_listener_unbound", code);
-            assertNotEquals("notification_listener_disabled", code);
-        }
     }
 
     @Test

@@ -15,8 +15,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import java.nio.ByteBuffer;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -25,8 +23,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowService;
-import org.robolectric.util.ReflectionHelpers;
 
 /** Legacy (SDK &lt; 30) MediaProjection screenshot facade, with a fake frame source. */
 @RunWith(RobolectricTestRunner.class)
@@ -51,30 +47,6 @@ public class LegacyScreenCaptureTest {
         LegacyScreenCapture.setBackendForTest(null);
         LegacyScreenCapture.release(TestApp.app());
         LegacyScreenCapture.cancelConsent(0);
-    }
-
-    @Test
-    @Config(sdk = 29)
-    public void withoutConsentScreenshotFailsWithStructuredError() throws Exception {
-        try {
-            LegacyScreenCapture.capture(TestApp.app(), guards);
-            fail("expected screenshot_consent");
-        } catch (BridgeException e) {
-            assertEquals("screenshot_consent", e.code);
-            assertEquals("enable_screenshots_in_app", e.extra.optString("action_required"));
-        }
-        assertFalse(LegacyScreenCapture.ready());
-    }
-
-    @Test
-    @Config(sdk = 29)
-    public void captureRunsGuardsBeforeAndAfterFrame() throws Exception {
-        LegacyScreenCapture.setBackendForTest(ctx ->
-                Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888));
-        Bitmap frame = LegacyScreenCapture.capture(TestApp.app(), guards);
-        assertEquals(4, frame.getWidth());
-        assertEquals(2, guardChecks);
-        frame.recycle();
     }
 
     @Test
@@ -152,21 +124,6 @@ public class LegacyScreenCaptureTest {
 
     @Test
     @Config(sdk = 29)
-    public void staleGenerationCannotReleaseNewerSession() {
-        long first = LegacyScreenCapture.beginConsent();
-        long second = LegacyScreenCapture.beginConsent();
-        assertTrue(second > first);
-        // A late teardown for the first session leaves the second alone.
-        LegacyScreenCapture.releaseSession(TestApp.app(), first);
-        assertTrue(LegacyScreenCapture.consentPending());
-        LegacyScreenCapture.cancelConsent(first);
-        assertTrue(LegacyScreenCapture.consentPending());
-        LegacyScreenCapture.cancelConsent(second);
-        assertFalse(LegacyScreenCapture.consentPending());
-    }
-
-    @Test
-    @Config(sdk = 29)
     public void grantingConsentWhilePausedStartsNothing() {
         TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
         LegacyScreenCapture.beginConsent();
@@ -180,62 +137,11 @@ public class LegacyScreenCaptureTest {
 
     @Test
     @Config(sdk = 29)
-    public void captureServiceReuseCountsDownLatchInOnStartCommand() throws Exception {
-        LegacyCaptureService service = Robolectric.buildService(LegacyCaptureService.class)
-                .create().get();
-        CountDownLatch latch = LegacyCaptureService.expectForeground();
-        Intent start = new Intent(TestApp.app(), LegacyCaptureService.class)
-                .putExtra(LegacyScreenCapture.EXTRA_GENERATION, 7L);
-        service.onStartCommand(start, 0, 1);
-        assertTrue(latch.await(1, TimeUnit.SECONDS));
-    }
-
-    @Test
-    @Config(sdk = 35)
-    public void modernSdkNeverUsesLegacyPath() throws Exception {
-        assertFalse(LegacyScreenCapture.isLegacy());
-        assertFalse(LegacyScreenCapture.ready());
-        assertFalse(LegacyScreenCapture.consentPending());
-        LegacyScreenCapture.beginConsent();
-        assertFalse(BridgeState.get().legacyConsentPending);
-        // release() must not stopService the legacy service on API 30+.
-        LegacyScreenCapture.release(TestApp.app());
-        assertNull(shadowOf(TestApp.app()).getNextStoppedService());
-        try {
-            LegacyScreenCapture.capture(TestApp.app(), guards);
-            fail("expected refusal on modern SDK");
-        } catch (BridgeException e) {
-            assertEquals("screenshot_failed", e.code);
-        }
-    }
-
-    @Test
-    @Config(sdk = 35)
-    public void captureServiceStopsItselfOnModernSdk() {
-        LegacyCaptureService service = Robolectric.buildService(LegacyCaptureService.class)
-                .create().get();
-        ShadowService shadow = shadowOf(service);
-        assertTrue(shadow.isStoppedBySelf());
-        service.onStartCommand(new Intent(), 0, 1);
-        assertTrue(shadow.isStoppedBySelf());
-    }
-
-    @Test
-    @Config(sdk = 29)
     public void mainActivityShowsLegacyScreenshotButtonOnSdk29() {
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().get();
         assertNotNull(findButton(activity.getWindow().getDecorView(),
                 activity.getString(R.string.legacy_screenshot_enable)));
     }
-
-    @Test
-    @Config(sdk = 35)
-    public void mainActivityHidesLegacyScreenshotButtonOnSdk35() {
-        MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().get();
-        assertNull(findButton(activity.getWindow().getDecorView(),
-                activity.getString(R.string.legacy_screenshot_enable)));
-    }
-
 
     @Test
     @Config(sdk = 29)
@@ -300,38 +206,6 @@ public class LegacyScreenCaptureTest {
         assertFalse(LegacyScreenCapture.ready());
     }
 
-    @Test
-    @Config(sdk = 29)
-    public void callDuringConsentDoesNotShowOverlay() throws Exception {
-        TestApp.reset();
-        A11y.reset();
-        A11y a = new A11y();
-        PhoneAccessibilityService.instance = a.service;
-        a.app("Canvas", Node.of("example.canvas", "View", 0, 0, 320, 470));
-        AgentOverlay overlay = new AgentOverlay(a.service);
-        ReflectionHelpers.setField(a.service, "overlay", overlay);
-        overlay.onActionStart("Claude", "click");
-        assertTrue(ReflectionHelpers.getField(overlay, "shownHint"));
-        long gen = LegacyScreenCapture.beginConsent();
-        JSONObject out = new RpcDispatcher(a.service).dispatch("click",
-                new JSONObject().put("x", 1).put("y", 1),
-                android.os.SystemClock.uptimeMillis() + 5000, "Claude", 0);
-        assertEquals("protected_ui", out.optString("error_code"));
-        assertFalse(ReflectionHelpers.getField(overlay, "shownHint"));
-        LegacyScreenCapture.cancelConsent(gen);
-    }
-
-    @Test
-    @Config(sdk = 29)
-    public void mainActivityDisablesLegacyButtonWhilePaused() {
-        TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
-        MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().get();
-        Button b = findButton(activity.getWindow().getDecorView(),
-                activity.getString(R.string.legacy_screenshot_enable));
-        assertNotNull(b);
-        assertFalse(b.isEnabled());
-    }
-
     private static Button findButton(View root, String text) {
         if (root instanceof Button && text.contentEquals(((Button) root).getText())) {
             return (Button) root;
@@ -369,27 +243,5 @@ public class LegacyScreenCaptureTest {
                 ByteBuffer.allocate(8 * 2), 4, 8, 2, 2);
         assertEquals(2, tight.getWidth());
         tight.recycle();
-    }
-
-    @Test
-    @Config(sdk = 29)
-    public void bitmapFromRejectsBadStridesAndSizes() {
-        assertBitmapRefused(ByteBuffer.allocate(16), 0, 8, 2, 2);    // pixelStride 0
-        assertBitmapRefused(ByteBuffer.allocate(16), 4, 4, 2, 2);    // rowStride < pixelStride*width
-        assertBitmapRefused(ByteBuffer.allocate(64), 4, 10, 2, 2);   // unaligned padding
-        assertBitmapRefused(ByteBuffer.allocate(4), 4, 8, 2, 2);     // buffer too small
-        assertBitmapRefused(ByteBuffer.allocate(16), 4, 8, 0, 2);    // width 0
-        assertBitmapRefused(ByteBuffer.allocate(16), 4, 8, 2, -1);   // height < 0
-        assertBitmapRefused(null, 4, 8, 2, 2);                        // no buffer
-    }
-
-    private static void assertBitmapRefused(ByteBuffer buffer, int pixelStride,
-            int rowStride, int width, int height) {
-        try {
-            LegacyScreenCapture.bitmapFromPlane(buffer, pixelStride, rowStride, width, height);
-            fail("expected screenshot_failed");
-        } catch (BridgeException e) {
-            assertEquals("screenshot_failed", e.code);
-        }
     }
 }

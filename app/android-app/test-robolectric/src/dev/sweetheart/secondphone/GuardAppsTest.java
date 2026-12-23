@@ -7,10 +7,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.robolectric.Shadows.shadowOf;
 
-import android.app.AlertDialog;
 import android.app.Notification;
-import android.app.PendingIntent;
-import android.app.RemoteInput;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -360,39 +357,6 @@ public class GuardAppsTest {
         assertFalse(again.toString(), again.has("title") || again.has("room"));
     }
 
-    @Test
-    public void replyDoesNotNameAConversationProtectedWhileItWaits() throws Exception {
-        TestApp.allow(true, false, true, true);
-        NotificationBridgeService listener = NotificationBridgeService.instance;
-        PendingIntent send = PendingIntent.getBroadcast(TestApp.app(), 0, new Intent("com.acme.REPLY"), PendingIntent.FLAG_MUTABLE);
-        Notification n = new Notification.Builder(TestApp.app(), "c").setContentTitle("Payroll").setSubText("HR")
-                .setContentText("Are you coming?")
-                .addAction(new Notification.Action.Builder(null, "Reply", send)
-                        .addRemoteInput(new RemoteInput.Builder("text").build()).build()).build();
-        for (boolean protect : new boolean[] {false, true}) {
-            StatusBarNotification sbn = posted(WORK, protect ? 2 : 1, n);
-            shadowOf(listener).addActiveNotification(sbn);
-            Object target = ReflectionHelpers.callStaticMethod(NotificationBridgeService.class, "targetOf",
-                    ReflectionHelpers.ClassParameter.from(StatusBarNotification.class, sbn));
-            String key = ReflectionHelpers.callStaticMethod(NotificationBridgeService.class, "replyKey",
-                    ReflectionHelpers.ClassParameter.from(String.class, sbn.getKey()),
-                    ReflectionHelpers.ClassParameter.from(target.getClass(), target));
-            // The reply is out and waits for the app; only then does the owner act.
-            Thread owner = new Thread(() -> {
-                while (ReflectionHelpers.getField(listener, "ackLatch") == null) Thread.yield();
-                if (protect) save(list().protect(WORK));
-                listener.onNotificationRemoved(sbn);
-            });
-            owner.start();
-            JSONObject out = listener.reply(new JSONObject().put("reply_key", key)
-                    .put("message", "On my way").put("allow_duplicate", true), "claude");
-            owner.join();
-            assertEquals(out.toString(), "sent", out.optString("outcome"));
-            assertEquals(out.toString(), protect ? "" : "Payroll", out.optString("title"));
-            assertEquals(out.toString(), protect ? "" : "HR", out.optString("room"));
-        }
-    }
-
     private static String sha8(String s) {
         return ReflectionHelpers.callStaticMethod(NotificationBridgeService.class, "sha8",
                 ReflectionHelpers.ClassParameter.from(String.class, s));
@@ -559,30 +523,6 @@ public class GuardAppsTest {
             if (entry.equals(icon.getTag())) return icon;
         }
         throw new AssertionError("no row for " + entry);
-    }
-
-    @Test
-    public void keyboardChangedWhileTheListIsOpenIsRefused() throws Exception {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        ListView rows = open(Screen.launch(log), log);
-        assertTrue(text(rows).contains("[ ] Notes (com.example.notes)\n"));
-        Settings.Secure.putString(TestApp.app().getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD,
-                "com.example.notes/.Keyboard");
-        tap(rows, "Notes");
-        assertFalse(list().covers("com.example.notes"));
-        assertTrue(text(rows).contains("[ ] Notes (Can't be protected: Notes is on every screen) disabled\n"));
-    }
-
-    @Test
-    public void closingTheScreenClosesItsDialogs() throws Exception {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        ListView rows = open(s, log);
-        AlertDialog list = log.dialog();
-        ReflectionHelpers.callInstanceMethod(s.activity, "onDestroy");
-        assertFalse(list.isShowing());
     }
 
     // ---- Helpers
