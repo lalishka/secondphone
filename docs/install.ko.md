@@ -123,7 +123,7 @@ setup은 개발자 옵션이나 디버깅을 대신 켜지 않고, `PATH`를 바
 개발자 옵션도 USB 디버깅도 필요 없습니다. SecondPhone 에 필요한 권한은 모두 안드로이드 설정에 자기 화면이 있고, 앱이 그 화면을 하나씩 열어 줍니다.
 
 0. **삼성 폰:** **설정 → 보안 및 개인정보 보호 → 자동 차단**이 켜져 있으면 파일로 받은 앱 설치를 막습니다. 설치하는 동안 끄고, 끝나면 다시 켜도 됩니다.
-1. 폰에서 **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** 을 엽니다. 아래 QR 코드를 찍어도 됩니다. [GitHub 릴리스](https://github.com/sweetheart-dev/secondphone/releases/latest)의 최신 APK 가 내려받아집니다. 설치할 때 안드로이드가 브라우저의 앱 설치를 허용할지 묻습니다.
+1. 폰에서 **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** 을 엽니다. 아래 QR 코드를 찍어도 됩니다. [GitHub 릴리스](https://github.com/sweetheart-dev/secondphone/releases/latest)의 최신 APK 를 받으려면 그 페이지의 **최신 APK 받기**를 누릅니다. 설치할 때 안드로이드가 브라우저의 앱 설치를 허용할지 묻습니다.
 
    <a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="images/get-qr.png" width="120" alt="QR 코드: sweetheart-dev.github.io/secondphone/get"></a>
 

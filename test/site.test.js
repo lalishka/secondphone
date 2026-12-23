@@ -38,9 +38,12 @@ test('every link and picture on the site resolves', () => {
   assert.ok(existsSync(join(out, 'og.png')));
 });
 
-test('/get/ still sends phones to the latest APK, and llms.txt is the repository file', () => {
+test('/get/ points to the USB setup first, still links the latest APK, and llms.txt is the repository file', () => {
   assert.equal(INSTALL_PAGE, BASE + 'get/');
-  assert.ok(read('get/index.html').includes('url=https://github.com/sweetheart-dev/secondphone/releases/latest/download/secondphone.apk'));
+  const get=read('get/index.html');
+  assert.doesNotMatch(get,/http-equiv="refresh"/,'a download that Play Protect blocks must not start by itself');
+  assert.ok(get.includes('href="../#install"')&&get.includes('href="../ko/#install"'));
+  assert.ok(get.includes('href="https://github.com/sweetheart-dev/secondphone/releases/latest/download/secondphone.apk"'));
   assert.equal(read('llms.txt'), readFileSync(join(ROOT, 'llms.txt'), 'utf8'));
 });
 

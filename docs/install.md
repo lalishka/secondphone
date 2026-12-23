@@ -123,7 +123,7 @@ Setup does not turn on Developer options or debugging, change your `PATH`, unins
 No Developer options and no USB debugging. Every permission SecondPhone needs has its own screen in Android settings, and the app opens each one for you.
 
 0. **Samsung phones:** if **Settings → Security and privacy → Auto Blocker** is on, it blocks apps installed from a file. Turn it off for the install; you can turn it back on afterwards.
-1. On the phone, open **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)**, or scan this QR code. It downloads the latest APK from [GitHub Releases](https://github.com/sweetheart-dev/secondphone/releases/latest). Install it; Android asks you to allow your browser to install apps.
+1. On the phone, open **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)**, or scan this QR code. Tap **Download the latest APK** there; it comes from [GitHub Releases](https://github.com/sweetheart-dev/secondphone/releases/latest). Install it; Android asks you to allow your browser to install apps.
 
    <a href="https://sweetheart-dev.github.io/secondphone/get/"><img src="images/get-qr.png" width="120" alt="QR code: sweetheart-dev.github.io/secondphone/get"></a>
 
