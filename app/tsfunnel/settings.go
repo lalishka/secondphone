@@ -12,13 +12,15 @@ import (
 
 // phone_settings: a connected AI with phone:control changes settings that used
 // to need a tap on the phone or a cable (owner decision 2026-12-23): the
-// switch of a script or recipe, how the app updates itself, and the relay
-// (relay_trial.go). The rules, and why each is there, are in docs/security.md
+// switch of a script or recipe, how the app updates itself, a few of the app's
+// switches, and the relay (relay_trial.go). The rules, and why each is there, are in docs/security.md
 // ("Settings an AI may change"):
 //
 //   - It takes a recorded phone:control grant. Nothing works while paused.
-//   - Protected apps, Pause, and who may let AIs in are not here: they stay
-//     the owner's.
+//   - Protected apps, Pause, the webhook and the activity log are not here:
+//     they stay the owner's.
+//   - A switch that says what AIs may do goes only the way that allows less.
+//     The other way is the owner's, so an AI cannot undo what it did either.
 //   - Every change is in the activity log with the AI that made it, and the
 //     phone shows one notice for it.
 //   - Through a hub, the update setting changes only where the phone takes
@@ -28,6 +30,7 @@ const settingBudget = 4 * time.Second
 
 func init() {
 	for code, hint := range map[string]string{
+		"owner_only":           "Nothing was changed. An AI can only make this switch stricter; the user loosens it on the phone. Do not look for another way.",
 		"setting_not_saved":    "Nothing was changed: the phone did not save it. Try again later; if it stays, storage may be full.",
 		"relay_unavailable":    "Nothing was changed. This phone is not connected through a relay yet; check phone_status.",
 		"relay_same_address":   "Nothing was changed. That relay serves the address the phone already has.",
@@ -42,15 +45,31 @@ func init() {
 		errorHints[code] = hint
 	}
 	activityCodes["relay_not_allowed"] = true
+	activityCodes["owner_only"] = true
+	for name := range appSwitches {
+		activityDetails[activitySwitch] = append(activityDetails[activitySwitch], name+":on", name+":off")
+	}
 }
 
 // settingArgs are the arguments each action takes, all of them required.
 var settingArgs = map[string][]string{
-	"get": nil, "script": {"name", "enabled"}, "updates": {"mode"},
+	"get": nil, "script": {"name", "enabled"}, "updates": {"mode"}, "switch": {"name", "enabled"},
 	"relay_try": {"relay"}, "relay_confirm": nil, "relay_cancel": nil,
 }
 
-var settingActions = []string{"get", "script", "updates", "relay_try", "relay_confirm", "relay_cancel"}
+var settingActions = []string{"get", "script", "updates", "switch", "relay_try", "relay_confirm", "relay_cancel"}
+
+// appSwitches are the app's switches an AI may change: to either value for "",
+// or only to the one named, which allows AIs less.
+var appSwitches = map[string]string{
+	"keep_screen_on":    "", // while an AI works
+	"control_indicator": "", // the frame and pointer that show an AI at work
+	"ai_connections":    "off",
+	"ai_updates":        "off",
+	"ai_resume":         "off",
+	"hub_updates":       "off",
+	"hub_calls_limited": "on", // hub calls only for an hour after the owner taps SecondPhone
+}
 
 var updateModes = []string{"off", "notify", "auto"}
 
@@ -58,14 +77,15 @@ var settingsTool = map[string]any{
 	"name": "phone_settings",
 	"description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. " +
 		"script: switch a saved script or built-in recipe on or off. updates: off, notify or auto. " +
+		"switch: keep_screen_on and control_indicator either way; ai_connections, ai_updates, ai_resume and hub_updates only off, hub_calls_limited only on, and only the user changes them back. " +
 		"To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. " +
 		"3) Connect to relay.trial.mcp_url and call relay_confirm over that connection (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. " +
 		"Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",
 	"inputSchema": func() map[string]any {
 		s := schema([]string{"action"}, map[string]any{
 			"action":  enumProp("", settingActions...),
-			"name":    prop("string", "For script: its name in get."),
-			"enabled": prop("boolean", "For script."),
+			"name":    prop("string", "For script and switch: its name in get."),
+			"enabled": prop("boolean", "For script and switch."),
 			"mode":    enumProp("For updates.", updateModes...),
 			"relay":   prop("string", "For relay_try: host:port, one of relay.choices in get."),
 		})
@@ -93,6 +113,13 @@ func checkSettingArgs(args map[string]any) string {
 		}
 	}
 	switch action {
+	case "switch":
+		if _, isBool := args["enabled"].(bool); !isBool {
+			return "enabled must be true or false."
+		}
+		if _, known := appSwitches[optString(args, "name")]; !known {
+			return "name must be one of switches in action \"get\"."
+		}
 	case "script":
 		if _, isBool := args["enabled"].(bool); !isBool {
 			return "enabled must be true or false."
@@ -138,6 +165,8 @@ func (a *App) handleSettings(ctx context.Context, id any, args map[string]any, c
 		return textResult(id, marshalResult(a.settingsNow(ctx, caller)), false)
 	case "script":
 		out, pe = a.switchScript(ctx, optString(args, "name"), args["enabled"].(bool), caller)
+	case "switch":
+		out, pe = a.setAppSwitch(optString(args, "name"), args["enabled"].(bool), caller)
 	case "updates":
 		out, pe = a.setUpdateMode(ctx, optString(args, "mode"), caller)
 	case "relay_try":
@@ -154,8 +183,8 @@ func (a *App) handleSettings(ctx context.Context, id any, args map[string]any, c
 	return textResult(id, marshalResult(out), false)
 }
 
-// settingsNow is action "get". The app keeps the update mode; when it does not
-// answer, the rest is still said.
+// settingsNow is action "get". The app keeps the update mode and its switches;
+// when it does not answer, the rest is still said.
 func (a *App) settingsNow(ctx context.Context, caller rpcCaller) map[string]any {
 	scripts := []map[string]any{}
 	for _, s := range append(a.recipeSummaries(), a.scripts.list()...) {
@@ -166,14 +195,13 @@ func (a *App) settingsNow(ctx context.Context, caller rpcCaller) map[string]any 
 		scripts = append(scripts, row)
 	}
 	out := map[string]any{"scripts": scripts, "relay": a.relaySettings()}
-	if raw, err := a.callPhoneRPCBudget(ctx, "status", nil, caller, 0, settingBudget.Milliseconds()); err == nil {
+	if raw, err := a.callPhoneRPCBudget(ctx, "read_settings", nil, caller, 0, settingBudget.Milliseconds()); err == nil {
 		var st struct {
-			Update struct {
-				Mode string `json:"mode"`
-			} `json:"update"`
+			Updates  string          `json:"updates"`
+			Switches map[string]bool `json:"switches"`
 		}
-		if json.Unmarshal(raw, &st) == nil && st.Update.Mode != "" {
-			out["updates"] = st.Update.Mode
+		if json.Unmarshal(raw, &st) == nil && slices.Contains(updateModes, st.Updates) {
+			out["updates"], out["switches"] = st.Updates, st.Switches
 		}
 	}
 	return out
@@ -230,6 +258,31 @@ func (a *App) setUpdateMode(ctx context.Context, mode string, caller rpcCaller) 
 		a.activity.add(activityEntry{Kind: activityUpdateMode, Detail: mode, By: caller.displayName()})
 	}
 	return map[string]any{"updates": mode, "changed": changed}, nil
+}
+
+func (a *App) setAppSwitch(name string, on bool, caller rpcCaller) (map[string]any, *phoneError) {
+	value := "off"
+	if on {
+		value = "on"
+	}
+	if only := appSwitches[name]; only != "" && only != value {
+		return nil, &phoneError{outcomeNotSent, "owner_only", "Only the owner switches " + name + " " + value + "."}
+	}
+	changed, pe := a.applySetting("switch", value, name, caller)
+	if pe != nil {
+		return nil, pe
+	}
+	// The app hands these over too; what they stop stops now.
+	switch name {
+	case "ai_connections":
+		a.setAgentConnections(false)
+	case "hub_updates":
+		a.hubUpdates.Store(false)
+	}
+	if changed {
+		a.activity.add(activityEntry{Kind: activitySwitch, Detail: name + ":" + value, By: caller.displayName()})
+	}
+	return map[string]any{"switch": name, "enabled": on, "changed": changed}, nil
 }
 
 // applySetting hands a change to the app, which keeps the setting and shows

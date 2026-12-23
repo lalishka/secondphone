@@ -69,6 +69,7 @@ const (
 	activityScriptPolicy    = "script_policy_changed"
 	activityUpdateMode      = "update_mode_changed"
 	activityRelayChanged    = "relay_changed"
+	activitySwitch          = "switch_changed"
 	activityHubJoined       = "hub_joined"
 	activityPhoneAdded      = "phone_added"
 	activityPhoneRemoved    = "phone_removed"
@@ -81,7 +82,7 @@ const activityTempFull = "temp_full"
 // may carry.
 var activityDetails = map[string][]string{
 	activityCall: {"list", "get", "save", "delete", "open", "approve", "decline", "revoke", // the phone_scripts or phone_connections action
-		"script", "updates", "relay_try", "relay_confirm", "relay_cancel", // or the phone_settings one
+		"script", "updates", "switch", "relay_try", "relay_confirm", "relay_cancel", // or the phone_settings one
 		"allow", "add", "remove"}, // or the phone_hub one
 	activityPaired:          {"read", "control"},
 	activityPairingFailed:   nil,
@@ -103,6 +104,7 @@ var activityDetails = map[string][]string{
 	activityUpdateMode:   {"off", "notify", "auto"},
 	// Which relay is not said: an address is nothing for this log.
 	activityRelayChanged: nil,
+	activitySwitch:       {}, // appSwitches in settings.go
 	// ClientName is the other phone's name, never its address.
 	activityHubJoined:    nil,
 	activityPhoneAdded:   nil,
@@ -275,7 +277,7 @@ func sanitizeActivity(e activityEntry) (activityEntry, bool) {
 	e.ClientID = strings.Clone(activityClientID(e.ClientID))
 	e.ClientName = strings.Clone(activityName(e.ClientName))
 	switch e.Kind {
-	case activityPaired, activityClientRevoked, activityScriptEnabled, activityScriptDisabled, activityUpdateMode, activityRelayChanged,
+	case activityPaired, activityClientRevoked, activityScriptEnabled, activityScriptDisabled, activityUpdateMode, activityRelayChanged, activitySwitch,
 		activityHubJoined, activityPhoneAdded, activityPhoneRemoved:
 	default:
 		e.By = ""

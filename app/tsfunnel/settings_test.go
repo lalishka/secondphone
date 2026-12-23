@@ -25,8 +25,8 @@ func newSettingFixture(t *testing.T) *settingFixture {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		switch req.Action {
-		case "status":
-			return map[string]any{"update": map[string]any{"mode": f.mode}}
+		case "read_settings":
+			return map[string]any{"updates": f.mode, "switches": map[string]any{"keep_screen_on": true}}
 		case "apply_setting":
 			f.took = append(f.took, req)
 			if f.refuse != nil {
@@ -125,7 +125,7 @@ func TestAnAISwitchesARecipe(t *testing.T) {
 		t.Fatal("still on")
 	}
 	got := mustJSON(f.must(t, ai, map[string]any{"action": "get"}))
-	if !strings.Contains(got, `{"enabled":false,"name":"notification_summary","recipe":true}`) || !strings.Contains(got, `"updates":"auto"`) {
+	if !strings.Contains(got, `{"enabled":false,"name":"notification_summary","recipe":true}`) || !strings.Contains(got, `"updates":"auto"`) || !strings.Contains(got, `"switches":{"keep_screen_on":true}`) {
 		t.Fatalf("get = %s", got)
 	}
 }
@@ -172,6 +172,8 @@ func TestSettingsArgumentsAreChecked(t *testing.T) {
 		{"action": "relay_try", "relay": " "}, {"action": "relay_try", "relay": "https://relay.example.com"},
 		{"action": "relay_try", "relay": "10.0.0.1:443"}, {"action": "relay_try", "relay": "relay.example.com:0"},
 		{"action": "relay_try", "relay": 5.0}, {"action": "relay_confirm", "relay": "relay.example.com:443"},
+		{"action": "switch", "name": "guard_apps", "enabled": false}, {"action": "switch", "name": "paused", "enabled": false},
+		{"action": "switch", "name": "ai_updates"}, {"action": "switch", "name": "ai_updates", "enabled": "off"},
 		{"action": "guard", "enabled": false}, {"action": "get", "guard_apps": ""},
 	} {
 		f.refused(t, asCaller(fullCaller), args, "invalid_args")
@@ -199,5 +201,42 @@ func TestAScriptSwitchThatCannotBeSavedChangesNothing(t *testing.T) {
 	}
 	if _, err := os.Stat(f.app.scripts.path); err == nil {
 		t.Fatal("written")
+	}
+}
+
+// What AIs may do is made stricter by an AI, never looser.
+func TestAnAIOnlyTightensWhatAIsMayDo(t *testing.T) {
+	f := newSettingFixture(t)
+	ai := asCaller(fullCaller)
+	f.app.setAgentConnections(true)
+	for name, only := range appSwitches {
+		for _, on := range []bool{true, false} {
+			value := map[bool]string{true: "on", false: "off"}[on]
+			n := len(f.seen())
+			args := map[string]any{"action": "switch", "name": name, "enabled": on}
+			if only != "" && only != value {
+				f.refused(t, ai, args, "owner_only")
+				if len(f.seen()) != n {
+					t.Fatalf("%s %s reached the app", name, value)
+				}
+				continue
+			}
+			if out := f.must(t, ai, args); out["changed"] != true || out["switch"] != name {
+				t.Fatalf("%s %s = %v", name, value, out)
+			}
+			if got := f.seen()[n].Params; got["setting"] != "switch" || got["name"] != name || got["value"] != value {
+				t.Fatalf("the app got %v", got)
+			}
+			e := logged(f.app, activitySwitch)
+			if last := e[0]; last.Detail != name+":"+value || last.By != "Driver" {
+				t.Fatalf("activity = %+v", last)
+			}
+		}
+	}
+	if f.app.agentConn.Load() || f.app.hubUpdates.Load() {
+		t.Fatal("what was switched off still works until the app says so")
+	}
+	if f.app.setAgentConnections(true); !f.app.agentConn.Load() {
+		t.Fatal("the owner cannot switch it on again")
 	}
 }

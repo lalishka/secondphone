@@ -1365,7 +1365,7 @@
           "openWorldHint": true,
           "readOnlyHint": false
         },
-        "description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. script: switch a saved script or built-in recipe on or off. updates: off, notify or auto. To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. 3) Connect to relay.trial.mcp_url and call relay_confirm over that connection (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",
+        "description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. script: switch a saved script or built-in recipe on or off. updates: off, notify or auto. switch: keep_screen_on and control_indicator either way; ai_connections, ai_updates, ai_resume and hub_updates only off, hub_calls_limited only on, and only the user changes them back. To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. 3) Connect to relay.trial.mcp_url and call relay_confirm over that connection (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1374,6 +1374,7 @@
                 "get",
                 "script",
                 "updates",
+                "switch",
                 "relay_try",
                 "relay_confirm",
                 "relay_cancel"
@@ -1385,7 +1386,7 @@
               "type": "string"
             },
             "enabled": {
-              "description": "For script.",
+              "description": "For script and switch.",
               "type": "boolean"
             },
             "mode": {
@@ -1398,7 +1399,7 @@
               "type": "string"
             },
             "name": {
-              "description": "For script: its name in get.",
+              "description": "For script and switch: its name in get.",
               "type": "string"
             },
             "relay": {
