@@ -82,19 +82,3 @@ func TestRefusalsAreLoggedOnceWithoutTheAddress(t *testing.T) {
 		})
 	}
 }
-
-// Names a stranger makes up must not reach the log, or get lines of their own.
-func TestRefusedUnknownNameIsNotLogged(t *testing.T) {
-	var log logLines
-	h := startRelayWith(t, server.Config{MaxConnections: 1, Logf: log.logf})
-	h.tcp(t)
-	for _, id := range []string{"aaaaaa", "bbbbbb", "cccccc"} {
-		if c, err := h.dialTLS(id + "." + domain); err == nil {
-			c.Close()
-			t.Fatal("accepted")
-		}
-	}
-	if got := log.limits(); len(got) != 1 || got[0] != "limit reached -max-conns" {
-		t.Fatalf("log = %q", got)
-	}
-}

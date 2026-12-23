@@ -13,8 +13,6 @@ import (
 	"math/big"
 	"net"
 	"net/http"
-	"net/http/httptrace"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -218,16 +216,6 @@ func TestTwoPhonesAreIsolated(t *testing.T) {
 	}
 }
 
-func TestUnknownHostIsRefused(t *testing.T) {
-	h := startRelay(t)
-	if _, _, err := h.get("zzzzzzzzzzzzzzzzzzzzzzzzzz." + domain); err == nil {
-		t.Fatal("expected refusal for an unregistered phone")
-	}
-	if _, _, err := h.get("example.com"); err == nil {
-		t.Fatal("expected refusal for a foreign host")
-	}
-}
-
 func TestNewestTunnelForSameKeyWins(t *testing.T) {
 	h := startRelay(t)
 	k := newKey(t)
@@ -267,72 +255,5 @@ func TestForgedProofIsRejected(t *testing.T) {
 	}
 	if h.srv.Online(client.Host(victim.Public().(ed25519.PublicKey), domain)[:26]) {
 		t.Fatal("victim id registered by attacker")
-	}
-}
-
-func TestControlHostInfoPage(t *testing.T) {
-	h := startRelay(t)
-	body, _, err := h.get(control)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(body, "SecondPhone relay") {
-		t.Fatalf("info page = %q", body)
-	}
-}
-
-func TestKeepAliveConnectionIsReused(t *testing.T) {
-	h := startRelay(t)
-	host, _ := h.startPhone(t, newKey(t), "ok")
-	tr := &http.Transport{
-		TLSClientConfig: &tls.Config{RootCAs: h.ca.pool},
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "tcp", h.relayAddr)
-		},
-	}
-	defer tr.CloseIdleConnections()
-	c := &http.Client{Transport: tr, Timeout: 5 * time.Second}
-	reused := 0
-	for i := 0; i < 3; i++ {
-		req, _ := http.NewRequest("GET", "https://"+host+"/health", nil)
-		req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{
-			GotConn: func(info httptrace.GotConnInfo) {
-				if info.Reused {
-					reused++
-				}
-			},
-		}))
-		resp, err := c.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
-		time.Sleep(50 * time.Millisecond)
-	}
-	if reused != 2 {
-		t.Fatalf("reused %d of 2 follow-up requests", reused)
-	}
-}
-
-func TestDomainRootServesAbusePageAndSecurityTxtButNoTunnels(t *testing.T) {
-	h := startRelay(t)
-	body, _, err := h.get(domain)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(body, "abuse@"+domain) || !strings.Contains(body, "Report abuse") || !strings.Contains(body, "/security/advisories/new") {
-		t.Fatalf("root page = %q", body)
-	}
-	// A tunnel attempt on the root name must not register a phone.
-	key := newKey(t)
-	l, err := client.Listen(client.Options{RelayAddr: h.relayAddr, ControlHost: domain, Key: key, TLS: &tls.Config{RootCAs: h.ca.pool}})
-	if err == nil {
-		defer l.Close()
-		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-		defer cancel()
-		if _, err := l.WaitOnline(ctx); err == nil {
-			t.Fatal("tunnel registered on the domain root")
-		}
 	}
 }

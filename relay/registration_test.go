@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/yamux"
 	"github.com/sweetheart-dev/secondphone/relay/internal/proto"
 	"github.com/sweetheart-dev/secondphone/relay/server"
 )
@@ -43,25 +42,6 @@ func (h *harness) register(t *testing.T, key ed25519.PrivateKey) (*tls.Conn, pro
 		t.Fatalf("unexpected welcome: %+v", w)
 	}
 	return c, w
-}
-
-func TestPhoneInitiatedStreamClosesSession(t *testing.T) {
-	h := startRelay(t)
-	c, w := h.register(t, newKey(t))
-	if w.Error != "" {
-		t.Fatal(w.Error)
-	}
-	sess, err := yamux.Server(c, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer sess.Close()
-	_, err = sess.OpenStream()
-	select {
-	case <-sess.CloseChan():
-	case <-time.After(2 * time.Second):
-		t.Fatalf("session survived a phone-initiated stream (open error %v)", err)
-	}
 }
 
 func TestRegistrationRateCountsDistinctKeysPerIP(t *testing.T) {

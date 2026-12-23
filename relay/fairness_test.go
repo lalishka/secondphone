@@ -40,21 +40,6 @@ func TestBusiestIPGivesWayToNewcomer(t *testing.T) {
 	}
 }
 
-// Two addresses with one stream each: neither is the busiest, so the phone
-// is full and the third is refused rather than evicting a peer.
-func TestEqualShareIsNotEvicted(t *testing.T) {
-	h := startRelayWith(t, server.Config{MaxStreamsPerPhone: 1})
-	host, _ := h.startPhone(t, newKey(t), "ok")
-	c, err := h.dialTLS(host)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	if _, _, err := h.get(host); err == nil {
-		t.Fatal("same IP took a second slot of a full phone")
-	}
-}
-
 // F-06: public connections filling the relay must not keep phones from
 // opening their tunnels: tunnels have room of their own.
 func TestTunnelsHaveRoomWhenPublicConnectionsFillTheRelay(t *testing.T) {

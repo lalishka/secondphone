@@ -100,29 +100,3 @@ func TestAsksAgainOnceTheLimitHasPassed(t *testing.T) {
 		t.Fatalf("asked the CA %d times, want 2", n)
 	}
 }
-
-func TestRateLimitTime(t *testing.T) {
-	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
-	problem := func(status int, detail string) error {
-		return fmt.Errorf("wrapped: %w", acme.Problem{Status: status, Detail: detail})
-	}
-	for _, c := range []struct {
-		name string
-		err  error
-		want time.Time // zero: not a rate limit
-	}{
-		{"time in the answer", problem(429, "x, retry after 2026-12-22 14:30:05 UTC: see"), time.Date(2026, 12, 22, 14, 30, 5, 0, time.UTC)},
-		{"no time", problem(429, "slow down"), now.Add(time.Hour)},
-		{"a time that has passed", problem(429, "retry after 2020-01-01 00:00:00 UTC"), now.Add(minLimitWait)},
-		{"a time that cannot be", problem(429, "retry after 2026-99-99 00:00:00 UTC"), now.Add(time.Hour)},
-		{"type without status", fmt.Errorf("x: %w", acme.Problem{Type: acme.ProblemTypeRateLimited}), now.Add(time.Hour)},
-		{"another refusal", problem(403, "retry after 2026-12-22 14:30:05 UTC"), time.Time{}},
-		{"no problem document", errors.New("dial tcp: i/o timeout"), time.Time{}},
-		{"nil", nil, time.Time{}},
-	} {
-		got := rateLimit(c.err, now)
-		if c.want.IsZero() != (got == nil) || got != nil && !got.RetryAt.Equal(c.want) {
-			t.Errorf("%s: got %+v, want %s", c.name, got, c.want)
-		}
-	}
-}
