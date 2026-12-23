@@ -60,8 +60,7 @@ and turn off your computer.
 
 ## Quick start
 
-Use a **spare ARM phone (64-bit or 32-bit) running Android 9 or newer**, a [Tailscale account](https://tailscale.com)
-and a client that supports remote MCP over Streamable HTTP with OAuth.
+Use a **spare ARM phone (64-bit or 32-bit) running Android 9 or newer**, and a client that supports remote MCP over Streamable HTTP with OAuth.
 
 > **Runs on** Samsung, Xiaomi, Motorola and OnePlus devices with Android 10, 13, 15, 16 and 17, as tested by
 > the project and its users ([device list](docs/setup.md#tested-on)). DroidPod is still an early release:
@@ -77,9 +76,8 @@ and a client that supports remote MCP over Streamable HTTP with OAuth.
 2. **Complete the in-app checks.** Allow notifications, Accessibility and notification access,
    then exempt DroidPod from battery optimization. On Android 13+, you may need
    **App info → ⋮ → Allow restricted settings** first.
-3. **Sign in to Tailscale.** Enable MagicDNS and HTTPS certificates. For a cloud connector,
-   also enable **Public Funnel** in your tailnet policy. If the client runs inside your tailnet,
-   choose **Tailnet Only** to keep the endpoint private. Wait for **LIVE**.
+3. **Wait for LIVE.** The phone connects out to the relay by itself and gets its address and
+   certificate. There is no account to sign in to.
 4. **Choose protected apps** on the Home tab before pairing. New installs start with an empty list.
    **Pair your agent.** Add the phone’s **MCP URL** to your client as a remote connector.
    Review the requested permissions and enter the six-digit code only on the DroidPod
@@ -89,7 +87,7 @@ and a client that supports remote MCP over Streamable HTTP with OAuth.
 
 > Open Calculator on my phone, calculate 123 × 456 and read back the result.
 
-You should see **56,088**. For Tailscale policy examples, client-specific instructions
+You should see **56,088**. For client-specific instructions
 and help with blocked callbacks, see the [full setup guide](docs/setup.md).
 
 <details>
@@ -108,9 +106,9 @@ Read https://hyunseob.github.io/droidpod/agent-setup.md and guide me through Dro
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/droidpod-live.png" width="240" alt="DroidPod Home: Live status banner, Pause control, 6-digit pairing code, Device and Tailnet labels, MCP URL, prompt buttons, connected clients, Sensitive App Guard and Control indicator">
+  <img src="docs/screenshots/droidpod-live.png" width="240" alt="DroidPod Home: Live status banner, Pause control, 6-digit pairing code, MCP URL, prompt buttons, connected clients, Sensitive App Guard and Control indicator">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/droidpod-settings.png" width="240" alt="DroidPod Settings: Public Funnel vs Tailnet Only switch, Tailscale hostname, and Notification webhook configuration">
+  <img src="docs/screenshots/droidpod-settings.png" width="240" alt="DroidPod Settings from before the relay: network and Notification webhook configuration">
   &nbsp;&nbsp;
   <img src="docs/screenshots/oauth-consent.png" width="240" alt="Browser OAuth consent page asking for the 6-digit pairing code">
 </p>
@@ -121,11 +119,11 @@ Read https://hyunseob.github.io/droidpod/agent-setup.md and guide me through Dro
 Remote MCP client
        │  HTTPS · OAuth 2.0
        ▼
-Public Funnel or Tailnet Only
-       │
+SecondPhone relay            forwards encrypted bytes
+       │  tunnel the phone opened
        ▼
 Android phone
-  ├── Embedded Go server     Tailscale, TLS, OAuth and MCP
+  ├── Embedded Go server     Relay client, TLS, OAuth and MCP
   └── Android services       Screen reading, taps, typing and notifications
 ```
 
@@ -142,8 +140,8 @@ and can request a screenshot when it needs visual context.
   Text in apps and notifications can also mislead an agent.
 - **Check the consent page.** Read-only access includes screens and notifications.
   Control access also allows actions such as tapping, typing and sending messages.
-- **Choose who can connect.** Public Funnel is the default and exposes the endpoint to the
-  internet. Tailnet Only limits connections to your tailnet. Both require OAuth for MCP access.
+- **The address is public.** Anyone can reach it through the relay; OAuth and the pairing code
+  protect MCP access. You can [run your own relay](../docs/relay.md).
 - **Keep screen on while controlling** is on by default in **Settings**. Each control action can
   hold an already unlocked display on for up to 30 seconds. Only a successful input renews
   the timer; reads and failed inputs do not. **Pause**, revoking access, screen-off, or a
@@ -165,7 +163,7 @@ and can request a screenshot when it needs visual context.
 
 | Guide | Contents |
 | --- | --- |
-| [Setup and troubleshooting](docs/setup.md) | Permissions, Tailscale policy, client setup, Device Flow and updates |
+| [Setup and troubleshooting](docs/setup.md) | Permissions, relay, client setup, Device Flow and updates |
 | [MCP tools](docs/tools.md) | All tools, selectors, list reading, scripts, screen trees, action results and safety checks |
 | [Notification webhook](docs/webhook.md) | App filters, payloads and signature verification |
 | [Security and privacy](docs/security.md) | OAuth scopes, pairing, token lifetime and data protection |
@@ -187,7 +185,7 @@ See [tested devices](docs/setup.md#tested-on) and [other limitations](docs/setup
 ## Contributing
 
 Reports from other phones are especially useful. [Open an issue](https://github.com/HyunSeob/droidpod/issues)
-with the device model, Android version, network mode and steps to reproduce the problem.
+with the device model, Android version and steps to reproduce the problem.
 Remove pairing codes, tokens and private notification content before sharing logs or screenshots.
 
 Translations of the Android app UI, OAuth consent pages, and website are also welcome — see [TRANSLATING.md](TRANSLATING.md).
@@ -211,6 +209,6 @@ MCP Registry: `io.github.HyunSeob/droidpod`
 
 [MIT](LICENSE) © 2026 HyunSeob
 
-DroidPod embeds [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause). It is not affiliated
-with or endorsed by Tailscale Inc., Anthropic, OpenAI, Meta, xAI or Kakao. Product names mentioned in this
+SecondPhone is not affiliated
+with or endorsed by Anthropic, OpenAI, Meta, xAI or Kakao. Product names mentioned in this
 repository are trademarks of their respective owners.

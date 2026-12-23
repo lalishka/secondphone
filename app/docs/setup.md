@@ -1,4 +1,4 @@
-> **Historical upstream documentation.** For the current SecondPhone relay, pairing and security instructions, see the [SecondPhone README](../../README.md).
+> **From DroidPod, adapted to the SecondPhone relay.** Where it differs from the [SecondPhone README](../../README.md) and `docs/`, those are right.
 
 [DroidPod](../README.md) / [Documentation](../README.md#documentation)
 
@@ -6,18 +6,14 @@
 
 ## Quick start
 
-You need an ARM phone (64-bit `arm64-v8a` or 32-bit `armeabi-v7a`) running Android 9 or newer
-and a free [Tailscale](https://tailscale.com) account.
-A spare phone is strongly recommended; see [Security and privacy](security.md).
+You need an ARM phone (64-bit `arm64-v8a`) running Android 9 or newer. No account is needed: the phone
+connects out to the relay by itself. A spare phone is strongly recommended; see [Security and privacy](security.md).
 
-### 1. Install the APK
+### 1. Install the app
 
-> **Upgrading from v0.5.0?** Install v0.6.0 or later for security fixes.
-
-Download `droidpod-<version>.apk` (64-bit ARM, `arm64-v8a`, for most phones) or
-`droidpod-<version>-armeabi-v7a.apk` (32-bit ARM) from [Releases](https://github.com/HyunSeob/droidpod/releases)
-(check it against `SHA256SUMS.txt`), or [build it yourself](development.md#build-from-source), and install it.
-Android will ask you to allow installs from your browser or file manager.
+Plug the phone into a computer and run the setup command: it installs the app, turns on the permissions of
+steps 2 and 3 and connects an AI. See [Install in detail](../../docs/install.md). The steps below are for
+doing it by hand, or for an app you [built yourself](development.md#build-from-source).
 
 ### 2. Allow restricted settings (Android 13+)
 
@@ -40,30 +36,16 @@ The first-run setup flow walks through five checks one step at a time and moves 
 | **Accessibility service** | Reads the screen and performs taps, typing and scrolling |
 | **Notification access** | Reads notifications and sends inline replies |
 | **Battery optimization** | Stops Android from freezing the server in the background |
-| **Tailscale & Funnel** | Puts the phone online (next step). Reads **Tailscale (Tailnet only)** in that mode |
+| **Relay connection** | Puts the phone online (next step) |
 
-### 4. Sign in to Tailscale and enable Funnel (once per tailnet)
+### 4. Wait for the relay
 
-Tap **Open Tailscale Login** and add the phone to your tailnet. Then, in the
-[Tailscale admin console](https://login.tailscale.com/admin):
+There is nothing to sign in to. The phone makes its own key, opens an outbound connection to the relay and
+gets an address derived from that key, `https://<phone-id>.sp.log8.kr` on the public relay. It then asks
+Let's Encrypt for a certificate for that address, through the same connection. When everything is in place the
+badge turns **LIVE** and the MCP URL appears. The first certificate can take a minute.
 
-1. **DNS → MagicDNS:** enable it.
-2. **DNS → HTTPS Certificates:** enable them.
-3. **Access controls:** allow Funnel for the phone by adding a node attribute to the policy file:
-
-   ```json
-   "nodeAttrs": [
-     { "target": ["autogroup:member"], "attr": ["funnel"] }
-   ]
-   ```
-
-While something is missing the app shows **FUNNEL SETUP** with a button that opens the right page.
-When everything is in place the badge turns **LIVE** and the MCP URL appears. The first certificate can
-take a minute.
-
-Step 3 is only needed for the default **Public Funnel** mode. If the clients you use all run on devices of
-your own tailnet, switch to **Tailnet Only** instead and skip it; see
-[Network mode](#network-mode-public-funnel-or-tailnet-only).
+To use a relay of your own, see [Relay](#relay).
 
 ### 5. Connect a client
 
@@ -71,16 +53,11 @@ Before pairing, open **Home → Protected apps** and select any apps the agent s
 A new install starts with an empty list even when the guard is on. On upgrade, review the rules
 copied from the previous version under **Protected apps**.
 
-On your computer, open [Connect your agent](https://hyunseob.github.io/droidpod/install.html#connect).
-Once Live, read **Device** and **Tailnet** under **MCP URL** on your phone. Match both names on
-the page, including suffixes like `-1`. The browser builds the URL locally. Check it against the
-phone, then choose **Copy setup prompt** for chat or **Copy URL** for connector settings.
-If your agent is on the same phone, you can copy the prompt directly from DroidPod.
-Keep the pairing code out of chat. If the client cannot register servers in chat or the button
-is unavailable, add the **MCP URL** from the app as a remote MCP server (often called a *custom connector*):
+Copy the **MCP URL** from the app and add it to your client as a remote MCP server (often called a
+*custom connector*). Keep the pairing code out of chat.
 
 - **Claude** (claude.ai, desktop, mobile): Settings → Connectors → *Add custom connector*, paste the URL.
-- **Claude Code:** `claude mcp add --transport http droidpod https://droidpod.<your-tailnet>.ts.net/mcp`
+- **Claude Code:** `claude mcp add --transport http secondphone https://<phone-id>.sp.log8.kr/mcp`
 - **ChatGPT:** enable developer mode under Settings → Apps & Connectors, then create a connector with the URL.
 - **Meta Muse and other clients:** anywhere that accepts a remote (Streamable HTTP) MCP server with OAuth.
 
@@ -131,66 +108,42 @@ Once everything works, consider starring [DroidPod on GitHub](https://github.com
   with the current one on the phone, including any hostname suffix. Remove the existing connection from
   the client and add the URL again to start a new registration. If it still fails, report the client
   and app versions and the exact error text, not the consent URL, pairing code or tokens.
-- **“Could not pick an IPv6 address: no IP available.”** Check whether the phone appeared in the
-  Tailscale admin console. If not, retry sign-in before changing any Funnel settings. If the error
-  persists, open **Settings → Network → Reset** in DroidPod to clear local Tailscale sign-in state
-  and cached certificates without clearing Android permissions, paired clients, saved scripts or
-  recent activity (if the device
-  already appears in the Tailscale admin console, remove it there first to avoid a `-1` hostname
-  suffix). Avoid Android’s **Clear storage**, which also revokes Accessibility and Notification
-  access.
+- **The phone stays on “Connecting to relay…” or “Trying to reconnect to the relay…”.** Check that the phone
+  has internet access and that the network lets it connect out to the relay (`relay.sp.log8.kr`, port 443).
+  If you changed the relay, check the address under **Settings → Network**. Avoid Android’s **Clear
+  storage**: it deletes the phone's key, so the phone comes back with another address and every client has to
+  be added again.
 - **Paired but missing access.** Pairing does not grant Android permissions. The first-run setup
   checklist stays visible until all five checks are ready (unless you choose **Continue without
-  all permissions** once Tailscale is live), and any missing permissions stay listed on the **Home**
+  all permissions** once the phone is live), and any missing permissions stay listed on the **Home**
   tab and under **Settings → System checks**. In particular, **Notifications** and **Notification
   access** are different settings. After restoring the permissions you need, ask the paired client
   to run `phone_status` again.
 
-## Network mode: Public Funnel or Tailnet Only
+## Relay
 
-The **Settings → Network** card in the app has a two-way switch. Both modes serve the same MCP URL with the same
-Let's Encrypt certificate, provisioned on the phone; they differ in who can open a connection to it.
+The phone has no open port. It connects out to a relay, and the relay passes each incoming connection on to the
+phone. TLS ends on the phone, so the relay forwards encrypted bytes and picks the phone by the server name.
+What a relay operator can still see or do: [Security model](../../docs/security.md#what-the-relay-can-and-cannot-do).
 
-| | **Public Funnel** (default) | **Tailnet Only** |
-| --- | --- | --- |
-| Reachable from | The whole internet, through Tailscale Funnel | Only devices signed in to your tailnet |
-| Pick it for | Cloud-hosted clients: Claude, ChatGPT and Meta Muse connectors call the phone from their own servers | Clients that run on your own machines: Claude Code, Cursor, scripts, a home server |
-| Tailscale setup | MagicDNS, HTTPS certificates and the `funnel` node attribute | MagicDNS and HTTPS certificates. No Funnel policy needed |
-| Exposure | Hostname is public; OAuth and the pairing code are what protect it | No public listener at all. OAuth and the pairing code still apply inside the tailnet |
-
-Switching saves the choice and restarts the embedded server, which takes a few seconds; connected clients
-keep their tokens. In Tailnet Only mode DroidPod opens no Funnel listener and clears any Funnel setting left
-on its node, so the public side is closed, not merely unused. A cloud connector cannot reach a phone in
-Tailnet Only mode: it is not a device of your tailnet.
-
-The hostname still appears in public Certificate Transparency logs in both modes, because the certificate
-is a public one.
+- The default is the public relay, `relay.sp.log8.kr:443`. You can [run your own](../../docs/relay.md).
+- Change it under **Settings → Network**. The public URL can change with it, and your AI then has to be
+  connected again.
+- The address is reachable from the whole internet, by cloud clients and by your own machines alike. OAuth and
+  the pairing code are what protect it.
+- The hostname appears in public Certificate Transparency logs, because the certificate is a public one.
 
 ## Updating
 
-DroidPod looks for a new release on GitHub once a day. When there is one, a notification and a card on
-**Home** say so, and **Settings → Updates** has a **Check now** button.
-
-1. Tap **Update**. The first time, Android has to let DroidPod install apps: tap **Open Settings**, switch on
-   **Allow from this source**, go back and tap **Update** again. On Android 11 DroidPod restarts when you
-   flip that switch, and is back a few seconds later.
-2. DroidPod downloads the release, checks it and installs it. Android 9 to 11 ask you to confirm; newer
-   versions normally do not.
-3. DroidPod restarts by itself and a notification names the new version. Paired clients, settings, the
-   Tailscale sign-in and Android permissions stay; connected agents drop for about a minute.
-   On Android 10 and older, tap **Enable screenshots** again: Android ends that consent whenever the app
-   restarts.
-
-An agent with control access hears about the new version too and can install it with
-[`phone_update`](tools.md#updating-droidpod). Two switches under **Settings → Updates** turn off the daily
-check and updates by agents.
-
-**The first version that can do this has to be installed by hand**, over the version you have, like any
-later one if you prefer: download the APK from [Releases](https://github.com/HyunSeob/droidpod/releases) and
-open it. A copy you built yourself is signed with another key and cannot update itself; see
-[Build from source](development.md#build-from-source).
+See [Updates](../../docs/updates.md). Paired clients, settings, the phone's address and Android permissions stay;
+connected agents drop for about a minute. On Android 10 and older, tap **Enable screenshots** again: Android
+ends that consent whenever the app restarts. An agent with control access can install an update with
+[`phone_update`](tools.md#updating-droidpod).
 
 ## Tested on
+
+These are DroidPod's own reports, from before SecondPhone. They were made over Tailscale, which SecondPhone
+replaced with the relay, so read them for the device and Android version, not for the connection.
 
 DroidPod has run on devices from Samsung, Xiaomi, Motorola and OnePlus, with Android 10, 13, 15, 16 and 17.
 They include vendor systems (One UI, ColorOS), custom ROMs and a 32-bit phone.

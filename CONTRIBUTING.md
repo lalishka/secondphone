@@ -24,7 +24,7 @@ For anything bigger than a small fix, open an issue or a discussion first so we 
 | `bin/`, `lib/`, `recipes/`, `test/` | `npx secondphone` setup CLI and app recipes | `npm test` |
 | `docs/` | Docs, images, brand assets, benchmarks | — |
 
-The documents under `app/docs/` come from DroidPod and still describe its Tailscale transport in places. Where they differ, `README.md` and `docs/` describe SecondPhone.
+The documents under `app/docs/` come from DroidPod. Where they differ, `README.md` and `docs/` describe SecondPhone.
 
 ## Making a change
 

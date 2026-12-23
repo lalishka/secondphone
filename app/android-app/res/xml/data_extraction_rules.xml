@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Nothing of DroidPod leaves the phone in a backup or a device-to-device
-     transfer (Android 12+). Its data is the Tailscale node key, the hashes of
+     transfer (Android 12+). Its data is the relay identity key, the hashes of
      the paired clients' tokens, the pairing code and the webhook secret: a copy
      in a cloud backup is a second place to steal them from, and a copy restored
      to another phone would bring a second device up under the same identity.

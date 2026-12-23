@@ -2,7 +2,7 @@
 
 SecondPhone lets whoever holds an approved token operate a real phone. This page says what stands between the internet and that phone in v0.1.0, and where the limits are.
 
-`app/docs/security.md` is the more detailed document inherited from DroidPod. Its sections on pairing, scripts, protected apps and updates still apply, but it describes the Tailscale transport. For the transport, this page is the one to read.
+`app/docs/security.md` is the more detailed document inherited from DroidPod. Where the two differ, this page is right.
 
 ## What is exposed
 

@@ -1,4 +1,4 @@
-> **Historical upstream documentation.** For the current SecondPhone relay, pairing and security instructions, see the [SecondPhone README](../../README.md).
+> **From DroidPod, adapted to the SecondPhone relay.** Where it differs from the [SecondPhone README](../../README.md) and `docs/`, those are right.
 
 [DroidPod](../README.md) / [Documentation](../README.md#documentation)
 
@@ -52,23 +52,20 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   that sent input or changed something, 100 other calls, 100 access changes and 20 wrong codes. Each has its
   own limit, so reads cannot push inputs out and wrong codes cannot push access changes out; a client that
   keeps sending inputs can still push out older ones. The file is in the app's private storage, and entries
-  that left the list can stay in it until it is next compacted, at 1,240 lines at the latest. Revoking,
-  restarting and resetting the Tailscale node keep the log; **Clear** deletes it. It can be read and cleared
+  that left the list can stay in it until it is next compacted, at 1,240 lines at the latest. Revoking
+  and restarting keep the log; **Clear** deletes it. It can be read and cleared
   only on the phone: there is no tool for it, and screen trees leave the list out.
 - **Recents screen.** DroidPod's window is kept out of the app switcher's thumbnails, which a screenshot could
   otherwise capture. On Android 11 and 12 this also blocks your own screenshots of the DroidPod app.
 - **Clipboard.** Clients with control access, including existing ones, can read and replace clipboard text.
   On Android 10 and later a read briefly moves focus to DroidPod and may dismiss the keyboard.
-  Empty or non-text clips return `clipboard_unavailable`. Sensitive clips, Tailscale keys containing `tskey-`, the saved auth key, DroidPod secrets and recognized
+  Empty or non-text clips return `clipboard_unavailable`. Sensitive clips, DroidPod secrets and recognized
   protected notification text return `clipboard_protected`. A clip can outlive its source app. Sensitive
   App Guard cannot identify every clip copied from a protected app after you leave it. Keyboard history
   may retain written text.
 - **Loopback control plane.** The app and the embedded server talk over `127.0.0.1` with a random secret
-  generated at every app start. None of it is reachable through the Funnel or the tailnet, and the webhook
+  generated at every app start. None of it is reachable through the relay, and the webhook
   sender refuses to connect to loopback addresses.
-- **Tailnet Only mode.** If no cloud client needs the phone, take it off the public internet altogether:
-  see [Network mode](setup.md#network-mode-public-funnel-or-tailnet-only).
-
 - **Scripts run without approval.** `phone_script`, saved scripts and built-in recipes use the same phone
   functions as the tools, with the same scope checks, guards and outcome contract; a script cannot do
   anything a client could not do step by step. Since 0.4.6 there is no script policy and no approval page:
@@ -107,7 +104,7 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   Notifications are recognized by their text, which needs notification access, so a notification with a
   fully custom layout can slip through, and so can one that arrives while Android has DroidPod's
   notification listener disconnected, such as right after an update.
-- **No backups.** DroidPod's data (the Tailscale node key, the paired clients' token hashes, the pairing
+- **No backups.** DroidPod's data (the relay identity key, the paired clients' token hashes, the pairing
   code, the webhook secret) is kept out of cloud backups and device-to-device transfers. On a new or
   restored phone DroidPod starts empty: set it up and pair your clients again.
 - **Password masking.** Password fields are flagged `password` and their contents are never read back, not
@@ -152,12 +149,12 @@ DroidPod can replace itself with a newer release, started by you in the app or b
   sessions, the Settings app) is fully visible and operable. Text on screen is also untrusted input to the
   agent: a web page or a chat message can try to steer it (prompt injection). The safest setup is a phone
   that only holds the accounts you are willing to hand to an agent.
-- **The endpoint is public in the default mode.** Funnel exposes the hostname to the internet, and the
-  certificate puts `droidpod.<your-tailnet>.ts.net` in public Certificate Transparency logs. Authentication
-  is what protects it, not obscurity. Without a token, `/health` reveals only
-  `{"ok":true,"service":"droidpod"}`. Tailnet Only mode removes the public listener.
-- **TLS ends on the phone.** Tailscale's Funnel servers relay the encrypted stream and do not hold the
-  certificate key. No DroidPod server exists; nothing is sent to the author.
+- **The endpoint is public.** Anyone on the internet can reach the phone's address through the relay, and the
+  certificate puts the name in public Certificate Transparency logs. Authentication is what protects it, not
+  obscurity. Without a token, `/health` reveals only `{"ok":true,"service":"secondphone"}`.
+- **TLS ends on the phone.** The relay passes the encrypted stream on and does not hold the certificate key.
+  Whoever runs a relay and its domain could still get a certificate of their own for the phone's address, so
+  use one you trust: [what the relay can and cannot do](../../docs/security.md#what-the-relay-can-and-cannot-do).
   New versions are looked up on GitHub (see [updates](#updates)).
 - **A webhook sends notification content off the phone,** to the URL you configured and nowhere else. It is
   off until you enter a URL. See [Notification webhook](webhook.md) for exactly what is sent.

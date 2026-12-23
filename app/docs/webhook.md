@@ -1,4 +1,4 @@
-> **Historical upstream documentation.** For the current SecondPhone relay, pairing and security instructions, see the [SecondPhone README](../../README.md).
+> **From DroidPod, adapted to the SecondPhone relay.** Where it differs from the [SecondPhone README](../../README.md) and `docs/`, those are right.
 
 [DroidPod](../README.md) / [Documentation](../README.md#documentation)
 
@@ -14,11 +14,9 @@ automation does not have to poll `phone_notifications`. Set it up under **Settin
 - **Save** stores the three fields. **Send Test** saves them too, sends a `test` event and shows the
   receiver's answer in the status line (`Last test: 200 OK`, or the error).
 
-**Public and tailnet URLs both work.** Deliveries are sent by DroidPod's embedded server, which is itself a
-node of your tailnet. A URL that points at another device of your tailnet
-(`http://my-server.<your-tailnet>.ts.net:8080/hook`, a bare MagicDNS name, or a `100.64.0.0/10` /
-`fd7a:115c:a1e0::/48` address) travels through the tailnet, without the Tailscale app being installed on
-the phone. Any other URL is sent over the open internet.
+**Where a delivery can go.** The phone sends it directly to the URL, not through the relay. The host has to be
+an IP address or a full name with a dot in it. An address on the phone's own network works while the phone is
+on it. Tailscale addresses (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`) are refused.
 
 ## What a delivery looks like
 
@@ -59,7 +57,7 @@ def is_from_droidpod(secret: str, raw_body: bytes, signature_header: str) -> boo
 ```
 
 Use a signing secret whenever the URL is reachable by anyone but you, and prefer `https://` for anything
-outside your tailnet: the body is the content of your notifications.
+outside your own network: the body is the content of your notifications.
 
 ## What is and is not sent
 
