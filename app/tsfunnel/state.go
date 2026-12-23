@@ -23,9 +23,6 @@ type PersistedState struct {
 	// Pairing is the wrong-code count and lockout, kept so that a restart
 	// does not hand a guesser a fresh set of attempts.
 	Pairing *pairingState `json:"pairing,omitempty"`
-	// OwnerSessions are the owner's browser sessions for consent pages, filed under
-	// tokenHash of the cookie value. The cookie itself is never stored.
-	OwnerSessions map[string]OwnerSessionRecord `json:"owner_sessions,omitempty"`
 	// Hub is this phone's name and the other phones it reaches as a hub;
 	// HubPins are the hubs whose calls this phone accepts (hub.go).
 	Hub     *hubState `json:"hub,omitempty"`
@@ -102,14 +99,10 @@ func (a *App) loadState() {
 	if a.state.Tokens == nil {
 		a.state.Tokens = make(map[string]TokenRecord)
 	}
-	if a.state.OwnerSessions == nil {
-		a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
-	}
 	for id, c := range a.state.Clients {
 		c.ClientName = cleanClientName(c.ClientName)
 		a.state.Clients[id] = c
 	}
-	a.purgeOwnerSessionsLocked(a.now())
 	a.hashStoredSecretsLocked()
 	a.restorePairingLocked()
 	a.adoptLegacyTokensLocked(a.now())

@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -537,4 +539,9 @@ func (st *scriptStore) recordRunLocked(s *SavedScript) {
 	next.RunCount++
 	st.scripts[name] = &next
 	_ = st.saveLocked()
+}
+
+func codeHash(code string) string {
+	sum := sha256.Sum256([]byte(code))
+	return hex.EncodeToString(sum[:])
 }

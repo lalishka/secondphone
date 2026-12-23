@@ -114,7 +114,6 @@
     <string name="clients_none">None paired yet</string>
     <string name="clients_connected_count">%1$d paired</string>
     <string name="clients_connected_with_names">%1$d paired · %2$s</string>
-    <string name="clients_owner_sessions">Browsers signed in to script approvals: %1$d</string>
     <string name="clients_paired_meta">Paired %1$s · %2$s</string>
     <string name="action_revoke">Revoke</string>
     <string name="action_revoking">Revoking…</string>
@@ -216,7 +215,7 @@
     <string name="dialog_revoke_client_title">Revoke %1$s?</string>
     <string name="dialog_revoke_client_message">This client loses access right away, and the scripts it saved are deleted, also on phones behind this one (as soon as each can be reached). To connect again, it has to be approved with the pairing code.</string>
     <string name="dialog_revoke_all_title">Revoke all access?</string>
-    <string name="dialog_revoke_all_message">Every connected client loses access right away, the scripts they saved are deleted, also on phones behind this one (as soon as each can be reached), every browser signed in to the script approval pages is signed out, and running scripts stop. To connect again, a client has to be approved with the pairing code.</string>
+    <string name="dialog_revoke_all_message">Every connected client loses access right away, the scripts they saved are deleted, also on phones behind this one (as soon as each can be reached), and running scripts stop. To connect again, a client has to be approved with the pairing code.</string>
 
     <!-- Toasts -->
     <string name="toast_code_rotated">New pairing code. Existing clients stay connected.</string>

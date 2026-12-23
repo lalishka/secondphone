@@ -11,10 +11,9 @@ final class SafeUrls {
 
     /**
      * Whether url points at the same host as ownUrl (SecondPhone's own server).
-     * The pages there (consent and script approvals) act for
-     * the phone's owner, so an agent may never open them in the phone's own
-     * browser, where a remembered owner session could approve its own
-     * requests. Read leniently, the way a browser would: tabs and line breaks
+     * The pages there (consent) act for the phone's owner, so an agent may
+     * never open them in the phone's own browser and approve its own requests
+     * there. Read leniently, the way a browser would: tabs and line breaks
      * dropped, backslashes taken as slashes, user info, port, case, a
      * trailing dot and %-escapes in the host ignored.
      */

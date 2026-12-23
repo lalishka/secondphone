@@ -113,17 +113,13 @@ func TestRevokeAllIsNotDoneUntilItIsSaved(t *testing.T) {
 	ctl := newControlServer(t, app)
 	id := registerClient(t, srv, testRedirect)
 	access, _ := issueToken(t, srv, id)
-	app.mu.Lock()
-	app.state.OwnerSessions["h"] = OwnerSessionRecord{ExpiresAt: app.now().UnixMilli() + 1<<30}
-	sessions := app.ownerSessionCountLocked()
-	app.mu.Unlock()
 	restore := readOnlyState(t, app)
 
 	if code, out := control(t, ctl, "secret", "POST", "/control/revoke_all", ""); code != 500 || out["error"] != "persist_failed" {
 		t.Fatalf("revoke_all while nothing can be saved: %d %v", code, out)
 	}
-	if st := app.controlStatus(); st.ClientCount != 1 || st.OwnerSessionCount != sessions {
-		t.Fatalf("clients %d, sessions %d (want 1 and %d): nothing left to press Revoke All for", st.ClientCount, st.OwnerSessionCount, sessions)
+	if st := app.controlStatus(); st.ClientCount != 1 {
+		t.Fatalf("clients %d, want 1: nothing left to press Revoke All for", st.ClientCount)
 	}
 	if n := revokeEvents(app, activityAllRevoked); n != 0 {
 		t.Fatalf("recorded %d times before it was saved", n)
@@ -132,7 +128,7 @@ func TestRevokeAllIsNotDoneUntilItIsSaved(t *testing.T) {
 	if code, out := control(t, ctl, "secret", "POST", "/control/revoke_all", ""); code != 200 || out["revoked_clients"] != float64(1) {
 		t.Fatalf("revoke_all again: %d %v", code, out)
 	}
-	if st := app.controlStatus(); st.ClientCount != 0 || st.OwnerSessionCount != 0 {
+	if st := app.controlStatus(); st.ClientCount != 0 {
 		t.Fatalf("after it was saved: %+v", st)
 	}
 	if n := revokeEvents(app, activityAllRevoked); n != 1 {

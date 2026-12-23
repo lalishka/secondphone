@@ -176,7 +176,7 @@ final class MainUi {
     String setupPrompt;
     String firstPrompt;
     String clientsText;
-    /** Revoke All is offered while anyone has access: a client, or a browser signed in to the owner pages. */
+    /** Revoke All is offered while any client has access. */
     boolean canRevoke;
     /** The one state this pass was computed from; whatever else the pass draws reads it too. */
     BridgeState st;
@@ -410,11 +410,7 @@ final class MainUi {
         } else {
             ui.clientsText = s.get(UiStrings.Key.CLIENTS_CONNECTED_WITH_NAMES, clients, names);
         }
-        if (st.ownerSessionCount > 0) {
-            ui.clientsText = ui.clientsText + "\n"
-                    + s.get(UiStrings.Key.CLIENTS_OWNER_SESSIONS, st.ownerSessionCount);
-        }
-        ui.canRevoke = clients > 0 || st.ownerSessionCount > 0;
+        ui.canRevoke = clients > 0;
         ui.st = st;
         ui.clientList = clientList;
         ui.guardOn = in.guardOn;

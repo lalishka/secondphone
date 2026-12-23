@@ -115,9 +115,9 @@ type App struct {
 	// the browser that brought it (usb_approval.go).
 	usbTicket  string
 	usbBrowser string
-	// ownerGate orders owner-page changes against Revoke All: a change holds
-	// it shared while it checks the session and applies, Revoke All holds it
-	// exclusively while it clears the sessions.
+	// ownerGate orders approvals against Revoke All: an approval holds it
+	// shared while it gives access (unlessRevoked), Revoke All holds it
+	// exclusively while it takes all access away.
 	ownerGate sync.RWMutex
 	// authGen changes on every Revoke All; a caller authenticated under an
 	// earlier generation is no longer valid (see callerRevoked).

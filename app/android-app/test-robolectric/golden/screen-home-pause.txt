@@ -39,7 +39,6 @@ Text "See which agent did what on this phone"
 Text "View" tappable
 Text "SecondPhone <version>"
 > tap "Pause"
-  state ownerSessionCount: -1 -> 0
   state scriptsKnown: false -> true
   pref paused: null -> true
   toast: "Paused. Remote access is off."

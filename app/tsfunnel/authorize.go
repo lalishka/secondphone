@@ -344,17 +344,14 @@ dt{color:var(--secondary)}
 dd{margin:0;font-weight:550;unicode-bidi:isolate;word-break:normal}
 label,.scopes legend{display:block;font-weight:650;margin:0 0 10px;padding:0}
 .scopes{border:0;margin:0 0 24px;padding:0;min-width:0}
-.opt,.remember{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.opt{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
 .opt{border:1px solid var(--divider);border-radius:16px;padding:14px;margin-bottom:10px;font-weight:400}
 .opt:last-child{margin-bottom:0}
 .opt:has(input:checked){border-color:var(--accent);background:var(--active)}
-input[type=radio],input[type=checkbox]{flex:none;margin:2px 0 0;width:20px;height:20px;accent-color:var(--accent)}
+input[type=radio]{flex:none;margin:2px 0 0;width:20px;height:20px;accent-color:var(--accent)}
 .opt-t{display:block;font-weight:650}
 .opt-d,.hint{display:block;color:var(--secondary);font-size:.875rem;font-weight:400;margin-top:5px}
 .opt code{display:block;color:var(--secondary);font-size:.8125rem;font-weight:400}
-.more{margin:20px 0 0}.more summary{cursor:pointer;font-size:.9375rem;color:#506076}
-.remember{margin:12px 0 0;font-size:.9375rem;font-weight:550}
-.remember + .hint{margin-left:32px}
 input[type=text]{width:100%;padding:14px 10px;border-radius:14px;border:1px solid var(--outline);background:var(--ground);color:var(--ink);caret-color:var(--accent);font:700 1.625rem ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.16em;text-align:center}
 input[type=text]::placeholder{color:var(--hint)}
 #request{font-size:1rem;letter-spacing:.06em}
@@ -446,10 +443,7 @@ func renderConsent(w http.ResponseWriter, status int, cat *catalog, d consentDat
 			}
 		}
 		b.WriteString(pairingField(cat, d.Error, d.Error != ""))
-		// Rarely needed, so folded away: remembering this browser for script approvals.
-		b.WriteString(`<details class="more"><summary>` + esc(cat.T("more_options")) + `</summary><label class="remember"><input type="checkbox" name="remember_owner" value="1" aria-describedby="remember-hint"><span>` + esc(cat.T("remember_owner_label")) + `</span></label>
-<p id="remember-hint" class="hint">` + esc(cat.T("remember_owner_hint")) + `</p></details>
-<button type="submit">` + esc(cat.T("btn_approve")) + `</button>`)
+		b.WriteString(`<button type="submit">` + esc(cat.T("btn_approve")) + `</button>`)
 		if d.UserCode == "" {
 			// One tap on the phone instead of the code (phone_approval.go). It
 			// comes after the main button, which Enter in the code field presses.
@@ -680,13 +674,6 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 	code := randomB64(24)
 	if !a.unlessRevoked(gen, func() {
-		// Only when the owner asked for it does this browser stay signed in
-		// as the owner. The box is unticked by default: a browser
-		// on the phone itself must never hold the cookie, since an agent
-		// driving the phone could then approve its own requests.
-		if r.PostForm.Get("remember_owner") == "1" {
-			a.issueOwnerSession(w, r, "oauth")
-		}
 		a.mu.Lock()
 		a.markApproverLocked(d.ClientID, granted, rpcCaller{})
 		a.authCodes[code] = AuthCodeRecord{

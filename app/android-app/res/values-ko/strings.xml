@@ -111,7 +111,6 @@
     <string name="clients_none">페어링된 클라이언트 없음</string>
     <string name="clients_connected_count">%1$d개 페어링됨</string>
     <string name="clients_connected_with_names">%1$d개 페어링됨 · %2$s</string>
-    <string name="clients_owner_sessions">스크립트 승인 페이지에 로그인한 브라우저: %1$d개</string>
     <string name="clients_paired_meta">%1$s 페어링됨 · %2$s</string>
     <string name="action_revoke">연결 해제</string>
     <string name="action_revoking">해제 중…</string>
@@ -210,7 +209,7 @@
     <string name="dialog_revoke_client_title">%1$s 연결을 해제할까요?</string>
     <string name="dialog_revoke_client_message">이 클라이언트의 접근 권한이 즉시 사라지고, 저장해 둔 스크립트도 지워집니다. 이 폰 뒤에 묶은 폰에 저장한 것은 그 폰에 연결되는 대로 지웁니다. 다시 연결하려면 페어링 코드로 승인해야 합니다.</string>
     <string name="dialog_revoke_all_title">모든 접근 권한을 해제할까요?</string>
-    <string name="dialog_revoke_all_message">연결된 모든 클라이언트의 접근 권한이 즉시 사라지고, 그들이 저장한 스크립트가 지워지고(이 폰 뒤에 묶은 폰의 것은 연결되는 대로), 스크립트 승인 페이지에 로그인한 모든 브라우저가 로그아웃되며, 실행 중인 스크립트가 멈춥니다. 다시 연결하려면 페어링 코드로 승인해야 합니다.</string>
+    <string name="dialog_revoke_all_message">연결된 모든 클라이언트의 접근 권한이 즉시 사라지고, 그들이 저장한 스크립트가 지워지고(이 폰 뒤에 묶은 폰의 것은 연결되는 대로), 실행 중인 스크립트가 멈춥니다. 다시 연결하려면 페어링 코드로 승인해야 합니다.</string>
 
     <!-- Toasts -->
     <string name="toast_code_rotated">새 페어링 코드가 발급되었습니다. 기존 클라이언트는 계속 연결됩니다.</string>

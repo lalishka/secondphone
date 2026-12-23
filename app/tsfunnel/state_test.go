@@ -78,7 +78,8 @@ func TestLegacyStateFileIsHashedOnLoad(t *testing.T) {
 	  "clients": {"client_old": {"client_id": "client_old", "client_secret": "s3cret-value", "client_name": "Old",
 	    "redirect_uris": ["` + testRedirect + `"], "token_endpoint_auth_method": "client_secret_post", "created_at": 1}},
 	  "tokens": {"at_plain": {"client_id": "client_old", "scope": "phone:read phone:control",
-	    "refresh_token": "rt_plain", "expires_at": ` + jsonInt(time.Now().Add(time.Hour).UnixMilli()) + `}}
+	    "refresh_token": "rt_plain", "expires_at": ` + jsonInt(time.Now().Add(time.Hour).UnixMilli()) + `}},
+	  "owner_sessions": {"os_hash": {"created_at": 1, "last_used_at": 1, "expires_at": ` + jsonInt(time.Now().Add(time.Hour).UnixMilli()) + `}}
 	}`
 	if err := os.WriteFile(filepath.Join(dir, "mcp-state.json"), []byte(legacy), 0600); err != nil {
 		t.Fatal(err)
@@ -88,7 +89,7 @@ func TestLegacyStateFileIsHashedOnLoad(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	file := readStateFile(t, dir)
-	for _, plain := range []string{"at_plain", "rt_plain", "s3cret-value"} {
+	for _, plain := range []string{"at_plain", "rt_plain", "s3cret-value", "owner_sessions"} {
 		if strings.Contains(file, plain) {
 			t.Errorf("%q is still in the state file after loading", plain)
 		}

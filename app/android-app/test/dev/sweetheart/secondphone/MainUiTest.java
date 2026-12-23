@@ -20,7 +20,6 @@ final class MainUiTest {
         bs.tsOnline = true;
         bs.recentBackgroundKillNotice = "";
         bs.clientCount = -1;
-        bs.ownerSessionCount = -1;
         bs.clientNames = "";
         bs.pairingLockedUntilElapsed = 0L;
         bs.webhookLast = "";
@@ -151,20 +150,10 @@ final class MainUiTest {
         in.elapsedNow = 200_000L;
         Check.eq(null, MainUi.of(in).pairingLockText, "a lock that has run out is not shown");
 
-        // A browser signed in to the owner pages is access too: Revoke All signs it out.
-        in = inputs(bs -> {
-            bs.clientCount = 0;
-            bs.ownerSessionCount = 1;
-        });
-        ui = MainUi.of(in);
-        Check.that(ui.canRevoke, "an owner browser alone still offers Revoke All");
-        in = inputs(bs -> {
-            bs.clientCount = 0;
-            bs.ownerSessionCount = 0;
-        });
+        in = inputs(bs -> bs.clientCount = 0);
         Check.that(!MainUi.of(in).canRevoke, "nobody with access: nothing to revoke");
-        in = inputs(bs -> bs.ownerSessionCount = -1);
-        Check.that(!MainUi.of(in).canRevoke, "unknown counts offer nothing either");
+        in = inputs(bs -> bs.clientCount = -1);
+        Check.that(!MainUi.of(in).canRevoke, "an unknown count offers nothing either");
     }
 
     private static void updates() {

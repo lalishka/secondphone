@@ -215,10 +215,6 @@ func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
 	granted := g.scope
 	a.mu.Unlock()
 	if !deny && !a.unlessRevoked(gen, func() {
-		if form.Get("remember_owner") == "1" {
-			// See handleAuthorize: only on the owner's explicit opt-in.
-			a.issueOwnerSession(w, r, "device")
-		}
 		a.mu.Lock()
 		a.markApproverLocked(d.ClientID, granted, rpcCaller{})
 		a.mu.Unlock()

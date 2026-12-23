@@ -19,9 +19,6 @@ func TestApprovalPagesAreProtected(t *testing.T) {
 		if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Frame-Options") != "DENY" || strings.Contains(body, "<unsafe>") {
 			t.Errorf("%s lost page protections", name)
 		}
-		if strings.Contains(body, `name="remember_owner" value="1" checked`) {
-			t.Errorf("%s: remember must be opt-in", name)
-		}
 		if name == "device" && strings.Contains(body, `name="grant_scope"`) {
 			t.Error("read-only request gained a scope picker")
 		}

@@ -191,7 +191,7 @@
     <string name="dialog_revoke_client_title">¿Revocar %1$s?</string>
     <string name="dialog_revoke_client_message">Este cliente pierde el acceso de inmediato y se borran los scripts que guardó, también en los teléfonos detrás de este (en cuanto se pueda contactar con cada uno). Para volver a conectarlo, hay que aprobarlo con el código de emparejamiento.</string>
     <string name="dialog_revoke_all_title">¿Revocar todos los accesos?</string>
-    <string name="dialog_revoke_all_message">Todos los clientes conectados pierden el acceso de inmediato, se borran los scripts que guardaron, también en los teléfonos detrás de este (en cuanto se pueda contactar con cada uno), y se cierra la sesión en cualquier navegador recordado para aprobar scripts. Para volver a conectarse, cada cliente debe aprobarse con el código de emparejamiento.</string>
+    <string name="dialog_revoke_all_message">Todos los clientes conectados pierden el acceso de inmediato, se borran los scripts que guardaron, también en los teléfonos detrás de este (en cuanto se pueda contactar con cada uno), y se detienen los scripts en ejecución. Para volver a conectarse, cada cliente debe aprobarse con el código de emparejamiento.</string>
 
     <!-- Toasts -->
     <string name="toast_code_rotated">Nuevo código de emparejamiento. Los clientes existentes siguen conectados.</string>
@@ -238,7 +238,6 @@
     <string name="alert_bg_kill_title">Android detuvo SecondPhone</string>
 
     <!-- Scripts & Owner Sessions -->
-    <string name="clients_owner_sessions">Navegadores con sesión iniciada para aprobar scripts: %1$d</string>
     <string name="settings_scripts_title">Scripts</string>
     <string name="settings_scripts_desc">Los agentes pueden ejecutar JavaScript en el teléfono en una sola llamada y guardar scripts para volver a ejecutarlos. Las recetas integradas vienen con la app. Desactiva cualquiera aquí.</string>
     <string name="action_change">Cambiar</string>

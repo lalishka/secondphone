@@ -56,10 +56,6 @@ type controlStatus struct {
 	Pairing controlPairing `json:"pairing"`
 	// The built-in recipes and the saved scripts, without their code.
 	Scripts []scriptSummary `json:"scripts"`
-	// OwnerSessionCount is the number of browsers signed in as the owner
-	// (consent pages). Revoke All signs them out too, so the app offers
-	// it while any is left even with no client connected.
-	OwnerSessionCount int `json:"owner_session_count"`
 	// Activity is the latest tool call; the log itself is /control/activity.
 	Activity activitySummary `json:"activity"`
 	// PhoneApproval is a consent waiting for the owner's tap, absent when none.
@@ -143,7 +139,6 @@ func (a *App) controlStatus() controlStatus {
 	}
 	st.Pairing = a.pairingStatusLocked()
 	st.PhoneApproval = a.phoneApprovalStatusLocked()
-	st.OwnerSessionCount = a.ownerSessionCountLocked() + a.unsaved.sessions
 	if a.scripts != nil {
 		st.Scripts = append(a.recipeSummaries(), a.scripts.list()...)
 	}
@@ -174,14 +169,12 @@ func (a *App) clientRowsLocked() []controlClient {
 }
 
 // revokeAll drops every client registration, access and refresh token,
-// pending authorization code, owner browser session and pending script
-// approval in one step, so nothing issued before the call
-// works after it. The scripts AIs saved go too; the owner's stay. It reports
+// pending authorization code and pending approval in one step, so nothing
+// issued before the call works after it. The scripts AIs saved go too; the owner's stay. It reports
 // how many connected clients and tokens were cut off; err is set when that
 // could not be written to disk: access ends either way, but everyone stays
 // listed until it is (settleRevokes). Every in-flight MCP request and script
-// is cancelled, and an owner-page change still on its way is refused
-// (ownerGate).
+// is cancelled, and an approval still on its way is refused (ownerGate).
 func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.ownerGate.Lock()
 	defer a.ownerGate.Unlock()
@@ -192,15 +185,11 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 		rows = append(rows, a.clientRowLocked(id))
 	}
 	rows = append(rows, a.hubClientsLocked()...)
-	sessions := a.ownerSessionCountLocked()
 	tokens = len(a.state.Tokens)
 	a.state.Clients = make(map[string]OAuthClient)
 	a.state.Tokens = make(map[string]TokenRecord)
 	clear(a.devices)
 	a.authCodes = make(map[string]AuthCodeRecord)
-	// The owner's browser sessions go too: after Revoke All nothing issued
-	// before it works remotely.
-	a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
 	// And every hub pinned here.
 	for _, p := range a.state.HubPins {
 		a.pinGoneLocked(p)
@@ -211,7 +200,6 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.agentWindowUntil, a.hubInvite = time.Time{}, nil
 	a.beginRevokeLocked(rows...)
 	a.unsaved.all = true
-	a.unsaved.sessions += sessions
 	for id := range a.unsaved.clients {
 		if !strings.HasPrefix(id, "hub-") {
 			clients++

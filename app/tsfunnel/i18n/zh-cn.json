@@ -49,8 +49,5 @@
   "device_approved_title": "请求已批准",
   "device_approved_body": "返回你的智能体以确认连接。你可以关闭此页面。",
   "device_approved_star": "在 GitHub 上为 SecondPhone 点星",
-  "remember_owner_label": "记住此浏览器，用于远程批准脚本（30 天）",
-  "remember_owner_hint": "仅在电脑或主力手机上启用，切勿在运行 SecondPhone 的手机上启用。",
-  "more_options": "更多选项",
   "ais_approve_notice": "已连接的 AI 也可以批准其他 AI · 在手机上关闭：主页 → 访问与保护 → 允许 AI 连接其他 AI"
 }

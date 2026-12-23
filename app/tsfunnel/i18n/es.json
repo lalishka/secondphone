@@ -49,8 +49,5 @@
   "device_approved_title": "Solicitud aprobada",
   "device_approved_body": "Vuelve a tu agente para confirmar la conexión. Puedes cerrar esta página.",
   "device_approved_star": "Dar una estrella a SecondPhone en GitHub",
-  "remember_owner_label": "Recordar este navegador para aprobaciones remotas de scripts (30 días)",
-  "remember_owner_hint": "Solo en tu PC o teléfono principal, nunca en el teléfono con SecondPhone.",
-  "more_options": "Más opciones",
   "ais_approve_notice": "Una IA conectada también puede aprobar otras IA · desactivar en el teléfono: Inicio → Acceso y protección → Las IA conectan otras IA"
 }

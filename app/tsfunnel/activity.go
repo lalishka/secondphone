@@ -88,7 +88,7 @@ var activityDetails = map[string][]string{
 	activityPairingFailed:   nil,
 	activityPairingLocked:   nil,
 	activityPairingUnlocked: nil,
-	activityOwnerSignedIn:   nil,
+	activityOwnerSignedIn:   nil, // no longer written; older entries still read
 	activityClientRevoked:   nil,
 	activityAllRevoked:      nil,
 	activityPaused:          nil,

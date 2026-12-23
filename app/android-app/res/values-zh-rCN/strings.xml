@@ -112,7 +112,6 @@
     <string name="clients_none">尚未配对</string>
     <string name="clients_connected_count">已配对 %1$d 个</string>
     <string name="clients_connected_with_names">已配对 %1$d 个 · %2$s</string>
-    <string name="clients_owner_sessions">已登录脚本批准页面的浏览器：%1$d 个</string>
     <string name="clients_paired_meta">配对于 %1$s · %2$s</string>
     <string name="action_revoke">撤销</string>
     <string name="action_revoking">正在撤销…</string>
@@ -211,7 +210,7 @@
     <string name="dialog_revoke_client_title">撤销 %1$s？</string>
     <string name="dialog_revoke_client_message">该客户端将立即失去访问权限，它保存的脚本也会被删除；保存在此手机后面其他手机上的脚本，会在能连接到该手机时删除。如需再次连接，必须使用配对码重新批准。</string>
     <string name="dialog_revoke_all_title">撤销所有访问权限？</string>
-    <string name="dialog_revoke_all_message">所有已连接的客户端将立即失去访问权限，它们保存的脚本会被删除（此手机后面的其他手机会在能连接时删除），登录脚本批准页面的所有浏览器都会被登出，正在运行的脚本会停止。如需再次连接，客户端必须使用配对码重新批准。</string>
+    <string name="dialog_revoke_all_message">所有已连接的客户端将立即失去访问权限，它们保存的脚本会被删除（此手机后面的其他手机会在能连接时删除），正在运行的脚本会停止。如需再次连接，客户端必须使用配对码重新批准。</string>
 
     <!-- Toasts -->
     <string name="toast_code_rotated">已生成新配对码。现有客户端保持连接。</string>

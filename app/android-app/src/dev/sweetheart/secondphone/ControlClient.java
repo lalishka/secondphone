@@ -104,13 +104,12 @@ final class ControlClient {
             final String line = hookLine;
             final boolean ok = hookOk;
             // One answer, one change: a reader never sees the clients of this
-            // answer with the scripts or the owner sessions of the last one.
+            // answer with the scripts of the last one.
             BridgeState.update(bs -> {
                 bs.connectedClients = Collections.unmodifiableList(list);
                 bs.clientNames = names.toString();
                 bs.clientCount = st.optInt("client_count", list.size());
                 bs.hubPinCount = st.optInt("hub_pins", 0);
-                bs.ownerSessionCount = st.optInt("owner_session_count", 0);
                 bs.pairingFailures = pairing == null ? 0 : pairing.optInt("failures", 0);
                 bs.phoneApproval = phoneApproval;
                 bs.pairingLockedUntilElapsed = pairing != null && pairing.optBoolean("owner_reset_required")
@@ -128,7 +127,6 @@ final class ControlClient {
             // tsfunnel is starting or restarting; the next poll asks again.
             BridgeState.update(bs -> {
                 bs.clientCount = -1;
-                bs.ownerSessionCount = -1;
                 bs.clientNames = "";
                 bs.connectedClients = Collections.emptyList();
                 bs.scriptsKnown = false;
@@ -323,7 +321,6 @@ final class ControlClient {
         }
         BridgeState.update(bs -> {
             bs.clientCount = 0;
-            bs.ownerSessionCount = 0;
             bs.clientNames = "";
             bs.connectedClients = Collections.emptyList();
         });

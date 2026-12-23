@@ -57,6 +57,21 @@ func revokedContext(ctx context.Context) bool {
 	return errors.Is(context.Cause(ctx), errAccessRevoked)
 }
 
+// unlessRevoked runs fn, the part of an approval that gives access, unless
+// Revoke All ran since the caller read gen from authGen, which it does before
+// it checks the client or the pairing code. Revoke All takes ownerGate
+// exclusively, so it comes either before fn, which then does not run, or after
+// it, and then takes away what fn gave.
+func (a *App) unlessRevoked(gen uint64, fn func()) bool {
+	a.ownerGate.RLock()
+	defer a.ownerGate.RUnlock()
+	if gen != a.authGen.Load() {
+		return false
+	}
+	fn()
+	return true
+}
+
 // callerRevoked reports whether a caller that was authenticated earlier has
 // lost its access since: Revoke All ran (another generation), or the token it
 // came with is gone (Revoke on its client) or has expired. A caller that did
@@ -107,10 +122,9 @@ func (a *App) clientGoneLocked(c rpcCaller) bool {
 // back, so the clients stay listed, the app does not call them revoked, and
 // every status request and revoke tries again. Guarded by App.mu.
 type unsavedRevokes struct {
-	state    bool // the state file still has them
-	all      bool // Revoke All was among them
-	clients  map[string]controlClient
-	sessions int // owner browser sessions Revoke All ended
+	state   bool // the state file still has them
+	all     bool // Revoke All was among them
+	clients map[string]controlClient
 }
 
 // beginRevokeLocked notes clients whose access was just taken from a.state,
