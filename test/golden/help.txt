@@ -7,7 +7,7 @@ SET UP
   setup           Install the app on a phone and connect your AI
   connect         Connect one more AI to your phone
   approve         Approve an AI's sign-in over the USB cable
-  doctor          Check the phone, the app and the connection over adb (read-only)
+  doctor          Check the phone, the app and the connection over adb
 
 EVERY DAY
   status          Show the phone, its address, and which AIs are connected

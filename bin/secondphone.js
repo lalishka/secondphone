@@ -14,6 +14,7 @@ import {agentSteps,manualSteps} from '../lib/uninstall.js';
 import {approveOverUsb,disarmUsbApproval,setApprovalByAi} from '../lib/usb-approval.js';
 import {addToHub,removeFromHub,hubInfo,renamePhone} from '../lib/hub.js';
 import {setUpdates,updatePhone} from '../lib/update.js';
+import {restoreLine} from '../lib/restore.js';
 import {byAiLine,setupSummary,connectSummary,phoneOnlySummary,DOCTOR} from '../lib/summary.js';
 
 let json=process.argv.includes('--json');
@@ -289,7 +290,7 @@ async function main(){
   endProgress();
   if(json)return console.log(JSON.stringify(result,null,2));
   if(result.hub&&!options.verbose)return console.log(['SecondPhone '+result.version+' on '+result.serial+' is ready, behind the hub '+result.hub.hub+'.',
-    'Next: ask your AI to call phone_list, then pass device "'+result.hub.name+'" to reach this phone.',...(result.byAi?[byAiLine()]:[]),'Stuck? '+DOCTOR+' · every step: --verbose'].join('\n'));
+    'Next: ask your AI to call phone_list, then pass device "'+result.hub.name+'" to reach this phone.',...(result.byAi?[byAiLine()]:[]),...(result.restore?[restoreLine()]:[]),'Stuck? '+DOCTOR+' · every step: --verbose'].join('\n'));
   if(!result.dryRun&&result.mcpUrl&&!options.verbose)return console.log(setupSummary(result,setupAgents(options)));
   if(result.dryRun)console.log('DRY RUN (no device changes)');
   for(const action of result.actions)console.log('- '+action);

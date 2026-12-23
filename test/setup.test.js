@@ -236,3 +236,46 @@ test('setup reads whether AIs may approve others, says so when on, and never set
     }
   }
 });
+
+/** A ready phone whose app asks for WRITE_SECURE_SETTINGS. @param {string[]} calls @param {boolean} [refuses] */
+function restorePhone(calls,refuses=false){
+  let granted=false;
+  const d=readyPhone(calls), shell=d.shell, P='android.permission.WRITE_SECURE_SETTINGS';
+  d.shell=args=>{
+    const out=shell(args), a=args.join(' ');
+    if(a.startsWith('pm grant')&&a.endsWith(P))granted=!refuses;
+    return a.startsWith('dumpsys package')?P+': granted='+granted+'\n'+out:out;
+  };
+  return d;
+}
+
+test('setup and doctor grant what turning accessibility back on needs, and a refusal stops neither', async () => {
+  const saved=globalThis.fetch, dir=mkdtempSync(join(tmpdir(),'secondphone-restore-')), xdg=process.env.XDG_CONFIG_HOME;
+  globalThis.fetch=fakeFetch([]);
+  process.env.XDG_CONFIG_HOME=dir;
+  try{
+    const grants=calls=>calls.filter(c=>c.startsWith('pm grant'));
+    const calls=[], r=await setup(restorePhone(calls),{url:URL_MCP,noClaude:true,noHub:true},()=>{});
+    assert.equal(r.restore,true);
+    assert.equal(grants(calls).length,1);
+    const refused=[], r2=await setup(restorePhone(refused,true),{url:URL_MCP,noClaude:true,noHub:true},()=>{});
+    assert.equal(r2.restore,false);
+    assert.ok(r2.actions.some(a=>/Everything else works without it/.test(a)));
+
+    const seen=[], phone=restorePhone(seen), row=async()=>(await doctor(phone,{url:URL_MCP})).checks.find(c=>c.name==='Turn accessibility back on');
+    assert.deepEqual(await row(),{name:'Turn accessibility back on',ok:true,detail:'Allowed now, over adb'});
+    assert.equal((await row()).detail,'Allowed');
+    assert.equal(grants(seen).length,1);
+    assert.equal((await doctor(restorePhone([],true),{url:URL_MCP})).checks.find(c=>c.name==='Turn accessibility back on').ok,false);
+    const old=await doctor(readyPhone([]),{url:URL_MCP});
+    assert.ok(!old.checks.some(c=>c.name==='Turn accessibility back on'));
+  }finally{
+    globalThis.fetch=saved;
+    if(xdg===undefined)delete process.env.XDG_CONFIG_HOME;else process.env.XDG_CONFIG_HOME=xdg;
+    rmSync(dir,{recursive:true,force:true});
+  }
+});
+
+test('the plan names the permission', () => {
+  assert.ok(plan({noClaude:true}).some(a=>/WRITE_SECURE_SETTINGS/.test(a)));
+});
