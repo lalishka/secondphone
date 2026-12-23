@@ -235,11 +235,20 @@ final class Prefs {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_CONNECTIONS, false);
     }
 
-    static void setAgentConnections(Context ctx, boolean enabled) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AGENT_CONNECTIONS, enabled).commit();
-        Log.i(TAG, "agent_connections=" + enabled);
-        closeConnectionsOffer(ctx);
+    /**
+     * @return false if it could not be written down: off then holds until the app restarts, and on is taken back,
+     * so the caller must not call it done
+     */
+    static boolean setAgentConnections(Context ctx, boolean enabled) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        boolean before = sp.getBoolean(KEY_AGENT_CONNECTIONS, false);
+        boolean saved = sp.edit().putBoolean(KEY_AGENT_CONNECTIONS, enabled).commit();
+        // A failed commit still changes what this process reads.
+        if (!saved && enabled && !before) sp.edit().putBoolean(KEY_AGENT_CONNECTIONS, false).commit();
+        Log.i(TAG, "agent_connections=" + enabled + " saved=" + saved);
+        if (saved) closeConnectionsOffer(ctx);
         ControlClient.pollControl(ctx);
+        return saved;
     }
 
     static boolean connectionsOffered(Context ctx) {

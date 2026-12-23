@@ -22,11 +22,18 @@ final class BridgeState {
         final String clientId;
         final String clientName;
         final long createdAt;
+        /** The AI that let it in through phone_connections, "" for the owner. */
+        final String approvedBy;
 
         ConnectedClient(String clientId, String clientName, long createdAt) {
+            this(clientId, clientName, createdAt, "");
+        }
+
+        ConnectedClient(String clientId, String clientName, long createdAt, String approvedBy) {
             this.clientId = clientId;
             this.clientName = clientName;
             this.createdAt = createdAt;
+            this.approvedBy = approvedBy;
         }
     }
 

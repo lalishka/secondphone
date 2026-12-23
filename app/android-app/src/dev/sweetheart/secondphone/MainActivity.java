@@ -191,6 +191,7 @@ public class MainActivity extends Activity {
     private Switch overlaySwitch;
     private Switch hubWindowSwitch;
     private Switch agentConnectionsSwitch;
+    private Switch remoteResumeSwitch;
     /** Only on a phone that updated, until its owner answers. */
     private LinearLayout connectionsOfferCard;
     private Button connectionsOfferOn;
@@ -485,10 +486,23 @@ public class MainActivity extends Activity {
 
     // ---- Home View (Live / Paused Dashboard) -----------------------------
 
+    /**
+     * An AI's tap that was on its way when SecondPhone came up may end on it. What gives AIs more asks here first;
+     * the owner is told to tap again.
+     */
+    private boolean maybeAnAisTap() {
+        if (!RpcDispatcher.inputJustRan()) return false;
+        Toast.makeText(this, R.string.toast_ai_is_tapping, Toast.LENGTH_SHORT).show();
+        return true;
+    }
+
+    private void setAgentConnections(boolean on) {
+        if (!Prefs.setAgentConnections(this, on)) Toast.makeText(this, R.string.toast_setting_not_saved, Toast.LENGTH_LONG).show();
+    }
+
     private void answerConnectionsOffer(boolean on) {
-        // An AI's tap that was on its way when SecondPhone came up may end here.
-        if (RpcDispatcher.inputJustRan()) return;
-        if (on) Prefs.setAgentConnections(this, true);
+        if (maybeAnAisTap()) return;
+        if (on) setAgentConnections(true);
         else Prefs.closeConnectionsOffer(this);
         updateUi();
     }
@@ -718,6 +732,11 @@ public class MainActivity extends Activity {
         guardSwitch = labeledSwitch(getString(R.string.guard_title));
         guardSwitch.setChecked(Prefs.sensitiveGuardEnabled(this));
         guardSwitch.setOnCheckedChangeListener((v, on) -> {
+            if (Prefs.sensitiveGuardEnabled(this) == on) return;
+            if (!on && maybeAnAisTap()) {
+                v.setChecked(true);
+                return;
+            }
             Prefs.setSensitiveGuard(this, on);
             Toast.makeText(this, on ? R.string.toast_guard_on : R.string.toast_guard_off, Toast.LENGTH_SHORT).show();
         });
@@ -735,9 +754,14 @@ public class MainActivity extends Activity {
                 text(getString(R.string.hub_window_desc), 14, secondary, false), hubWindowSwitch);
         accessCard.addView(hubWindowRow, topMargin(10));
 
-        Switch remoteResumeSwitch = labeledSwitch(getString(R.string.remote_resume_title));
+        remoteResumeSwitch = labeledSwitch(getString(R.string.remote_resume_title));
         remoteResumeSwitch.setChecked(Prefs.remoteResumeEnabled(this));
         remoteResumeSwitch.setOnCheckedChangeListener((v, on) -> {
+            if (Prefs.remoteResumeEnabled(this) == on) return;
+            if (on && maybeAnAisTap()) {
+                v.setChecked(false);
+                return;
+            }
             Prefs.setRemoteResume(this, on);
             ControlClient.setRemoteResume(on);
         });
@@ -748,7 +772,9 @@ public class MainActivity extends Activity {
         agentConnectionsSwitch.setChecked(Prefs.agentConnectionsEnabled(this));
         agentConnectionsSwitch.setOnCheckedChangeListener((v, on) -> {
             // Also called when refresh follows a change made over the cable.
-            if (Prefs.agentConnectionsEnabled(this) != on) Prefs.setAgentConnections(this, on);
+            if (Prefs.agentConnectionsEnabled(this) == on) return;
+            if (!on || !maybeAnAisTap()) setAgentConnections(on);
+            v.setChecked(Prefs.agentConnectionsEnabled(this));
         });
         accessCard.addView(settingRow(getString(R.string.agent_connections_title),
                 text(getString(R.string.agent_connections_desc), 14, secondary, false), agentConnectionsSwitch), topMargin(10));
@@ -1553,7 +1579,7 @@ public class MainActivity extends Activity {
         StringBuilder sig = new StringBuilder();
         for (BridgeState.ConnectedClient c : clients) {
             sig.append(c.clientId).append('|').append(c.clientName).append('|').append(c.createdAt)
-                    .append('|').append(revokingClientIds.contains(c.clientId) ? '1' : '0').append('\n');
+                    .append('|').append(c.approvedBy).append('|').append(revokingClientIds.contains(c.clientId) ? '1' : '0').append('\n');
         }
         String nextSig = sig.toString();
         if (nextSig.equals(lastClientsSignature)) return;
@@ -1607,8 +1633,8 @@ public class MainActivity extends Activity {
 
     private String formatClientMeta(BridgeState.ConnectedClient c) {
         String id = shortClientId(c.clientId);
-        if (c.createdAt <= 0L) return id;
-        return getString(R.string.clients_paired_meta, formatDateTime(c.createdAt * 1000L), id);
+        String meta = c.createdAt <= 0L ? id : getString(R.string.clients_paired_meta, formatDateTime(c.createdAt * 1000L), id);
+        return c.approvedBy.isEmpty() ? meta : meta + "\n" + getString(R.string.clients_approved_by_ai, c.approvedBy);
     }
 
     private String formatDateTime(long unixMs) {
@@ -1624,10 +1650,18 @@ public class MainActivity extends Activity {
         return id.length() > 14 ? id.substring(0, 14) + "…" : id;
     }
 
+    private String revokeClientMessage() {
+        String message = getString(R.string.dialog_revoke_client_message);
+        for (BridgeState.ConnectedClient c : BridgeState.get().connectedClients) {
+            if (!c.approvedBy.isEmpty()) return message + "\n\n" + getString(R.string.dialog_revoke_client_with);
+        }
+        return message;
+    }
+
     private void confirmRevokeClient(BridgeState.ConnectedClient c) {
         askDanger(new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.dialog_revoke_client_title, c.clientName))
-                .setMessage(R.string.dialog_revoke_client_message)
+                .setMessage(revokeClientMessage())
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.action_revoke, (dialog, which) -> revokeClient(c)));
     }

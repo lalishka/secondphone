@@ -66,7 +66,8 @@ final class ControlClient {
                 long createdAt = item.optLong("created_at", 0L);
                 if (name.isEmpty()) name = id;
                 if (!id.isEmpty()) {
-                    list.add(new BridgeState.ConnectedClient(id, name, createdAt));
+                    list.add(new BridgeState.ConnectedClient(id, name, createdAt,
+                            DisplayText.name(item.optString("approved_by", ""))));
                 }
                 if (name.isEmpty()) continue;
                 if (names.length() > 0) names.append(", ");

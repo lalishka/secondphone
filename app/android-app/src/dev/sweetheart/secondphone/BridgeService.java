@@ -21,6 +21,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.util.Log;
 import java.io.File;
 import java.io.IOException;
@@ -29,6 +30,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -280,16 +282,22 @@ public class BridgeService extends Service {
 
     /** One line on the phone for each connection an AI approved or revoked; the activity log has it too. */
     static void noticeConnection(Context ctx, String text) {
+        // A tag for each text: a second change does not hide the first.
+        noticeConnection(ctx, ctx.getString(R.string.app_name), Collections.singletonList(text), text);
+    }
+
+    /** The first line shows when the notification is folded, all of them when it is open. */
+    static void noticeConnection(Context ctx, String title, List<String> lines, String tag) {
         try {
             Notification notice = new Notification.Builder(ctx, ALERT_CHANNEL_ID)
-                    .setContentTitle(ctx.getString(R.string.app_name))
-                    .setContentText(text)
+                    .setContentTitle(title)
+                    .setContentText(lines.get(0))
+                    .setStyle(new Notification.BigTextStyle().bigText(TextUtils.join("\n", lines)))
                     .setSmallIcon(R.drawable.ic_stat_secondphone)
                     .setContentIntent(launchMainIntent(ctx))
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setAutoCancel(true).build();
-            // A tag for each text: a second approval does not hide the first.
-            ctx.getSystemService(NotificationManager.class).notify(text, CONNECTION_NOTIFICATION_ID, notice);
+            ctx.getSystemService(NotificationManager.class).notify(tag, CONNECTION_NOTIFICATION_ID, notice);
         } catch (SecurityException e) {
             Log.w(TAG, "Connection notification permission unavailable");
         }

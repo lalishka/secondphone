@@ -13,6 +13,7 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -421,22 +422,35 @@ final class RpcDispatcher {
         String name = DisplayText.name(p.optString("client_name", ""));
         if (name.isEmpty()) name = clientId;
         String by = AgentOverlay.sanitizeOwner(ctx, caller);
-        int text;
+        // Names nobody checked: each on a line of its own, never in the title.
+        List<String> lines = new ArrayList<>();
+        lines.add(ctx.getString(R.string.connection_line_client, name));
+        int title;
         switch (kind) {
             case "approved":
-                text = R.string.connection_approved_by;
+                title = R.string.connection_approved_title;
+                lines.add(ctx.getString(R.string.connection_line_by, by));
+                // One window lets one AI in: the owner's code goes with it.
+                Prefs.closePairing(ctx);
                 ControlClient.pollControl(ctx);
+                break;
+            case "ended_with":
+                title = R.string.connection_ended_title;
+                lines.add(ctx.getString(R.string.connection_line_approver, by));
+                ControlClient.revokedByAgent(ctx, clientId, !clientId.isEmpty() && screenCaller.equals(clientId), true);
                 break;
             case "revoked":
             case "revoke_not_saved":
                 boolean saved = "revoked".equals(kind);
-                text = saved ? R.string.connection_revoked_by : R.string.connection_revoke_not_saved_by;
+                title = R.string.connection_revoked_title;
+                lines.add(ctx.getString(R.string.connection_line_by, by));
+                if (!saved) lines.add(ctx.getString(R.string.connection_line_not_saved));
                 ControlClient.revokedByAgent(ctx, clientId, !clientId.isEmpty() && screenCaller.equals(clientId), saved);
                 break;
             default:
                 throw BridgeException.failed("invalid_args", "Unknown connection notice.");
         }
-        BridgeService.noticeConnection(ctx, ctx.getString(text, by, name));
+        BridgeService.noticeConnection(ctx, ctx.getString(title), lines, kind + ":" + clientId + ":" + System.currentTimeMillis());
         return new JSONObject().put("ok", true);
     }
 

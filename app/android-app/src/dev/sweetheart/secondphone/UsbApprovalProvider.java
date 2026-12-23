@@ -166,9 +166,9 @@ public final class UsbApprovalProvider extends ContentProvider {
         }
         long identity = Binder.clearCallingIdentity();
         try {
-            if (arg != null) Prefs.setAgentConnections(getContext(), "on".equals(arg));
+            boolean saved = arg == null || Prefs.setAgentConnections(getContext(), "on".equals(arg));
             Bundle result = new Bundle();
-            result.putString("json", "{\"ok\":true,\"by_ai\":" + Prefs.agentConnectionsEnabled(getContext()) + "}");
+            result.putString("json", (saved ? "{\"ok\":true" : "{\"ok\":false,\"error\":\"persist_failed\"") + ",\"by_ai\":" + Prefs.agentConnectionsEnabled(getContext()) + "}");
             return result;
         } finally {
             Binder.restoreCallingIdentity(identity);

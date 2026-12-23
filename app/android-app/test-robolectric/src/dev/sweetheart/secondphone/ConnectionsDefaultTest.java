@@ -3,15 +3,20 @@ package dev.sweetheart.secondphone;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.Application;
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.net.Uri;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.Switch;
 import android.widget.TextView;
+import java.io.File;
 import java.util.Arrays;
 import org.junit.After;
 import org.junit.Before;
@@ -19,6 +24,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowBinder;
+import org.robolectric.shadows.ShadowToast;
 import org.robolectric.util.ReflectionHelpers;
 
 /**
@@ -57,7 +64,28 @@ public class ConnectionsDefaultTest {
                 .getInternalMutablePackageInfo(TestApp.app().getPackageName());
         own.firstInstallTime = installed;
         own.lastUpdateTime = updated;
-        TestApp.app().onCreate();
+        processOf(TestApp.app()).onCreate();
+    }
+
+    /** A new process of app: Android attaches it, opens its providers, then calls onCreate. */
+    private static DroidPodApplication processOf(Application app) {
+        DroidPodApplication next = new DroidPodApplication();
+        ReflectionHelpers.callInstanceMethod(Application.class, next, "attach",
+                ReflectionHelpers.ClassParameter.from(Context.class, app.getBaseContext()));
+        return next;
+    }
+
+    /** setup's first call after an install saves the update mode, and Android answers it before onCreate. */
+    @Test public void aNewInstallThatSetupCalledFirstHasItOn() {
+        TestApp.prefs().edit().clear().commit();
+        PackageInfo own = shadowOf(TestApp.app().getPackageManager())
+                .getInternalMutablePackageInfo(TestApp.app().getPackageName());
+        own.firstInstallTime = own.lastUpdateTime = 1000;
+        DroidPodApplication next = processOf(TestApp.app());
+        Prefs.setUpdateMode(TestApp.app(), UpdateRules.MODE_AUTO);
+        next.onCreate();
+        assertTrue(on());
+        assertFalse(offered());
     }
 
     private static boolean on() {
@@ -178,7 +206,7 @@ public class ConnectionsDefaultTest {
         assertTrue(on());
         assertFalse(offered());
         assertEquals(View.GONE, card.getVisibility());
-        assertTrue(((android.widget.Switch) field(s, "agentConnectionsSwitch")).isChecked());
+        assertTrue(((Switch) field(s, "agentConnectionsSwitch")).isChecked());
         assertNull("answered", offerNotice());
     }
 
@@ -201,6 +229,54 @@ public class ConnectionsDefaultTest {
         ((Button) field(s, "connectionsOfferOn")).performClick();
         assertFalse(on());
         assertTrue(offered());
+        assertEquals(TestApp.app().getString(R.string.toast_ai_is_tapping), ShadowToast.getTextOfLatestToast());
+    }
+
+    /** The switches on the same card are as open to such a tap; turning something off for AIs works at once. */
+    @Test public void anAisTapDoesNotMoveTheSwitchesTowardsAIs() {
+        processStart(true, 1000, 2000);
+        Prefs.setSensitiveGuard(TestApp.app(), true);
+        Prefs.setRemoteResume(TestApp.app(), false);
+        Screen s = home();
+        Switch connections = field(s, "agentConnectionsSwitch"), resume = field(s, "remoteResumeSwitch"), guard = field(s, "guardSwitch");
+        ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", SystemClock.uptimeMillis());
+        for (Switch w : new Switch[] {connections, resume, guard}) w.performClick();
+        assertFalse(on());
+        assertFalse(connections.isChecked());
+        assertFalse(Prefs.remoteResumeEnabled(TestApp.app()));
+        assertFalse(resume.isChecked());
+        assertTrue(Prefs.sensitiveGuardEnabled(TestApp.app()));
+        assertTrue(guard.isChecked());
+        assertEquals(TestApp.app().getString(R.string.toast_ai_is_tapping), ShadowToast.getTextOfLatestToast());
+        ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", 0L);
+        connections.performClick();
+        assertTrue(on());
+        ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", SystemClock.uptimeMillis());
+        connections.performClick();
+        assertFalse("the owner turns it off while an AI works", on());
+    }
+
+    /** No room to save: the phone says so instead of calling it off, and a failed on is not on. */
+    @Test public void aChangeThatWasNotSavedIsNotCalledDone() {
+        processStart(false, 1000, 1000);
+        Screen s = home();
+        File dir = new File(TestApp.app().getDataDir(), "shared_prefs");
+        assertTrue(dir.isDirectory() && dir.setWritable(false));
+        try {
+            Switch connections = field(s, "agentConnectionsSwitch");
+            connections.performClick();
+            assertFalse("off for now all the same", on());
+            assertEquals(TestApp.app().getString(R.string.toast_setting_not_saved), ShadowToast.getTextOfLatestToast());
+            assertFalse(Prefs.setAgentConnections(TestApp.app(), true));
+            assertFalse(on());
+            ShadowBinder.setCallingUid(2000);
+            assertEquals("{\"ok\":false,\"error\":\"persist_failed\",\"by_ai\":false}", TestApp.app().getContentResolver()
+                    .call(Uri.parse("content://dev.sweetheart.secondphone.usbapproval"), "by_ai", "off", null).getString("json"));
+        } finally {
+            ShadowBinder.setCallingUid(android.os.Process.myUid());
+            assertTrue(dir.setWritable(true));
+        }
+        assertTrue(Prefs.setAgentConnections(TestApp.app(), false));
     }
 
     @Test public void aNewInstallShowsNoCard() {

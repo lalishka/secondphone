@@ -1,6 +1,7 @@
 package dev.sweetheart.secondphone;
 
 import android.app.Application;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -13,13 +14,18 @@ public final class DroidPodApplication extends Application {
     long pairingExpiresAt;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        // It has to see whether anything was saved before this version ran. Android opens the providers before
+        // onCreate, and setup's first call to one (UpdateProvider) saves a setting on a phone that is new.
+        initializeConnections(getSharedPreferences(Prefs.PREFS, MODE_PRIVATE), neverUpdated());
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
         // Run before any service, even when Android starts us without an activity.
-        SharedPreferences prefs = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
-        // First: it has to see whether anything was saved before this version ran.
-        initializeConnections(prefs, neverUpdated());
-        initializePreferences(prefs);
+        initializePreferences(getSharedPreferences(Prefs.PREFS, MODE_PRIVATE));
     }
 
     /** Whether this very install is the first one: Android keeps both times, and an update moves only the second. */
@@ -46,7 +52,7 @@ public final class DroidPodApplication extends Application {
             if (neverUpdated && prefs.getAll().isEmpty()) editor.putBoolean(Prefs.KEY_AGENT_CONNECTIONS, true);
             else editor.putBoolean(Prefs.KEY_CONNECTIONS_OFFER, true);
         }
-        // Not saved: it stays off, and the next start decides again.
+        // Not saved: this run goes by what was decided, and the next start decides again.
         if (!editor.commit()) Log.w("SecondPhone", "Could not persist the connections default");
     }
 

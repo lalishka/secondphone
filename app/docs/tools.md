@@ -435,15 +435,18 @@ the answer of a `phone_update` whose access ended while it asked GitHub.
 
 | `action` | Takes | Does |
 | --- | --- | --- |
-| `list` | | `waiting[]` (`request`, `client_name`, `returns_to`, `scope`, `expires_in_ms`) and `connected[]` (`client_id`, `client_name`, `connected_at`, `this_connection`) |
+| `list` | | `waiting[]` (`request`, `client_name`, `returns_to`, `scope`, `expires_in_ms`) and `connected[]` (`client_id`, `client_name`, `connected_at`, `this_connection`; `approved_by` and `approved_by_client_id` where an AI let it in) |
 | `open` | | Takes requests from new AIs for 10 minutes, or until one is approved |
 | `approve` | `request`, `number` | Lets the new AI in |
 | `decline` | `request` | Turns it away |
-| `revoke` | `client_id` | Ends that AI's access at once and deletes the scripts it saved |
+| `revoke` | `client_id` | Ends that AI's access at once and deletes the scripts it saved. Connections it let in end with it (`also_ended`) |
 
 To let a new AI in: call `open`; on the new AI's consent page in a browser press **Approve on the phone instead**;
 call `list`; call `approve` with the `request` and the two-digit number. **The number is shown on the consent page**
 and nowhere in this tool's answers. The page goes on by itself within a few seconds.
+
+**One step only:** a connection that an AI let in can `list` and nothing else here, until the owner approves it on the
+phone. Behind a hub, a phone takes calls from such a connection only while its own switch is on.
 
 | Code | Meaning |
 | --- | --- |
@@ -451,6 +454,10 @@ and nowhere in this tool's answers. The page goes on by itself within a few seco
 | `not_waiting` | The request ran out (3 minutes), was answered, or was dropped because a second one came |
 | `wrong_number` | Not the number on the consent page; `tries_left` says how many are left (3 for a request) |
 | `too_many_tries` | 6 wrong numbers from this AI, or 12 from all, in an hour. Wait `retry_after_ms` |
+| `too_many_changes` | 6 approvals and revokes by this AI, or 12 by all, in an hour. Wait `retry_after_ms` |
+| `approved_by_ai` | An AI let this connection in, so it lets no one else in or out |
+| `hub_ai_approved` | From any tool with `device`: an AI let this connection in on the hub, and that phone's own switch is off (or its app is older than 0.4.12). The user turns the switch on there, or approves this AI on the hub |
+| `approval_not_noted` | The hub could not write the approval down (storage full), so it sent none |
 | `client_not_found`, `own_connection` | No such connected AI, or the one making the call (or the hub it came through) |
 | `revoke_not_saved` | The access ended, but the phone could not write that down; a restart could bring it back until it does |
 

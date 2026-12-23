@@ -83,7 +83,9 @@ final class ActivityLog {
         if (!e.clientName.isEmpty()) out.append(e.clientName).append(" · ");
         if (!e.clientId.isEmpty()) out.append(e.clientId).append("… · ");
         out.append(when);
-        if (!e.by.isEmpty()) out.append(" · ").append(ctx.getString(R.string.activity_by, e.by));
+        if (!e.by.isEmpty()) {
+            out.append(" · ").append(ctx.getString("paired".equals(e.kind) ? R.string.clients_approved_by_ai : R.string.activity_by, e.by));
+        }
         String result = resultText(ctx, e.result);
         if (!result.isEmpty()) out.append(" · ").append(result);
         if (e.steps > 0) {
@@ -171,7 +173,8 @@ final class ActivityLog {
             case "owner_signed_in":
                 return ctx.getString(R.string.activity_event_owner_signed_in);
             case "client_revoked":
-                return ctx.getString(R.string.activity_event_client_revoked);
+                return ctx.getString("with_approver".equals(e.detail)
+                        ? R.string.activity_event_client_ended_with : R.string.activity_event_client_revoked);
             case "all_revoked":
                 return ctx.getString(R.string.activity_event_all_revoked);
             case "paused":

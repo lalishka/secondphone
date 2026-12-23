@@ -112,8 +112,8 @@ public class AgentConnectionsTest {
 
     private static String shown() {
         Notification n = shadowOf(notices()).getAllNotifications().stream()
-                .filter(x -> x.extras.getString(Notification.EXTRA_TEXT, "").contains("Claude")).findFirst().orElse(null);
-        return n == null ? "" : n.extras.getString(Notification.EXTRA_TEXT);
+                .filter(x -> String.valueOf(x.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)).contains("Claude")).findFirst().orElse(null);
+        return n == null ? "" : n.extras.getString(Notification.EXTRA_TITLE) + "\n" + n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
     }
 
     private static final String DRIVER = "{\"client_id\":\"driver\",\"client_name\":\"Claude\",\"created_at\":2}";
@@ -128,7 +128,8 @@ public class AgentConnectionsTest {
         try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
             tsfunnel.status("{\"ok\":true,\"clients\":[" + MUSE + "," + DRIVER + "]}");
             assertTrue(notice("approved", "c1", "Mu\u202ese\n2").getBoolean("ok"));
-            assertEquals("Claude approved a new connection: Muse 2", shown());
+            // Names nobody checked stay on lines of their own, out of the title.
+            assertEquals("An AI connected another AI\nConnection: Muse 2\nAI that did it: Claude", shown());
             assertEquals("the new AI is on the list at once", "Muse, Claude", clients());
             notices().cancelAll();
             assertTrue(notice("revoke_not_saved", "c1", "Muse").getBoolean("ok"));
@@ -137,8 +138,11 @@ public class AgentConnectionsTest {
             notices().cancelAll();
             tsfunnel.status("{\"ok\":true,\"clients\":[" + DRIVER + "]}");
             assertTrue(notice("revoked", "c1", "Muse").getBoolean("ok"));
-            assertEquals("Claude revoked the connection of Muse", shown());
+            assertEquals("An AI ended a connection\nConnection: Muse\nAI that did it: Claude", shown());
             assertEquals("Claude", clients());
+            notices().cancelAll();
+            assertTrue(notice("ended_with", "c1", "Muse").getBoolean("ok"));
+            assertEquals("A connection ended\nConnection: Muse\nIt ended with the AI that had approved it: Claude", shown());
             notices().cancelAll();
             assertFalse(notice("other", "c1", "Muse").optBoolean("ok"));
             assertEquals("", shown());
@@ -148,7 +152,38 @@ public class AgentConnectionsTest {
     @Test public void aPauseRightAfterDoesNotHideTheNotice() throws Exception {
         TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
         assertTrue(notice("approved", "c2", "Muse").getBoolean("ok"));
-        assertEquals("Claude approved a new connection: Muse", shown());
+        assertTrue(shown(), shown().startsWith("An AI connected another AI\nConnection: Muse"));
+    }
+
+    @Test public void twoOfTheSameNameAreTwoNotices() throws Exception {
+        notice("approved", "c1", "Muse");
+        notice("approved", "c2", "Muse");
+        assertEquals(2, shadowOf(notices()).getAllNotifications().size());
+    }
+
+    /** One window lets one AI in, whoever answers: the owner's code goes too. */
+    @Test public void anAIsApprovalClosesTheOwnersWindow() throws Exception {
+        Prefs.rotatePairingCode(TestApp.app());
+        assertFalse(((DroidPodApplication) TestApp.app()).pairingCode.isEmpty());
+        notice("approved", "c1", "Muse");
+        assertEquals("", ((DroidPodApplication) TestApp.app()).pairingCode);
+    }
+
+    @Test public void theListSaysWhichConnectionsAnAIApproved() throws Exception {
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
+            tsfunnel.status("{\"ok\":true,\"clients\":[" + DRIVER + ",{\"client_id\":\"c1\",\"client_name\":\"Muse\",\"created_at\":3,"
+                    + "\"approved_by\":\"Cla\u202eude\"}]}");
+            ControlClient.pollControl(TestApp.app());
+            assertEquals("Muse, Claude".length(), clients().length());
+            List<BridgeState.ConnectedClient> list = BridgeState.get().connectedClients;
+            Screen s = Screen.launch(new Transcript(tsfunnel));
+            String owners = ReflectionHelpers.callInstanceMethod(s.activity, "formatClientMeta",
+                    ReflectionHelpers.ClassParameter.from(BridgeState.ConnectedClient.class, list.get(0)));
+            String ais = ReflectionHelpers.callInstanceMethod(s.activity, "formatClientMeta",
+                    ReflectionHelpers.ClassParameter.from(BridgeState.ConnectedClient.class, list.get(1)));
+            assertFalse(owners, owners.contains("Approved by an AI"));
+            assertTrue(ais, ais.endsWith("\nApproved by an AI: Claude"));
+        }
     }
 
     @Test public void theActivityLogSaysWhoDidIt() throws Exception {
@@ -159,5 +194,10 @@ public class AgentConnectionsTest {
         assertEquals("Muse · 10:00 · by Claude", ActivityLog.meta(TestApp.app(), log.get(0), "10:00"));
         assertEquals("Muse · 10:00", ActivityLog.meta(TestApp.app(), log.get(1), "10:00"));
         assertEquals("Managed AI connections", ActivityLog.title(TestApp.app(), log.get(2)));
+        log = ActivityLog.parse(new JSONObject("{\"entries\":["
+                + "{\"kind\":\"paired\",\"client_name\":\"Muse\",\"detail\":\"control\",\"by\":\"Claude\"},"
+                + "{\"kind\":\"client_revoked\",\"client_name\":\"Muse\",\"detail\":\"with_approver\"}]}"));
+        assertEquals("Muse · 10:00 · Approved by an AI: Claude", ActivityLog.meta(TestApp.app(), log.get(0), "10:00"));
+        assertEquals("Ended with the AI that had approved it", ActivityLog.title(TestApp.app(), log.get(1)));
     }
 }

@@ -57,6 +57,8 @@ final class TestApp {
         Locale.setDefault(Locale.US);
         settle();
         Prefs.closePairing(app());
+        // An input of an earlier test must not make this one's taps look like an AI's.
+        org.robolectric.util.ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", 0L);
         prefs().edit().clear()
                 .putBoolean(Prefs.KEY_LEGACY_NETWORK, true).commit();
         BridgeState.update(e -> {
