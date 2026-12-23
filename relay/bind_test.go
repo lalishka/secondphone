@@ -370,3 +370,22 @@ func TestBindMessageIsItsOwn(t *testing.T) {
 		t.Fatal("the two messages start alike")
 	}
 }
+
+func TestTheLogSaysWhenTheSecondAuthorityIsSwitched(t *testing.T) {
+	var log logLines
+	h := startRelayWith(t, server.Config{Logf: log.logf, SecondCA: &server.SecondCA{StateFile: filepath.Join(t.TempDir(), "state")}})
+	path := filepath.Join(t.TempDir(), "on")
+	for _, content := range []string{"", "google\n", "google\n", "# later\n", ""} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.srv.LoadSecondCAFile(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	if got := strings.Join(log.lines, "|"); got != "second CA: google|second CA: off" {
+		t.Fatalf("log: %s", got)
+	}
+}

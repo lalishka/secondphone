@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto"
 	"crypto/ecdsa"
@@ -13,9 +14,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -127,6 +130,10 @@ func (s *Server) LoadSecondCAFile(path string) error {
 	}
 	s.bind.mu.Lock()
 	defer s.bind.mu.Unlock()
+	if !maps.Equal(on, s.bind.on) {
+		state := strings.Join(slices.Sorted(maps.Keys(on)), ", ")
+		s.cfg.Logf("second CA: %s", cmp.Or(state, "off"))
+	}
 	s.bind.on = on
 	return nil
 }

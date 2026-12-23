@@ -96,6 +96,11 @@ func main() {
 	}
 	if *secondCA != "" {
 		// Only new phones depend on it: a mistake in it must not keep the relay down.
+		if f, err := os.Open(*googleKey); err != nil {
+			log.Printf("google key file: %v", err)
+		} else {
+			f.Close()
+		}
 		if err := srv.LoadSecondCAFile(*secondCA); err != nil {
 			log.Printf("second CA file: %v (off)", err)
 		}
