@@ -103,11 +103,21 @@ Point `sp.example.com`, `relay.sp.example.com` and `*.sp.example.com` at the ser
 
 ### Certificate limits
 
-Each phone gets a certificate for its own name from Let's Encrypt. Let's Encrypt issues up to [50 new certificates per registered domain every 7 days](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-registered-domain), one more every 202 minutes, for all phones on the relay together. Renewals do not count. When the limit is used up, a new phone shows how many hours are left and tries again by itself; phones that already have a certificate are not affected.
+Each phone gets a certificate for its own name from Let's Encrypt. Let's Encrypt issues up to [50 new certificates per registered domain every 7 days](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-registered-domain), one more every 202 minutes, for all phones on the relay together. Renewals do not count. Phones that already have a certificate are not affected when the limit is used up.
+
+A new phone that meets the limit goes to a second authority, [Google Trust Services](https://pki.goog/), if its relay offers one. Otherwise, or if that fails too, it shows when it tries again and does so by itself.
 
 - A reinstall that deletes the app's data makes a new name, and so uses one more. An update keeps the name and the certificate.
 - Expecting more than about 40 new phones a week? Ask for a higher limit with the form linked from that page, a few weeks ahead.
-- There is no fallback. ZeroSSL needs an account and does not offer the TLS-ALPN-01 check that works through the relay (checked on 2026-12-22).
+- A certificate is renewed where it came from. Only when that has not worked and fewer than 7 days are left does the phone ask the other authority.
+
+**Offering the second authority.** Google gives an account only to someone who holds a one-time secret from a Google Cloud project. The phone makes its own account key and sends the relay the public half, signed with the phone's device key. The relay fetches a secret, uses it to vouch for that one key, and throws it away: neither the secret nor the relay's Google key reaches a phone, and the relay sees neither the phone's certificate key nor its account key. It is off unless you turn it on:
+
+1. In a Google Cloud project of your own, enable the Public Certificate Authority API and make a service account with only the role `roles/publicca.externalAccountKeyCreator`. [Google's terms](https://pki.goog/repository/) apply to the certificates.
+2. Give its key file to the relay with `-google-key-file` or `$SECONDPHONE_GOOGLE_KEY_FILE`, readable by the relay only.
+3. Point `-second-ca-file` at a file with the line `google`. The relay reads it on `SIGHUP` and every 30 s, so emptying the file turns the second authority off without a restart. Phones that already have a Google certificate keep renewing it.
+
+Do not delete that project later: Google then ends every account made through it, and those phones cannot renew.
 
 Limits and abuse handling (defaults are in brackets):
 
@@ -119,6 +129,7 @@ Limits and abuse handling (defaults are in brackets):
 | `-registrations-per-ip-hour` [10] | New device keys accepted from one IP per hour |
 | `-idle` [2m] | Close a forwarded connection after this long with no bytes |
 | `-deny-file` | Blocked device IDs, one per line. Reloaded on `SIGHUP` and every 30 s; denied phones are cut off at once |
+| `-second-ca-file` [off], `-google-key-file` | The [second certificate authority](#certificate-limits). The relay vouches 3 times per phone, 3 times an hour per IP, and 20 times an hour and 200 times a day in all |
 | `-abuse-email`, `-security-email` | Contacts on the page at `https://sp.example.com` and in its `/.well-known/security.txt` |
 
 **Why 48 per IP.** One address is often many clients: an office or a school behind one NAT, or one computer with several AI sessions. Each session holds a connection or more while it works; with app versions up to v0.4.7 it also holds one the whole time, for its `GET /mcp` stream (later versions answer that with 405). The earlier default of 8 was used up on 2026-12-22 by one computer with more than ten sessions, and every new session was cut off. 48 stays below `-max-streams` (64), so one address cannot fill a phone; when a phone is full, a newcomer takes a slot from the address that holds the most. It also stays below `-max-conns-per-ip` (64), which counts everything from an address, for all phones together and including the tunnels of phones on that network. If you raise `-max-streams-per-ip`, keep it below both.

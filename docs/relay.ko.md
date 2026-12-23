@@ -43,11 +43,21 @@ GOOS=linux GOARCH=amd64 go build -o secondphone-relay ./cmd/secondphone-relay
 
 ### 인증서 한도
 
-폰은 저마다 자기 이름의 인증서를 Let's Encrypt에서 받습니다. Let's Encrypt는 [등록 도메인 하나에 7일 동안 새 인증서를 50장까지](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-registered-domain) 내주고, 202분마다 한 장씩 자리가 다시 생깁니다. 이 한도는 중계에 붙은 모든 폰이 함께 씁니다. 갱신은 세지 않습니다. 한도를 다 쓰면 새 폰에는 몇 시간 뒤에 다시 시도하는지 나오고, 폰이 알아서 다시 신청합니다. 이미 인증서가 있는 폰은 영향을 받지 않습니다.
+폰은 저마다 자기 이름의 인증서를 Let's Encrypt에서 받습니다. Let's Encrypt는 [등록 도메인 하나에 7일 동안 새 인증서를 50장까지](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-registered-domain) 내주고, 202분마다 한 장씩 자리가 다시 생깁니다. 이 한도는 중계에 붙은 모든 폰이 함께 씁니다. 갱신은 세지 않습니다. 한도가 차도 이미 인증서가 있는 폰은 영향을 받지 않습니다.
+
+한도에 걸린 새 폰은 중계기가 둘째 발급 기관인 [Google Trust Services](https://pki.goog/)를 열어 두었으면 저절로 그쪽에서 받습니다. 열어 두지 않았거나 그쪽도 안 되면 언제 다시 시도하는지 보여 주고, 그때 알아서 다시 신청합니다.
 
 - 앱 데이터가 지워지는 재설치는 새 이름을 만들어 한 장을 더 씁니다. 업데이트는 이름과 인증서를 그대로 둡니다.
 - 한 주에 새 폰이 40대 넘게 붙을 것 같으면 몇 주 앞서 위 안내에 있는 양식으로 한도를 올려 달라고 신청하세요.
-- 대신 받을 곳은 없습니다. ZeroSSL은 계정이 필요하고, 중계를 거쳐 쓸 수 있는 TLS-ALPN-01 검증을 제공하지 않습니다(2026-12-22 확인).
+- 갱신은 인증서를 준 기관에서 합니다. 그 기관에서 계속 안 되고 만료가 7일도 남지 않았을 때만 다른 기관에 신청합니다.
+
+**둘째 기관 열기.** 처음에는 꺼져 있습니다. 폰은 자기 계정 열쇠를 직접 만들고 공개 부분만 중계기에 보냅니다. 중계기는 Google에서 한 번 쓰는 비밀값을 받아 그 열쇠 하나를 보증하고 비밀값은 버립니다. 비밀값과 중계기의 Google 열쇠는 폰으로 나가지 않고, 폰의 인증서 열쇠와 계정 열쇠도 중계기로 가지 않습니다.
+
+1. 내 Google Cloud 프로젝트에서 Public Certificate Authority API를 켜고, `roles/publicca.externalAccountKeyCreator` 역할 하나만 있는 서비스 계정을 만듭니다. 인증서에는 [Google 약관](https://pki.goog/repository/)이 적용됩니다.
+2. 그 열쇠 파일을 `-google-key-file`이나 `$SECONDPHONE_GOOGLE_KEY_FILE`로 중계기에 알려 줍니다. 중계기만 읽을 수 있게 두세요.
+3. `-second-ca-file`이 가리키는 파일에 `google` 한 줄을 적습니다. 중계기는 `SIGHUP`을 받을 때와 30초마다 이 파일을 읽으니, 비우면 재시작 없이 꺼집니다. 이미 Google 인증서를 받은 폰은 계속 갱신합니다.
+
+나중에 그 프로젝트를 지우지 마세요. 거기서 만든 계정이 모두 끝나 그 폰들이 갱신하지 못합니다.
 
 ### 연결 제한
 

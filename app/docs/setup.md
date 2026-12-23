@@ -42,7 +42,8 @@ The first-run setup flow walks through five checks one step at a time and moves 
 
 There is nothing to sign in to. The phone makes its own key, opens an outbound connection to the relay and
 gets an address derived from that key, `https://<phone-id>.sp.log8.kr` on the public relay. It then asks
-Let's Encrypt for a certificate for that address, through the same connection. When everything is in place the
+a certificate authority (Let's Encrypt, or Google Trust Services when that one's limit is reached) for a
+certificate for that address, through the same connection. When everything is in place the
 badge turns **LIVE** and the MCP URL appears. The first certificate can take a minute.
 
 To use a relay of your own, see [Relay](#relay).

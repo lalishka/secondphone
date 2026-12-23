@@ -23,7 +23,7 @@ Success means:
 
 ## Positioning
 
-Every moving part lives inside one Android APK (`dev.sweetheart.secondphone`): an outbound tunnel to a pass-through relay with TLS that ends on the phone (on-device ACME Let's Encrypt certificate), an OAuth 2.0 server (PKCE S256 or Device Flow + dynamic client registration + 6-digit pairing code), a 13-tool agent-first Accessibility/Notification MCP bridge, and an outbound signed notification webhook sender that survives reboots and updates.
+Every moving part lives inside one Android APK (`dev.sweetheart.secondphone`): an outbound tunnel to a pass-through relay with TLS that ends on the phone (certificate obtained on the device by ACME), an OAuth 2.0 server (PKCE S256 or Device Flow + dynamic client registration + 6-digit pairing code), a 13-tool agent-first Accessibility/Notification MCP bridge, and an outbound signed notification webhook sender that survives reboots and updates.
 
 ## Operating Context
 

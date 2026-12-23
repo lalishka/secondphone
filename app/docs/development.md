@@ -84,7 +84,8 @@ Let's Encrypt's staging directory: browsers and AI clients do not trust it. Ever
 and real certificates for test installs would use up the weekly limit that all phones on the relay share
 ([docs/relay.md](../../docs/relay.md#certificate-limits)). To use your own build with a real AI, sign it with your own key.
 `-X main.relayACMEDirectory=https://acme-staging-v02.api.letsencrypt.org/directory` in the Go linker flags does the
-same for any signer. The two certificate caches are separate, but the device key is shared; leave the app data
+same for any signer. Builds with staging certificates never go to the second authority. `-X main.relaySecondCAOnly=1`
+makes a build ask only the second authority, for a real certificate, to check that path on a test phone. The two certificate caches are separate, but the device key is shared; leave the app data
 intact when switching builds.
 
 ## Sensitive App Guard

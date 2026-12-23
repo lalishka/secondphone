@@ -20,13 +20,14 @@ TLS from the MCP client ends at C, on the phone. The relay sees the server name 
 
 | Code | Role |
 | --- | --- |
-| `cmd/secondphone-relay` | The relay binary. Flags: `-domain` (parent zone for phone names), `-control` (default `relay.<domain>`), `-listen` (default `:443`, ignored when systemd passes a socket), `-cache`, `-email`, `-max-streams` (default 64 public connections per phone), `-max-streams-per-ip` (default 48 of those from one IP), `-drain` (default 10s: on SIGTERM, how long calls in flight may finish), `-phone-wait` (default 10s: how long a call waits for a phone that is reconnecting) |
+| `cmd/secondphone-relay` | The relay binary. Flags: `-domain` (parent zone for phone names), `-control` (default `relay.<domain>`), `-listen` (default `:443`, ignored when systemd passes a socket), `-cache`, `-email`, `-max-streams` (default 64 public connections per phone), `-max-streams-per-ip` (default 48 of those from one IP), `-second-ca-file` and `-google-key-file` (the second certificate authority, off), `-drain` (default 10s: on SIGTERM, how long calls in flight may finish), `-phone-wait` (default 10s: how long a call waits for a phone that is reconnecting) |
 | `deploy/` | `deploy.sh deploy\|rollback <host>`, the systemd socket unit and drop-in. A restart drops no calls ([relay.md](relay.md#update-a-running-relay-without-dropping-calls)) |
 | `server/server.go` | Peeks the ClientHello and routes by SNI. Control host: terminates TLS with its own certificate; the tunnel ALPN opens a phone tunnel, anything else gets a short info page over HTTP/1.1. `<id>.<domain>`: pipes the raw bytes into that phone's yamux session, waiting up to `-phone-wait` for a phone that is reconnecting. Anything else is closed. `Shutdown` lets calls in flight finish, then closes every tunnel |
 | `internal/proto` | Hello, challenge and proof messages. `DeviceID` is the first 26 base32 characters of the SHA-256 of the phone's ed25519 public key |
 | `client/client.go` | Phone side. Dials the relay, proves the key, and returns a `net.Listener` that yields one connection per public connection. Reconnects until closed. The newest tunnel for a key replaces the older one |
-| `client/cert.go` | Phone side. CertMagic obtains and renews the certificate for the phone's own name with TLS-ALPN-01 through the tunnel, from Let's Encrypt. No HTTP challenge. When a limit is used up it returns the time to ask again, and does not ask before it |
-| `cmd/fakephone` | Stands in for a phone to check a relay deployment end to end. Flags: `-relay`, `-domain`, `-state`, `-production` (a real certificate; the default is a staging one) |
+| `client/cert.go` | Phone side. CertMagic obtains and renews the certificate for the phone's own name with TLS-ALPN-01 through the tunnel, from Let's Encrypt. No HTTP challenge. When the limit is used up it goes to the second authority, or returns the time to ask again and does not ask before it. Renews where the certificate came from |
+| `client/second.go`, `client/bind.go`, `server/secondca.go`, `internal/googleca` | The [second certificate authority](relay.md#certificate-limits), Google Trust Services. The phone makes the account key; the relay (ALPN `secondphone-eab/1`) vouches for it within its limits. Off by default |
+| `cmd/fakephone` | Stands in for a phone to check a relay deployment end to end. Flags: `-relay`, `-domain`, `-state`, `-production` (a real certificate; the default is a staging one), `-second` (with `-production`: from the second authority) |
 
 ## Phone (`app/`)
 
