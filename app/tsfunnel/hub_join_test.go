@@ -453,3 +453,28 @@ func pubText(k ed25519.PrivateKey) string { return b64text(k.Public().(ed25519.P
 
 func b64text(b []byte) string      { return base64.RawURLEncoding.EncodeToString(b) }
 func b64(s string) ([]byte, error) { return base64.RawURLEncoding.DecodeString(s) }
+
+// Revoking a hub ends the AI it let in here, and with that one the other hub
+// this AI had tied: the outer list must not bring that pin back.
+func TestRevokingAHubEndsWhatHangsOnItAllTheWay(t *testing.T) {
+	f := newJoinFixture(t)
+	first, firstHost := relayHostOf(t)
+	second, secondHost := relayHostOf(t)
+	kept, keptHost := relayHostOf(t)
+	id := hubKeyID(pubText(first))
+	f.phone.state.Clients["client_let"] = OAuthClient{ClientID: "client_let", CreatedAt: 1, ApprovedBy: &approver{ClientID: "client_x", Name: "X", HubID: id}}
+	f.phone.state.HubPins = []hubPin{
+		{Name: "tied", Key: pubText(second), Host: secondHost, Scope: scopeFull, AddedBy: &approver{ClientID: "client_let", Name: "Let"}},
+		{Name: "first", Key: pubText(first), Host: firstHost, Scope: scopeFull},
+		{Name: "kept", Key: pubText(kept), Host: keptHost, Scope: scopeFull},
+	}
+	if found, name, err := f.phone.unpinHub(id); !found || name != "first" || err != nil {
+		t.Fatalf("unpin = %v %q %v", found, name, err)
+	}
+	if p := f.phone.state.HubPins; len(p) != 1 || p[0].Name != "kept" {
+		t.Fatalf("pins = %+v", p)
+	}
+	if _, ok := f.phone.state.Clients["client_let"]; ok {
+		t.Fatal("the AI the hub let in is still connected")
+	}
+}

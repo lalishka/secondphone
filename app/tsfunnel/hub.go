@@ -448,16 +448,21 @@ func (a *App) unpinHubBy(id, by string) (found bool, name string, err error) {
 	if u, ok := a.unsaved.clients[id]; ok {
 		found, name = true, strings.TrimSuffix(u.ClientName, " (hub)")
 	}
-	a.state.HubPins = slices.DeleteFunc(a.state.HubPins, func(p hubPin) bool {
-		if hubKeyID(p.Key) == id {
-			found, name = true, p.Name
-			row := hubClientRow(p)
-			row.by = by
-			a.beginRevokeLocked(row)
-			return true
+	var rows []controlClient
+	a.state.HubPins = slices.DeleteFunc(slices.Clone(a.state.HubPins), func(p hubPin) bool {
+		if hubKeyID(p.Key) != id {
+			return false
 		}
-		return false
+		found, name = true, p.Name
+		row := hubClientRow(p)
+		row.by = by
+		rows = append(rows, row)
+		return true
 	})
+	if len(rows) > 0 {
+		// After the list is settled: this may take more pins off (dropHubsAddedByLocked).
+		a.beginRevokeLocked(rows...)
+	}
 	if found {
 		_ = a.saveRevokesLocked() // settleRevokes reports it
 	}
