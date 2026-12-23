@@ -241,6 +241,19 @@ func TestAnAIOnlyTightensWhatAIsMayDo(t *testing.T) {
 	}
 }
 
+// The owner sees by the indicator that an AI is at work: an AI may switch it
+// on, never off.
+func TestAnAIDoesNotHideThatItIsAtWork(t *testing.T) {
+	f := newSettingFixture(t)
+	f.refused(t, asCaller(fullCaller), map[string]any{"action": "switch", "name": "control_indicator", "enabled": false}, "owner_only")
+	if n := len(f.seen()); n != 0 {
+		t.Fatal("it reached the app")
+	}
+	if out := f.must(t, asCaller(fullCaller), map[string]any{"action": "switch", "name": "control_indicator", "enabled": true}); out["enabled"] != true {
+		t.Fatalf("on = %v", out)
+	}
+}
+
 // One step only: an AI that another AI let in reads the settings.
 func TestAnAIThatAnAILetInChangesNoSetting(t *testing.T) {
 	f := newSettingFixture(t)

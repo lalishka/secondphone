@@ -136,18 +136,26 @@ public class AgentSettingsTest {
         assertFalse("the one in use stays", BridgeService.forgetRelay(TestApp.app(), "relay.mine.example:443"));
     }
 
-    @Test public void screenAndIndicatorSwitchesGoBothWays() throws Exception {
-        String[][] rows = {{"keep_screen_on", "Keep screen on while controlling"}, {"control_indicator", "Control indicator"}};
-        for (String[] r : rows) {
-            notices().cancelAll();
-            assertTrue(AgentSwitches.isOn(TestApp.app(), r[0]));
-            assertEquals(CHANGED, apply("switch", "off", r[0]));
-            assertFalse(AgentSwitches.isOn(TestApp.app(), r[0]));
-            assertEquals("Claude switched off: " + r[1] + "\n", shown());
-            assertEquals("{\"ok\":true,\"changed\":false}", apply("switch", "off", r[0]));
-            assertEquals(CHANGED, apply("switch", "on", r[0]));
-            assertTrue(AgentSwitches.isOn(TestApp.app(), r[0]));
-        }
+    @Test public void keepScreenOnGoesBothWays() throws Exception {
+        assertTrue(Prefs.keepScreenOn(TestApp.app()));
+        assertEquals(CHANGED, apply("switch", "off", "keep_screen_on"));
+        assertFalse(Prefs.keepScreenOn(TestApp.app()));
+        assertEquals("Claude switched off: Keep screen on while controlling\n", shown());
+        assertEquals("{\"ok\":true,\"changed\":false}", apply("switch", "off", "keep_screen_on"));
+        assertEquals(CHANGED, apply("switch", "on", "keep_screen_on"));
+        assertTrue(Prefs.keepScreenOn(TestApp.app()));
+    }
+
+    /** It shows the owner that an AI is at work: an AI may switch it on, never off. */
+    @Test public void anAIDoesNotHideTheControlIndicator() throws Exception {
+        assertTrue(Prefs.showOverlayEnabled(TestApp.app()));
+        assertEquals("{\"ok\":false}", apply("switch", "off", "control_indicator"));
+        assertTrue(Prefs.showOverlayEnabled(TestApp.app()));
+        assertEquals("", shown());
+        Prefs.setShowOverlay(TestApp.app(), false);
+        assertEquals(CHANGED, apply("switch", "on", "control_indicator"));
+        assertTrue(Prefs.showOverlayEnabled(TestApp.app()));
+        assertEquals("Claude switched on: Control indicator\n", shown());
     }
 
     /** What AIs may do: an AI makes it stricter, only the owner loosens it. */

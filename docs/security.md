@@ -99,7 +99,7 @@ What it does not stop: with the switch on, an AI that was tricked, for example b
 
 Since 0.4.12 an AI with `phone:control` can change some settings through `phone_settings`, so that a phone far away needs neither a cable nor a tap: the switch of each script and recipe, how the app updates, a few of the app's switches, and the relay. There is no extra switch: such an AI can already run scripts, start an update and use the whole phone. Each change is in the activity log with the AI's name and shows one notice. Code: `app/tsfunnel/settings.go`, `relay_trial.go`, `hub_relay.go`; tests next to them and in `AgentSettingsTest.java`.
 
-**Still the owner's alone:** protected apps, the first approval on a phone without any connected AI, ending a Pause unless the owner allowed that, the webhook, clearing the activity log, and loosening a switch that says what AIs may do. An AI may only make those stricter (AIs connect other AIs, AI updates, resume by an AI and updates through the hub off; hub calls limited to an hour), and cannot undo that either.
+**Still the owner's alone:** protected apps, the first approval on a phone without any connected AI, ending a Pause unless the owner allowed that, the webhook, clearing the activity log, turning the control indicator off, and loosening a switch that says what AIs may do. An AI may only make those stricter (AIs connect other AIs, AI updates, resume by an AI and updates through the hub off; hub calls limited to an hour), and cannot undo that either.
 
 | Threat | What stops it |
 |---|---|
@@ -113,7 +113,7 @@ Since 0.4.12 an AI with `phone:control` can change some settings through `phone_
 | A hub turns updates off on a phone that does not take them from it | Refused (`hub_cannot_update`) |
 | A read-only AI, a revoked one, or one during Pause changes something | Refused before anything is read or changed |
 
-What it does not stop: an AI that was tricked can switch on a script the owner had switched off, turn updates or the control indicator off, or move the phone back to a relay the owner has used before. **Whoever runs a relay and its domain can get a certificate for the phone's address there and so read and change what passes** ([below](#what-the-relay-can-and-cannot-do)), so a relay you once set on the phone stays a choice for your AIs until you take it off the list: **Settings**, Network, **Relays your AIs may choose**. The notice and **Recent activity** show the change; the Settings screen changes it back.
+What it does not stop: an AI that was tricked can switch on a script the owner had switched off, turn updates off, or move the phone back to a relay the owner has used before. **Whoever runs a relay and its domain can get a certificate for the phone's address there and so read and change what passes** ([below](#what-the-relay-can-and-cannot-do)), so a relay you once set on the phone stays a choice for your AIs until you take it off the list: **Settings**, Network, **Relays your AIs may choose**. The notice and **Recent activity** show the change; the Settings screen changes it back.
 
 ## Turning accessibility back on
 

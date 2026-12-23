@@ -21,6 +21,7 @@ import (
 //     they stay the owner's.
 //   - A switch that says what AIs may do goes only the way that allows less.
 //     The other way is the owner's, so an AI cannot undo what it did either.
+//     The indicator that shows the owner an AI at work only goes on.
 //     While AIs may not update the app, the update mode goes only that way too.
 //   - Every change is in the activity log with the AI that made it, and the
 //     phone shows one notice for it.
@@ -31,7 +32,7 @@ const settingBudget = 4 * time.Second
 
 func init() {
 	for code, hint := range map[string]string{
-		"owner_only":           "Nothing was changed. An AI can only make this stricter; the user loosens it on the phone. Do not look for another way.",
+		"owner_only":           "Nothing was changed. An AI changes this one way only, the way that allows AIs less or shows the user more; the user changes it back on the phone. Do not look for another way.",
 		"setting_not_saved":    "Nothing was changed: the phone did not save it. Try again later; if it stays, storage may be full.",
 		"relay_unavailable":    "Nothing was changed. This phone is not connected through a relay yet; check phone_status.",
 		"relay_same_address":   "Nothing was changed. That relay serves the address the phone already has.",
@@ -61,10 +62,10 @@ var settingArgs = map[string][]string{
 var settingActions = []string{"get", "script", "updates", "switch", "relay_try", "relay_confirm", "relay_cancel"}
 
 // appSwitches are the app's switches an AI may change: to either value for "",
-// or only to the one named, which allows AIs less.
+// or only to the one named, which allows AIs less or shows the owner more.
 var appSwitches = map[string]string{
-	"keep_screen_on":    "", // while an AI works
-	"control_indicator": "", // the frame and pointer that show an AI at work
+	"keep_screen_on":    "",   // while an AI works
+	"control_indicator": "on", // the frame and pointer that show the owner an AI at work
 	"ai_connections":    "off",
 	"ai_updates":        "off",
 	"ai_resume":         "off",
@@ -78,7 +79,7 @@ var settingsTool = map[string]any{
 	"name": "phone_settings",
 	"description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. " +
 		"script: switch a saved script or built-in recipe on or off. updates: off, notify or auto; while ai_updates is off, only stricter. " +
-		"switch: keep_screen_on and control_indicator either way; ai_connections, ai_updates, ai_resume and hub_updates only off, hub_calls_limited only on, and only the user changes them back. " +
+		"switch: keep_screen_on either way; ai_connections, ai_updates, ai_resume and hub_updates only off, control_indicator and hub_calls_limited only on, and only the user changes them back. " +
 		"To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. " +
 		"3) Connect to relay.trial.mcp_url and call get over that connection, then relay_confirm there or here (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. " +
 		"Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",

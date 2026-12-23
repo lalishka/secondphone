@@ -473,7 +473,7 @@ the owner did. An AI that another AI let in only reads the settings (`approved_b
 | --- | --- | --- |
 | `get` | | `scripts[]` (`name`, `enabled`, `recipe`), `updates`, `switches`, `relay` (`address`, `mcp_url`, `choices`, and `trial` while one runs or after it failed) |
 | `script` | `name`, `enabled` | Switches a saved script or a recipe |
-| `updates` | `mode`: `off`, `notify`, `auto` | How the app updates itself. Through a hub, only where the phone takes updates through the hub (`hub_cannot_update`) |
+| `updates` | `mode`: `off`, `notify`, `auto` | How the app updates itself. While `ai_updates` is off, only stricter: `auto`, `notify`, `off` (`owner_only`). Through a hub, only where the phone takes updates through the hub (`hub_cannot_update`) |
 | `switch` | `name`, `enabled` | One of the app's switches, see below |
 | `relay_try` | `relay` (`host:port`) | Connects to that relay as well, if it is one of `relay.choices`: the public one and those the owner has set on this phone. The old address goes on working |
 | `relay_confirm` | | Moves the phone, once a `phone_settings` call has come in through the new address (`trial.reached`) |
@@ -482,7 +482,7 @@ the owner did. An AI that another AI let in only reads the settings (`approved_b
 | Switch | An AI sets it to | On the phone |
 | --- | --- | --- |
 | `keep_screen_on` | on, off | Keep screen on while controlling |
-| `control_indicator` | on, off | Control indicator |
+| `control_indicator` | on | Control indicator |
 | `ai_connections` | off | AIs connect other AIs |
 | `ai_updates` | off | Let agents update SecondPhone |
 | `ai_resume` | off | Resume by an AI |

@@ -6,8 +6,8 @@ import org.json.JSONObject;
 
 /**
  * The app's switches that a connected AI may change through phone_settings (appSwitches in tsfunnel's settings.go,
- * which checks the same). The first two go both ways; the others say what AIs may do, so an AI only makes them
- * stricter and the owner alone loosens them.
+ * which checks the same). The first goes both ways. The indicator shows the owner that an AI is at work, so an AI only
+ * switches it on; the others say what AIs may do, so an AI only makes them stricter. The owner alone does the opposite.
  */
 final class AgentSwitches {
     static final String[] NAMES = {"keep_screen_on", "control_indicator", "ai_connections", "ai_updates", "ai_resume",
@@ -19,13 +19,13 @@ final class AgentSwitches {
     static boolean allowed(String name, boolean on) {
         switch (name) {
             case "keep_screen_on":
-            case "control_indicator":
                 return true;
             case "ai_connections":
             case "ai_updates":
             case "ai_resume":
             case "hub_updates":
                 return !on;
+            case "control_indicator":
             case "hub_calls_limited":
                 return on;
             default:
