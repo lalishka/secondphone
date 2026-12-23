@@ -540,6 +540,8 @@
     <string name="setting_script_off_by">%1$s switched off the script %2$s</string>
     <string name="setting_updates_by">%1$s set updates to: %2$s</string>
     <string name="setting_relay_by">%1$s moved this phone to another relay. Its MCP URL has changed.</string>
+    <string name="relay_choices_title">Relays your AIs may choose</string>
+    <string name="relay_choices_desc">Relays this phone has used. Delete one you no longer trust or use. The connection restarts briefly.</string>
     <string name="setting_updates_auto">Automatic</string>
     <string name="setting_updates_notify">Tell me first</string>
     <string name="setting_switch_on_by">%1$s switched on: %2$s</string>

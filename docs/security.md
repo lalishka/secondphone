@@ -107,11 +107,13 @@ Since 0.4.12 an AI with `phone:control` can change some settings through `phone_
 | Moving the hub cuts off every phone behind it | The same proof is needed for the hub, by an AI that reached it at the new address, so moving a hub is allowed and not refused. The phones behind it follow no address of the hub: they know it by its key |
 | An AI is talked into a relay that someone else runs, which could read what passes | It chooses only between the public relay and those the owner has set on this phone, by the whole normalized name and port (`relay_not_allowed`). `tsfunnel` and the app both check. Redirects are not followed |
 | An AI that another AI let in changes settings | Refused (`approved_by_ai`), directly and through a hub; it only reads them |
-| A phone behind the hub gives the address of another phone | The hub takes only an address whose first label is derived from the same phone's key |
+| A phone behind the hub gives the address of another phone | The hub takes only an address whose first label is derived from the same phone's key, and only after whatever answers there has signed a one-time request with that key. The label alone is public, and anyone can put it before a domain of their own |
+| An AI has the phone update itself although the owner keeps updates from AIs | While **Let agents update SecondPhone** is off, an AI only makes the update mode stricter: automatic, tell me first, off (`owner_only`) |
+| An AI that is revoked leaves the phone on a relay it was trying | The trial ends with that AI. Trying a relay counts against the hourly limit of approvals and revokes |
 | A hub turns updates off on a phone that does not take them from it | Refused (`hub_cannot_update`) |
 | A read-only AI, a revoked one, or one during Pause changes something | Refused before anything is read or changed |
 
-What it does not stop: an AI that was tricked can switch on a script the owner had switched off, turn updates or the control indicator off, or move the phone back to a relay the owner has used before. **Whoever runs a relay and its domain can get a certificate for the phone's address there and so read and change what passes** ([below](#what-the-relay-can-and-cannot-do)), so a relay you once set on the phone stays a choice for your AIs. The notice and **Recent activity** show the change; the Settings screen changes it back.
+What it does not stop: an AI that was tricked can switch on a script the owner had switched off, turn updates or the control indicator off, or move the phone back to a relay the owner has used before. **Whoever runs a relay and its domain can get a certificate for the phone's address there and so read and change what passes** ([below](#what-the-relay-can-and-cannot-do)), so a relay you once set on the phone stays a choice for your AIs until you take it off the list: **Settings**, Network, **Relays your AIs may choose**. The notice and **Recent activity** show the change; the Settings screen changes it back.
 
 ## Turning accessibility back on
 
@@ -169,9 +171,11 @@ An AI connects to one phone, the hub. With `device` naming another phone, the hu
 | A third phone steps in as the hub or as the phone | Its key does not give the expected address. A relay in between can only pass the messages on or drop them: it cannot sign them |
 | The request or the answer is recorded and sent again | One-time nonce, 2 minutes, and an answer names the request it belongs to |
 | An AI gives a hub access that the owner did not want | It needs the owner's switch **AIs connect other AIs** on the phone to be added, `phone:control`, a direct connection and an AI the owner let in, on both phones. At most a few an hour |
-| The tie gives more than the AI had | A pin made this way ends when the AI that allowed it is revoked there. What comes through it counts as let in by an AI: it neither connects others nor changes settings. A pin the owner made over the cable is left as it is, `--read-only` included |
+| The tie gives more than the AI had | A pin made this way ends when the AI that allowed it is revoked there. What comes through it counts as let in by an AI: it neither connects others nor changes settings. A pin the owner made over the cable is left as it is, `--read-only` included. The phone remembers a hub that could only read when it is taken off, by whomever: tied again without the cable, it can still only read. `secondphone hub add` decides anew |
+| A hub the owner has just revoked comes back | Taking a hub off, in whatever way, also ends the invite it came with. It takes a new `allow` |
+| An AI takes apart a tie the owner made | `remove` does that only while **AIs connect other AIs** is on, on the hub and on the phone (`hub_tied_by_owner`). While it is off, only a cable could tie them again, so a phone far away would stay cut off. What an AI tied, an AI may always undo |
 
-Undo it with `phone_hub` `remove` on the hub, or by revoking the hub on the phone. Each step is in the activity log of its phone and shows one notice. What it does not stop: an AI that was tricked while it is connected to both phones can tie them, and then every AI on the hub that the owner let in there reaches the other phone too.
+Undo it with `phone_hub` `remove` on the hub, or by revoking the hub on the phone. Each step is in the activity log of its phone and shows one notice. What it does not stop: an AI that was tricked while it is connected to both phones can tie them, and then every AI on the hub that the owner let in there reaches the other phone too. The hub needs no switch to add a phone, and the keys only prove that the address belongs to whoever answers: an AI that is given the address of a stranger's phone can add that one, and what is then sent to it by name goes there. The notice and `phone_list` show it.
 
 ## What the relay can and cannot do
 

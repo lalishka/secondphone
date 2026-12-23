@@ -68,6 +68,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -208,6 +209,7 @@ public class MainActivity extends Activity {
     private TextView modeFunnelSeg;
     private TextView modeTailnetSeg;
     private EditText hostInput;
+    private LinearLayout relayChoices;
     /** The confirmation for settings that arrived by intent, while it is showing. */
     private AlertDialog pendingSetupDialog;
     /** The activity log, or the question before it is cleared. */
@@ -864,6 +866,10 @@ public class MainActivity extends Activity {
             });
             netCard.addView(relayInput, fieldParams());
             netCard.addView(saveRelay, topMargin(12));
+            relayChoices = new LinearLayout(this);
+            relayChoices.setOrientation(LinearLayout.VERTICAL);
+            netCard.addView(relayChoices);
+            showRelayChoices();
         } else {
         LinearLayout modeRow = new LinearLayout(this);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1122,6 +1128,36 @@ public class MainActivity extends Activity {
         return box;
     }
 
+    /** The relays AIs may move this phone to, besides the public one and the one in use, each with Delete. */
+    private void showRelayChoices() {
+        if (relayChoices == null) return;
+        List<String> known = new ArrayList<>(Arrays.asList(Prefs.ownerRelays(this).split(",")));
+        known.removeAll(Arrays.asList("", Prefs.relayAddress(this)));
+        if (known.equals(relayChoices.getTag())) return;
+        relayChoices.setTag(known);
+        relayChoices.removeAllViews();
+        if (known.isEmpty()) return;
+        addDivider(relayChoices, 16);
+        relayChoices.addView(text(getString(R.string.relay_choices_title), 16, ink, true), topMargin(14));
+        relayChoices.addView(text(getString(R.string.relay_choices_desc), 14, secondary, false), topMargin(2));
+        for (String address : known) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(text(address, 14, ink, false), weighted());
+            TextView delete = inlineAction(getString(R.string.action_delete), danger, true);
+            delete.setContentDescription(address + " · " + delete.getText());
+            delete.setOnClickListener(v -> {
+                if (maybeAnAisTap()) return;
+                if (!BridgeService.forgetRelay(this, address)) {
+                    Toast.makeText(this, R.string.toast_setting_not_saved, Toast.LENGTH_LONG).show();
+                }
+                updateUi();
+            });
+            row.addView(delete, wrap());
+            relayChoices.addView(row, topMargin(4));
+        }
+    }
+
     // ---- State Sync -------------------------------------------------------
 
     private void updateUi() {
@@ -1132,6 +1168,7 @@ public class MainActivity extends Activity {
         }
         manualSetupStep = ui.manualSetupStep;
         render(ui);
+        showRelayChoices();
     }
 
     /** Reads everything one pass over the screen depends on. */

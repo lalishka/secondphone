@@ -54,6 +54,23 @@ public class AgentSettingsTest {
         assertEquals("auto", Prefs.updateMode(TestApp.app()));
     }
 
+    /** While the owner keeps updates from AIs, an AI makes them only stricter: automatic, tell me first, off. */
+    @Test public void updatesTheOwnerKeptFromAIsOnlyGetStricter() throws Exception {
+        String refused = "{\"ok\":false,\"error_code\":\"owner_only\"}";
+        Prefs.setAgentUpdates(TestApp.app(), false);
+        Prefs.setUpdateMode(TestApp.app(), "off");
+        for (String more : new String[] {"auto", "notify"}) assertEquals(more, refused, apply("updates", more, ""));
+        assertEquals("off", Prefs.updateMode(TestApp.app()));
+        assertEquals("", shown());
+        Prefs.setUpdateMode(TestApp.app(), "auto");
+        assertEquals(CHANGED, apply("updates", "notify", ""));
+        assertEquals(refused, apply("updates", "auto", ""));
+        assertEquals("notify", Prefs.updateMode(TestApp.app()));
+        assertEquals(CHANGED, apply("updates", "off", ""));
+        Prefs.setAgentUpdates(TestApp.app(), true);
+        assertEquals(CHANGED, apply("updates", "auto", ""));
+    }
+
     @Test public void aRelayIsSavedAtOnceAndTheConnectionMovesAfterTheAnswer() throws Exception {
         BridgeState.update(s -> s.mcpUrl = "https://old.example/mcp");
         assertEquals("the owner has not used it", "{\"ok\":false}", apply("relay", OTHER, ""));
@@ -97,6 +114,26 @@ public class AgentSettingsTest {
         TestApp.prefs().edit().remove("owner_relays").putString(Prefs.KEY_RELAY_ADDR, OTHER).commit();
         assertEquals(CHANGED, apply("relay", RelayAddress.DEFAULT, ""));
         assertEquals(CHANGED, apply("relay", OTHER, ""));
+    }
+
+    /** A relay the owner gave up, or mistyped, comes off the list on the Settings screen. */
+    @Test public void theOwnerTakesARelayOffTheList() throws Exception {
+        TestApp.prefs().edit().remove(Prefs.KEY_LEGACY_NETWORK).commit();
+        Screen s = Screen.launch(new Transcript()).tap("Settings");
+        String gone = "relay.typo.example:443 · Delete";
+        assertFalse("nothing to take off", s.canTap(gone));
+        assertTrue(BridgeService.setRelayAddress(TestApp.app(), "relay.typo.example"));
+        assertTrue(BridgeService.setRelayAddress(TestApp.app(), "relay.mine.example"));
+        BridgeState.update(b -> b.mcpUrl = "https://phone.mine.example/mcp");
+        s.refresh();
+        assertFalse("the one in use is not listed", s.canTap("relay.mine.example:443 · Delete"));
+        s.tap(gone);
+        assertEquals("relay.mine.example:443", Prefs.ownerRelays(TestApp.app()));
+        assertEquals("tsfunnel starts again without it, and a trial there ends", "", BridgeState.get().mcpUrl);
+        assertFalse(s.canTap(gone));
+        assertEquals("{\"ok\":false}", apply("relay", "relay.typo.example:443", ""));
+        assertEquals("relay.mine.example:443", Prefs.relayAddress(TestApp.app()));
+        assertFalse("the one in use stays", BridgeService.forgetRelay(TestApp.app(), "relay.mine.example:443"));
     }
 
     @Test public void screenAndIndicatorSwitchesGoBothWays() throws Exception {

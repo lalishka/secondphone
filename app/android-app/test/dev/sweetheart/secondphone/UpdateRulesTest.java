@@ -2,6 +2,10 @@ package dev.sweetheart.secondphone;
 
 final class UpdateRulesTest {
     static void run() {
+        String[] modes = {"off", "notify", "auto"};
+        for (int from = 0; from < 3; from++) {
+            for (int to = 0; to < 3; to++) Check.eq(to > from, UpdateRules.looser(modes[from], modes[to]), modes[from] + " to " + modes[to]);
+        }
         Check.eq("E8:7B:2D:11", UpdateRules.fingerprint("e87b2d11"), "a fingerprint the way the README writes it");
         Check.eq(95, UpdateRules.fingerprint(UpdateRules.RELEASE_CERT).length(), "32 bytes, colons between them");
         Check.eq("", UpdateRules.fingerprint(""), "no certificate");

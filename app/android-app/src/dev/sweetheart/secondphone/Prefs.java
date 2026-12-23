@@ -201,6 +201,13 @@ final class Prefs {
                 .putString(KEY_OWNER_RELAYS, TextUtils.join(",", keep)).commit();
     }
 
+    /** Takes a relay off the list. The one in use stays a choice (relayKnown). */
+    static boolean forgetRelay(Context ctx, String address) {
+        List<String> keep = new ArrayList<>(Arrays.asList(ownerRelays(ctx).split(",")));
+        if (address.equals(relayAddress(ctx)) || !keep.remove(address)) return false;
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_OWNER_RELAYS, TextUtils.join(",", keep)).commit();
+    }
+
     /** Whether everything changed so far is on disk; writes what is not. */
     static boolean flush(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().commit();

@@ -502,6 +502,8 @@
     <string name="setting_script_off_by">%1$s desactivó el script %2$s</string>
     <string name="setting_updates_by">%1$s cambió las actualizaciones a: %2$s</string>
     <string name="setting_relay_by">%1$s pasó este teléfono a otro relay. Su URL de MCP ha cambiado.</string>
+    <string name="relay_choices_title">Relays que tus IA pueden elegir</string>
+    <string name="relay_choices_desc">Relays que este teléfono ha usado. Elimina los que ya no uses o en los que no confíes. La conexión se reinicia un momento.</string>
     <string name="setting_updates_auto">Automático</string>
     <string name="setting_updates_notify">Avisar antes</string>
     <string name="setting_switch_on_by">%1$s activó: %2$s</string>

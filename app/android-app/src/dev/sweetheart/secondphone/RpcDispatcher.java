@@ -489,6 +489,10 @@ final class RpcDispatcher {
                 if (Prefs.isPaused(ctx)) return new JSONObject().put("ok", false).put("error_code", "paused");
                 if (!UpdateRules.mode(value).equals(value)) return new JSONObject().put("ok", false);
                 if (value.equals(Prefs.updateMode(ctx))) return new JSONObject().put("ok", true).put("changed", false);
+                // The owner keeps updates from AIs: then an AI does not turn them on by this way either.
+                if (!Prefs.agentUpdatesEnabled(ctx) && UpdateRules.looser(Prefs.updateMode(ctx), value)) {
+                    return new JSONObject().put("ok", false).put("error_code", "owner_only");
+                }
                 if (!Prefs.setUpdateMode(ctx, value)) return new JSONObject().put("ok", false);
                 if (!UpdateRules.MODE_OFF.equals(value)) Updater.checkNow(ctx);
                 notice = ctx.getString(R.string.setting_updates_by, by, ctx.getString(updateModeLabel(value)));

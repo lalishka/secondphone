@@ -150,6 +150,17 @@ public class BridgeService extends Service {
         return true;
     }
 
+    /**
+     * The owner takes a relay off the list AIs choose from. tsfunnel gets the list when it starts, so it starts
+     * again: until then an AI could still try that relay, and a trial already on it would go on.
+     */
+    static boolean forgetRelay(Context ctx, String address) {
+        Context app = ctx.getApplicationContext();
+        if (!Prefs.forgetRelay(app, address)) return false;
+        restartOnRelay(app);
+        return true;
+    }
+
     private static void restartOnRelay(Context app) {
         BridgeState.update(bs -> {
             bs.funnelReady = false;

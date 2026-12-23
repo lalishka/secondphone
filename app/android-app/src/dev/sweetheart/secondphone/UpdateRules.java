@@ -89,6 +89,11 @@ final class UpdateRules {
         return MODE_AUTO.equals(raw) || MODE_NOTIFY.equals(raw) ? raw : MODE_OFF;
     }
 
+    /** Whether going from one mode to the other lets the app update itself more: off, tell me first, automatic. */
+    static boolean looser(String from, String to) {
+        return !from.equals(to) && (MODE_AUTO.equals(to) || MODE_OFF.equals(from));
+    }
+
     // Why an update cannot start.
     static final String NOT_OFFICIAL = "update_not_official";
     static final String AGENTS_OFF = "update_agents_off";

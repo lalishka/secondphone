@@ -495,6 +495,8 @@
     <string name="setting_script_off_by">%1$s 停用了脚本：%2$s</string>
     <string name="setting_updates_by">%1$s 将更新方式改为：%2$s</string>
     <string name="setting_relay_by">%1$s 将此手机移到了另一个中继，MCP 地址已更改。</string>
+    <string name="relay_choices_title">AI 可以选择的中继</string>
+    <string name="relay_choices_desc">此手机用过的中继。请删除不再使用或不再信任的中继。连接会短暂重启。</string>
     <string name="setting_updates_auto">自动</string>
     <string name="setting_updates_notify">先通知我</string>
     <string name="setting_switch_on_by">%1$s 开启了：%2$s</string>

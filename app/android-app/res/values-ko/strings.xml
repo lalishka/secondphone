@@ -528,6 +528,8 @@
     <string name="setting_script_off_by">%1$s이(가) 스크립트를 껐어요: %2$s</string>
     <string name="setting_updates_by">%1$s이(가) 업데이트 방식을 바꿨어요: %2$s</string>
     <string name="setting_relay_by">%1$s이(가) 이 폰의 릴레이를 옮겼어요. MCP 주소가 바뀌었어요.</string>
+    <string name="relay_choices_title">AI가 고를 수 있는 중계 서버</string>
+    <string name="relay_choices_desc">이 폰에서 쓴 적이 있는 중계 서버예요. 더 쓰지 않거나 믿지 못하는 서버는 지우세요. 지우면 연결이 잠깐 다시 시작돼요.</string>
     <string name="setting_updates_auto">자동</string>
     <string name="setting_updates_notify">먼저 알림</string>
     <string name="setting_switch_on_by">%1$s이(가) 켰어요: %2$s</string>
