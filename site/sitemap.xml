@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://sweetheart-dev.github.io/secondphone/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sweetheart-dev.github.io/secondphone/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://sweetheart-dev.github.io/secondphone/ko/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sweetheart-dev.github.io/secondphone/"/>
+  </url>
+  <url>
+    <loc>https://sweetheart-dev.github.io/secondphone/ko/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sweetheart-dev.github.io/secondphone/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://sweetheart-dev.github.io/secondphone/ko/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sweetheart-dev.github.io/secondphone/"/>
+  </url>
+</urlset>

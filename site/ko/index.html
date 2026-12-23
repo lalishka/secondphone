@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세컨폰 SecondPhone: 클로드·ChatGPT가 쓰는 안드로이드 폰</title>
+<meta name="description" content="AI가 진짜 안드로이드 폰을 보고 조작하게 하는 오픈소스 앱입니다. 앱을 열고, 화면을 읽고, 누르고, 입력하고, 답장합니다. MCP로 연결하고, 루팅도 켜 둘 PC도 필요 없습니다.">
+<link rel="canonical" href="https://sweetheart-dev.github.io/secondphone/ko/">
+<link rel="alternate" hreflang="en" href="https://sweetheart-dev.github.io/secondphone/">
+<link rel="alternate" hreflang="ko" href="https://sweetheart-dev.github.io/secondphone/ko/">
+<link rel="alternate" hreflang="x-default" href="https://sweetheart-dev.github.io/secondphone/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SecondPhone">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="https://sweetheart-dev.github.io/secondphone/ko/">
+<meta property="og:title" content="세컨폰: AI에게 두 번째 폰을">
+<meta property="og:description" content="클로드, ChatGPT, 코덱스 같은 AI가 내가 고른 안드로이드 폰을 보고 쓰게 합니다. MCP로 연결합니다.">
+<meta property="og:image" content="https://sweetheart-dev.github.io/secondphone/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="SecondPhone: 작은 로봇이 웃는 폰의 화면을 누르는 그림">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "SecondPhone",
+  "alternateName": "세컨폰",
+  "description": "내가 고른 안드로이드 폰을 AI가 보고 쓰게 하는 오픈소스 앱입니다. MCP와 OAuth로 연결합니다.",
+  "url": "https://sweetheart-dev.github.io/secondphone/ko/",
+  "image": "https://sweetheart-dev.github.io/secondphone/og.png",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Android 9 or newer (arm64)",
+  "softwareVersion": "{{VERSION}}",
+  "downloadUrl": "https://github.com/sweetheart-dev/secondphone/releases/latest",
+  "license": "https://github.com/sweetheart-dev/secondphone/blob/main/LICENSE",
+  "isAccessibleForFree": true,
+  "inLanguage": ["en", "ko"],
+  "sameAs": ["https://github.com/sweetheart-dev/secondphone", "https://www.npmjs.com/package/secondphone"],
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
+<script src="../page.js" defer></script>
+</head>
+<body>
+<header class="wrap top">
+<a class="brand" href="./"><img src="../icon.png" width="36" height="36" alt="">세컨폰</a>
+<nav aria-label="사이트"><a href="https://github.com/sweetheart-dev/secondphone">GitHub</a><a href="../" lang="en" hreflang="en">English</a></nav>
+</header>
+
+<main>
+<div class="wrap hero">
+<div>
+<h1>AI에게 두 번째 폰을</h1>
+<p class="lead">세컨폰(SecondPhone)은 내가 고른 진짜 폰을 AI가 쓰게 해 주는 안드로이드 앱입니다. AI가 앱을 열고, 화면을 읽고, 누르고, 입력하고, 답장합니다.</p>
+<p class="soft">Claude Code, Codex, ChatGPT처럼 MCP를 쓰는 AI가 있고, 남는 안드로이드 폰이 있는 분께 맞습니다.</p>
+<div class="command">
+<div class="command-head"><span>폰을 USB로 꽂고 컴퓨터에서 실행하세요</span><button type="button" data-copy="cmd" data-done="복사됨" data-selected="선택됨" aria-live="polite" hidden>복사</button></div>
+<pre id="cmd">npx -y github:sweetheart-dev/secondphone#v{{VERSION}} setup <span>--usb</span> <span>--agent</span> claude</pre>
+</div>
+<p class="soft">처음이라면 <a href="#install">USB 디버깅부터 켜세요</a>. 다른 AI를 쓰면 <a href="#ai">마지막 단어를 바꿉니다</a>.</p>
+</div>
+<img src="../images/hero.webp" width="1600" height="800" alt="작은 로봇이 웃는 폰의 화면을 누르고, 폰에서 채팅·알림·계산기가 튀어나오는 그림" fetchpriority="high">
+</div>
+
+<section class="band">
+<div class="wrap pair">
+<div>
+<h2>평소 말하듯 시키세요</h2>
+<p>AI가 폰에 이미 깔린 앱을 사람처럼 씁니다.</p>
+<p class="soft">읽기 전용으로 승인할 수도 있습니다. 그러면 볼 수만 있습니다.</p>
+</div>
+<ul class="asks">
+<li><b>“계산기 열고 321 × 654 계산해 줘.”</b><span class="soft">앱을 열고 눌러서 결과를 읽습니다</span></li>
+<li><b>“놓친 알림 알려 주고, 마지막 거에 ‘고마워’라고 답해 줘.”</b><span class="soft">알림을 읽고 답장합니다</span></li>
+<li><b>“카톡 나와의 채팅에 ‘10분 늦어’라고 보내 줘.”</b><span class="soft">내 계정으로 입력하고 보냅니다</span></li>
+</ul>
+</div>
+</section>
+
+<section id="install">
+<div class="wrap">
+<h2>USB로 설치하는 세 단계</h2>
+<img src="../images/steps.ko.webp" width="1600" height="800" loading="lazy" alt="세 단계: 1 꽂기, 2 실행, 3 승인">
+<div class="text">
+<ol style="margin-top:1.75rem">
+<li><strong>꽂기.</strong> 폰에서 설정 → 휴대전화 정보(갤럭시: → 소프트웨어 정보)로 가서 <strong>빌드번호</strong>를 7번 누릅니다. <strong>개발자 옵션</strong>에서 <strong>USB 디버깅</strong>을 켭니다. 케이블을 꽂고 폰 잠금을 푼 뒤 <strong>허용</strong>을 누릅니다.</li>
+<li><strong>실행.</strong> 이 페이지 맨 위의 명령을 컴퓨터에서 실행합니다.</li>
+<li><strong>승인.</strong> Claude Code에 <code>/reload-plugins</code>를 입력하고, <code>/mcp</code> → <strong>secondphone</strong> → <strong>Authenticate</strong>를 고릅니다. 열린 브라우저 화면에서 <strong>코드 대신 폰에서 승인</strong>을 누릅니다. 그때까지 케이블을 꽂아 두세요.</li>
+</ol>
+<p>이제 케이블을 뽑아도 됩니다. 폰은 충전하고 인터넷에 연결해 두세요. 컴퓨터는 꺼도 됩니다.</p>
+<p>AI에게 맡기고 싶으면 Claude Code, Codex, agy에 이 말을 붙여 넣으세요. <code>내 폰에 설치해 줘: https://github.com/sweetheart-dev/secondphone</code></p>
+<p><a href="https://github.com/sweetheart-dev/secondphone/blob/main/docs/install.ko.md">설치 자세히</a> · <a href="https://github.com/sweetheart-dev/secondphone/blob/main/README.ko.md#막힐-때">막힐 때</a></p>
+</div>
+</div>
+</section>
+
+<section class="band" id="needs">
+<div class="wrap">
+<h2>필요한 것</h2>
+<dl class="specs">
+<div><dt>폰</dt><dd>내 것이거나 써도 되는 안드로이드 9 이상 arm64 폰. 공폰이 가장 좋습니다.</dd></div>
+<div><dt>컴퓨터(설치할 때만)</dt><dd>Node.js 20 이상이 깔린 맥이나 리눅스. Windows 설치는 아직 시험하지 않았습니다.</dd></div>
+<div><dt>케이블</dt><dd>데이터 USB 케이블. 충전 전용 케이블로는 안 됩니다.</dd></div>
+<div><dt>필요 없는 것</dt><dd>루팅, VPN, 공유기 설정, 따로 가입.</dd></div>
+</dl>
+<h3 id="ai" style="margin-top:2.25rem;font-size:1.3rem">쓸 수 있는 AI</h3>
+<div class="text">
+<p>명령의 <code>claude</code> 자리에 쓰는 AI의 이름을 넣습니다.</p>
+<ul>
+<li>명령이 등록까지 해 줌: Claude Code <code>claude</code>, Codex <code>codex</code>, Antigravity CLI <code>agy</code></li>
+<li>앱에서 커넥터로 추가: ChatGPT <code>chatgpt</code>, Meta Muse <code>muse</code>, Claude 앱(Duet) <code>duet</code>, 피클 <code>pickle</code></li>
+<li>Gemini: 손으로 추가하며, <a href="https://github.com/sweetheart-dev/secondphone/blob/main/docs/agents/gemini.ko.md">아직 스크린샷을 보지 못합니다</a></li>
+</ul>
+<p>OAuth를 쓰는 원격 MCP 서버에 붙을 수 있는 다른 AI도 됩니다. <a href="https://github.com/sweetheart-dev/secondphone/blob/main/docs/agents/README.ko.md">AI별 연결 방법</a></p>
+</div>
+</div>
+</section>
+
+<section id="risks">
+<div class="wrap">
+<div class="pair">
+<div>
+<h2>위험 알아 두기</h2>
+<p class="warn"><strong>승인한 AI는 나처럼 움직입니다.</strong> 금지하지 않은 모든 앱에서 화면을 읽고, 누르고, 입력하고, 전화를 걸고, 설정을 바꾸고, 내 계정으로 메시지를 보낼 수 있습니다.</p>
+<ul>
+<li>비밀번호 칸에 입력할 수 있고, 복사해 둔 비밀번호도 읽을 수 있습니다.</li>
+<li>화면에 뜬 메시지나 웹페이지가 AI에게 지시를 내리려 할 수 있습니다.</li>
+<li>새로 설치한 폰에서는 제어 권한으로 승인한 AI가 다른 AI를 승인할 수 있습니다. 할 때마다 폰에 알림이 뜨고, 끌 수 있습니다.</li>
+<li>자동화를 제한하는 앱이 있습니다. 앱 약관은 내가 지켜야 합니다.</li>
+</ul>
+</div>
+<img src="../images/blocked-apps.ko.webp" width="1600" height="800" loading="lazy" alt="전화·설정·채팅·카메라·캘린더·음악 앱은 허용, 은행 앱 하나는 금지">
+</div>
+<div class="pair" style="margin-top:3rem">
+<div>
+<h2>나를 지키는 장치</h2>
+<ul>
+<li><strong>금지 앱 목록.</strong> 금지한 앱은 AI가 열거나 읽거나 캡처하거나 누를 수 없습니다. 세컨폰이 아는 결제·은행·증권 앱은 처음부터 들어 있습니다. 한 번 확인하고 더 막을 앱을 넣으세요.</li>
+<li><strong>일시정지와 연결 해제.</strong> 한 번 눌러 모든 AI를 멈추거나, AI 하나를 완전히 끊습니다.</li>
+<li><strong>열쇠는 폰에만.</strong> AI와 폰 사이의 통신은 암호화되고, 중계 서버는 내용을 풀지 않고 넘깁니다.</li>
+<li><strong>업데이트에는 열쇠 두 개.</strong> 릴리스 서명과 관리자의 별도 승인이 모두 맞아야 합니다.</li>
+</ul>
+<p class="soft">한계: 중계 운영자는 IP 주소와 통신 시각, 크기를 봅니다. 마음먹으면 폰 이름의 인증서를 새로 받아 중간에 끼어들 수도 있습니다. <a href="https://github.com/sweetheart-dev/secondphone/blob/main/docs/relay.ko.md">내 중계 서버</a>를 쓸 수 있습니다.</p>
+<p><a href="https://github.com/sweetheart-dev/secondphone/blob/main/README.ko.md#위험-알아-두기">위험 전체 보기</a> · <a href="https://github.com/sweetheart-dev/secondphone/blob/main/docs/security.md">보안 모델(영어)</a></p>
+</div>
+<img src="../images/how-it-works.ko.webp" width="1600" height="800" loading="lazy" alt="AI, 중계, 폰: 잠긴 봉투가 중계를 지나가고 열쇠는 폰만 갖고 있는 그림">
+</div>
+</div>
+</section>
+
+<section class="band" id="faq">
+<div class="wrap"><div class="text">
+<h2>자주 묻는 질문</h2>
+<details open><summary>세컨폰은 무엇이고, 무엇이 아닌가요?</summary><p>폰을 MCP 서버로 만들어 AI가 보고 쓰게 하는 오픈소스(MIT) 안드로이드 앱입니다. 에뮬레이터도, 클라우드 폰도, 두 번째 전화번호 서비스도 아닙니다.</p></details>
+<details><summary>아이폰도 되나요?</summary><p>안 됩니다. AI가 쓸 폰은 안드로이드 9 이상의 arm64 폰이어야 합니다.</p></details>
+<details><summary>컴퓨터를 계속 켜 둬야 하나요?</summary><p>아니요. 컴퓨터는 설치할 때 씁니다. 그 뒤에는 폰이 중계 서버를 거쳐 스스로 연결합니다. 폰만 충전하고 인터넷에 연결해 두세요.</p></details>
+<details><summary>돈이 드나요?</summary><p>앱도 공용 중계 서버도 무료입니다. 쓰는 AI의 요금은 따로입니다.</p></details>
+<details><summary>평소 쓰는 폰에 깔아도 되나요?</summary><p>됩니다. 하지만 공폰이 더 안전합니다. 폰에 계정과 개인 정보가 적을수록 AI가 보고 할 수 있는 일도 줄어듭니다.</p></details>
+<details><summary>AI 하나로 폰 여러 대를 쓸 수 있나요?</summary><p>네. AI는 첫 폰(허브)에 연결하고, 나머지 폰은 허브를 거쳐 씁니다. <a href="https://github.com/sweetheart-dev/secondphone/blob/main/docs/several-phones.ko.md">폰 여러 대</a></p></details>
+<details><summary>왜 Google Play에 없나요?</summary><p>Google Play는 접근성 API로 스스로 계획하고 행동하는 앱을 허용하지 않습니다. AI가 폰을 쓰는 일이 바로 그것입니다. 릴리스는 GitHub에 있습니다.</p></details>
+<details><summary>어떻게 지우나요?</summary><p>앱을 삭제하거나, <code>npx -y github:sweetheart-dev/secondphone#v{{VERSION}} uninstall</code>로 AI 등록까지 함께 지웁니다. <a href="https://github.com/sweetheart-dev/secondphone/blob/main/docs/uninstall.md">지우기 안내(영어)</a></p></details>
+</div></div>
+</section>
+
+<section id="apk">
+<div class="wrap">
+<h2>고급: 컴퓨터 없이 설치하기</h2>
+<div class="apk">
+<div class="text">
+<p class="warn"><strong>Google Play가 있는 폰은 대부분 막힙니다.</strong> 브라우저로 받은 이 APK는 Play 프로텍트가 “기기 보호를 위해 앱 차단됨”이라며 막고, 확인 버튼만 보여 줍니다. 되도록 <a href="#install">USB</a>로 설치하세요.</p>
+<ol>
+<li><strong>삼성 폰만:</strong> 설정 → 보안 및 개인정보 보호 → <strong>자동 차단</strong>이 켜져 있으면 설치하는 동안 끕니다. 설치가 끝나면 다시 켜세요.</li>
+<li>APK를 받아 엽니다. 브라우저의 앱 설치를 허용할지 묻습니다.</li>
+<li>세컨폰을 열고 <strong>설정 완료하기</strong>에서 <strong>접근성 서비스</strong>를 한 번 누릅니다. 안드로이드 13 이상은 파일로 설치한 앱의 접근성을 막아 둡니다.</li>
+<li><strong>앱 정보 열기</strong> → 오른쪽 위 <strong>⋮</strong> → <strong>제한된 설정 허용</strong>을 누릅니다.</li>
+<li>앱으로 돌아와 <strong>알림</strong>, <strong>접근성 서비스</strong>, <strong>알림 접근</strong>, <strong>배터리 최적화</strong>를 차례로 켭니다.</li>
+<li>홈 탭에 <strong>실행 중 · 중계</strong>가 뜨면 거기 보이는 MCP URL로 AI를 연결합니다.</li>
+</ol>
+</div>
+<div>
+<p><a class="button" href="../get/">최신 APK 받기</a></p>
+<img class="qr" src="../qr.png" width="160" height="160" loading="lazy" alt="QR 코드: sweetheart-dev.github.io/secondphone/get">
+<p class="soft" style="margin-top:.6rem">컴퓨터로 보고 있다면<br>폰으로 찍으세요.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="official">
+<div class="wrap"><div class="text">
+<h2>내 앱이 진짜인지 확인하기</h2>
+<p>공식 APK는 모두 같은 열쇠 하나로 서명합니다. 그 인증서의 SHA-256은 이것입니다.</p>
+<code class="fp">E8:7B:2D:11:D3:71:19:35:31:18:EC:86:B1:F1:5B:22:DD:37:23:69:69:FA:54:85:94:AF:20:81:22:90:C9:23</code>
+<ul>
+<li><strong>폰에서:</strong> 공식 앱 위에 다른 열쇠로 서명한 업데이트는 안드로이드가 거부합니다. 앱도 다른 서명의 파일로는 스스로 업데이트하지 않습니다.</li>
+<li><strong><a href="https://github.com/ImranR98/Obtainium">Obtainium</a>이나 <a href="https://github.com/soupslurpr/AppVerifier">AppVerifier</a>로:</strong> 서명 인증서가 위 값과 같은지 봅니다.</li>
+<li><strong>컴퓨터에서:</strong> <code>apksigner verify --print-certs secondphone.apk</code>가 같은 값을 보여야 합니다. <code>gh attestation verify secondphone.apk -R sweetheart-dev/secondphone</code>으로는 이 저장소의 GitHub Actions가 만든 파일인지 확인합니다.</li>
+</ul>
+<p>채팅으로 받은 파일, 파일 공유 사이트, 모르는 미러의 APK는 설치하지 마세요. 접근성 권한을 받은 앱은 화면의 모든 것을 읽고 누를 수 있습니다.</p>
+<h2 id="updates" style="margin-top:2.5rem">업데이트</h2>
+<p>USB로 설치하면 자동 업데이트가 켜집니다. 컴퓨터 없이 설치하면 꺼져 있으니 앱의 설정 → <strong>업데이트</strong>에서 고르세요. 다른 앱으로 관리하려면 Obtainium에 <code>https://github.com/sweetheart-dev/secondphone</code>을 추가합니다.</p>
+</div></div>
+</section>
+</main>
+
+<footer><div class="wrap">
+<p><a href="https://github.com/sweetheart-dev/secondphone">소스 코드</a> · <a href="https://github.com/sweetheart-dev/secondphone/releases">릴리스</a> · <a href="https://github.com/sweetheart-dev/secondphone/discussions">질문하기</a> · <a href="https://github.com/sweetheart-dev/secondphone/blob/main/SECURITY.md">취약점 알리기</a> · <a href="../llms.txt">llms.txt</a></p>
+<p class="soft">MIT 라이선스. HyunSeob님의 <a href="https://github.com/HyunSeob/droidpod">DroidPod</a>에서 출발했습니다.</p>
+</div></footer>
+</body>
+</html>

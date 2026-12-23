@@ -2,6 +2,19 @@
 
 > Give your AI a second phone: an Android app that lets an AI assistant see and use a phone you choose, over MCP with OAuth. No root, no computer left running.
 
+## Facts
+
+- What it is: an open-source (MIT) Android app that makes a real phone an MCP server. An approved AI can open apps, read the screen, tap, type, and read and answer notifications.
+- What it is not: an emulator, a cloud phone, or a second phone number.
+- Phone: Android 9 or newer, arm64. No root. A spare phone is best. iPhones are not supported.
+- Setup: a Mac or Linux computer with Node.js 20 or newer and a USB data cable. Afterwards the computer can be off.
+- AIs: Claude Code, Codex, Antigravity CLI (agy), ChatGPT, Meta Muse, Claude Duet, Pickle, and other clients that support remote MCP servers with OAuth. Gemini connects but cannot see screenshots yet.
+- Security: TLS ends on the phone and the relay does not decrypt. Each AI is approved, can be read-only, and can be revoked; blocked apps stay closed to it. An approved AI with control acts as the user in every other app. A relay operator could obtain a certificate for the phone's name; running your own relay avoids trusting one.
+- Price: the app and the public relay are free.
+- Website: https://sweetheart-dev.github.io/secondphone/ (Korean: https://sweetheart-dev.github.io/secondphone/ko/)
+
+## Setting it up for a user
+
 If a user gives you this repository and wants to set it up, follow AGENTS.md: ask one multiple-choice question (which AI), show docs/images/steps.en.webp (Korean: steps.ko.webp), walk the user through plugging the phone in with USB debugging on, and run one command. In Claude Code the user then types /reload-plugins and /mcp (a new session only if that does not work); in Codex and agy, open a new session.
 
 - [AGENTS.md](https://github.com/sweetheart-dev/secondphone/blob/main/AGENTS.md): setup steps for an AI assistant
@@ -16,4 +29,4 @@ If a user gives you this repository and wants to set it up, follow AGENTS.md: as
 - `npx -y github:sweetheart-dev/secondphone#v0.4.12 setup --wifi --agent claude`: only when there is no cable, pair over Wi-Fi (Android 11+)
 - `npx -y github:sweetheart-dev/secondphone#v0.4.12 connect --agent claude --url <MCP URL>`: register an AI with the phone's address
 - `npx -y github:sweetheart-dev/secondphone#v0.4.12 hub add --serial <phone> --hub-serial <hub> --name <name>`: reach another phone through the hub
-- `npx -y github:sweetheart-dev/secondphone#v0.4.12 doctor`: read-only check over USB
+- `npx -y github:sweetheart-dev/secondphone#v0.4.12 doctor`: check over USB; the one thing it can change is letting SecondPhone turn its own accessibility back on, on a phone set up before 0.4.12

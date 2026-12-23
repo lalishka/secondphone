@@ -1,0 +1,62 @@
+:root{--ground:#fff;--band:#f4f5fb;--ink:#202251;--soft:#555a7d;--link:#2b3fae;--line:#dfe1ee;--coral:#ff6b57;--mint:#a8f8c0;--night:#202251;--warn:#fff1e6;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--ground:#14152f;--band:#1c1e42;--ink:#f3f4ff;--soft:#b9bddb;--link:#a9b8ff;--line:#363963;--night:#0c0d22;--warn:#3a2a2c}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+:lang(ko) body,body:lang(ko){word-break:keep-all;overflow-wrap:break-word}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.25rem}
+.text{max-width:44rem}
+a{color:var(--link);text-underline-offset:.18em}
+a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--coral);outline-offset:3px;border-radius:6px}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3{line-height:1.2;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(2.2rem,5.4vw,3.5rem);font-weight:800}
+h2{font-size:clamp(1.55rem,3.2vw,2.1rem);font-weight:800;margin-bottom:1rem}
+h3{font-size:1.1rem;margin:0 0 .3rem}
+p{margin:0 0 1rem}
+.soft{color:var(--soft)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-top:1rem;padding-bottom:1rem}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:800;color:inherit;text-decoration:none}
+.brand img{width:36px;height:36px}
+.top nav{display:flex;gap:1.1rem;font-size:.95rem}
+.hero{display:grid;gap:1.75rem;padding-top:1.25rem;padding-bottom:3.5rem}
+.hero>*{min-width:0}
+.lead{font-size:1.18rem;margin:1rem 0 .75rem}
+.command{background:var(--night);color:#f3f4ff;border-radius:16px;padding:1rem 1.1rem;margin:1.25rem 0 .75rem}
+.command-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.6rem;font-size:.92rem;font-weight:600}
+.command pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:.95rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:normal}
+.command pre span{white-space:nowrap}
+.command button{font:inherit;font-weight:700;background:var(--mint);color:#202251;border:0;border-radius:10px;min-height:44px;padding:0 1.1rem;cursor:pointer;flex:none}
+.command button:hover{background:#fff}
+section{padding:3.25rem 0;scroll-margin-top:1rem}
+.band{background:var(--band)}
+.pair{display:grid;gap:1.75rem;align-items:center}
+.pair>*{min-width:0}
+ul,ol{padding-left:1.25rem;margin:0 0 1rem}
+li{margin:.45rem 0}
+.asks{list-style:none;padding:0;border-top:1px solid var(--line)}
+.asks li{margin:0;padding:.9rem 0;border-bottom:1px solid var(--line)}
+.asks b{display:block;font-size:1.1rem}
+dl{margin:0}
+dl div{padding:.8rem 0;border-bottom:1px solid var(--line)}
+dt{font-weight:700}
+dd{margin:0;color:var(--soft)}
+.warn{background:var(--warn);border-radius:14px;padding:1rem 1.2rem;margin:0 0 1.25rem}
+.warn :last-child{margin-bottom:0}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;padding:1rem 0}
+details>:not(summary){margin-left:1.1rem}
+code{font:.9em ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.fp{display:block;background:var(--ground);border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;margin:0 0 1rem;word-break:break-all}
+.apk{display:grid;gap:1.75rem}
+.button{display:inline-block;border:2px solid currentColor;border-radius:12px;padding:.65rem 1.1rem;font-weight:700;text-decoration:none;color:var(--ink)}
+.qr{background:#fff;border-radius:12px;padding:8px;width:160px}
+footer{padding:2.5rem 0;border-top:1px solid var(--line);font-size:.95rem}
+footer p{margin:0 0 .5rem}
+@media (min-width:56rem){
+  .hero{grid-template-columns:1.05fr 1fr;align-items:center;gap:3rem;padding-top:2.5rem;padding-bottom:4.5rem}
+  .pair{grid-template-columns:1fr 1fr;gap:3.5rem}
+  .specs{display:grid;grid-template-columns:1fr 1fr;column-gap:3.5rem}
+  .apk{grid-template-columns:1fr auto;gap:3.5rem}
+}
