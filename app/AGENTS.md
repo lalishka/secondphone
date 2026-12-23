@@ -43,7 +43,7 @@ The APK includes reviewed metadata and SHA-256 hashes. It never downloads or ins
 
 ## Build Commands
 - Tests: `cd tsfunnel && go vet ./... && go test -race ./...`, then `./android-app/test.sh` (app code that needs no Android SDK, on a plain JVM, plus the Go ↔ Java local link check; needs a JDK only).
-- Screen and service tests: `./android-app/test-robolectric.sh` runs the code that needs the Android framework (the activity, the services) on a plain JVM under Robolectric, with no emulator or device. It needs what `build.sh` needs plus Maven, which only downloads the test libraries listed in `android-app/test-robolectric/pom.xml`; none of them goes into the APK.
+- Screen and service tests: `./android-app/test-robolectric.sh` runs the code that needs the Android framework (the activity, the services) on a plain JVM under Robolectric, with no emulator or device. It needs what `build.sh` needs plus Maven, which only downloads the test libraries listed in `android-app/test-robolectric/pom.xml`; none of them goes into the APK. When to add a test: `CONTRIBUTING.md`, "Test what matters".
 - Go binary:
   - `arm64-v8a`: `cd tsfunnel && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags="-s -w" -o libtsfunnel.so .`
   - `armeabi-v7a`: `cd tsfunnel && CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi28-clang go build -ldflags="-s -w" -o libtsfunnel.so .`

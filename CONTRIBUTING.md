@@ -30,7 +30,10 @@ The documents under `app/docs/` come from DroidPod and still describe its Tailsc
 
 1. Fork, then create a branch from `main`.
 2. Keep one change per pull request. Do not mix a fix with refactoring or formatting of unrelated code.
-3. Add or update a test that fails without your change and passes with it.
+3. Test what matters:
+   - Add a test only for behavior that matters (connecting, approval, tokens, protected apps, Pause, updates, a main tool end to end) or for a bug that really happened. It must fail without your change.
+   - When a test like it exists, add a line to its table instead of a new test.
+   - Do not test wording, colors or how the code is built inside, and delete a feature's tests with the feature.
 4. Run the tests for every folder you touched (table above). CI runs them again on your pull request.
 5. User-visible text in the app goes through translations: run `python3 app/scripts/check-i18n.py`.
 6. Fill in the pull request template.
