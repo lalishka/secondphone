@@ -31,9 +31,9 @@ When it finishes, unplug the phone. Setup needed the cable only to install the a
 
 **If you keep the lock**, let the phone restart less often. On a Galaxy:
 
-- Settings → Device care → Auto optimization → **Auto restart**: turn off both switches.
+- Settings → **Battery and device care** (Device care on some phones) → Auto optimization → turn off **Auto restart when needed**, and **Restart on schedule** if it is there.
 - One UI 8 and newer: Settings → Security and privacy → More security settings → **Inactivity restart** restarts a phone that stayed locked for 72 hours. It protects a lost phone. Turning it off is your choice, and we don't recommend it on a phone you carry.
-- Settings → Battery → Background usage limits → **Never sleeping apps**: add SecondPhone.
+- Settings → Battery and device care → Battery → Background usage limits → **Never sleeping apps**: add SecondPhone.
 
 Menu names differ by model and version. System updates still restart the phone.
 
