@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync, readdirSync} from 'node:fs';
+import {readFileSync, readdirSync, existsSync} from 'node:fs';
 import {join, dirname, resolve, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {packageVersion, pins, previousPackageVersion, versionProblems} from '../scripts/docs-version.mjs';
@@ -18,7 +18,44 @@ const DOCS = [
   ...walk(join(ROOT, 'skills')).filter(f => f.endsWith('.md')),
 ];
 
+/** GitHub's heading anchor. @param {string} heading */
+const slug = heading => heading.trim().toLowerCase()
+  .replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/ /g, '-');
+
+/** @param {string} file @returns {Set<string>} */
+function anchors(file) {
+  const seen = new Map();
+  const out = new Set();
+  let fence = false;
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (/^```/.test(line)) fence = !fence;
+    const m = !fence && /^#{1,6}\s+(.*)$/.exec(line);
+    if (!m) continue;
+    const base = slug(m[1]);
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    out.add(n ? `${base}-${n}` : base);
+  }
+  return out;
+}
+
 test('every pinned command in the docs installs this version, or all of them the release before it', () => {
   const found = DOCS.flatMap(f => pins(readFileSync(f, 'utf8')).map(version => ({file: relative(ROOT, f), version})));
   assert.deepEqual(versionProblems(found, packageVersion(), previousPackageVersion()), []);
+});
+
+test('relative links and anchors in the docs resolve', () => {
+  const broken = [];
+  for (const file of DOCS.filter(f => f.endsWith('.md'))) {
+    const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+    const targets = [...text.matchAll(/\]\(([^)\s]+)\)|(?:src|href)="([^"]+)"/g)].map(m => m[1] ?? m[2]);
+    for (const target of targets) {
+      if (/^(https?:|mailto:)/.test(target)) continue;
+      const [path, anchor] = target.split('#');
+      const dest = path ? resolve(dirname(file), decodeURIComponent(path)) : file;
+      if (!existsSync(dest)) { broken.push(`${relative(ROOT, file)}: ${target}`); continue; }
+      if (anchor && dest.endsWith('.md') && !anchors(dest).has(decodeURIComponent(anchor))) broken.push(`${relative(ROOT, file)}: ${target}`);
+    }
+  }
+  assert.deepEqual(broken, []);
 });

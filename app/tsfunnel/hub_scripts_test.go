@@ -165,6 +165,37 @@ func TestHubTakesScriptsBackFromAnOlderPhone(t *testing.T) {
 	}
 }
 
+// A save on its way to another phone while its AI is revoked does not stay there.
+func TestHubSaveThatRacesARevokeIsTakenBack(t *testing.T) {
+	f := scriptHub(t)
+	arrived, goOn := make(chan struct{}), make(chan struct{})
+	var held atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if held.CompareAndSwap(false, true) {
+			close(arrived)
+			<-goOn
+		}
+		f.target.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	f.hub.hubURL = func(string) string { return srv.URL }
+	saved := make(chan struct{})
+	go func() {
+		defer close(saved)
+		f.hub.handleRPC(asCaller(aiB), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{
+			"name": "phone_scripts", "arguments": map[string]any{"action": "save", "name": "late", "code": "return 'late'", "device": "mp1"}}})
+	}()
+	<-arrived
+	revokeOn(t, f.hub, aiB)
+	settled := make(chan struct{})
+	go func() { defer close(settled); f.hub.settleHubScripts(context.Background()) }()
+	time.Sleep(20 * time.Millisecond)
+	close(goOn)
+	<-saved
+	<-settled
+	wantScripts(t, f.target, "after the race", map[string]string{"late": ""})
+}
+
 // Only a hub takes back, and only what the AI it speaks for saved.
 func TestTakingBackReachesOnlyTheCallersOwnScripts(t *testing.T) {
 	f := scriptHub(t)
