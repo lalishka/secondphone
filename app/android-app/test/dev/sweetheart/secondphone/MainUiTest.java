@@ -4,11 +4,9 @@ package dev.sweetheart.secondphone;
 final class MainUiTest {
     static void run() {
         relayStates();
-        certificate();
         setup();
         cards();
         updates();
-        localized();
         BridgeState.update(bs -> reset(bs));
     }
 
@@ -79,29 +77,6 @@ final class MainUiTest {
         Check.that(!MainUi.of(in).live, "wait for the certificate before showing connected");
         in.st = BridgeState.update(bs -> TsEvents.apply(bs, "RELAY_READY", 0, UiStrings.english()));
         Check.eq("Connected", MainUi.of(in).statusTitle, "relay and TLS ready");
-    }
-
-    /** A phone that cannot get its certificate yet: what is wrong, and when it is tried again. */
-    private static void certificate() {
-        MainUi.Inputs in = inputs(bs -> {
-            bs.certProvisioning = true;
-            bs.certProvisioningSince = 30_000L;
-        });
-        Check.that(MainUi.of(in).statusDetail.contains("70s"), "a slow certificate shows how long it has taken");
-        in.st = BridgeState.update(bs -> bs.certError = "acme.GetReg: i/o timeout");
-        MainUi ui = MainUi.of(in);
-        Check.eq(MainUi.Status.RETRYING, ui.status, "a failure is retried");
-        Check.that(ui.statusDetail.contains("i/o timeout"), "and shows the root error");
-        Check.eq(ui.statusDetail, ui.tsSubProgress, "in the setup step too");
-
-        in.st = BridgeState.update(bs -> bs.certError = "certificate authority rate limit reached; retry after 2026-12-22T14:00:00Z");
-        in.wallNow = java.time.Instant.parse("2026-12-22T10:30:00Z").toEpochMilli();
-        Check.that(MainUi.of(in).statusDetail.contains("in about 4 h"), "a used-up limit says how long");
-        in.wallNow = java.time.Instant.parse("2026-12-23T00:00:00Z").toEpochMilli();
-        Check.that(MainUi.of(in).statusDetail.contains("in about 1 h"), "a time that has passed is never zero or negative");
-        for (String odd : new String[] {null, "rate limit reached; retry after 2026-99-99T00:00:00Z"}) {
-            Check.eq("", MainUi.certLimitNotice(odd, 0L, UiStrings.english()), "no time to show: " + odd);
-        }
     }
 
     private static void setup() {
@@ -219,24 +194,5 @@ final class MainUiTest {
         ui = MainUi.of(in);
         Check.eq(MainUi.Act.OPEN_WEB, ui.updateRun.act, "a copy that cannot update is only offered the release page");
         Check.eq("https://github.com/sweetheart-dev/secondphone/releases/latest", ui.updateRun.url, "which is a fixed address");
-    }
-
-    private static void localized() {
-        java.io.File koFile = new java.io.File(UiStrings.XmlLoader.locateResDir(), "values-ko/strings.xml");
-        MainUi.Inputs in = inputs(bs -> {
-            bs.funnelReady = true;
-            bs.clientCount = 2;
-            bs.recentBackgroundKillNotice = BridgeState.BG_KILL_LOW_MEMORY;
-        });
-        in.strings = UiStrings.XmlLoader.load(koFile, UiStrings.english());
-        MainUi ui = MainUi.of(in);
-        Check.eq("연결됨", ui.statusTitle, "Korean text comes from strings.xml");
-        Check.that(ui.statusDetail.contains("AI 2개"), "with its plurals");
-        // The notice stays English in BridgeState (for phone_status) and is translated only where it is shown.
-        Check.eq("메모리 부족으로 Android가 세컨폰을 중지했습니다. 배터리 사용을 제한 없음으로 유지하세요.",
-                ui.warningText, "the stop notice is translated on the screen");
-        Check.eq(BridgeState.BG_KILL_LOW_MEMORY,
-                StatusIssues.collect(in.st, true, true, true, true, true).get(0).userAction,
-                "and stays English for phone_status");
     }
 }

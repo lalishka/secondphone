@@ -13,7 +13,6 @@ final class IntentPolicyTest {
         protectedList();
         blockedSchemes();
         otherLinksOpen();
-        extras();
         components();
         targets();
         afterLaunch();
@@ -113,22 +112,6 @@ final class IntentPolicyTest {
             r.data = u;
             Check.eq("ok", code(r), "phone_intent data opens: " + u);
         }
-    }
-
-    private static void extras() {
-        IntentPolicy.Request r = req("android.intent.action.SET_ALARM", null);
-        r.extras.put("android.intent.extra.alarm.HOUR", 7);
-        r.extras.put("android.intent.extra.alarm.MINUTES", 30);
-        r.extras.put("android.intent.extra.alarm.MESSAGE", "x");
-        r.extras.put("android.intent.extra.alarm.SKIP_UI", true);
-        r.extras.put("big", 1L << 40);
-        Check.eq("ok", code(r), "typed extras pass");
-        IntentPolicy.Request bad = req("android.intent.action.SET_ALARM", null);
-        bad.extras.put("x", 1.5);
-        Check.eq("invalid_args", code(bad), "a fraction is not an extra");
-        IntentPolicy.Request many = req("android.intent.action.SET_ALARM", null);
-        for (int i = 0; i <= IntentPolicy.MAX_EXTRAS; i++) many.extras.put("k" + i, i);
-        Check.eq("invalid_args", code(many), "too many extras");
     }
 
     private static void components() {

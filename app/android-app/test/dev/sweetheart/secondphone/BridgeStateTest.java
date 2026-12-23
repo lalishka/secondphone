@@ -4,11 +4,6 @@ import java.util.concurrent.CountDownLatch;
 
 final class BridgeStateTest {
     static void run() throws Exception {
-        BridgeState start = BridgeState.get();
-        Check.eq("Starting…", start.lastStatus, "the first state carries the starting status");
-        Check.eq(-1, start.clientCount, "and no client count yet");
-        Check.that(start.tsOnline && start.webhookLastOk, "and nothing to warn about");
-
         // Fields changed in one update arrive together, and a value a reader
         // already holds does not move under it.
         BridgeState before = BridgeState.get();

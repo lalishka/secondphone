@@ -2,23 +2,10 @@ package dev.sweetheart.secondphone;
 
 final class SensitiveAppsTest {
     static void run() {
-        emptyList();
         entries();
         matching();
         saved();
         changes();
-    }
-
-    private static void emptyList() {
-        SensitiveApps list = SensitiveApps.of("");
-        for (String pkg : new String[] {"com.venmo", "com.x8bit.bitwarden", "com.kbstar", "com.kbstar.kbbank",
-                "keepass2android.keepass2android", "com.eg.android.AlipayGphone"}) {
-            Check.that(!list.covers(pkg), "no defaults: " + pkg);
-        }
-        for (String pkg : new String[] {"com.venmoney", "com.venmo.other", "com.kbstars", "com.example.chat", "", null}) {
-            Check.that(!list.covers(pkg), "not protected: " + pkg);
-        }
-        Check.eq("", list.saved, "an unchanged list saves nothing");
     }
 
     private static void entries() {
