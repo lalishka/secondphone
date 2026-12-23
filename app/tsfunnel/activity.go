@@ -69,6 +69,9 @@ const (
 	activityScriptPolicy    = "script_policy_changed"
 	activityUpdateMode      = "update_mode_changed"
 	activityRelayChanged    = "relay_changed"
+	activityHubJoined       = "hub_joined"
+	activityPhoneAdded      = "phone_added"
+	activityPhoneRemoved    = "phone_removed"
 )
 
 // activityTempFull is the detail of a temporary elevation to full scripting.
@@ -78,7 +81,8 @@ const activityTempFull = "temp_full"
 // may carry.
 var activityDetails = map[string][]string{
 	activityCall: {"list", "get", "save", "delete", "open", "approve", "decline", "revoke", // the phone_scripts or phone_connections action
-		"script", "updates", "relay_try", "relay_confirm", "relay_cancel"}, // or the phone_settings one
+		"script", "updates", "relay_try", "relay_confirm", "relay_cancel", // or the phone_settings one
+		"allow", "add", "remove"}, // or the phone_hub one
 	activityPaired:          {"read", "control"},
 	activityPairingFailed:   nil,
 	activityPairingLocked:   nil,
@@ -99,6 +103,10 @@ var activityDetails = map[string][]string{
 	activityUpdateMode:   {"off", "notify", "auto"},
 	// Which relay is not said: an address is nothing for this log.
 	activityRelayChanged: nil,
+	// ClientName is the other phone's name, never its address.
+	activityHubJoined:    nil,
+	activityPhoneAdded:   nil,
+	activityPhoneRemoved: nil,
 }
 
 // How a call ended: the outcome of an input, or ok / failed for a call where
@@ -267,7 +275,8 @@ func sanitizeActivity(e activityEntry) (activityEntry, bool) {
 	e.ClientID = strings.Clone(activityClientID(e.ClientID))
 	e.ClientName = strings.Clone(activityName(e.ClientName))
 	switch e.Kind {
-	case activityPaired, activityClientRevoked, activityScriptEnabled, activityScriptDisabled, activityUpdateMode, activityRelayChanged:
+	case activityPaired, activityClientRevoked, activityScriptEnabled, activityScriptDisabled, activityUpdateMode, activityRelayChanged,
+		activityHubJoined, activityPhoneAdded, activityPhoneRemoved:
 	default:
 		e.By = ""
 	}
@@ -696,7 +705,7 @@ func (a *App) startCall(ctx context.Context, name string, args map[string]any) (
 		if _, known := toolActions[name]; !known {
 			e.ErrorCode = "unknown_tool"
 		}
-		if name == "phone_scripts" || name == "phone_connections" || name == "phone_settings" {
+		if name == "phone_scripts" || name == "phone_connections" || name == "phone_settings" || name == "phone_hub" {
 			e.Detail = optString(args, "action")
 		}
 		a.activity.add(e)

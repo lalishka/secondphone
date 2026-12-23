@@ -112,7 +112,9 @@ type App struct {
 	// agentWindowUntil ends the window an AI opened for a new connection, and
 	// agentTries are its wrong numbers of the last hour. Guarded by mu.
 	agentWindowUntil time.Time
-	agentTries       []agentTry
+	// hubInvite is the one hub an AI lets in for a few minutes (hub_join.go).
+	hubInvite  *hubInvite
+	agentTries []agentTry
 
 	webhooks *webhookSender
 	lease    *screenLease
@@ -367,6 +369,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/oauth/usb-claim":
 		a.handleUsbClaim(w, r)
+		return
+	case hubJoinPath:
+		a.handleHubJoin(w, r)
 		return
 	case "/mcp":
 		if a.handleMCP(w, r) {

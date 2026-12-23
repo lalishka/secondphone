@@ -196,7 +196,7 @@ func (a *App) setAgentConnections(allow bool) {
 		return
 	}
 	a.mu.Lock()
-	a.agentWindowUntil = time.Time{}
+	a.agentWindowUntil, a.hubInvite = time.Time{}, nil
 	if p := a.phoneApproval; !allow && p != nil && p.by.ClientID != "" {
 		a.phoneApproval = nil
 	}
@@ -453,6 +453,11 @@ func (a *App) revokeByAgent(id any, clientID string, caller rpcCaller) map[strin
 	for id, c := range a.state.Clients {
 		if c.ApprovedBy != nil && (c.ApprovedBy.ClientID == clientID || c.ApprovedBy.HubID == clientID) {
 			also = append(also, a.clientRowLocked(id).ClientName)
+		}
+	}
+	for _, p := range a.state.HubPins {
+		if p.AddedBy != nil && p.AddedBy.ClientID == clientID {
+			also = append(also, hubClientRow(p).ClientName)
 		}
 	}
 	if !gone && i >= 0 && wait <= 0 {

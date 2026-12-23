@@ -104,7 +104,7 @@ func routeLabel(path string) string {
 	case "/", "/health", "/mcp",
 		"/favicon.ico", "/favicon.png", "/logo.png", "/icon.png", "/favicon.svg", "/icon.svg",
 		"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png",
-		"/oauth/device", "/oauth/verify", "/oauth/register", "/oauth/authorize", "/oauth/token", "/oauth/phone-wait", "/oauth/usb-claim",
+		"/oauth/device", "/oauth/verify", "/oauth/register", "/oauth/authorize", "/oauth/token", "/oauth/phone-wait", "/oauth/usb-claim", hubJoinPath,
 		"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
 		"/.well-known/oauth-authorization-server", "/.well-known/openid-configuration":
 		return path

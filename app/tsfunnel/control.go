@@ -88,7 +88,7 @@ func (a *App) setPaused(paused bool) bool {
 	if paused {
 		a.mu.Lock()
 		a.endUsbArmLocked()
-		a.agentWindowUntil = time.Time{}
+		a.agentWindowUntil, a.hubInvite = time.Time{}, nil
 		if p := a.phoneApproval; p != nil && p.by.ClientID != "" {
 			a.phoneApproval = nil // an AI's approval nobody has collected yet
 		}
@@ -212,7 +212,7 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.state.HubPins = nil
 	a.phoneApproval = nil
 	a.endUsbArmLocked()
-	a.agentWindowUntil = time.Time{}
+	a.agentWindowUntil, a.hubInvite = time.Time{}, nil
 	a.beginRevokeLocked(rows...)
 	a.unsaved.all = true
 	a.unsaved.sessions += sessions

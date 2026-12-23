@@ -1415,6 +1415,42 @@
       },
       {
         "annotations": {
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true,
+          "readOnlyHint": false
+        },
+        "description": "Tie another phone to a hub without a cable, when the user asks for it, so that one connection reaches both. You need your own connection to each phone (two MCP servers); device is not taken. 1) info on both phones gives each one's address. 2) On the other phone: allow with the hub's address (10 minutes; its owner's switch AIs connect other AIs must be on). 3) On the hub: add with the other phone's address and a name such as sp2. Each phone checks the other's key against the address you gave, so copy both from info and from nowhere else. remove on the hub undoes it. On the other phone, phone_connections revoke ends the hub's access.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "info",
+                "allow",
+                "add",
+                "remove"
+              ],
+              "type": "string"
+            },
+            "address": {
+              "description": "For allow: address of the hub. For add: address of the phone to add. From info on that phone.",
+              "type": "string"
+            },
+            "name": {
+              "description": "For add and remove: the name the hub reaches the phone by. A main phone's name starts with mp.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        "name": "phone_hub"
+      },
+      {
+        "annotations": {
           "openWorldHint": false,
           "readOnlyHint": true
         },

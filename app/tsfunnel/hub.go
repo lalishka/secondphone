@@ -138,6 +138,9 @@ type hubPin struct {
 	Host     string `json:"host"`
 	Scope    string `json:"scope"`
 	PinnedAt int64  `json:"pinned_at"` // Unix seconds
+	// AddedBy is the AI that let the hub in (hub_join.go), nil for the owner
+	// at the cable. The pin ends with that AI's access.
+	AddedBy *approver `json:"added_by,omitempty"`
 }
 
 // hubClaims is what a hub signs for one call.
@@ -392,7 +395,8 @@ func (a *App) authenticateHub(w http.ResponseWriter, r *http.Request) (rpcCaller
 		Scope:      scope,
 		AuthGen:    a.authGen.Load(),
 		HubID:      id,
-		ByAI:       c.ByAI,
+		// Whoever comes through a hub that an AI let in was let in by an AI.
+		ByAI: c.ByAI || pin.AddedBy != nil,
 	}, body, ""
 }
 
@@ -447,7 +451,9 @@ func (a *App) unpinHubBy(id, by string) (found bool, name string, err error) {
 	a.state.HubPins = slices.DeleteFunc(a.state.HubPins, func(p hubPin) bool {
 		if hubKeyID(p.Key) == id {
 			found, name = true, p.Name
-			a.beginRevokeLocked(controlClient{ClientID: id, ClientName: p.Name + " (hub)", CreatedAt: p.PinnedAt, by: by})
+			row := hubClientRow(p)
+			row.by = by
+			a.beginRevokeLocked(row)
 			return true
 		}
 		return false
@@ -466,12 +472,20 @@ func (a *App) unpinHubBy(id, by string) (found bool, name string, err error) {
 	return found, name, err
 }
 
+func hubClientRow(p hubPin) controlClient {
+	c := controlClient{ClientID: hubKeyID(p.Key), ClientName: p.Name + " (hub)", CreatedAt: p.PinnedAt}
+	if p.AddedBy != nil {
+		c.ApprovedBy = p.AddedBy.Name
+	}
+	return c
+}
+
 // hubClientsLocked lists the pinned hubs as rows of Connected clients, so the
 // owner sees them and can revoke them with the button that is already there.
 func (a *App) hubClientsLocked() []controlClient {
 	var out []controlClient
 	for _, p := range a.state.HubPins {
-		out = append(out, controlClient{ClientID: hubKeyID(p.Key), ClientName: p.Name + " (hub)", CreatedAt: p.PinnedAt})
+		out = append(out, hubClientRow(p))
 	}
 	return out
 }
@@ -889,45 +903,15 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 				return
 			}
 		}
-		a.mu.Lock()
-		var prev *hubState
-		if a.state.Hub != nil {
-			cp := *a.state.Hub
-			cp.Remotes = slices.Clone(cp.Remotes)
-			prev = &cp
-		}
-		selfName := a.hubSelfNameLocked()
-		if self != "" {
-			selfName = self
-		}
-		clash := name == selfName
-		if prev != nil {
-			for _, r := range prev.Remotes {
-				clash = clash || r.Name == selfName
+		selfName, code := a.addRemote(name, host, self, true)
+		if code != "" {
+			status := http.StatusBadRequest
+			if code == "persist_failed" {
+				status = http.StatusInternalServerError
 			}
-		}
-		if clash {
-			a.mu.Unlock()
-			refuse(http.StatusBadRequest, "name_is_self")
+			refuse(status, code)
 			return
 		}
-		next := hubState{Name: selfName}
-		if prev != nil {
-			next.Remotes = slices.DeleteFunc(slices.Clone(prev.Remotes), func(r hubRemote) bool { return r.Name == name || r.Host == host })
-		}
-		next.Remotes = append(next.Remotes, hubRemote{Name: name, Host: host, AddedAt: a.now().Unix()})
-		a.state.Hub = &next
-		err := a.saveStateLocked()
-		if err != nil {
-			a.state.Hub = prev
-		}
-		a.mu.Unlock()
-		if err != nil {
-			refuse(http.StatusInternalServerError, "persist_failed")
-			return
-		}
-		a.kickHubScripts()
-		log.Printf("[Control] hub: %s added", name)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name, "self": selfName})
 	case "hub_rename":
 		// Every name for the old one on this phone becomes the new one: its
@@ -997,18 +981,7 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 		log.Printf("[Control] hub: %s renamed %s", name, to)
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "renamed": true, "name": to})
 	case "hub_remove":
-		removed := false
-		a.mu.Lock()
-		if a.state.Hub != nil {
-			n := len(a.state.Hub.Remotes)
-			a.state.Hub.Remotes = slices.DeleteFunc(a.state.Hub.Remotes, func(r hubRemote) bool { return r.Name == name })
-			removed = len(a.state.Hub.Remotes) != n
-		}
-		var err error
-		if removed {
-			err = a.saveStateLocked()
-		}
-		a.mu.Unlock()
+		removed, err := a.removeRemote(name)
 		if err != nil {
 			refuse(http.StatusInternalServerError, "persist_failed")
 			return
@@ -1017,6 +990,70 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 	default:
 		refuse(http.StatusBadRequest, "unknown_action")
 	}
+}
+
+// addRemote adds a phone this hub reaches, and says the hub's own name or why
+// not. An entry with the name or the address is replaced only with replace.
+func (a *App) addRemote(name, host, self string, replace bool) (selfName, code string) {
+	a.mu.Lock()
+	var prev *hubState
+	if a.state.Hub != nil {
+		cp := *a.state.Hub
+		cp.Remotes = slices.Clone(cp.Remotes)
+		prev = &cp
+	}
+	selfName = a.hubSelfNameLocked()
+	if self != "" {
+		selfName = self
+	}
+	next := hubState{Name: selfName}
+	clash, taken := name == selfName, false
+	if prev != nil {
+		for _, r := range prev.Remotes {
+			clash = clash || r.Name == selfName
+			taken = taken || r.Name == name || r.Host == host
+		}
+		next.Remotes = slices.DeleteFunc(slices.Clone(prev.Remotes), func(r hubRemote) bool { return r.Name == name || r.Host == host })
+	}
+	if clash || taken && !replace {
+		a.mu.Unlock()
+		if clash {
+			return selfName, "name_is_self"
+		}
+		return selfName, "name_taken"
+	}
+	next.Remotes = append(next.Remotes, hubRemote{Name: name, Host: host, AddedAt: a.now().Unix()})
+	a.state.Hub = &next
+	err := a.saveStateLocked()
+	if err != nil {
+		a.state.Hub = prev
+	}
+	a.mu.Unlock()
+	if err != nil {
+		return selfName, "persist_failed"
+	}
+	a.kickHubScripts()
+	log.Printf("[Control] hub: %s added", name)
+	return selfName, ""
+}
+
+func (a *App) removeRemote(name string) (removed bool, err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.state.Hub == nil {
+		return false, nil
+	}
+	before := a.state.Hub.Remotes
+	after := slices.DeleteFunc(slices.Clone(before), func(r hubRemote) bool { return r.Name == name })
+	if len(after) == len(before) {
+		return false, nil
+	}
+	a.state.Hub.Remotes = after
+	if err := a.saveStateLocked(); err != nil {
+		a.state.Hub.Remotes = before
+		return false, err
+	}
+	return true, nil
 }
 
 // deviceProp is added to every tool's input schema.
@@ -1031,7 +1068,7 @@ var phoneListTool = map[string]any{
 
 func addDeviceProp(tools []map[string]any) {
 	for _, t := range tools {
-		if t["name"] == "phone_list" {
+		if t["name"] == "phone_list" || t["name"] == "phone_hub" {
 			continue
 		}
 		s, _ := t["inputSchema"].(map[string]any)
@@ -1048,7 +1085,7 @@ func addDeviceProp(tools []map[string]any) {
 }
 
 func init() {
-	mcpTools = append(mcpTools, connectionsTool, settingsTool, phoneListTool)
+	mcpTools = append(mcpTools, connectionsTool, settingsTool, hubTool, phoneListTool)
 	addDeviceProp(mcpTools)
 	addDeviceProp(kakaoTools)
 }

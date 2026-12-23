@@ -420,6 +420,9 @@ func TestEveryToolTakesDevice(t *testing.T) {
 	for _, tool := range resp["result"].(map[string]any)["tools"].([]map[string]any) {
 		name := tool["name"].(string)
 		props := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)
+		if name == "phone_hub" {
+			continue // it needs a connection of its own to each phone
+		}
 		if name == "phone_list" {
 			seenList = true
 			continue

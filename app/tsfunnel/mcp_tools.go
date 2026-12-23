@@ -56,6 +56,8 @@ var toolActions = map[string]toolSpec{
 	"phone_connections": {"", true, screenNone, true},
 	// SecondPhone's own settings (settings.go), not Android's.
 	"phone_settings": {"", true, screenNone, true},
+	// Two phones tied together (hub_join.go).
+	"phone_hub": {"", true, screenNone, true},
 	// Answered by the hub itself (hub.go).
 	"phone_list": {"", false, screenNone, true},
 }

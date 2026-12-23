@@ -361,6 +361,9 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		if name == "phone_list" {
 			return a.handlePhoneList(ctx, id, caller)
 		}
+		if name == "phone_hub" {
+			return a.handleHubTool(ctx, id, args, caller)
+		}
 		// device picks the phone: none is this one, another only by its
 		// exact name (hub.go). It never reaches a phone as an argument.
 		device, hasDevice := args["device"]

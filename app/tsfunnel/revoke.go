@@ -136,6 +136,7 @@ func (a *App) dropApprovedLocked(gone controlClient) {
 	if p := a.phoneApproval; p != nil && p.by.ClientID != "" && (p.by.ClientID == gone.ClientID || p.by.HubID == gone.ClientID) {
 		a.phoneApproval = nil
 	}
+	a.dropHubsAddedByLocked(gone)
 	for id, c := range a.state.Clients {
 		if c.ApprovedBy == nil || c.ApprovedBy.ClientID != gone.ClientID && c.ApprovedBy.HubID != gone.ClientID {
 			continue
