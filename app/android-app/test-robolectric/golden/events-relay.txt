@@ -1,0 +1,48 @@
+== the relay connects, drops and comes back
+> tsfunnel says: RELAY_CONNECTING
+  state lastStatus: "Starting…" -> "Connecting to relay…"
+  state tsOnline: true -> false
+  status notification: "Connecting to relay…"
+> tsfunnel says: MCP_URL=https://k7x2m.sp.log8.kr/mcp
+  state mcpUrl: "" -> "https://k7x2m.sp.log8.kr/mcp"
+  state lastStatus: "Connecting to relay…" -> "Relay connected. Preparing HTTPS…"
+  status notification: "Relay connected. Preparing HTTPS…"
+> tsfunnel says: RELAY_ONLINE
+  state tsOnline: false -> true
+> tsfunnel says: RELAY_READY
+  state funnelReady: false -> true
+  state lastStatus: "Relay connected. Preparing HTTPS…" -> "Serving MCP through the relay."
+  status notification: "Serving MCP through the relay."
+> tsfunnel says: RELAY_OFFLINE
+  state funnelReady: true -> false
+  state lastStatus: "Serving MCP through the relay." -> "Trying to reconnect to the relay…"
+  state tsOnline: true -> false
+  status notification: "Trying to reconnect to the relay…"
+> tsfunnel says: RELAY_OFFLINE
+> tsfunnel says: RELAY_ONLINE
+  state lastStatus: "Trying to reconnect to the relay…" -> "Relay connected. Preparing HTTPS…"
+  state tsOnline: false -> true
+  status notification: "Relay connected. Preparing HTTPS…"
+> tsfunnel says: RELAY_READY
+  state funnelReady: false -> true
+  state lastStatus: "Relay connected. Preparing HTTPS…" -> "Serving MCP through the relay."
+  status notification: "Serving MCP through the relay."
+== lines the app does nothing with
+> tsfunnel says: hello
+> tsfunnel says: 
+> tsfunnel says: relay_offline
+> tsfunnel says:  RELAY_OFFLINE
+== paused: the ongoing notification says so, whatever the status is
+  pref paused: null -> true
+> tsfunnel says: RELAY_OFFLINE
+  state funnelReady: true -> false
+  state lastStatus: "Serving MCP through the relay." -> "Trying to reconnect to the relay…"
+  state tsOnline: true -> false
+  status notification: "Paused. Remote access can resume from a connected AI with control."
+> the user resumes; the next status shows again
+  pref paused: true -> false
+> tsfunnel says: RELAY_READY
+  state funnelReady: false -> true
+  state lastStatus: "Trying to reconnect to the relay…" -> "Serving MCP through the relay."
+  state tsOnline: false -> true
+  status notification: "Serving MCP through the relay."

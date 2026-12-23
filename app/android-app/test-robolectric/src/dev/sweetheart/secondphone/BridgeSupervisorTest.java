@@ -14,7 +14,6 @@ import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.Before;
@@ -36,7 +35,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
  */
 @RunWith(RobolectricTestRunner.class)
 public class BridgeSupervisorTest {
-    private static final String BASE = "https://pixel.tail1234.ts.net";
+    private static final String BASE = "https://k7x2m.sp.log8.kr";
     /** A fixed place, because the service puts the path in its status when the binary is missing. */
     private static final File LIB = new File("/tmp/droidpod-test-native");
     private static final File RUN = new File("/tmp/droidpod-test-run");
@@ -58,7 +57,6 @@ public class BridgeSupervisorTest {
         b.service.getApplicationInfo().nativeLibraryDir = LIB.getPath();
         TestApp.prefs().edit()
                 .putString(Prefs.KEY_HOSTNAME, "pixel")
-                .putString(Prefs.KEY_AUTHKEY, "tskey-auth-example")
                 .commit();
         Set<Thread> before = Thread.getAllStackTraces().keySet();
 
@@ -88,8 +86,7 @@ public class BridgeSupervisorTest {
         log.title("3 seconds later it is launched again, with what the settings say by then");
         TestApp.prefs().edit()
                 .putString(Prefs.KEY_HOSTNAME, "pixel-two")
-                .remove(Prefs.KEY_AUTHKEY)
-                .putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET)
+                .putString(Prefs.KEY_RELAY_ADDR, "relay.example.net:8443")
                 .putBoolean(Prefs.KEY_PAUSED, true)
                 .commit();
         await("the second launch", () -> new File(RUN, "started.2").exists());
@@ -202,132 +199,6 @@ public class BridgeSupervisorTest {
         Golden.check("supervisor-network", all.toString());
     }
 
-    @Test
-    public void resetTailscaleStatePreservesMcpState() throws Exception {
-        File stateDir = new File(TestApp.app().getFilesDir(), "tsnet-state");
-        File certsDir = new File(stateDir, "certs");
-        certsDir.mkdirs();
-        File tsState = new File(stateDir, "tailscaled.state");
-        File certFile = new File(certsDir, "droidpod.crt");
-        File mcpState = new File(stateDir, "mcp-state.json");
-        File mcpBackup = new File(stateDir, "mcp-state.json.unreadable-123");
-        Files.write(tsState.toPath(), "node-key".getBytes(StandardCharsets.UTF_8));
-        Files.write(certFile.toPath(), "cert".getBytes(StandardCharsets.UTF_8));
-        Files.write(mcpState.toPath(), "{\"clients\":{}}".getBytes(StandardCharsets.UTF_8));
-        Files.write(mcpBackup.toPath(), "corrupt".getBytes(StandardCharsets.UTF_8));
-        File scripts = new File(stateDir, "scripts.json");
-        File activity = new File(stateDir, "mcp-activity.jsonl");
-        Files.write(scripts.toPath(), "{\"scripts\":[]}".getBytes(StandardCharsets.UTF_8));
-        Files.write(activity.toPath(), "{\"id\":1}\n".getBytes(StandardCharsets.UTF_8));
-
-        TestApp.prefs().edit()
-                .putString(Prefs.KEY_AUTHKEY, "tskey-auth-stale")
-                .putString(Prefs.KEY_HOSTNAME, "pixel")
-                .commit();
-        BridgeState.update(e -> {
-            e.funnelReady = true;
-            e.mcpUrl = BASE + "/mcp";
-            e.tsStartError = "could not pick an IPv6 address: no IP available";
-        });
-
-        BridgeService.resetTailscaleNode(TestApp.app());
-
-        if (tsState.exists() || certsDir.exists() || certFile.exists()) {
-            throw new AssertionError("tsnet state files were not removed");
-        }
-        if (!mcpState.exists() || !mcpBackup.exists()) {
-            throw new AssertionError("mcp-state.json files must be preserved on Tailscale reset");
-        }
-        if (!scripts.exists() || !activity.exists()) {
-            throw new AssertionError("saved scripts and the activity log must be preserved on Tailscale reset");
-        }
-        if (!TestApp.prefs().getString(Prefs.KEY_AUTHKEY, "").isEmpty()) {
-            throw new AssertionError("saved auth key must be cleared on Tailscale reset");
-        }
-        if (!"pixel".equals(TestApp.prefs().getString(Prefs.KEY_HOSTNAME, ""))) {
-            throw new AssertionError("hostname must be preserved on Tailscale reset");
-        }
-        BridgeState after = BridgeState.get();
-        if (after.funnelReady || !after.mcpUrl.isEmpty() || !after.tsStartError.isEmpty()) {
-            throw new AssertionError("BridgeState Tailscale fields were not cleared");
-        }
-        if (Prefs.isPendingTsReset(TestApp.app())) {
-            throw new AssertionError("pending reset flag must be cleared after successful deletion");
-        }
-    }
-
-    @Test
-    public void pendingResetSurvivesRestartAndRunsBeforeTsfunnelLaunch() throws Exception {
-        File stateDir = new File(TestApp.app().getFilesDir(), "tsnet-state");
-        stateDir.mkdirs();
-        File tsState = new File(stateDir, "tailscaled.state");
-        File mcpState = new File(stateDir, "mcp-state.json");
-        Files.write(tsState.toPath(), "stale-node".getBytes(StandardCharsets.UTF_8));
-        Files.write(mcpState.toPath(), "{\"clients\":{}}".getBytes(StandardCharsets.UTF_8));
-
-        TestApp.prefs().edit()
-                .putString(Prefs.KEY_AUTHKEY, "tskey-auth-stale")
-                .putBoolean(Prefs.KEY_PENDING_TS_RESET, true)
-                .commit();
-
-        installFakeTsfunnel();
-        Transcript log = new Transcript();
-        Bridge b = new Bridge(log);
-        b.service.getApplicationInfo().nativeLibraryDir = LIB.getPath();
-        Set<Thread> before = Thread.getAllStackTraces().keySet();
-
-        b.running(true).startSupervisor();
-        await("launch after persisted reset", () -> new File(RUN, "started.1").exists());
-
-        if (tsState.exists()) {
-            throw new AssertionError("stale tailscaled.state must be deleted before tsfunnel launches");
-        }
-        if (!mcpState.exists()) {
-            throw new AssertionError("mcp-state.json must survive persisted reset");
-        }
-        if (Prefs.isPendingTsReset(TestApp.app())) {
-            throw new AssertionError("pending reset flag must be cleared once cleanup succeeds");
-        }
-        String env1 = new String(Files.readAllBytes(new File(RUN, "env.1").toPath()), StandardCharsets.UTF_8);
-        if (!env1.contains("TS_AUTHKEY is not set")) {
-            throw new AssertionError("stale TS_AUTHKEY must not be passed after reset:\n" + env1);
-        }
-
-        b.running(false);
-        new File(RUN, "go.1").createNewFile();
-        new File(RUN, "exit.1").createNewFile();
-        for (Thread t : Thread.getAllStackTraces().keySet()) {
-            if (before.contains(t) || t.getName().startsWith("droidpod-") || !t.getName().startsWith("Thread-")) continue;
-            t.join(20_000);
-            if (t.isAlive()) throw new AssertionError("the loop did not end");
-        }
-    }
-
-    @Test
-    public void resetFailurePreservesPendingFlagAndSurfacesError() throws Exception {
-        File stateDir = new File(TestApp.app().getFilesDir(), "tsnet-state");
-        File lockedDir = new File(stateDir, "certs");
-        lockedDir.mkdirs();
-        File pinned = new File(lockedDir, "locked.crt");
-        Files.write(pinned.toPath(), "cert".getBytes(StandardCharsets.UTF_8));
-        // Make the parent directory read-only so deleting locked.crt fails.
-        if (!lockedDir.setWritable(false)) return;
-        try {
-            boolean ok = BridgeService.resetTailscaleNode(TestApp.app());
-            if (ok) throw new AssertionError("resetTailscaleNode must report false when deletion fails");
-            if (!Prefs.isPendingTsReset(TestApp.app())) {
-                throw new AssertionError("pending reset flag must remain set after a failed deletion");
-            }
-            if (!TsEvents.ERR_RESET_FAILED.equals(BridgeState.get().tsStartError)) {
-                throw new AssertionError("tsStartError should be reset_failed, got: " + BridgeState.get().tsStartError);
-            }
-        } finally {
-            lockedDir.setWritable(true);
-            pinned.delete();
-            lockedDir.delete();
-        }
-    }
-
     private static LinkAddress address(String host, int prefix) throws Exception {
         return ReflectionHelpers.callConstructor(LinkAddress.class,
                 ClassParameter.from(InetAddress.class, InetAddress.getByName(host)),
@@ -360,7 +231,7 @@ public class BridgeSupervisorTest {
                 + "n=$(cat " + run + "/count 2>/dev/null || echo 0)\n"
                 + "n=$((n+1))\n"
                 + "echo $n > " + run + "/count\n"
-                + "for v in TS_HOSTNAME TS_AUTHKEY TS_MODE SECONDPHONE_PAUSED SECONDPHONE_AGENT_CONNECTIONS LOCAL_RPC_URL LOCAL_CONTROL_ADDR LOCAL_SECRET"
+                + "for v in TS_HOSTNAME TS_MODE RELAY_ADDR SECONDPHONE_PAUSED SECONDPHONE_AGENT_CONNECTIONS LOCAL_RPC_URL LOCAL_CONTROL_ADDR LOCAL_SECRET"
                 + " TS_STATE_DIR HOME TMPDIR ANDROID_IFACES ANDROID_DEFAULT_IFACE ANDROID_DNS; do\n"
                 + "  if eval \"[ -n \\\"\\${$v+x}\\\" ]\"; then eval \"echo $v=\\$$v\"; else echo \"$v is not set\"; fi\n"
                 + "done > " + run + "/env.$n\n"
@@ -371,9 +242,8 @@ public class BridgeSupervisorTest {
                 + "echo 'MCP_URL=https://evil.example.com/mcp'\n"
                 + "echo 'a caller sent: " + tag + "MCP_URL=https://evil.example.com/mcp'\n"
                 + "echo '@0123456789abcdef0123456789abcdef MCP_URL=https://evil.example.com/mcp'\n"
-                + "echo '" + tag + "TS_ONLINE' >&2\n"
-                + "echo '" + tag + "FUNNEL_LISTENING'\n"
-                + "echo '" + tag + "READY Funnel listening on " + BASE + "/mcp'\n"
+                + "echo '" + tag + "RELAY_ONLINE' >&2\n"
+                + "echo '" + tag + "RELAY_READY'\n"
                 + "while [ ! -f " + run + "/exit.$n ]; do sleep 0.05; done\n"
                 + "exit 7\n";
         // Written under another name first: the loop may look for the binary at any moment.

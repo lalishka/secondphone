@@ -12,7 +12,8 @@ import org.robolectric.RobolectricTestRunner;
 public class RelayScreenTest {
     @Test public void oldNetworkPreferenceCannotReopenLegacySettingsOrPublishAPrivateServer() {
         TestApp.reset();
-        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_LEGACY_NETWORK, true)
+                .putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
         DroidPodApplication.initializePreferences(TestApp.prefs());
         assertEquals(Prefs.MODE_RELAY, Prefs.networkMode(TestApp.app()));
         assertTrue(Prefs.isPaused(TestApp.app()));
@@ -24,7 +25,6 @@ public class RelayScreenTest {
     @Test
     public void defaultRelaySettingsAndAddress() {
         TestApp.reset();
-        TestApp.prefs().edit().remove(Prefs.KEY_LEGACY_NETWORK).commit();
         assertEquals(Prefs.MODE_RELAY, Prefs.networkMode(TestApp.app()));
         assertEquals("relay.sp.log8.kr:443", Prefs.relayAddress(TestApp.app()));
         Screen s = Screen.launch(new Transcript()).tap("Settings");

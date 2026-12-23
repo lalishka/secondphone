@@ -160,9 +160,34 @@ CLASSES="$(cd "$TESTS/src" && find . -name "*Test.java" | sed -e 's|^\./||' -e '
 # without it here too, app code that relies on it fails these tests.
 UPDATE=false
 [ "${GOLDEN_UPDATE:-}" = "1" ] && UPDATE=true
-# shellcheck disable=SC2086
-java -Dfile.encoding=UTF-8 \
-  -Dgolden.dir="$TESTS/golden" -Dgolden.update="$UPDATE" -Dcontract.dir="$DIR/../contract" \
-  -Ddroidpod.res.dir="$OUT/not-on-a-phone" \
-  -cp "$OUT/config:$TESTS/resources:$OUT/test-classes:$OUT/classes:$OUT/lib/*:$ANDROID_JAR" \
-  org.junit.runner.JUnitCore $CLASSES
+run() {
+  # shellcheck disable=SC2068
+  java -Dfile.encoding=UTF-8 \
+    -Dgolden.dir="$TESTS/golden" -Dgolden.update="$UPDATE" -Dcontract.dir="$DIR/../contract" \
+    -Ddroidpod.res.dir="$OUT/not-on-a-phone" \
+    -cp "$OUT/config:$TESTS/resources:$OUT/test-classes:$OUT/classes:$OUT/lib/*:$ANDROID_JAR" \
+    org.junit.runner.JUnitCore $@
+}
+# Three runs side by side. The tests named here read other apps' screens, mostly
+# wait for a screen to settle, and never use the app's fixed ports. All other
+# tests may use them, so they share one run; a new class goes with those unless
+# it is named here.
+SETTLE=" SettleLatencyTest DirectInputTest ReadListLoopTest ScreenTreeTest SelectorFindTest SelectorRowsTest "
+LOCK=" LockScreenTest WaitStillTest LegacyScreenCaptureTest ScreenshotTest VisibilityTest "
+A=""
+B=""
+REST=""
+for c in $CLASSES; do
+  case "$SETTLE" in *" ${c##*.} "*) A="$A $c"; continue ;; esac
+  case "$LOCK" in *" ${c##*.} "*) B="$B $c"; continue ;; esac
+  REST="$REST $c"
+done
+STATUS=0
+PIDS=""
+[ -n "$A" ] && { run "$A" > "$OUT/settle.txt" 2>&1 & PIDS="$PIDS $!"; }
+[ -n "$B" ] && { run "$B" > "$OUT/lock.txt" 2>&1 & PIDS="$PIDS $!"; }
+[ -n "$REST" ] && { run "$REST" || STATUS=1; }
+for pid in $PIDS; do wait "$pid" || STATUS=1; done
+[ -n "$A" ] && cat "$OUT/settle.txt"
+[ -n "$B" ] && cat "$OUT/lock.txt"
+exit "$STATUS"

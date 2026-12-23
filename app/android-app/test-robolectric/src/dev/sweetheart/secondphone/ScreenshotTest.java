@@ -8,7 +8,6 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.util.Base64;
-import android.view.accessibility.AccessibilityWindowInfo;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;

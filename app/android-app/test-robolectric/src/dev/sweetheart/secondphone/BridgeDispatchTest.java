@@ -120,17 +120,17 @@ public class BridgeDispatchTest {
     @Test
     public void openUrlNeverOpensDroidPodsOwnPages() throws Exception {
         Bridge b = new Bridge(new Transcript());
-        BridgeState.update(e -> e.mcpUrl = "https://pixel.tail1234.ts.net/mcp");
+        BridgeState.update(e -> e.mcpUrl = "https://k7x2m.sp.log8.kr/mcp");
         for (String url : new String[] {
-                "https://pixel.tail1234.ts.net/manage",
-                "HTTPS://Pixel.Tail1234.ts.net./approve?id=1",
-                "https://agent@pixel.tail1234.ts.net:443/oauth/authorize",
+                "https://k7x2m.sp.log8.kr/manage",
+                "HTTPS://K7X2M.Sp.Log8.kr./approve?id=1",
+                "https://agent@k7x2m.sp.log8.kr:443/oauth/authorize",
         }) {
             JSONObject r = b.dispatch("open_url", new JSONObject().put("url", url).toString());
             assertEquals(url, "protected_ui", r.optString("error_code"));
             assertEquals(url, BridgeException.NOT_SENT, r.optString("outcome"));
         }
-        JSONObject other = b.dispatch("open_url", "{\"url\":\"https://other.tail1234.ts.net/manage\"}");
+        JSONObject other = b.dispatch("open_url", "{\"url\":\"https://other.sp.log8.kr/manage\"}");
         assertNotEquals("protected_ui", other.optString("error_code"));
     }
 
@@ -178,27 +178,20 @@ public class BridgeDispatchTest {
         b.call("open_app", "{\"app\":\"com.x8bit.bitwarden\"}");
         b.call("open_url", "{\"url\":\"https://example.com/a\"}");
         TestApp.allow(true, false, false, true);
-        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
-        long now = System.currentTimeMillis() / 1000L;
         BridgeState.update(e -> {
             e.funnelReady = true;
-            e.mcpUrl = "https://pixel.tail1234.ts.net/mcp";
-            e.tsKeyExpiringSoon = true;
-            e.tsKeyExpiryAt = now + 3 * 86400L - 3600L;
+            e.mcpUrl = "https://k7x2m.sp.log8.kr/mcp";
             e.recentBackgroundKillNotice = "Android stopped SecondPhone in the background 2 hours ago.";
-            e.setupError = "MagicDNS is off";
         });
         PhoneAccessibilityService.lastPackage = "com.x8bit.bitwarden";
         b.callPretty("status", "{}");
 
-        log.title("key expired, offline, guard off");
+        log.title("offline, guard off");
         Prefs.setSensitiveGuard(TestApp.app(), false);
         BridgeState.update(e -> {
             e.funnelReady = false;
             e.tsOnline = false;
-            e.tsKeyExpired = true;
             e.recentBackgroundKillNotice = "";
-            e.setupError = "";
         });
         b.callPretty("status", "{}");
 
@@ -208,11 +201,6 @@ public class BridgeDispatchTest {
         for (String line : Bridge.stable(journal.toString(2)).split("\n")) log.text("  " + line);
 
         log.title("status issues, every service enabled and every permission granted");
-        BridgeState.update(e -> {
-            e.tsKeyExpired = false;
-            e.tsKeyExpiringSoon = false;
-            e.tsKeyExpiryAt = 0L;
-        });
         log.text("  " + issues(true, true, true, true));
         log.title("status issues, one missing at a time");
         log.text("  " + issues(false, true, true, true));
@@ -223,15 +211,6 @@ public class BridgeDispatchTest {
         log.text("  " + issues(true, false, true, true, true));
         log.title("status issues, revoked but still connected");
         log.text("  " + issues(true, true, false, true, true));
-        log.title("status issues, expiring soon without a date");
-        BridgeState.update(e -> e.tsKeyExpiringSoon = true);
-        log.text("  " + issues(true, true, true, true));
-        log.title("status issues, expiring within the hour");
-        BridgeState.update(e -> e.tsKeyExpiryAt = now + 3600L);
-        log.text("  " + issues(true, true, true, true));
-        log.title("status issues, expiry date already passed");
-        BridgeState.update(e -> e.tsKeyExpiryAt = now - 60L);
-        log.text("  " + issues(true, true, true, true));
         Golden.check("rpc-status", log.text());
     }
 

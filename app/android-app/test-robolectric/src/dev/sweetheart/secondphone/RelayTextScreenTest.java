@@ -19,7 +19,6 @@ public class RelayTextScreenTest {
     @Before
     public void freshRelayInstall() {
         TestApp.reset();
-        TestApp.prefs().edit().remove(Prefs.KEY_LEGACY_NETWORK).commit();
     }
 
     @Test
@@ -27,8 +26,14 @@ public class RelayTextScreenTest {
         Transcript log = new Transcript();
         Screen s = Screen.launch(log);
         s.showAll("first launch on the relay, nothing allowed");
+        s.tap("Allow Notifications");
         s.allow(true, false, false, false).show("notifications allowed");
+        s.tap("Open Accessibility Settings");
+        s.tap("Open App Info");
+        s.allow(true, true, false, false).tap("Open Notification Access");
+        s.listenerNotConnected().show("notification access is on but not connected yet");
         s.allow(true, true, true, false).show("only battery left");
+        s.tap("Allow Background Use");
         s.allow(true, true, true, true);
         s.state("the relay is live", e -> {
             e.funnelReady = true;

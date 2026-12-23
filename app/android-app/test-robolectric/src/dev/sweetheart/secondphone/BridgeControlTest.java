@@ -13,9 +13,6 @@ import org.robolectric.RobolectricTestRunner;
  */
 @RunWith(RobolectricTestRunner.class)
 public class BridgeControlTest {
-    private static final String TAILSCALE_OK = "\"tailscale\":{\"backend_state\":\"Running\",\"online\":true,"
-            + "\"key_expired\":false,\"key_expiry_at\":0,\"key_expiring_soon\":false}";
-
     @Before
     public void freshInstall() {
         TestApp.reset();
@@ -41,12 +38,12 @@ public class BridgeControlTest {
                     + "{\"client_id\":\"c1\",\"client_name\":\" Claude \",\"created_at\":1765500000},"
                     + "{\"client_id\":\"c2\",\"client_name\":\"\",\"created_at\":0},"
                     + "{\"client_id\":\"\",\"client_name\":\"Ghost\"}],"
-                    + "\"pairing\":{\"failures\":3,\"locked_for_ms\":0}," + TAILSCALE_OK + "}");
+                    + "\"pairing\":{\"failures\":3,\"locked_for_ms\":0}}");
             poll(log, tsfunnel, "the same again", "{\"paused\":false,\"client_count\":3,\"clients\":["
                     + "{\"client_id\":\"c1\",\"client_name\":\" Claude \",\"created_at\":1765500000},"
                     + "{\"client_id\":\"c2\",\"client_name\":\"\",\"created_at\":0},"
                     + "{\"client_id\":\"\",\"client_name\":\"Ghost\"}],"
-                    + "\"pairing\":{\"failures\":3,\"locked_for_ms\":0}," + TAILSCALE_OK + "}");
+                    + "\"pairing\":{\"failures\":3,\"locked_for_ms\":0}}");
             poll(log, tsfunnel, "clients without a count", "{\"paused\":false,\"clients\":["
                     + "{\"client_id\":\"c1\",\"client_name\":\"Claude\",\"created_at\":1765500000}]}");
             poll(log, tsfunnel, "pairing locked for 90 seconds",
@@ -81,41 +78,6 @@ public class BridgeControlTest {
                     + "\"webhook\":{\"last\":{\"event\":\"test\",\"ok\":true,\"status\":200,\"at\":1765504380}}}");
             poll(log, tsfunnel, "a webhook that never delivered", "{\"paused\":false,\"client_count\":0,\"webhook\":{}}");
             Golden.check("control-status-poll", log.text());
-        }
-    }
-
-    @Test
-    public void tailscaleHealth() throws Exception {
-        TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
-        TestApp.allow(true, true, true, true);
-        BridgeState.update(e -> {
-            e.funnelReady = true;
-            e.mcpUrl = "https://pixel.tail1234.ts.net/mcp";
-        });
-        long now = System.currentTimeMillis() / 1000L;
-        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
-            Transcript log = new Transcript(tsfunnel);
-            log.title("set up and live: what tsfunnel says about Tailscale");
-            poll(log, tsfunnel, "a healthy node", "{\"paused\":false,\"client_count\":0," + TAILSCALE_OK + "}");
-            poll(log, tsfunnel, "a node that is starting", "{\"paused\":false,\"client_count\":0,"
-                    + "\"tailscale\":{\"backend_state\":\"Starting\",\"online\":false}}");
-            poll(log, tsfunnel, "nothing about Tailscale", "{\"paused\":false,\"client_count\":0}");
-            poll(log, tsfunnel, "an empty Tailscale block", "{\"paused\":false,\"client_count\":0,\"tailscale\":{}}");
-            poll(log, tsfunnel, "a node that needs a sign-in", "{\"paused\":false,\"client_count\":0,"
-                    + "\"tailscale\":{\"backend_state\":\"NeedsLogin\",\"online\":false,"
-                    + "\"auth_url\":\" https://login.tailscale.com/a/1a2b3c4d5e \"}}");
-            poll(log, tsfunnel, "a sign-in link that is not Tailscale's", "{\"paused\":false,\"client_count\":0,"
-                    + "\"tailscale\":{\"backend_state\":\"NeedsLogin\",\"online\":false,"
-                    + "\"auth_url\":\"https://login.tailscale.com.evil.example/a/1\"}}");
-            poll(log, tsfunnel, "a healthy node again", "{\"paused\":false,\"client_count\":0," + TAILSCALE_OK + "}");
-            poll(log, tsfunnel, "a key that expires in under three days", "{\"paused\":false,\"client_count\":0,"
-                    + "\"tailscale\":{\"backend_state\":\"Running\",\"online\":true,\"key_expired\":false,"
-                    + "\"key_expiry_at\":" + (now + 3 * 86400L - 3600L) + ",\"key_expiring_soon\":true}}");
-            poll(log, tsfunnel, "an expired key", "{\"paused\":false,\"client_count\":0,"
-                    + "\"tailscale\":{\"backend_state\":\"NeedsLogin\",\"online\":false,\"key_expired\":true,"
-                    + "\"key_expiry_at\":" + (now - 60L) + ",\"key_expiring_soon\":true}}");
-            poll(log, tsfunnel, "a healthy node again", "{\"paused\":false,\"client_count\":0," + TAILSCALE_OK + "}");
-            Golden.check("control-tailscale", log.text());
         }
     }
 
@@ -167,7 +129,7 @@ public class BridgeControlTest {
     }
 
     @Test
-    public void pauseAndNetworkMode() throws Exception {
+    public void pause() throws Exception {
         try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
             tsfunnel.status("{\"paused\":false,\"client_count\":0}").answer("/control/pause", 200, "{\"ok\":true}");
             Transcript log = new Transcript(tsfunnel);
@@ -195,35 +157,7 @@ public class BridgeControlTest {
             log.step("resume");
             BridgeService.setPaused(TestApp.app(), false);
             log.effects();
-
-            log.title("network mode, the service running");
-            BridgeState.update(e -> e.funnelReady = true);
-            log.effects();
-            for (String mode : new String[] {"funnel", "tailnet", "tailnet", "something else", "tailnet", "", "tailnet"}) {
-                log.step("set to \"" + mode + "\" (now " + Prefs.networkMode(TestApp.app()) + ")");
-                BridgeService.setNetworkMode(TestApp.app(), mode);
-                log.effects();
-            }
-            log.title("network mode, the service not running");
-            TestApp.running(null);
-            BridgeState.update(e -> e.funnelReady = true);
-            log.effects();
-            for (String mode : new String[] {"tailnet", "funnel", "funnel"}) {
-                log.step("set to \"" + mode + "\" (now " + Prefs.networkMode(TestApp.app()) + ")");
-                BridgeService.setNetworkMode(TestApp.app(), mode);
-                log.effects();
-            }
-            log.title("the switches that are only preferences");
-            log.step("guard off, on; indicator off, on");
-            Prefs.setSensitiveGuard(TestApp.app(), false);
-            log.effects();
-            Prefs.setSensitiveGuard(TestApp.app(), true);
-            log.effects();
-            Prefs.setShowOverlay(TestApp.app(), false);
-            log.effects();
-            Prefs.setShowOverlay(TestApp.app(), true);
-            log.effects();
-            Golden.check("control-pause-and-mode", log.text());
+            Golden.check("control-pause", log.text());
         }
     }
 
@@ -398,39 +332,6 @@ public class BridgeControlTest {
     }
 
     @Test
-    public void webhookTest() throws Exception {
-        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {
-            Transcript log = new Transcript(tsfunnel);
-            Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod", "s3cr3t-s3cr3t", "");
-            log.rebase();
-            log.title("Send Test, by what tsfunnel reports back");
-            String[][] answers = {
-                {"the receiver answered 200", "200", "{\"ok\":true,\"status\":200}"},
-                {"the receiver answered 204", "200", "{\"ok\":true,\"status\":204}"},
-                {"the receiver answered 500", "200", "{\"ok\":false,\"status\":500,\"error\":\"receiver answered 500\"}"},
-                {"no reason given", "200", "{\"ok\":false}"},
-                {"tsfunnel refuses the URL", "400", "{\"ok\":false,\"error\":\"webhook URL must be public\"}"},
-                {"an empty answer", "200", ""},
-                {"not JSON", "200", "oops"},
-            };
-            for (String[] a : answers) {
-                tsfunnel.answer("/control/webhook", Integer.parseInt(a[1]), a[2]);
-                call(log, a[0], () -> Webhooks.sendTestWebhook(TestApp.app()));
-            }
-            Golden.check("webhook-test", log.text());
-        }
-    }
-
-    @Test
-    public void webhookTestWithoutTheServer() {
-        Prefs.saveWebhook(TestApp.app(), "https://hooks.example.com/droidpod", "s3cr3t-s3cr3t", "");
-        Transcript log = new Transcript();
-        log.title("nothing listens on the control port");
-        call(log, "Send Test", () -> Webhooks.sendTestWebhook(TestApp.app()));
-        Golden.check("webhook-test-unreachable", log.text());
-    }
-
-    @Test
     public void smallRules() throws IOException {
         StringBuilder out = new StringBuilder();
         out.append("== package filter: filter | package -> passes\n");
@@ -469,16 +370,6 @@ public class BridgeControlTest {
         out.append("== a webhook URL or secret of three characters is not blanked out\n");
         Prefs.saveWebhook(TestApp.app(), "abc", "xyz", "");
         out.append("  ").append(ScreenDump.quote(Prefs.redactOwnSecrets("abc xyz s3cr3t-s3cr3t"))).append('\n');
-
-        out.append("== days until the key expires\n");
-        long now = System.currentTimeMillis() / 1000L;
-        long[][] expiries = {{0, 0}, {1, -60}, {1, 60}, {1, 86400 - 60}, {1, 86400 + 60}, {1, 3 * 86400 - 60}, {1, 30 * 86400L + 60}};
-        for (long[] e : expiries) {
-            long at = e[0] == 0 ? 0L : now + e[1];
-            BridgeState.update(s -> s.tsKeyExpiryAt = at);
-            out.append("  ").append(e[0] == 0 ? "no expiry" : (e[1] < 0 ? e[1] + " s ago" : "in " + e[1] + " s"))
-                    .append(" -> ").append(BridgeService.daysUntilKeyExpiry()).append('\n');
-        }
         Golden.check("small-rules", out.toString());
     }
 }

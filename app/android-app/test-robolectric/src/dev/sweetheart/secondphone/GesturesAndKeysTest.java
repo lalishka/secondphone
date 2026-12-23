@@ -592,7 +592,7 @@ public class GesturesAndKeysTest {
         assertTrue(performed.contains(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE));
     }
 
-    @Test @Config(sdk = 30) public void dismissNotificationsUnsupportedOnApi30() throws Exception {
+    @Test @Config(sdk = 29) public void dismissNotificationsUnsupportedBeforeAndroid12() throws Exception {
         a.app("Home", Node.of(APP, "View", 0, 0, 320, 470));
         JSONObject dismiss = rpc.dispatch("global_action", new JSONObject()
                 .put("action", "dismiss_notifications").put("return_tree", false),

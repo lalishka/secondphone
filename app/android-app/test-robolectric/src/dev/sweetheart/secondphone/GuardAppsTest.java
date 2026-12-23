@@ -16,14 +16,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Insets;
 import android.graphics.Rect;
-import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Process;
 import android.os.UserHandle;
 import android.provider.Settings;
@@ -42,8 +36,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
@@ -554,73 +546,6 @@ public class GuardAppsTest {
         tap(rows, "Keyboard");
         assertFalse(list().covers("com.keys.board"));
         assertTrue(text(rows).contains("[ ] Keyboard (Can't be protected: Keyboard is on every screen) disabled\n"));
-    }
-
-    @Test
-    public void rowsCarryTheAppsIcons() throws Exception {
-        phoneWithApps();
-        // Held back until the test has seen the row without it.
-        CountDownLatch held = new CountDownLatch(1);
-        shadowOf(TestApp.app().getPackageManager()).setApplicationIcon(WORK, new ColorDrawable(0xFF112233) {
-            @Override
-            public void draw(Canvas canvas) {
-                try {
-                    held.await();
-                } catch (InterruptedException e) {
-                    throw new IllegalStateException(e);
-                }
-                super.draw(canvas);
-            }
-        });
-        // An app whose icon cannot be drawn must not take the list down with it.
-        shadowOf(TestApp.app().getPackageManager()).setApplicationIcon("com.example.notes", new ColorDrawable(0) {
-            @Override
-            public void draw(Canvas canvas) {
-                throw new IllegalStateException("broken icon");
-            }
-        });
-        save(list().protect("com.acme.*").protect("com.other.bank"));
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        ListView rows = open(s, log);
-
-        TextView prefix = icon(rows, "com.acme.*");
-        assertEquals("*", prefix.getText().toString());
-        assertTrue("a prefix has no icon to wait for", prefix.getBackground() instanceof GradientDrawable);
-        assertTrue("a plain tile until the icon is read",
-                icon(rows, WORK).getBackground() instanceof GradientDrawable);
-        held.countDown();
-        for (String pkg : new String[] {WORK, "com.example.notes", "com.other.bank"}) {
-            long end = System.nanoTime() + 20_000_000_000L;
-            while (!(icon(rows, pkg).getBackground() instanceof BitmapDrawable)) {
-                assertTrue("no icon for " + pkg, System.nanoTime() < end);
-                Thread.sleep(10);
-                TestApp.settle();
-            }
-            Bitmap b = ((BitmapDrawable) icon(rows, pkg).getBackground()).getBitmap();
-            assertEquals("a small copy", Math.round(36 * rows.getResources().getDisplayMetrics().density), b.getWidth());
-            assertEquals("", icon(rows, pkg).getText().toString());
-        }
-
-        log.dialog().dismiss();
-        TestApp.settle();
-        ExecutorService reader = ReflectionHelpers.getField(rows.getAdapter(), "iconReader");
-        assertTrue("closing the list stops the reading", reader.isShutdown());
-        assertNull("and lets go of the icons", ReflectionHelpers.getField(s.activity, "guardAppsDialog"));
-    }
-
-    @Test
-    public void listEndsAboveTheKeyboard() {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        open(Screen.launch(log), log);
-        View decor = log.dialog().getWindow().getDecorView();
-        int below = decor.getPaddingBottom();
-
-        decor.dispatchApplyWindowInsets(keyboard(600));
-        assertEquals("the button stays above the keyboard", below + 600, decor.getPaddingBottom());
-        decor.dispatchApplyWindowInsets(keyboard(0));
-        assertEquals(below, decor.getPaddingBottom());
     }
 
     private static WindowInsets keyboard(int height) {

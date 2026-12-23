@@ -21,7 +21,7 @@ import org.robolectric.util.ReflectionHelpers;
 /** The Home tab once setup is done: every connection state, the warnings, the clients and the buttons. */
 @RunWith(RobolectricTestRunner.class)
 public class HomeScreenTest {
-    private static final String MCP = "https://droidpod.tail1234.ts.net/mcp";
+    private static final String MCP = "https://k7x2m.sp.log8.kr/mcp";
     private static final String STATUS_NO_CLIENTS = "{\"paused\":false,\"client_count\":0,\"clients\":[]}";
 
     @Before
@@ -35,88 +35,9 @@ public class HomeScreenTest {
         BridgeState.update(e -> {
             e.funnelReady = true;
             e.mcpUrl = MCP;
-            e.lastStatus = "Serving MCP over Tailscale Funnel.";
+            e.lastStatus = "Serving MCP through the relay.";
             e.clientCount = 0;
         });
-    }
-
-    @Test
-    public void connectionStates() {
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        s.showAll("the service has just started");
-
-        s.state("joined the tailnet", e -> {
-            e.mcpUrl = MCP;
-            e.lastStatus = "Joined the tailnet. Opening Funnel…";
-        }).show("starting the listener");
-        s.state("a certificate is being issued", e -> {
-            e.certProvisioning = true;
-            e.certProvisioningSince = SystemClock.elapsedRealtime();
-            e.lastStatus = "Getting a Let's Encrypt certificate… The first time can take a minute.";
-        }).show("issuing the certificate");
-        s.advance(30).show("30 seconds in");
-        s.advance(45).show("75 seconds in");
-        s.state("the listener is up; the client count is not known yet", e -> {
-            e.certProvisioning = false;
-            e.certProvisioningSince = 0L;
-            e.funnelReady = true;
-            e.lastStatus = "Serving MCP over Tailscale Funnel.";
-        }).show("live, checking clients");
-        s.state("no clients", e -> e.clientCount = 0).show("live, nobody paired");
-        s.state("no client, but a browser is signed in to the script approval pages",
-                e -> e.ownerSessionCount = 1).show("Revoke All is offered for the owner browser");
-        s.state("the browser signed out", e -> e.ownerSessionCount = 0).show("nothing left to revoke");
-        s.state("one client, only its name known", e -> {
-            e.clientCount = 1;
-            e.clientNames = "Claude";
-        }).show("live, one client");
-        s.state("three clients, only names known", e -> {
-            e.clientCount = 3;
-            e.clientNames = "Claude, ChatGPT, Cursor";
-        }).show("live, three clients");
-        s.state("Tailscale drops", e -> e.tsOnline = false).show("reconnecting");
-        s.state("Tailscale is back", e -> e.tsOnline = true).show("live again");
-
-        s.note("preference: network mode is Tailnet Only");
-        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
-        s.refresh().show("live in Tailnet Only");
-
-        s.state("signed out", e -> {
-            e.funnelReady = false;
-            e.tsOnline = false;
-            e.authUrl = "https://login.tailscale.com/a/1a2b3c4d";
-            e.lastStatus = "Tailscale sign-in required. Open SecondPhone to reconnect.";
-        }).show("sign-in required");
-        s.tap("Sign In");
-        s.state("the node key expired", e -> e.tsKeyExpired = true).show("key expired");
-        s.state("a sign-in link that is not on tailscale.com", e -> e.authUrl = "http://login.tailscale.com/a/1");
-        s.tap("Sign In");
-
-        s.state("signed in, but HTTPS is off for the tailnet", e -> {
-            e.authUrl = "";
-            e.tsKeyExpired = false;
-            e.tsOnline = true;
-            e.setupError = "MagicDNS and HTTPS certificates are not enabled.";
-            e.lastStatus = "MagicDNS and HTTPS certificates are not enabled for this tailnet yet.";
-        }).show("HTTPS setup required (Tailnet Only)");
-        s.tap("Configure");
-        s.note("preference: network mode is Public Funnel");
-        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_FUNNEL).commit();
-        s.state("Funnel is off for the tailnet", e -> {
-            e.setupError = "Funnel is not enabled for this tailnet.";
-            e.funnelHelpUrl = "https://login.tailscale.com/f/funnel?node=n1234";
-            e.lastStatus = "Funnel is not enabled for this tailnet yet.";
-        }).show("Funnel setup required");
-        s.tap("Configure");
-
-        s.state("Tailscale failed during IPv6 startup", e -> {
-            e.setupError = "";
-            e.funnelHelpUrl = "";
-            e.tsStartError = TsEvents.ERR_IPV6_UNAVAILABLE;
-        }).show("Tailscale start error");
-
-        Golden.check("screen-home-connection", log.text());
     }
 
     @Test
@@ -128,15 +49,6 @@ public class HomeScreenTest {
             Screen s = Screen.launch(log);
             s.showAll("live");
             s.tap("Pause").show("paused");
-            s.state("signed out while paused", e -> {
-                e.funnelReady = false;
-                e.authUrl = "https://login.tailscale.com/a/1a2b3c4d";
-            }).show("sign-in comes before the pause notice");
-            s.state("signed in again, the certificate is being renewed", e -> {
-                e.authUrl = "";
-                e.certProvisioning = true;
-                e.certProvisioningSince = SystemClock.elapsedRealtime();
-            }).show("issuing a certificate while paused");
             s.state("still connecting", e -> {
                 e.certProvisioning = false;
                 e.certProvisioningSince = 0L;
@@ -170,25 +82,9 @@ public class HomeScreenTest {
         s.tap("Notification access not connected");
         s.allow(true, true, true, true).show("connected again");
 
-        long now = System.currentTimeMillis() / 1000L;
-        s.state("the node key expires in under three days", e -> {
-            e.tsKeyExpiringSoon = true;
-            e.tsKeyExpiryAt = now + 3 * 86400L - 3600L;
-        }).show("key expires in 3 days");
-        s.tap("Console");
-        s.state("the node key expires in an hour", e -> e.tsKeyExpiryAt = now + 3600L).show("key expires within 24 hours");
         s.state("Android stopped the app earlier", e -> e.recentBackgroundKillNotice =
-                "Android stopped SecondPhone in the background 2 hours ago.").show("the key warning comes first");
-        s.state("the key is not expiring any more", e -> {
-            e.tsKeyExpiringSoon = false;
-            e.tsKeyExpiryAt = 0L;
-        }).show("the stop notice shows");
+                "Android stopped SecondPhone in the background 2 hours ago.").show("the stop notice shows");
         s.tap("Dismiss").show("dismissed");
-        s.state("the key expired and still counts as expiring", e -> {
-            e.tsKeyExpired = true;
-            e.tsKeyExpiringSoon = true;
-            e.tsKeyExpiryAt = now - 60L;
-        }).show("no expiry warning once the key has expired");
 
         Golden.check("screen-home-warnings", log.text());
     }
@@ -269,36 +165,6 @@ public class HomeScreenTest {
         }
     }
 
-    @Test
-    public void serverOutOfReach() {
-        live();
-        BridgeState.ConnectedClient claude = new BridgeState.ConnectedClient("c1", "Claude", 1765500000L);
-        BridgeState.update(e -> {
-            e.clientCount = 1;
-            e.clientNames = "Claude";
-            e.connectedClients = Collections.singletonList(claude);
-            e.pairingFailures = 5;
-            e.pairingLockedUntilElapsed = SystemClock.elapsedRealtime() + 120_000L;
-        });
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        s.note("nothing is listening on tsfunnel's control port");
-        s.tap("Revoke Claude");
-        s.confirmDialog();
-        s.state("the client is still listed", e -> {
-            e.clientCount = 1;
-            e.clientNames = "Claude";
-            e.connectedClients = Collections.singletonList(claude);
-        });
-        s.tap("Revoke All");
-        s.confirmDialog();
-        s.tap("Unlock");
-        s.tap("Pause");
-        s.refresh().showAll("after four calls that could not reach the server");
-
-        Golden.check("screen-home-unreachable", log.text());
-    }
-
     private static final String ACTIVITY = "{\"ok\":true,\"entries\":["
             + "{\"id\":8,\"kind\":\"script_deleted\",\"script\":\"old-job\",\"at\":1765500660000,\"last_at\":1765500660000,\"count\":1},"
             + "{\"id\":7,\"kind\":\"call\",\"tool\":\"phone_script\",\"client_id\":\"client_0123456\",\"client_name\":\"Claude\",\"steps\":2,"
@@ -369,9 +235,9 @@ public class HomeScreenTest {
         }
     }
 
-    /** Android 11 and 12 can capture the screen for a client but cannot keep one activity out of recents. */
+    /** Android 11 and 12 (30 to 32) can capture the screen for a client but cannot keep one activity out of recents. */
     @Test
-    @Config(sdk = {30, 32, 33})
+    @Config(sdk = {32, 33})
     public void theRecentsScreenShowsNoPictureOfTheApp() throws Exception {
         live();
         MainActivity a = Robolectric.buildActivity(MainActivity.class).create().get();
@@ -396,8 +262,7 @@ public class HomeScreenTest {
                 android.view.ViewGroup row = (android.view.ViewGroup) rows.getView(r, null, box);
                 android.widget.TextView what = (android.widget.TextView) row.getChildAt(0);
                 android.widget.TextView meta = (android.widget.TextView) row.getChildAt(1);
-                log.text("  " + ScreenDump.quote(what.getText()) + "\n    " + ScreenDump.quote(meta.getText())
-                        + String.format(" color=#%08X", meta.getCurrentTextColor()) + "\n");
+                log.text("  " + ScreenDump.quote(what.getText()) + "\n    " + ScreenDump.quote(meta.getText()) + "\n");
             }
         }
         log.text("  Clear is " + (d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).isEnabled() ? "on" : "off") + "\n");

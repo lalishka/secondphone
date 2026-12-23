@@ -25,7 +25,7 @@ public class UpdateScreenTest {
         TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
         BridgeState.update(e -> {
             e.funnelReady = true;
-            e.mcpUrl = "https://droidpod.tail1234.ts.net/mcp";
+            e.mcpUrl = "https://k7x2m.sp.log8.kr/mcp";
             e.clientCount = 0;
         });
         ReflectionHelpers.setStaticField(Updater.class, "net", github);

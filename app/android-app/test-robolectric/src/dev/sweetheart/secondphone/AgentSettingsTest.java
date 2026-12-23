@@ -118,7 +118,6 @@ public class AgentSettingsTest {
 
     /** A relay the owner gave up, or mistyped, comes off the list on the Settings screen. */
     @Test public void theOwnerTakesARelayOffTheList() throws Exception {
-        TestApp.prefs().edit().remove(Prefs.KEY_LEGACY_NETWORK).commit();
         Screen s = Screen.launch(new Transcript()).tap("Settings");
         String gone = "relay.typo.example:443 · Delete";
         assertFalse("nothing to take off", s.canTap(gone));

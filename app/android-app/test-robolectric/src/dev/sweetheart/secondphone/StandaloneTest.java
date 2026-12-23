@@ -17,7 +17,6 @@ import org.robolectric.util.ReflectionHelpers;
 public class StandaloneTest {
     @Before public void relayOnly() {
         TestApp.reset();
-        TestApp.prefs().edit().remove(Prefs.KEY_LEGACY_NETWORK).commit();
     }
 
     @Test public void bootAndUpgradeRestartWithoutOpeningPairingOrResuming() {
@@ -45,12 +44,6 @@ public class StandaloneTest {
         assertNotNull(start);
         assertEquals(BridgeService.class.getName(), start.getComponent().getClassName());
         assertTrue(Prefs.getPairingCode(TestApp.app()).isEmpty());
-    }
-
-    @Test public void relayAlertChannelDescribesCurrentEvents() {
-        String description = TestApp.app().getString(R.string.channel_alerts_desc);
-        assertFalse(description.contains("Tailscale"));
-        assertTrue(description.contains("approval"));
     }
 
     @Test @Config(qualifiers = "ko-rKR")

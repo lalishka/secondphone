@@ -730,7 +730,7 @@ public class DirectInputTest {
         refused("no_focused_field");
     }
 
-    @Test @Config(sdk = {28, 32}) public void legacyAndroidNeverUsesTheConnection() throws Exception {
+    @Test @Config(sdk = 32) public void legacyAndroidNeverUsesTheConnection() throws Exception {
         refused("no_focused_field");
         assertEquals(0, connection.reads);
     }

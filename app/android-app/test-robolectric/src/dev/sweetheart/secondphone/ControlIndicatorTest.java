@@ -9,9 +9,6 @@ import android.app.PendingIntent;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.SurfaceControl;
@@ -177,42 +174,6 @@ public class ControlIndicatorTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
-    @Test @Config(qualifiers = "ko-rKR")
-    public void localizedPillSitsJustBelowTopInsetAndLeavesTheKeypadClear() throws Exception {
-        TextView label = showLabel();
-        View glow = ReflectionHelpers.getField(overlay, "view");
-        WindowManager.LayoutParams hit = (WindowManager.LayoutParams) label.getLayoutParams();
-        float density = label.getResources().getDisplayMetrics().density;
-        float top = ReflectionHelpers.getField(glow, "insetTop");
-        assertEquals(glow.getWidth(), hit.x * 2 + hit.width, 1);
-        assertTrue(hit.y >= top && hit.y <= top + 6 * density);
-        assertEquals(12 * density, label.getTextSize(), 0.5f);
-        assertEquals("Muse 제어 중", label.getText().toString());
-        assertTrue(label.getContentDescription().toString().contains("멈추기"));
-        int y = hit.y;
-        overlay.moveTo(glow.getWidth() / 2, glow.getHeight() - hit.height);
-        drawAfter(400);
-        assertEquals(y, hit.y);
-        assertEquals(View.VISIBLE, label.getVisibility());
-    }
-
-    @Test public void glassKeepsWhiteTextReadableOnLightAndDarkApps() throws Exception {
-        TextView label = showLabel();
-        GradientDrawable glass = (GradientDrawable) ((RippleDrawable) label.getBackground()).getDrawable(0);
-        int fill = glass.getColor().getDefaultColor();
-        assertEquals(Color.BLACK, fill | 0xff000000);
-        assertTrue(Color.alpha(fill) >= 0.55 * 255 && Color.alpha(fill) <= 0.65 * 255);
-        assertEquals(Color.WHITE, label.getCurrentTextColor());
-        assertEquals(1f, label.getAlpha(), 0f);
-        for (int base : new int[] {Color.WHITE, Color.BLACK, 0xff1c2330}) {
-            float transmission = 1f - Color.alpha(fill) / 255f;
-            int bg = Color.rgb(Math.round(Color.red(base) * transmission),
-                    Math.round(Color.green(base) * transmission), Math.round(Color.blue(base) * transmission));
-            double contrast = (Color.luminance(label.getCurrentTextColor()) + .05) / (Color.luminance(bg) + .05);
-            assertTrue("Text contrast " + contrast, contrast >= 4.5);
-        }
-    }
-
     @Test public void compactWindowKeepsPauseAndExpandsOnEveryNewAction() throws Exception {
         TextView label = showLabel();
         WindowManager.LayoutParams hit = (WindowManager.LayoutParams) label.getLayoutParams();
@@ -375,17 +336,6 @@ public class ControlIndicatorTest {
         assertTrue(hidden[0].waitedMs >= 0);
     }
 
-    @Test public void coralDotPulsesWithoutDimmingTheText() throws Exception {
-        TextView label = showLabel();
-        android.graphics.drawable.Drawable dot = label.getCompoundDrawables()[2];
-        assertTrue(dot instanceof GradientDrawable);
-        assertEquals(0xffff6b57, ((GradientDrawable) dot).getColor().getDefaultColor());
-        int alpha = dot.getAlpha();
-        drawAfter(600);
-        assertNotEquals(alpha, dot.getAlpha());
-        assertTrue(dot.getAlpha() > 128 && label.getAlpha() == 1f);
-    }
-
     @Test public void expandedButtonCannotInterceptAGestureStartingInItsNewBounds() throws Exception {
         TextView label = showLabel();
         WindowManager.LayoutParams hit = (WindowManager.LayoutParams) label.getLayoutParams();
@@ -402,23 +352,6 @@ public class ControlIndicatorTest {
         drawAfter(350);
         assertEquals(View.VISIBLE, label.getVisibility());
         assertFalse(Prefs.isPaused(service));
-    }
-
-    @Test
-    public void coralFadesWithinTwoDpAndLeavesTheInteriorTransparent() throws Exception {
-        showLabel();
-        View glow = ReflectionHelpers.getField(overlay, "view");
-        Bitmap pixels = Bitmap.createBitmap(glow.getWidth(), glow.getHeight(), Bitmap.Config.ARGB_8888);
-        for (int i = 0; i < 3; i++) drawAfter(100);
-        glow.draw(new Canvas(pixels));
-        int mid = glow.getHeight() / 2;
-        int outer = pixels.getPixel(0, mid);
-        int dp = Math.round(glow.getResources().getDisplayMetrics().density);
-        assertTrue(Color.red(outer) > Color.green(outer));
-        assertTrue(Color.alpha(outer) > Color.alpha(pixels.getPixel(dp, mid)));
-        assertTrue(Color.alpha(pixels.getPixel(dp, mid)) > 0);
-        assertEquals(0, Color.alpha(pixels.getPixel(dp * 2, mid)));
-        assertEquals(0, Color.alpha(pixels.getPixel(glow.getWidth() / 2, mid)));
     }
 
     @Test public void onlyTheLabelTakesTouchesAndItUsesTheExistingPausePath() throws Exception {

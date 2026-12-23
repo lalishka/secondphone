@@ -19,7 +19,6 @@ import org.robolectric.util.ReflectionHelpers;
 public class PairingWindowTest {
     @Before public void reset() {
         TestApp.reset();
-        TestApp.prefs().edit().remove(Prefs.KEY_LEGACY_NETWORK).commit();
         TestApp.allow(true, true, true, true);
         TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
     }
@@ -53,6 +52,8 @@ public class PairingWindowTest {
         assertEquals(View.GONE, copy.getVisibility());
         assertTrue(open.performClick());
         assertTrue(code.getText().length() == 7);
+        // Not in the accessibility tree, so no client reads the code off this screen.
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, code.getImportantForAccessibility());
         assertEquals(View.VISIBLE, copy.getVisibility());
         BridgeState.update(bs -> bs.pairingLockedUntilElapsed = Long.MAX_VALUE);
         ReflectionHelpers.callInstanceMethod(s.activity, "updateUi");

@@ -7,93 +7,56 @@
   state savedScripts: [] -> [kakao_share_send|recipe|enabled|runs=3|hash=d41y0000, tidy|saved|enabled|runs=0|hash=71d10000]
   sent to tsfunnel: GET /control/status
 == Settings, scripts listed
-ScrollView
-  LinearLayout pad=16,12,16,32
-    LinearLayout
-      LinearLayout
-        LinearLayout
-          Image desc="Home" bg=#00000000 pad=12,12,12,12 tappable
-          Text "Settings" color=#FF162235 size=26
-      LinearLayout top=12
-        LinearLayout bg=#FFFFFFFF pad=16,16,16,16
-          Text "Network" color=#FF162235 size=19
-          LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 pad=3,3,3,3 top=12
-            Text "Public Funnel" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=10,10,10,10 tappable
-            Text "Tailnet Only" color=#FF506076 size=14 plain bg=#00000000 pad=10,10,10,10 tappable
-          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF506076 size=14 top=8
-          View bg=#FFE7EBF1 top=16
-          Text "Tailscale hostname" color=#FF506076 size=14 top=14
-          Field "secondphone" hint="" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
-          Button "Save & Restart" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=12 tappable
-          View bg=#FFE7EBF1 top=16
-          LinearLayout top=14
-            LinearLayout
-              Text "Tailscale node" color=#FF162235 size=16
-              Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF506076 size=14 top=2
-            Button "Reset" color=#FFB33241 size=14 bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
-        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
-          LinearLayout
-            LinearLayout
-              Text "Keep screen on while controlling" color=#FF162235 size=16
-              Text "Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it." color=#FF506076 size=14 top=2
-            Switch "" color=#FF000000 size=14 on desc="Keep screen on while controlling"
-        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
-          LinearLayout
-            Text "Notification webhook" color=#FF162235 size=19
-            Text "Off" color=#FF506076 size=14
-          Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF506076 size=14 top=4
-          Text "Webhook URL" color=#FF506076 size=14 top=14
-          Field "" hint="https://example.org" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
-          Text "Signing secret (optional)" color=#FF506076 size=14 top=12
-          Field "" hint="HMAC-SHA256" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
-          Text "Apps filter (optional)" color=#FF506076 size=14 top=12
-          Field "" hint="com.example.app" color=#FF162235 size=14 bg=#FFF3F6FA stroke=#FF7D899C/1 pad=14,12,14,12 top=8
-          Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF506076 size=14 top=6
-          LinearLayout top=14
-            Button "Save" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 tappable
-            Button "Send Test" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
-          Text "Off. Add a URL to push new notifications as they arrive." color=#FF506076 size=14 top=10
-        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
-          LinearLayout
-            Text "Scripts" color=#FF162235 size=19
-          Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
-          LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
-            LinearLayout desc="kakao_share_send. Built-in recipe · Runs: 3" pad=12,10,12,10 tappable
-              Text "kakao_share_send" color=#FF162235 size=14
-              Text "Shares one message" color=#FF506076 size=14 top=2
-              Text "Built-in recipe · Runs: 3" color=#FF145BDE size=12 top=2
-            View bg=#FFE7EBF1
-            LinearLayout desc="tidy. Saved script · Runs: 0 · By Claude" pad=12,10,12,10 tappable
-              Text "tidy" color=#FF162235 size=14
-              Text "Saved script · Runs: 0 · By Claude" color=#FF145BDE size=12 top=2
-        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
-          Text "Updates" color=#FF162235 size=19
-          LinearLayout top=14
-            LinearLayout
-              Text "SecondPhone version" color=#FF162235 size=16
-              Text "This phone has <version>. No check yet." color=#FF506076 size=14 top=2
-            Button "Check now" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable
-          View bg=#FFE7EBF1 top=14
-          Text "Signing certificate (SHA-256)" color=#FF162235 size=16 top=14
-          Text "Unknown\nNot the official signature. This copy cannot update itself." color=#FF8B4705 size=14 top=2
-          View bg=#FFE7EBF1 top=14
-          Text "Updates" color=#FF162235 size=16 top=14
-          Text "Automatic installs a new version that the SecondPhone maintainer approved: a day after it is out, while the phone is idle (screen off or charging), never in the middle of an agent task, and tells you afterwards. Security fixes reach you with nothing to do. Off never asks GitHub." color=#FF506076 size=14 top=2
-          RadioGroup top=6
-            RadioButton "Automatic (recommended)" color=#FF162235 size=15 off
-            RadioButton "Tell me, I tap Update" color=#FF162235 size=15 off
-            RadioButton "Off" color=#FF162235 size=15 on
-          View bg=#FFE7EBF1 top=14
-          LinearLayout top=14
-            LinearLayout
-              Text "Let agents update SecondPhone" color=#FF162235 size=16
-              Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF506076 size=14 top=2
-            Switch "" color=#FF000000 size=14 on desc="Let agents update SecondPhone"
-        LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
-          LinearLayout bg=#00000000 tappable
-            Text "System checks" color=#FF162235 size=19
-            Text "5/5 ready · Show" color=#FF145BDE size=13
-        Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
+Image desc="Home" tappable
+Text "Settings"
+Text "Network"
+Text "This phone encrypts the connection. Changing the relay can change your public URL and require you to reconnect your AI."
+Text "Relay address (host:port)"
+Field "relay.sp.log8.kr:443" hint=""
+Button "Save & Restart" plain tappable
+Text "Keep screen on while controlling"
+Text "Keeps the unlocked screen on for up to 30 seconds after each action. Reading does not extend the timer. Pause ends it."
+Switch on desc="Keep screen on while controlling"
+Text "Notification webhook"
+Text "Off"
+Text "Pushes each new notification as JSON to a public or tailnet endpoint."
+Text "Webhook URL"
+Field "" hint="https://example.org"
+Text "Signing secret (optional)"
+Field "" hint="HMAC-SHA256"
+Text "Apps filter (optional)"
+Field "" hint="com.example.app"
+Text "Leave blank to send every app allowed by Sensitive App Guard."
+Button "Save" plain tappable
+Button "Send Test" plain tappable
+Text "Off. Add a URL to push new notifications as they arrive."
+Text "Scripts"
+Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here."
+LinearLayout desc="kakao_share_send. Built-in recipe · Runs: 3" tappable
+  Text "kakao_share_send"
+  Text "Shares one message"
+  Text "Built-in recipe · Runs: 3"
+LinearLayout desc="tidy. Saved script · Runs: 0 · By Claude" tappable
+  Text "tidy"
+  Text "Saved script · Runs: 0 · By Claude"
+Text "Updates"
+Text "SecondPhone version"
+Text "This phone has <version>. No check yet."
+Button "Check now" plain tappable
+Text "Signing certificate (SHA-256)"
+Text "Unknown\nNot the official signature. This copy cannot update itself."
+Text "Updates"
+Text "Automatic installs a new version that the SecondPhone maintainer approved: a day after it is out, while the phone is idle (screen off or charging), never in the middle of an agent task, and tells you afterwards. Security fixes reach you with nothing to do. Off never asks GitHub."
+RadioButton "Automatic (recommended)" off
+RadioButton "Tell me, I tap Update" off
+RadioButton "Off" on
+Text "Let agents update SecondPhone"
+Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file."
+Switch on desc="Let agents update SecondPhone"
+LinearLayout tappable
+  Text "System checks"
+  Text "5/5 ready · Show"
+Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Relay"
 > tap "kakao_share_send"
   dialog: "kakao_share_send" / "" [ | Disable]
   sent to tsfunnel: POST /control/script-get {"name":"kakao_share_send"}
@@ -106,15 +69,13 @@ ScrollView
   sent to tsfunnel: GET /control/status
 > tsfunnel switches it off
 == the recipe is off (changes)
-            LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
--             LinearLayout desc="kakao_share_send. Built-in recipe · Runs: 3" pad=12,10,12,10 tappable
--               Text "kakao_share_send" color=#FF162235 size=14
-+             LinearLayout desc="kakao_share_send. Built-in recipe · Disabled · Runs: 3" pad=12,10,12,10 tappable
-+               Text "kakao_share_send" color=#FF506076 size=14
+  Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here."
+- LinearLayout desc="kakao_share_send. Built-in recipe · Runs: 3" tappable
++ LinearLayout desc="kakao_share_send. Built-in recipe · Disabled · Runs: 3" tappable
   ...
-                Text "Shares one message" color=#FF506076 size=14 top=2
--               Text "Built-in recipe · Runs: 3" color=#FF145BDE size=12 top=2
-+               Text "Built-in recipe · Disabled · Runs: 3" color=#FF506076 size=12 top=2
+    Text "Shares one message"
+-   Text "Built-in recipe · Runs: 3"
++   Text "Built-in recipe · Disabled · Runs: 3"
 > tap "tidy"
   dialog: "tidy" / "" [Delete | Disable]
   sent to tsfunnel: POST /control/script-get {"name":"tidy"}
@@ -130,8 +91,7 @@ ScrollView
   sent to tsfunnel: GET /control/status
 > tsfunnel deletes it
 == deleted (changes)
-                Text "Built-in recipe · Disabled · Runs: 3" color=#FF506076 size=12 top=2
--             View bg=#FFE7EBF1
--             LinearLayout desc="tidy. Saved script · Runs: 0 · By Claude" pad=12,10,12,10 tappable
--               Text "tidy" color=#FF162235 size=14
--               Text "Saved script · Runs: 0 · By Claude" color=#FF145BDE size=12 top=2
+    Text "Built-in recipe · Disabled · Runs: 3"
+- LinearLayout desc="tidy. Saved script · Runs: 0 · By Claude" tappable
+-   Text "tidy"
+-   Text "Saved script · Runs: 0 · By Claude"

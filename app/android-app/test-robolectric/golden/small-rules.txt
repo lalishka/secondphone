@@ -55,11 +55,3 @@
   null -> null
 == a webhook URL or secret of three characters is not blanked out
   "abc xyz s3cr3t-s3cr3t"
-== days until the key expires
-  no expiry -> -1
-  -60 s ago -> 0
-  in 60 s -> 1
-  in 86340 s -> 1
-  in 86460 s -> 2
-  in 259140 s -> 3
-  in 2592060 s -> 31

@@ -83,7 +83,8 @@ public class ContractTest {
     /** Whether the service changes its state or its status on this event, from a fresh or a troubled state. */
     private static boolean changes(BridgeService service, String event, boolean troubled) {
         TestApp.reset();
-        if (event.startsWith("RELAY_")) TestApp.prefs().edit().remove(Prefs.KEY_LEGACY_NETWORK).commit();
+        // The Tailscale events only count in the mode a legacy build of tsfunnel runs in.
+        if (!event.startsWith("RELAY_")) TestApp.prefs().edit().putBoolean(Prefs.KEY_LEGACY_NETWORK, true).commit();
         if (troubled) {
             BridgeState.update(e -> {
                 e.tsOnline = false;

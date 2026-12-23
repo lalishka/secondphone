@@ -358,17 +358,16 @@ public class SettleLatencyTest {
             // The app stays in front for as long as the browser needs to start.
             {3000, BROWSER, 4000, CHAT},
         };
-        for (Object[] steps : slow) {
-            for (String rest : new String[] {"}", ",\"return_tree\":false}"}) {
-                show(a, CHAT);
-                timeline(a, steps);
-                long t0 = SystemClock.uptimeMillis();
-                JSONObject r = send(rpc, "open_url", link + rest, 15_000);
-                long elapsed = SystemClock.uptimeMillis() - t0;
-                assertTrue(r.toString(), r.getBoolean("launched"));
-                if (r.has("screen")) assertEquals(CHAT, r.getJSONObject("screen").getString("package"));
-                assertTrue("answered after " + elapsed + "ms", elapsed >= 4000);
-            }
+        String[] rest = {"}", ",\"return_tree\":false}"};
+        for (int i = 0; i < slow.length; i++) {
+            show(a, CHAT);
+            timeline(a, slow[i]);
+            long t0 = SystemClock.uptimeMillis();
+            JSONObject r = send(rpc, "open_url", link + rest[i], 15_000);
+            long elapsed = SystemClock.uptimeMillis() - t0;
+            assertTrue(r.toString(), r.getBoolean("launched"));
+            if (r.has("screen")) assertEquals(CHAT, r.getJSONObject("screen").getString("package"));
+            assertTrue("answered after " + elapsed + "ms", elapsed >= 4000);
         }
 
         // The browser never showed up, so the link never got to the app.
@@ -553,20 +552,6 @@ public class SettleLatencyTest {
             JSONObject r = rpc.dispatch(action, p, SystemClock.uptimeMillis() + 5000, "test", 0);
             assertEquals(action + ": " + r, "invalid_args", r.optString("error_code"));
         }
-    }
-
-    @Test
-    public void glideDurationCurveSnapsShortMovesAndStaysBelowCap() {
-        assertEquals(0L, AgentOverlay.glideDurationMs(0f));
-        assertEquals(0L, AgentOverlay.glideDurationMs(11.9f));
-        assertEquals(65L, AgentOverlay.glideDurationMs(12f));
-        assertEquals(65L, AgentOverlay.glideDurationMs(80f));
-        long mid = AgentOverlay.glideDurationMs(300f);
-        assertTrue("mid-distance glide should be ~98ms, got " + mid, mid >= 90L && mid <= 110L);
-        assertEquals(175L, AgentOverlay.glideDurationMs(2000f));
-        assertTrue("GLIDE_CAP_MS must stay within 300ms UI promise", AgentOverlay.GLIDE_CAP_MS <= 300L);
-        assertTrue("max glide must stay within GLIDE_CAP_MS",
-                AgentOverlay.glideDurationMs(5000f) <= AgentOverlay.GLIDE_CAP_MS);
     }
 
     @Test

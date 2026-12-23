@@ -2,10 +2,9 @@
 > status {}
   {
     "standalone_on_phone": true,
-    "funnel_ready": false,
-    "tailscale_online": true,
-    "tailscale_key_expired": false,
-    "network_mode": "funnel",
+    "relay_ready": false,
+    "relay_online": true,
+    "network_mode": "relay",
     "mcp_url": "",
     "accessibility_enabled": false,
     "restore_access_allowed": false,
@@ -65,13 +64,10 @@
 > status {}
   {
     "standalone_on_phone": true,
-    "funnel_ready": true,
-    "tailscale_online": true,
-    "tailscale_key_expired": false,
-    "tailscale_key_expiry_at": <tailscale_key_expiry_at>,
-    "tailscale_key_expiring_soon": true,
-    "network_mode": "tailnet",
-    "mcp_url": "https:\/\/pixel.tail1234.ts.net\/mcp",
+    "relay_ready": true,
+    "relay_online": true,
+    "network_mode": "relay",
+    "mcp_url": "https:\/\/k7x2m.sp.log8.kr\/mcp",
     "accessibility_enabled": false,
     "restore_access_allowed": false,
     "accessibility_off_by": "unknown",
@@ -96,16 +92,8 @@
         "user_action": "Enable Notification access for SecondPhone under Settings > Notifications > Notification access."
       },
       {
-        "code": "tailscale_key_expiring_soon",
-        "user_action": "Tailscale node key expires in 3 day(s). Disable key expiry for this device in the Tailscale admin console."
-      },
-      {
         "code": "background_kill_detected",
         "user_action": "Android stopped SecondPhone in the background 2 hours ago."
-      },
-      {
-        "code": "tailscale_setup_incomplete",
-        "user_action": "Finish Tailscale setup in the SecondPhone app: MagicDNS is off"
       }
     ],
     "update": {
@@ -145,23 +133,16 @@
     "sdk": 35
   }
   state funnelReady: false -> true
-  state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
-  state setupError: "" -> "MagicDNS is off"
-  state tsKeyExpiryAt: 0 -> now+4260min
-  state tsKeyExpiringSoon: false -> true
+  state mcpUrl: "" -> "https://k7x2m.sp.log8.kr/mcp"
   state recentBackgroundKillNotice: "" -> "Android stopped SecondPhone in the background 2 hours ago."
-  pref network_mode: null -> tailnet
-== key expired, offline, guard off
+== offline, guard off
 > status {}
   {
     "standalone_on_phone": true,
-    "funnel_ready": false,
-    "tailscale_online": false,
-    "tailscale_key_expired": true,
-    "tailscale_key_expiry_at": <tailscale_key_expiry_at>,
-    "tailscale_key_expiring_soon": true,
-    "network_mode": "tailnet",
-    "mcp_url": "https:\/\/pixel.tail1234.ts.net\/mcp",
+    "relay_ready": false,
+    "relay_online": false,
+    "network_mode": "relay",
+    "mcp_url": "https:\/\/k7x2m.sp.log8.kr\/mcp",
     "accessibility_enabled": false,
     "restore_access_allowed": false,
     "accessibility_off_by": "unknown",
@@ -184,10 +165,6 @@
       {
         "code": "notification_listener_disabled",
         "user_action": "Enable Notification access for SecondPhone under Settings > Notifications > Notification access."
-      },
-      {
-        "code": "tailscale_key_expired",
-        "user_action": "The Tailscale node key expired. Open SecondPhone to sign in again and disable key expiry in the Tailscale admin console."
       }
     ],
     "update": {
@@ -227,9 +204,7 @@
     "sdk": 35
   }
   state funnelReady: true -> false
-  state setupError: "MagicDNS is off" -> ""
   state tsOnline: true -> false
-  state tsKeyExpired: false -> true
   state recentBackgroundKillNotice: "Android stopped SecondPhone in the background 2 hours ago." -> ""
   pref sensitive_guard: null -> false
 == the journal keeps the last five inputs
@@ -304,9 +279,3 @@
   [{"code":"notification_listener_unbound","user_action":"Notification access is granted for SecondPhone, but Android has not connected the listener. Right after an update this can take a moment. If it stays, turn Notification access for SecondPhone off and on again under Settings > Notifications > Notification access."}]
 == status issues, revoked but still connected
   []
-== status issues, expiring soon without a date
-  []
-== status issues, expiring within the hour
-  [{"code":"tailscale_key_expiring_soon","user_action":"Tailscale node key expires in 1 day(s). Disable key expiry for this device in the Tailscale admin console."}]
-== status issues, expiry date already passed
-  [{"code":"tailscale_key_expiring_soon","user_action":"Tailscale node key expires in 0 day(s). Disable key expiry for this device in the Tailscale admin console."}]
