@@ -16,7 +16,9 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,7 +60,7 @@ func newTrialFixture(t *testing.T) (*settingFixture, *fakeRelays) {
 	f := newSettingFixture(t)
 	r := &fakeRelays{host: newRelayHost, ready: make(chan struct{}), ended: make(chan struct{})}
 	f.app.publicBase = "https://" + oldRelayHost
-	f.app.setRelay("relay.old.example:443", r.open)
+	f.app.setRelay("relay.old.example:443", "relay.new.example:443", r.open)
 	return f, r
 }
 
@@ -189,8 +191,54 @@ func TestTheRelayItIsOnIsNotTried(t *testing.T) {
 	for _, same := range []string{"relay.old.example:443", "relay.old.example:8443", "other.old.example:443", "old.example:443"} {
 		f.refused(t, asCaller(fullCaller), map[string]any{"action": "relay_try", "relay": same}, "relay_same_address")
 	}
-	f.app.setRelay("", nil)
+	f.app.setRelay("", "", nil)
 	f.refused(t, asCaller(fullCaller), tryNew, "relay_unavailable")
+}
+
+// An AI moves the phone only between the public relay and those its owner has
+// set on it. Whatever looks like one of them but is not, is refused.
+func TestOnlyRelaysTheOwnerHasSet(t *testing.T) {
+	f, _ := newTrialFixture(t)
+	ai := asCaller(fullCaller)
+	f.app.setRelay("relay.old.example:443", "relay.new.example:443, Own.Example:8443,not an address,,https://x.example", f.app.relay.open)
+	for _, bad := range []string{
+		"relay.evil.example:443", "relay.new.example:8443", "own.example:443", "evil.relay.new.example:443", "new.example:443",
+		"relay.new.example.evil.example:443", "relay-new.example:443", "xn--rlay-new-9fg.example:443", "x.example:443", "relay.sp.log8.kr.evil.example:443",
+		"sp.log8.kr:443", "relay.sp.log8.kr:8443",
+	} {
+		f.refused(t, ai, map[string]any{"action": "relay_try", "relay": bad}, "relay_not_allowed")
+	}
+	for _, bad := range []string{
+		"relay.new.example.:443", "relay.new.example@evil.example:443", "evil.example/relay.new.example:443", "relay.new.example:443@evil.example",
+		"relay.new.example:443/x", "relay.new.example:443:443", "rel\u0430y.new.example:443", "relay\u3002new.example:443", "relay.new.example\x00.evil.example:443",
+		"relay.new.example", "[relay.new.example]:443:1", "relay.new.example:https",
+	} {
+		f.refused(t, ai, map[string]any{"action": "relay_try", "relay": bad}, "invalid_args")
+	}
+	if len(f.app.relay.allowed) != 3 {
+		t.Fatalf("allowed = %v", f.app.relay.allowed)
+	}
+	for _, good := range []string{" RELAY.New.Example:443 ", "relay.new.example:0443", "relay.sp.log8.kr:443", "own.example:8443"} {
+		f, _ := newTrialFixture(t)
+		f.app.setRelay("relay.old.example:443", "relay.new.example:443,own.example:8443", f.app.relay.open)
+		f.must(t, ai, map[string]any{"action": "relay_try", "relay": good})
+	}
+	relay := f.must(t, ai, map[string]any{"action": "get"})["relay"].(map[string]any)
+	if got := mustJSON(relay["choices"]); got != `["relay.sp.log8.kr:443","relay.new.example:443","own.example:8443"]` {
+		t.Fatalf("choices = %s", got)
+	}
+}
+
+// What answers at the new address cannot send the check somewhere else.
+func TestTheHealthCheckFollowsNoRedirect(t *testing.T) {
+	var elsewhere atomic.Int32
+	other := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
+	defer other.Close()
+	here := httptest.NewTLSServer(http.RedirectHandler(other.URL, http.StatusFound))
+	defer here.Close()
+	if err := probeStagingHealth(context.Background(), strings.TrimPrefix(here.URL, "https://")); err != nil || elsewhere.Load() != 0 {
+		t.Fatalf("err=%v, followed %d times", err, elsewhere.Load())
+	}
 }
 
 func TestAMoveTheAppDoesNotSaveIsNoMove(t *testing.T) {
@@ -232,7 +280,7 @@ func hubTrial(t *testing.T) (*hubFixture, string, *fakeRelays) {
 	next := label + ".new.example"
 	r := &fakeRelays{host: next, ready: make(chan struct{}), ended: make(chan struct{})}
 	close(r.ready)
-	f.target.setRelay("relay.sp.example.net:443", r.open)
+	f.target.setRelay("relay.sp.example.net:443", "relay.new.example:443", r.open)
 	there := serveAt(t, f.target, "https://"+next)
 	f.hub.hubURL = func(host string) string {
 		if host == next {
@@ -409,7 +457,7 @@ func TestATrialServesBothRelaysAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() { _ = newPublicServer(f.app).Serve(tls.NewListener(l, parts.tls(oldHost))) }()
-	f.app.setRelay(first.control+":443", f.app.relayTrialOpener(pub, parts))
+	f.app.setRelay(first.control+":443", second.control+":443,relay.three.test:443", f.app.relayTrialOpener(pub, parts))
 
 	settings := func(host string, args map[string]any) map[string]any {
 		t.Helper()

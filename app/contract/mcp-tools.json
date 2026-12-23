@@ -1365,7 +1365,7 @@
           "openWorldHint": true,
           "readOnlyHint": false
         },
-        "description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. script: switch a saved script or built-in recipe on or off. updates: off, notify or auto. To move to another relay: 1) relay_try with host:port. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. 3) Connect to relay.trial.mcp_url and call relay_confirm over that connection (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",
+        "description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. script: switch a saved script or built-in recipe on or off. updates: off, notify or auto. To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. 3) Connect to relay.trial.mcp_url and call relay_confirm over that connection (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1402,7 +1402,7 @@
               "type": "string"
             },
             "relay": {
-              "description": "For relay_try: host:port of the relay.",
+              "description": "For relay_try: host:port, one of relay.choices in get.",
               "type": "string"
             }
           },

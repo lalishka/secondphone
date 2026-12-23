@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,6 +25,10 @@ import (
 // DNS, relay, certificate, sign-in and tool call. Anything else, a failure, 30
 // minutes without that call, Pause, Revoke All or a restart, ends the trial,
 // and the phone is where it was because it never left.
+//
+// Whoever runs a relay can get a certificate for the phone's address there and
+// read what passes. So an AI chooses only between the public relay and those
+// the owner has set on the phone before.
 //
 // This holds for a hub too. Its AIs cannot lose every phone behind it to a bad
 // address, so moving a hub is allowed rather than refused.
@@ -71,18 +76,31 @@ type relayOpener func(ctx context.Context, addr string, onHost func(host string)
 // relayRuntime is the relay this process uses and the one it tries. Its lock
 // is taken last: nothing below it takes another.
 type relayRuntime struct {
-	mu    sync.Mutex
-	addr  string
-	open  relayOpener
-	trial *relayTrial
+	mu   sync.Mutex
+	addr string
+	// allowed are the relays an AI may choose: the public one and those the
+	// owner has set on this phone (Prefs.ownerRelays in the app, which checks
+	// again before it saves).
+	allowed []string
+	open    relayOpener
+	trial   *relayTrial
 	// Shorter in tests.
 	readyLimit, confirmWindow time.Duration
 }
 
-func (a *App) setRelay(addr string, open relayOpener) {
+// setRelay is called once the phone knows its relay. owner is the list of
+// addresses the owner has set, separated by commas.
+func (a *App) setRelay(addr, owner string, open relayOpener) {
+	allowed := []string{defaultRelayAddr}
+	for _, raw := range strings.Split(owner, ",") {
+		// "" would read as the default, which is there already.
+		if own, err := normalizeRelayAddr(raw); err == nil && !slices.Contains(allowed, own) {
+			allowed = append(allowed, own)
+		}
+	}
 	a.relay.mu.Lock()
 	defer a.relay.mu.Unlock()
-	a.relay.addr, a.relay.open = addr, open
+	a.relay.addr, a.relay.allowed, a.relay.open = addr, allowed, open
 	if a.relay.readyLimit == 0 {
 		a.relay.readyLimit, a.relay.confirmWindow = relayReadyLimit, relayConfirmWindow
 	}
@@ -92,7 +110,7 @@ func (a *App) setRelay(addr string, open relayOpener) {
 func (a *App) relaySettings() map[string]any {
 	a.relay.mu.Lock()
 	defer a.relay.mu.Unlock()
-	out := map[string]any{"address": a.relay.addr, "mcp_url": a.publicBase + "/mcp"}
+	out := map[string]any{"address": a.relay.addr, "mcp_url": a.publicBase + "/mcp", "choices": a.relay.allowed}
 	if t := a.relay.trial; t != nil {
 		out["trial"] = a.trialRowLocked(t)
 	}
@@ -129,6 +147,11 @@ func (a *App) tryRelay(raw string, caller rpcCaller) (map[string]any, *phoneErro
 	// A second tunnel to the relay it is on would push the first one out.
 	if addr == r.addr || name == domain || strings.HasSuffix(name, "."+domain) {
 		return nil, &phoneError{outcomeNotSent, "relay_same_address", "The phone is already on that relay."}
+	}
+	// The whole normalized name and port must be equal: a relay can read what
+	// passes, so which ones there are is the owner's choice.
+	if !slices.Contains(r.allowed, addr) {
+		return nil, &phoneError{outcomeNotSent, "relay_not_allowed", "The owner has not used that relay on this phone."}
 	}
 	if r.trial.live() {
 		return nil, &phoneError{outcomeNotSent, "relay_trial_running", "Another relay is being tried."}

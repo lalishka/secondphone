@@ -241,7 +241,7 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 		return err
 	}
 	// Another relay can be tried next to this one (relay_trial.go).
-	app.setRelay(address, app.relayTrialOpener(pub, relayTrialServer{
+	app.setRelay(address, os.Getenv("RELAY_OWNER"), app.relayTrialOpener(pub, relayTrialServer{
 		listen: func(addr string, onState func(string)) (*client.Listener, error) {
 			return client.Listen(client.Options{RelayAddr: addr, Key: key, OnState: onState})
 		},

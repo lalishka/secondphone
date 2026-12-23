@@ -31,6 +31,7 @@ func init() {
 		"setting_not_saved":    "Nothing was changed: the phone did not save it. Try again later; if it stays, storage may be full.",
 		"relay_unavailable":    "Nothing was changed. This phone is not connected through a relay yet; check phone_status.",
 		"relay_same_address":   "Nothing was changed. That relay serves the address the phone already has.",
+		"relay_not_allowed":    "Nothing was changed. An AI moves the phone only to a relay in relay.choices. The user adds one by setting it once on the phone (Settings, Network). Do not look for another way.",
 		"relay_trial_running":  "Nothing was changed. One relay is tried at a time: see relay.trial in action \"get\", then relay_confirm or relay_cancel.",
 		"relay_no_trial":       "Nothing was changed; the phone is still on relay.address. A trial ends after 30 minutes, on Pause and on a restart. Start again with relay_try.",
 		"relay_not_ready":      "Nothing was changed. The phone is still connecting to the new relay or getting a certificate there. Call action \"get\" until relay.trial.state is ready.",
@@ -40,6 +41,7 @@ func init() {
 	} {
 		errorHints[code] = hint
 	}
+	activityCodes["relay_not_allowed"] = true
 }
 
 // settingArgs are the arguments each action takes, all of them required.
@@ -56,7 +58,7 @@ var settingsTool = map[string]any{
 	"name": "phone_settings",
 	"description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. " +
 		"script: switch a saved script or built-in recipe on or off. updates: off, notify or auto. " +
-		"To move to another relay: 1) relay_try with host:port. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. " +
+		"To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. " +
 		"3) Connect to relay.trial.mcp_url and call relay_confirm over that connection (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. " +
 		"Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",
 	"inputSchema": func() map[string]any {
@@ -65,7 +67,7 @@ var settingsTool = map[string]any{
 			"name":    prop("string", "For script: its name in get."),
 			"enabled": prop("boolean", "For script."),
 			"mode":    enumProp("For updates.", updateModes...),
-			"relay":   prop("string", "For relay_try: host:port of the relay."),
+			"relay":   prop("string", "For relay_try: host:port, one of relay.choices in get."),
 		})
 		s["additionalProperties"] = false
 		return s
