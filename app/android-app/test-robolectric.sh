@@ -24,6 +24,25 @@ die() {
   exit 1
 }
 
+# ---- One run at a time -----------------------------------------------------------
+# The tests listen on the app's own fixed ports and share folders in /tmp, so a
+# second run on this computer, also from another checkout, would fail both. It
+# waits here instead. The lock goes with the process, however that ends.
+if [ -z "${ROBOLECTRIC_LOCKED:-}" ]; then
+  command -v perl >/dev/null 2>&1 || die "perl not found; it keeps two test runs apart."
+  export ROBOLECTRIC_LOCKED=1
+  exec perl -e '
+    use Fcntl ":flock";
+    $^F = 255;  # the lock stays open in the script that exec starts
+    open(my $lock, ">>", shift) or die "ERROR: cannot open the lock file: $!\n";
+    unless (flock($lock, LOCK_EX | LOCK_NB)) {
+      print STDERR "Another run of these tests is on; waiting for it to end...\n";
+      flock($lock, LOCK_EX) or die "ERROR: cannot lock: $!\n";
+    }
+    exec @ARGV or die "ERROR: cannot start the tests: $!\n";
+  ' /tmp/secondphone-robolectric.lock bash "$DIR/test-robolectric.sh" "$@"
+fi
+
 # ---- JDK, Maven ----------------------------------------------------------------
 if [ -z "${JAVA_HOME:-}" ] && [ "$(uname -s)" = "Darwin" ]; then
   for candidate in \
