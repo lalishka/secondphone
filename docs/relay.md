@@ -111,13 +111,15 @@ A new phone that meets the limit goes to a second authority, [Google Trust Servi
 - Expecting more than about 40 new phones a week? Ask for a higher limit with the form linked from that page, a few weeks ahead.
 - A certificate is renewed where it came from. Only when that has not worked and fewer than 7 days are left does the phone ask the other authority.
 
-**Offering the second authority.** Google gives an account only to someone who holds a one-time secret from a Google Cloud project. The phone makes its own account key and sends the relay the public half, signed with the phone's device key. The relay fetches a secret, uses it to vouch for that one key, and throws it away: neither the secret nor the relay's Google key reaches a phone, and the relay sees neither the phone's certificate key nor its account key. It is off unless you turn it on:
+**Offering the second authority.** Google gives an account only to someone who holds a one-time secret from a Google Cloud project. The relay opens one account of its own and orders for its phones. A phone sends a certificate request signed with its device key; the relay orders that phone's own name and refuses a request with any other. Google's check goes through the phone's tunnel and the phone answers it. The certificate's key stays on the phone, and the relay's account never reaches one. It is off unless you turn it on:
 
 1. In a Google Cloud project of your own, enable the Public Certificate Authority API and make a service account with only the role `roles/publicca.externalAccountKeyCreator`. [Google's terms](https://pki.goog/repository/) apply to the certificates.
-2. Give its key file to the relay with `-google-key-file` or `$SECONDPHONE_GOOGLE_KEY_FILE`, readable by the relay only.
-3. Point `-second-ca-file` at a file with the line `google`. The relay reads it on `SIGHUP` and every 30 s, so emptying the file turns the second authority off without a restart. Phones that already have a Google certificate keep renewing it.
+2. Give its key file to the relay with `-google-key-file` or `$SECONDPHONE_GOOGLE_KEY_FILE`, readable by the relay only. The relay refuses a file that every user can read. It uses the key once, to open its account, and keeps the account in `second-ca-account.json` in the `-cache` folder.
+3. Point `-second-ca-file` at a file with the line `google`. The relay reads it on `SIGHUP` and every 30 s, so emptying the file turns the second authority off without a restart. Anything else in the file turns it off too. Off means no orders at all, renewals included: phones with a Google certificate keep it, and in its last 7 days ask Let's Encrypt.
 
-Do not delete that project later: Google then ends every account made through it, and those phones cannot renew.
+Do not delete that project later: Google then ends the relay's account, and those phones cannot renew. To start over with another project, replace the key file and delete `second-ca-account.json`.
+
+Google takes [100 orders an hour](https://docs.cloud.google.com/certificate-manager/docs/quotas) from one project. The relay stays below that: 50 an hour for new certificates and 30 an hour kept for renewals, so a rush of new phones does not hold up a renewal. New certificates are also limited to 3 an hour per IP, and a phone to 5 orders a day. An order that failed because of an outage at Google does not count for the phone.
 
 Limits and abuse handling (defaults are in brackets):
 
@@ -129,7 +131,7 @@ Limits and abuse handling (defaults are in brackets):
 | `-registrations-per-ip-hour` [10] | New device keys accepted from one IP per hour |
 | `-idle` [2m] | Close a forwarded connection after this long with no bytes |
 | `-deny-file` | Blocked device IDs, one per line. Reloaded on `SIGHUP` and every 30 s; denied phones are cut off at once |
-| `-second-ca-file` [off], `-google-key-file` | The [second certificate authority](#certificate-limits). The relay vouches 3 times per phone, 3 times an hour per IP, and 20 times an hour and 200 times a day in all |
+| `-second-ca-file` [off], `-google-key-file` | The [second certificate authority](#certificate-limits). Its limits are fixed |
 | `-abuse-email`, `-security-email` | Contacts on the page at `https://sp.example.com` and in its `/.well-known/security.txt` |
 
 **Why 48 per IP.** One address is often many clients: an office or a school behind one NAT, or one computer with several AI sessions. Each session holds a connection or more while it works; with app versions up to v0.4.7 it also holds one the whole time, for its `GET /mcp` stream (later versions answer that with 405). The earlier default of 8 was used up on 2026-12-22 by one computer with more than ten sessions, and every new session was cut off. 48 stays below `-max-streams` (64), so one address cannot fill a phone; when a phone is full, a newcomer takes a slot from the address that holds the most. It also stays below `-max-conns-per-ip` (64), which counts everything from an address, for all phones together and including the tunnels of phones on that network. If you raise `-max-streams-per-ip`, keep it below both.

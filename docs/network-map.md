@@ -26,7 +26,7 @@ TLS from the MCP client ends at C, on the phone. The relay sees the server name 
 | `internal/proto` | Hello, challenge and proof messages. `DeviceID` is the first 26 base32 characters of the SHA-256 of the phone's ed25519 public key |
 | `client/client.go` | Phone side. Dials the relay, proves the key, and returns a `net.Listener` that yields one connection per public connection. Reconnects until closed. The newest tunnel for a key replaces the older one |
 | `client/cert.go` | Phone side. CertMagic obtains and renews the certificate for the phone's own name with TLS-ALPN-01 through the tunnel, from Let's Encrypt. No HTTP challenge. When the limit is used up it goes to the second authority, or returns the time to ask again and does not ask before it. Renews where the certificate came from |
-| `client/second.go`, `client/bind.go`, `server/secondca.go`, `internal/googleca` | The [second certificate authority](relay.md#certificate-limits), Google Trust Services. The phone makes the account key; the relay (ALPN `secondphone-eab/1`) vouches for it within its limits. Off by default |
+| `client/second.go`, `client/order.go`, `server/secondca.go`, `internal/googleca` | The [second certificate authority](relay.md#certificate-limits), Google Trust Services. The phone sends a request for its own name; the relay (ALPN `secondphone-cert/1`) orders it with one account, within its limits, and the phone answers the check. Off by default |
 | `cmd/fakephone` | Stands in for a phone to check a relay deployment end to end. Flags: `-relay`, `-domain`, `-state`, `-production` (a real certificate; the default is a staging one), `-second` (with `-production`: from the second authority) |
 
 ## Phone (`app/`)
