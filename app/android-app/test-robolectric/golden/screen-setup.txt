@@ -402,6 +402,7 @@ ScrollView
                 Text "Tailscale & Funnel" color=#FF162235 size=16
               Text "HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console." color=#FF506076 size=14 top=8
               Button "Open Funnel Settings" color=#FFFFFFFF size=14 highlighted bg=#FF165FDF pad=12,10,12,10 top=16 tappable
+            Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
 > tap "Tailnet Only"
   pref network_mode: null -> tailnet

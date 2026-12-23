@@ -227,6 +227,8 @@
     <string name="checks_summary_hide">%1$d/5 listos · Ocultar</string>
     <string name="checks_notifications_desc">Mantiene visible la notificación de estado del servidor.</string>
     <string name="checks_accessibility_desc">Activa Accesibilidad de SecondPhone para leer y operar la pantalla.</string>
+    <string name="restore_access_allowed">Si Android desactiva este servicio de accesibilidad, una IA conectada puede volver a activarlo. Si lo desactivas tú, se queda desactivado. La configuración por USB dio a SecondPhone el permiso de Android para cambiar ajustes seguros; SecondPhone solo lo usa para este servicio.</string>
+    <string name="restore_access_not_allowed">Si Android desactiva este servicio de accesibilidad, tienes que volver a activarlo aquí. Para que pueda hacerlo una IA conectada, conecta el teléfono a un ordenador una vez y ejecuta secondphone doctor. SecondPhone solo usa ese permiso para este servicio.</string>
     <string name="checks_notification_access_desc">Activa Notificaciones de SecondPhone para leer y responder notificaciones.</string>
     <string name="checks_battery_desc">Permite que funcione sin restricciones en segundo plano.</string>
     <string name="action_allow">Permitir</string>

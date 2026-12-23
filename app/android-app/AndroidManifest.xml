@@ -22,6 +22,9 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Turns SecondPhone's own accessibility service on again, and nothing else
+         (see AccessRestore). Android gives it only over adb: setup grants it. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <!-- Updates of DroidPod itself, and of nothing else (see Updater). The user
          still has to allow "install unknown apps"; the second one lets Android 12
          and newer skip the question before each update. -->

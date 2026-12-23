@@ -106,6 +106,7 @@ ScrollView
 +               LinearLayout
 +                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
 +                 Text "Tailscale & Funnel" color=#FF506076 size=16
++             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 > tap "System checks"
 == checks closed (changes)
               Text "System checks" color=#FF162235 size=19
@@ -131,6 +132,7 @@ ScrollView
 -               LinearLayout
 -                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
 -                 Text "Tailscale & Funnel" color=#FF506076 size=16
+-             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 +             Text "5/5 ready · Show" color=#FF145BDE size=13
 > android: notifications allowed, accessibility service off, notification access on, battery optimized
 == two checks fail: they open by themselves (changes)
@@ -166,6 +168,7 @@ ScrollView
 +               LinearLayout
 +                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
 +                 Text "Tailscale & Funnel" color=#FF506076 size=16
++             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 > android: notifications allowed, accessibility service on, notification access on, battery unrestricted
 == and close again (changes)
               Text "System checks" color=#FF162235 size=19
@@ -199,6 +202,7 @@ ScrollView
 -               LinearLayout
 -                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
 -                 Text "Tailscale & Funnel" color=#FF506076 size=16
+-             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 +             Text "5/5 ready · Show" color=#FF145BDE size=13
 > android: notification access on, but the listener is not connected
 == notification access is on but not connected (changes)
@@ -228,6 +232,7 @@ ScrollView
 +               LinearLayout
 +                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
 +                 Text "Tailscale & Funnel" color=#FF506076 size=16
++             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 > android: notifications allowed, accessibility service on, notification access on, battery unrestricted
 == connected again (changes)
               Text "System checks" color=#FF162235 size=19
@@ -255,6 +260,7 @@ ScrollView
 -               LinearLayout
 -                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
 -                 Text "Tailscale & Funnel" color=#FF506076 size=16
+-             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 +             Text "5/5 ready · Show" color=#FF145BDE size=13
 > tap "Public Funnel"
 == the mode that is already on (changes)
@@ -328,6 +334,7 @@ ScrollView
 +                 LinearLayout top=6
 +                   Spinner tint=#FF145BDE
 +                   Text "Opening Tailscale Funnel…" color=#FF506076 size=14
++             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 > preference: a saved Tailscale auth key
 > tap "Reset"
   pref ts_authkey: null -> tskey-auth-stale
@@ -498,6 +505,7 @@ ScrollView
 -                 LinearLayout
 -                   Spinner tint=#FF145BDE
 -                   Text "Connecting to Tailscale…" color=#FF506076 size=14
+-             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 -         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
 +               Text "Recent activity" color=#FF162235 size=16
 +               Text "See which agent did what on this phone" color=#FF506076 size=14 top=2

@@ -45,10 +45,12 @@ var toolActions = map[string]toolSpec{
 	"phone_read_list":          {"read_list", true, screenControl, false},
 	// Touches no screen itself, but ends with a restart: whoever is using the
 	// phone holds the lease and keeps others from pulling it away.
-	"phone_update":     {"update", true, screenControl, false},
-	"phone_script":     {"", false, screenControl, true},
-	"phone_run_script": {"", false, screenControl, true},
-	"phone_scripts":    {"", false, screenNone, true},
+	"phone_update": {"update", true, screenControl, false},
+	// Works while the accessibility service, and so the screen, is off.
+	"phone_restore_access": {"restore_access", true, screenNone, false},
+	"phone_script":         {"", false, screenControl, true},
+	"phone_run_script":     {"", false, screenControl, true},
+	"phone_scripts":        {"", false, screenNone, true},
 	// Who may use the phone, answered here (connections.go). Read-only tokens
 	// do not get it.
 	"phone_connections": {"", true, screenNone, true},
@@ -435,6 +437,12 @@ var mcpTools = []map[string]any{
 		"name":        "phone_update",
 		"description": "Update the SecondPhone app itself to its latest official release. Returns sent with from/to once the download starts, or up_to_date. SecondPhone then installs it and restarts: the connection drops for about a minute, and phone_status.update shows the new version or an error_code. Call it between tasks, never during one. state waiting_for_confirmation: Android asks on the phone screen first.",
 		"inputSchema": schema(nil, map[string]any{}),
+	},
+	{
+		"name":        "phone_restore_access",
+		"description": "Turn SecondPhone's own accessibility service on again after Android or an update turned it off, and reconnect its notification listener. Use it on accessibility_disabled or notification_listener_unbound. Takes no arguments and changes no other setting. Refused when the owner turned the service off or stopped SecondPhone (accessibility_off_by_owner), when that cannot be told (accessibility_off_unknown), and on a phone never set up over USB with 0.4.12 or newer (restore_permission_missing). Cannot allow notification access itself.",
+		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
+		"annotations": map[string]any{"readOnlyHint": false, "idempotentHint": true, "destructiveHint": false, "openWorldHint": false},
 	},
 	{
 		"name":        "phone_script",

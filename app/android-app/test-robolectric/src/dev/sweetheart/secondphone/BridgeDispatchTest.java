@@ -244,7 +244,8 @@ public class BridgeDispatchTest {
         JSONArray issues = ReflectionHelpers.callStaticMethod(RpcDispatcher.class, "collectStatusIssues",
                 ClassParameter.from(boolean.class, accessibility), ClassParameter.from(boolean.class, listener),
                 ClassParameter.from(boolean.class, granted),
-                ClassParameter.from(boolean.class, battery), ClassParameter.from(boolean.class, notifications));
+                ClassParameter.from(boolean.class, battery), ClassParameter.from(boolean.class, notifications),
+                ClassParameter.from(String.class, null));
         return issues.toString();
     }
 

@@ -20,7 +20,7 @@ Set the phone up over a USB cable. Every command has `-h`; `secondphone -h` list
 **Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.11 doctor                         # read-only: what is missing
+npx -y github:sweetheart-dev/secondphone#v0.4.11 doctor                         # what is missing (grants the accessibility-restore permission if absent)
 npx -y github:sweetheart-dev/secondphone#v0.4.11 setup --dry-run                # what setup would do, no changes
 npx -y github:sweetheart-dev/secondphone#v0.4.11 setup --usb --agent claude     # install, permissions, wait until live, register the AI
 ```
@@ -43,6 +43,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.11 setup --usb --agent claude     
 - If `adb devices` shows `unauthorized`, ask the user to tap **Allow** on the phone. If it still fails, restart adb with `adb kill-server; adb start-server`.
 - If doctor reports the accessibility setting enabled but the service not bound, and lists a **UiAutomation owner**, another automation tool (usually a mobile-mcp helper or `uiautomator`) is holding UiAutomation and Android can't bind SecondPhone's service meanwhile. Tell the user which tool it is and that the two can't operate the phone at the same time, then follow their choice: `setup --fix` stops that helper, or they keep the other tool and SecondPhone waits. Tools that don't hold UiAutomation don't conflict. The same applies in the other direction: starting such a tool on the phone can stop SecondPhone's service, so say so before you start one.
 - `secondphone pause` opens the app over adb so the user can tap **Pause**; the CLI does not pause on its own.
+- **Accessibility went off by itself** (`accessibility_disabled`, `accessibility_off_by: system`): call `phone_restore_access`; no cable or tap is needed. It refuses with `accessibility_off_by_owner` when the user turned it off or stopped SecondPhone: leave it and ask them. `restore_permission_missing` means the phone was not set up over USB with 0.4.12 or newer: run `doctor` once with the cable in. Setup and doctor give SecondPhone Android's `WRITE_SECURE_SETTINGS` for this alone; say so when the user asks what setup changed.
 - If doctor reports **Paused**, the user can tap **Resume** on the phone. Only at their request, use `secondphone resume [--serial SERIAL]` over adb (`phone_resume` works only if they switched on **Resume by an AI** on the phone). This restores access for all connected clients.
 - If the MCP address can't be read from the phone any more, pass the known one with `--url https://<phone-id>.sp.log8.kr/mcp`.
 - Don't uninstall the app or clear its data on your own. That deletes the phone's key, so the phone gets a new address and every client must pair again. If the user asks to remove SecondPhone, follow skill secondphone-uninstall.

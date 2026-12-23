@@ -219,6 +219,7 @@ public class MainActivity extends Activity {
     private TextView webhookStatus;
     private boolean webhookTesting;
     private TextView checksSummaryText;
+    private TextView restoreAccessText;
     private LinearLayout checksListBox;
     private View settingsRestrictedBox;
     private SetupStep[] settingsSteps;
@@ -962,6 +963,8 @@ public class MainActivity extends Activity {
             settingsSteps[i] = new SetupStep(i + 1, titles[i], null);
             checksListBox.addView(settingsSteps[i].view, topMargin(10));
         }
+        restoreAccessText = text("", 14, secondary, false);
+        checksListBox.addView(restoreAccessText, topMargin(12));
         checksCard.addView(checksListBox);
         container.addView(checksCard, topMargin(14));
 
@@ -1287,6 +1290,9 @@ public class MainActivity extends Activity {
         setText(checksSummaryText, ui.checksSummary);
         checksSummaryText.setTextColor(textOf(ui.checksTone));
         settingsRestrictedBox.setVisibility(ui.needRestricted ? View.VISIBLE : View.GONE);
+        // Setup over the cable can change it while this screen is open.
+        setText(restoreAccessText, getString(AccessRestore.permitted(this)
+                ? R.string.restore_access_allowed : R.string.restore_access_not_allowed));
 
         bindStep(settingsSteps[0], ui.notifOk ? DONE : TODO, !ui.notifOk,
                 getString(R.string.setup_step_notifications_title),

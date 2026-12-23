@@ -85,6 +85,7 @@ func TestReadOnlyScopeCannotControl(t *testing.T) {
 		"phone_reply_notification": {"key": "k", "text": "ok"},
 		"phone_read_list":          {"direction": "down"},
 		"phone_update":             {},
+		"phone_restore_access":     {},
 		"phone_resume":             {},
 		"phone_connections":        {"action": "open"},
 		"phone_settings":           {"action": "updates", "mode": "off"},

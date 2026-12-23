@@ -246,6 +246,8 @@
     <string name="checks_summary_hide">已完成 %1$d/5 · 收起</string>
     <string name="checks_notifications_desc">保持服务器状态通知可见。</string>
     <string name="checks_accessibility_desc">开启「SecondPhone 无障碍」以读取和操作屏幕。</string>
+    <string name="restore_access_allowed">如果 Android 关闭了此无障碍服务，已连接的 AI 可以重新开启它。如果是你自己关闭的，它会保持关闭。通过 USB 设置时，SecondPhone 获得了 Android 的安全设置修改权限，并且只用于此服务。</string>
+    <string name="restore_access_not_allowed">如果 Android 关闭了此无障碍服务，你需要在这里重新开启。若想让已连接的 AI 来开启，请将手机连接电脑一次并运行 secondphone doctor。SecondPhone 只将该权限用于此服务。</string>
     <string name="checks_notification_access_desc">开启「SecondPhone 通知」以读取和回复通知。</string>
     <string name="checks_battery_desc">允许不受限制的后台运行。</string>
     <string name="action_allow">允许</string>

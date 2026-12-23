@@ -29,6 +29,7 @@ line per node.
 | `phone_notifications` | Notifications captured in real time, screen on or off; replyable ones carry a `reply_key` |
 | `phone_reply_notification` | Answer through a notification's inline reply without opening the app; `operation_id`, `allow_duplicate` |
 | `phone_read_list` | Collect the rows of a scrolling list in one call: read, scroll, merge, repeat. See [Reading a list](#reading-a-list) |
+| `phone_restore_access` | Turn SecondPhone's own accessibility service on again, and reconnect its notification listener. Takes no arguments. See [turning access back on](#turning-access-back-on) |
 | `phone_connections` | See, approve, decline or revoke the AIs connected to this phone. Works only where the owner allowed it. See [connecting another AI](#connecting-another-ai) |
 | `phone_settings` | Switch scripts and recipes on or off, set how the app updates, move the phone to another relay. See [changing settings](#changing-settings) |
 | `phone_update` | Update the DroidPod app itself to its latest release. Takes no arguments. See [updating DroidPod](#updating-droidpod) |
@@ -481,6 +482,28 @@ is lost, call it again: the hub looks for the phone at the new address.
 | `relay_unreachable`, `relay_no_certificate` | The trial failed: no such relay, or no working certificate for the phone's address there |
 | `relay_no_trial`, `relay_trial_running`, `relay_same_address`, `relay_unavailable` | Nothing to confirm, one is running, the phone is on that relay already, or it uses none |
 | `setting_not_saved` | The phone could not save it; nothing changed |
+
+## Turning access back on
+
+`phone_restore_access` takes no arguments and needs `phone:control`. Call it when a tool answers
+`accessibility_disabled`, or when `phone_status` lists `notification_listener_unbound`. It works without the screen
+and is refused while paused.
+
+| Field | Values |
+| --- | --- |
+| `accessibility` | `on` (it was on), `restored` (switched on again), `reconnected` (it was on but not connected) |
+| `notification_access` | `on`, `reconnected`, `not_connected` (try again later), `off` (`notification_access_note` says who can allow it) |
+
+| `error_code` | Means |
+| --- | --- |
+| `accessibility_off_by_owner` | The owner turned it off or stopped SecondPhone. Leave it and ask them |
+| `accessibility_off_unknown` | Nobody can tell who turned it off. Ask the user |
+| `restore_permission_missing` | The phone was not set up over USB with 0.4.12 or newer. `secondphone doctor` over the cable adds the permission |
+| `restore_unconfirmed` | Switched on, but Android has not connected it yet (`outcome: unknown`). Read `phone_status` |
+
+`phone_status` says beforehand what to expect: `restore_access_allowed`, and while accessibility is off
+`accessibility_off_by` (`owner`, `system`, `unknown`, or `not_connected` when it is on but Android has not connected
+it). How the app tells these apart: [security.md](../../docs/security.md#turning-accessibility-back-on).
 
 ## Safety behaviors
 

@@ -252,6 +252,8 @@
     <string name="checks_summary_hide">%1$d/5 ready · Hide</string>
     <string name="checks_notifications_desc">Keeps the server status notification visible.</string>
     <string name="checks_accessibility_desc">Turn on SecondPhone Accessibility to read and operate the screen.</string>
+    <string name="restore_access_allowed">If Android turns this accessibility service off, a connected AI can turn it on again. If you turn it off, it stays off. Setup over USB gave SecondPhone Android\'s permission to change secure settings; SecondPhone uses it only for this service.</string>
+    <string name="restore_access_not_allowed">If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service.</string>
     <string name="checks_notification_access_desc">Turn on SecondPhone Notifications to read and reply to notifications.</string>
     <string name="checks_battery_desc">Allow unrestricted background operation.</string>
     <string name="action_allow">Allow</string>

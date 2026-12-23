@@ -31,10 +31,28 @@ final class StatusIssues {
             boolean batteryOptIgnored,
             boolean postNotifsGranted,
             long nowSeconds) {
+        return collect(st, accessibilityEnabled, notifListenerEnabled, notifListenerGranted, batteryOptIgnored,
+                postNotifsGranted, nowSeconds, null);
+    }
+
+    /** @param restoreBlocker the code phone_restore_access would be refused with, "" when it would work, null when not asked */
+    static List<Issue> collect(
+            BridgeState st,
+            boolean accessibilityEnabled,
+            boolean notifListenerEnabled,
+            boolean notifListenerGranted,
+            boolean batteryOptIgnored,
+            boolean postNotifsGranted,
+            long nowSeconds,
+            String restoreBlocker) {
         List<Issue> issues = new ArrayList<>();
         if (!accessibilityEnabled) {
-            issues.add(new Issue("accessibility_disabled",
-                    "Enable SecondPhone under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."));
+            String first = "".equals(restoreBlocker)
+                    ? "Nothing for the user to do: phone_restore_access turns it on again. If that fails: "
+                    : "accessibility_off_by_owner".equals(restoreBlocker)
+                    ? "The owner turned it off or stopped SecondPhone on the phone. If they want it on (off and on again if it already shows on): " : "";
+            issues.add(new Issue("accessibility_disabled", first
+                    + "Enable SecondPhone under Settings > Accessibility (on Android 13+, first open App info > menu > Allow restricted settings)."));
         }
         if (!notifListenerEnabled && notifListenerGranted) {
             issues.add(new Issue("notification_listener_unbound",

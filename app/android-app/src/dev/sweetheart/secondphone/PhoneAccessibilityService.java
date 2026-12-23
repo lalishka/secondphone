@@ -128,6 +128,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        AccessRestore.connected(this);
         overlay = new AgentOverlay(this);
         // The system rebinds this service after boot, app updates and process
         // death, which makes it the most dependable place to bring the bridge back.
@@ -140,6 +141,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null) return;
         int type = event.getEventType();
+        if ((type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_VIEW_CLICKED)
+                && event.getPackageName() != null) {
+            AccessRestore.used(event.getPackageName().toString());
+        }
         if ((type & UI_EVENT_MASK) != 0) {
             long t = SystemClock.uptimeMillis();
             lastUiEventAt = t;
@@ -171,6 +176,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
         screenHold.cancel();
         hideOverlay();
         LegacyScreenCapture.release(this);
+    }
+
+    /** Comes before onDestroy, also when the owner or Android switched the service off. */
+    @Override
+    public boolean onUnbind(Intent intent) {
+        AccessRestore.disconnected(this, lastPackage);
+        return super.onUnbind(intent);
     }
 
     @Override

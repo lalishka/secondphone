@@ -1203,6 +1203,26 @@
         "name": "phone_update"
       },
       {
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        },
+        "description": "Turn SecondPhone's own accessibility service on again after Android or an update turned it off, and reconnect its notification listener. Use it on accessibility_disabled or notification_listener_unbound. Takes no arguments and changes no other setting. Refused when the owner turned the service off or stopped SecondPhone (accessibility_off_by_owner), when that cannot be told (accessibility_off_unknown), and on a phone never set up over USB with 0.4.12 or newer (restore_permission_missing). Cannot allow notification access itself.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_restore_access"
+      },
+      {
         "description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), waitStill (until the picture stops changing; use it instead of sleep on games), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
         "inputSchema": {
           "properties": {

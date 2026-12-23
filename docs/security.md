@@ -107,6 +107,37 @@ Since 0.4.12 an AI with `phone:control` can change three settings through `phone
 
 What it does not stop: an AI that was tricked can switch on a script the owner had switched off, turn updates off, or move the phone to a relay that someone else runs. **Whoever runs a relay and its domain can get a certificate for the phone's address there and so read and change what passes** ([below](#what-the-relay-can-and-cannot-do)). Name a relay to your AI only if you trust who runs it. The notice and **Recent activity** show the change; the Settings screen changes it back.
 
+## Turning accessibility back on
+
+Android can turn an app's accessibility service off by itself, for example around an update. Without it an AI sees and touches nothing, and until 0.4.12 somebody had to pick the phone up. `phone_restore_access` turns it on again.
+
+**The permission.** Setup, `doctor` and `update` over the cable run `pm grant` for `android.permission.WRITE_SECURE_SETTINGS`. Android gives it to an ordinary app only over adb. It is strong: an app holding it can change every secure and global setting, such as which accessibility services run, which keyboard is used, or USB debugging. If somebody took over SecondPhone's code, they would have that too.
+
+**What SecondPhone does with it.** `AccessRestore.java` is the only code that writes a setting, and it writes two: its own entry in `enabled_accessibility_services` (other services in the list stay) and `accessibility_enabled`, to 1. The tool takes no arguments, so a caller cannot name a setting, a value or another service; tests fail if any other write appears in the app. It needs `phone:control`, is refused during Pause, and is in Recent activity.
+
+An approved AI can already change settings by tapping in the Settings app, as you could. This permission gives it no other way to do so.
+
+**What you turned off stays off.** Android does not say who turned a service off, so SecondPhone works it out:
+
+| What happened | Counts as | Turned back on |
+|---|---|---|
+| Switched off while Settings, or another app that can change it (a maker's device care), was in front or used in the last 30 seconds | You | No (`accessibility_off_by_owner`) |
+| **Force stop**, or **Stop** under Active apps (Android 11 and newer) | You | No |
+| Switched off with the screen off, or with no such app in use | Android | Yes |
+| Gone after an app update | Android | Yes |
+| An accessibility shortcut is set for SecondPhone, or it went off while the app was not running and nothing explains it | Not known | No (`accessibility_off_unknown`) |
+
+Where this is wrong:
+
+- Android turning the service off while Settings is open counts as you, and so does a maker's battery manager that force stops the app. The service then stays off until you turn it on.
+- Something that switches it off from outside, such as adb or an app of the maker that is not in front, counts as Android.
+- Android 9 and 10 do not say why an app ended. After a force stop there, it is "not known", unless the app was updated since: then it counts as Android.
+- A phone set up without a cable, or updated to 0.4.12 without one since, has no permission. The tool then only says what to tap (`restore_permission_missing`). One `secondphone doctor` over the cable adds it.
+
+**Notification access is different.** Android lets no app allow it for itself, not even with this permission. The tool reconnects a listener you allowed that lost its connection. If notification access itself is off, it says so and changes nothing.
+
+**Taking it back.** `adb shell pm revoke dev.sweetheart.secondphone android.permission.WRITE_SECURE_SETTINGS`, or uninstall the app. Everything else works without it. The next setup, `doctor` or `update` over the cable gives it again.
+
 ## Several phones: the first phone is the hub
 
 An AI connects to one phone, the hub. With `device` naming another phone, the hub sends the call on through the relay, end to end over TLS, signed with the hub's relay identity key (Ed25519). The code is `app/tsfunnel/hub.go`.

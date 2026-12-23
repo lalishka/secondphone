@@ -36,7 +36,7 @@ final class RpcDispatcher {
     static final String PARAM_CALLER_ID = "_caller_id";
     private static final Set<String> MUTATING = new HashSet<>(Arrays.asList(
             "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action", "open_app", "open_url",
-            "intent", "reply_notification", "read_list", "update", "resume"));
+            "intent", "reply_notification", "read_list", "update", "resume", "restore_access"));
     private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
             "get_tree", "screenshot", "wait", "wait_still", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
             "open_app", "open_url", "intent", "read_list", "update"));
@@ -515,6 +515,12 @@ final class RpcDispatcher {
             out.put("network_mode", mode);
             out.put("mcp_url", st.mcpUrl);
             out.put("accessibility_enabled", accessibilityEnabled);
+            // What phone_restore_access could do, before it is needed.
+            out.put("restore_access_allowed", AccessRestore.permitted(ctx));
+            if (!accessibilityEnabled) {
+                String offBy = AccessRestore.offBy(ctx);
+                out.put("accessibility_off_by", offBy.isEmpty() ? "not_connected" : offBy);
+            }
             out.put("notification_listener_enabled", notifListenerEnabled);
             // Only in the granted-but-not-connected state, so the normal
             // response is unchanged; enabled keeps meaning "tools work".
@@ -541,7 +547,8 @@ final class RpcDispatcher {
             if (inputLock.isLocked()) out.put("busy_with", "phone_" + busyWith);
 
             JSONArray issues = collectStatusIssues(accessibilityEnabled, notifListenerEnabled,
-                    notifListenerGranted, batteryOptIgnored, postNotifsGranted);
+                    notifListenerGranted, batteryOptIgnored, postNotifsGranted,
+                    accessibilityEnabled ? null : AccessRestore.blocker(ctx));
             if (issues.length() > 0) out.put("issues", issues);
 
             out.put("update", Updater.statusJson(ctx));
@@ -620,6 +627,11 @@ final class RpcDispatcher {
             // Leaves a second to answer in after a check that took all it could.
             return Updater.fromAgent(ctx, p.optString(PARAM_CALLER_ID, ""),
                     Math.max(1000L, deadline - SystemClock.uptimeMillis() - 1000L));
+        }
+
+        if ("restore_access".equals(action)) {
+            PhoneAccessibilityService.rejectUnknownKeys(p, NO_KEYS, true, "phone_restore_access", null);
+            return AccessRestore.restore(ctx, deadline);
         }
 
         if ("get_notifications".equals(action) || "reply_notification".equals(action)) {
@@ -972,11 +984,12 @@ final class RpcDispatcher {
             boolean notifListenerEnabled,
             boolean notifListenerGranted,
             boolean batteryOptIgnored,
-            boolean postNotifsGranted) throws Exception {
+            boolean postNotifsGranted,
+            String restoreBlocker) throws Exception {
         JSONArray issues = new JSONArray();
         for (StatusIssues.Issue issue : StatusIssues.collect(BridgeState.get(), accessibilityEnabled,
                 notifListenerEnabled, notifListenerGranted, batteryOptIgnored, postNotifsGranted,
-                System.currentTimeMillis() / 1000L)) {
+                System.currentTimeMillis() / 1000L, restoreBlocker)) {
             issues.put(new JSONObject().put("code", issue.code).put("user_action", issue.userAction));
         }
         return issues;

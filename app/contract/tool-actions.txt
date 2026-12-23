@@ -32,6 +32,7 @@ phone_release | release | no | none
 phone_reply_notification | reply_notification | yes | none
 phone_read_list | read_list | yes | control
 phone_update | update | yes | control
+phone_restore_access | restore_access | yes | none
 phone_script | - | no | control
 phone_run_script | - | no | control
 phone_scripts | - | no | none

@@ -122,6 +122,7 @@ ScrollView
                 LinearLayout
                   Spinner tint=#FF145BDE
                   Text "Connecting to Tailscale…" color=#FF506076 size=14
+            Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
 == the same settings, ignored
 > open the app with .MainActivity ts_authkey="tskey-test-fixture" ts_hostname="pixel7pro"

@@ -253,6 +253,7 @@ ScrollView
               LinearLayout
                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
                 Text "Tailscale & Funnel" color=#FF506076 size=16
+            Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
 > tap "Allow" (1 of 2)
   opens: android.content.pm.action.REQUEST_PERMISSIONS android.content.pm.extra.REQUEST_PERMISSIONS_DEVICE_ID=0 android.content.pm.extra.REQUEST_PERMISSIONS_NAMES=[android.permission.POST_NOTIFICATIONS]
@@ -451,6 +452,7 @@ ScrollView
 -               LinearLayout
 -                 Text "✓" color=#FFFFFFFF size=11 bg=#FF165FDF
 -                 Text "Tailscale & Funnel" color=#FF506076 size=16
+-             Text "If Android turns this accessibility service off, you have to turn it on again here. To let a connected AI do that, plug the phone into a computer once and run secondphone doctor. SecondPhone uses that permission only for this service." color=#FF506076 size=14 top=12
 -         Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF59697D size=14 top=20
 +               Text "Recent activity" color=#FF162235 size=16
 +               Text "See which agent did what on this phone" color=#FF506076 size=14 top=2
