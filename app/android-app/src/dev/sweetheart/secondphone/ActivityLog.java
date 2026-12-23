@@ -136,6 +136,8 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_tool_read_list);
             case "phone_connections":
                 return ctx.getString(R.string.activity_tool_connections);
+            case "phone_settings":
+                return ctx.getString(R.string.activity_tool_settings);
             case "phone_update":
                 return ctx.getString(R.string.activity_tool_update);
             case "phone_script":
@@ -190,6 +192,10 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_event_script_deleted);
             case "script_policy_changed":
                 return ctx.getString(R.string.activity_event_script_policy, policyText(ctx, e.detail));
+            case "update_mode_changed":
+                return ctx.getString(R.string.activity_event_update_mode, ctx.getString(RpcDispatcher.updateModeLabel(e.detail)));
+            case "relay_changed":
+                return ctx.getString(R.string.activity_event_relay);
             default:
                 return ctx.getString(R.string.activity_event_other);
         }

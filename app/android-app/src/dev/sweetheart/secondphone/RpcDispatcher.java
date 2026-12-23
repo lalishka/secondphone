@@ -117,6 +117,15 @@ final class RpcDispatcher {
                 return BridgeException.failed("internal_error", "The notice was not shown.").toJson(false);
             }
         }
+        // tsfunnel hands over what an AI changed through phone_settings. Not an MCP tool either.
+        if ("apply_setting".equals(action)) {
+            try {
+                return applySetting(p, callerName(callerName, callerId));
+            } catch (Exception e) {
+                Log.w(TAG, "apply setting: " + e.getClass().getSimpleName());
+                return BridgeException.failed("internal_error", "The setting was not changed.").toJson(false);
+            }
+        }
         // Go answers paused status without reading the phone. Keep that data
         // sealed even when this preference changes before Go sees the pause.
         if (Prefs.isPaused(ctx) && !"pairing_code".equals(action) && !"resume".equals(action)) {
@@ -404,6 +413,8 @@ final class RpcDispatcher {
     }
 
     /** The name of the AI that did it comes with the envelope, like every caller's. */
+    private static final long RELAY_RESTART_DELAY_MS = 3000L;
+
     private JSONObject connectionNotice(JSONObject p, String caller) throws Exception {
         String kind = p.optString("kind", "");
         String clientId = p.optString("client_id", "");
@@ -427,6 +438,46 @@ final class RpcDispatcher {
         }
         BridgeService.noticeConnection(ctx, ctx.getString(text, by, name));
         return new JSONObject().put("ok", true);
+    }
+
+    /**
+     * A script switch is already changed in tsfunnel and only shown here. The update mode and the relay
+     * are the app's: a Pause that came meanwhile stops those. One notice for each change.
+     */
+    private JSONObject applySetting(JSONObject p, String caller) throws Exception {
+        String value = p.optString("value", "");
+        String by = AgentOverlay.sanitizeOwner(ctx, caller);
+        String notice;
+        switch (p.optString("setting", "")) {
+            case "script":
+                notice = ctx.getString("on".equals(value) ? R.string.setting_script_on_by : R.string.setting_script_off_by,
+                        by, DisplayText.name(p.optString("name", "")));
+                ControlClient.pollControl(ctx);
+                break;
+            case "updates":
+                if (Prefs.isPaused(ctx)) return new JSONObject().put("ok", false).put("error_code", "paused");
+                if (!UpdateRules.mode(value).equals(value)) return new JSONObject().put("ok", false);
+                if (value.equals(Prefs.updateMode(ctx))) return new JSONObject().put("ok", true).put("changed", false);
+                if (!Prefs.setUpdateMode(ctx, value)) return new JSONObject().put("ok", false);
+                if (!UpdateRules.MODE_OFF.equals(value)) Updater.checkNow(ctx);
+                notice = ctx.getString(R.string.setting_updates_by, by, ctx.getString(updateModeLabel(value)));
+                break;
+            case "relay":
+                if (Prefs.isPaused(ctx)) return new JSONObject().put("ok", false).put("error_code", "paused");
+                // The answer still has to get out over the connection that ends.
+                if (!BridgeService.setRelayAddress(ctx, value, RELAY_RESTART_DELAY_MS)) return new JSONObject().put("ok", false);
+                notice = ctx.getString(R.string.setting_relay_by, by);
+                break;
+            default:
+                return new JSONObject().put("ok", false);
+        }
+        BridgeService.noticeConnection(ctx, notice);
+        return new JSONObject().put("ok", true).put("changed", true);
+    }
+
+    static int updateModeLabel(String mode) {
+        return UpdateRules.MODE_AUTO.equals(mode) ? R.string.setting_updates_auto
+                : UpdateRules.MODE_NOTIFY.equals(mode) ? R.string.setting_updates_notify : R.string.update_mode_off;
     }
 
     private JSONObject dispatchInner(String action, JSONObject p, long deadline) throws Exception {

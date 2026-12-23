@@ -4,7 +4,7 @@
 
 # MCP tools
 
-23 tools and 2 on-demand MCP resources (`droidpod://guide` and `droidpod://script-api`, available via `resources/list` and `resources/read` over `/mcp` for both `phone:read` and `phone:control` tokens). Results are compact text: a one-line JSON verdict, then (for anything that shows the screen) one
+24 tools and 2 on-demand MCP resources (`droidpod://guide` and `droidpod://script-api`, available via `resources/list` and `resources/read` over `/mcp` for both `phone:read` and `phone:control` tokens). Results are compact text: a one-line JSON verdict, then (for anything that shows the screen) one
 line per node.
 
 | Tool | What it does |
@@ -30,6 +30,7 @@ line per node.
 | `phone_reply_notification` | Answer through a notification's inline reply without opening the app; `operation_id`, `allow_duplicate` |
 | `phone_read_list` | Collect the rows of a scrolling list in one call: read, scroll, merge, repeat. See [Reading a list](#reading-a-list) |
 | `phone_connections` | See, approve, decline or revoke the AIs connected to this phone. Works only where the owner allowed it. See [connecting another AI](#connecting-another-ai) |
+| `phone_settings` | Switch scripts and recipes on or off, set how the app updates, move the phone to another relay. See [changing settings](#changing-settings) |
 | `phone_update` | Update the DroidPod app itself to its latest release. Takes no arguments. See [updating DroidPod](#updating-droidpod) |
 | `phone_script` | Run a short synchronous JavaScript on the phone in one call. See [Scripts](#scripts) |
 | `phone_run_script` | Run a saved script by `name`, with `args` |
@@ -451,6 +452,35 @@ and nowhere in this tool's answers. The page goes on by itself within a few seco
 | `too_many_tries` | 6 wrong numbers from this AI, or 12 from all, in an hour. Wait `retry_after_ms` |
 | `client_not_found`, `own_connection` | No such connected AI, or the one making the call (or the hub it came through) |
 | `revoke_not_saved` | The access ended, but the phone could not write that down; a restart could bring it back until it does |
+
+## Changing settings
+
+`phone_settings` needs `phone:control`. Every change is in the activity log with the AI's name and shows one notice on
+the phone. It cannot change protected apps, Pause or what AIs may do. The reasons are in
+[security.md](../../docs/security.md#settings-an-ai-may-change).
+
+| `action` | Takes | Does |
+| --- | --- | --- |
+| `get` | | `scripts[]` (`name`, `enabled`, `recipe`), `updates`, `relay` (`address`, `mcp_url`, and `trial` while one runs or after it failed) |
+| `script` | `name`, `enabled` | Switches a saved script or a recipe |
+| `updates` | `mode`: `off`, `notify`, `auto` | How the app updates itself. Through a hub, only where the phone takes updates through the hub (`hub_cannot_update`) |
+| `relay_try` | `relay` (`host:port`) | Connects to that relay as well. The old address goes on working |
+| `relay_confirm` | | Moves the phone, if this call came in through the new address |
+| `relay_cancel` | | Ends the trial |
+
+To move to another relay: call `relay_try`; call `get` until `relay.trial.state` is `ready` (certificates can take a few
+minutes); connect to `relay.trial.mcp_url` (a new sign-in, or `device` through a hub, which makes that call itself); call
+`relay_confirm` there. **The MCP URL changes**, so every other AI has to be connected again. Without `relay_confirm` in
+30 minutes, on Pause and on a restart the phone simply stays where it was. If the answer to `relay_confirm` through a hub
+is lost, call it again: the hub looks for the phone at the new address.
+
+| Code | Meaning |
+| --- | --- |
+| `relay_not_ready` | Still connecting or waiting for a certificate; see `relay.trial.state` |
+| `relay_not_through` | The call came through the old address |
+| `relay_unreachable`, `relay_no_certificate` | The trial failed: no such relay, or no working certificate for the phone's address there |
+| `relay_no_trial`, `relay_trial_running`, `relay_same_address`, `relay_unavailable` | Nothing to confirm, one is running, the phone is on that relay already, or it uses none |
+| `setting_not_saved` | The phone could not save it; nothing changed |
 
 ## Safety behaviors
 

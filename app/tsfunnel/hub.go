@@ -126,6 +126,9 @@ type hubRemote struct {
 	Name    string `json:"name"`
 	Host    string `json:"host"`
 	AddedAt int64  `json:"added_at"`
+	// NextHost is where the phone answers once it has moved to another relay,
+	// noted before relay_confirm is sent there (hub_relay.go).
+	NextHost string `json:"next_host,omitempty"`
 }
 
 // hubPin is kept on a target: a hub whose calls it accepts.
@@ -344,7 +347,11 @@ func (a *App) authenticateHub(w http.ResponseWriter, r *http.Request) (rpcCaller
 	if err != nil || len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, []byte(hubCallContext+payload), sig) {
 		return rpcCaller{}, nil, "hub_bad_signature"
 	}
+	// By the relay being tried, the phone has another address (relay_trial.go).
 	own := a.ownHost()
+	if base := servedBase(r.Context()); base != "" {
+		own = strings.TrimPrefix(base, "https://")
+	}
 	if own == "" || subtle.ConstantTimeCompare([]byte(strings.ToLower(c.Aud)), []byte(own)) != 1 {
 		return rpcCaller{}, nil, "hub_wrong_audience"
 	}
@@ -600,6 +607,12 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 	switch name {
 	case "phone_scripts":
 		out, pe = a.forwardScriptChange(ctx, args, caller, r, send)
+	case "phone_settings":
+		if optString(args, "action") == "relay_confirm" {
+			out, pe = a.confirmRemoteRelay(ctx, args, caller, r)
+		} else {
+			out, pe = send()
+		}
 	case "phone_run_script":
 		if pe = a.takeBackBeforeRun(ctx, r, optString(args, "name")); pe == nil {
 			out, pe = send()
@@ -1012,7 +1025,7 @@ func addDeviceProp(tools []map[string]any) {
 }
 
 func init() {
-	mcpTools = append(mcpTools, connectionsTool, phoneListTool)
+	mcpTools = append(mcpTools, connectionsTool, settingsTool, phoneListTool)
 	addDeviceProp(mcpTools)
 	addDeviceProp(kakaoTools)
 }

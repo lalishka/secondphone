@@ -91,6 +91,22 @@ Through a hub, the switch of the phone the call is for decides. The hub's own sw
 
 What it does not stop: with the switch on, an AI that was tricked, for example by text on a screen or a web page that also names the number, can let another AI in with control, or revoke one. An AI let in this way keeps its access when the one that approved it is revoked: look at **Connected clients** and **Recent activity**, and use **Revoke All** if in doubt. Leave the switch off on a phone where that matters more than the convenience.
 
+## Settings an AI may change
+
+Since 0.4.12 an AI with `phone:control` can change three settings through `phone_settings`, so that a phone far away needs neither a cable nor a tap: the switch of each script and recipe, how the app updates, and the relay. There is no extra switch: such an AI can already run scripts, start an update and use the whole phone. Each change is in the activity log with the AI's name and shows one notice. Code: `app/tsfunnel/settings.go`, `relay_trial.go`, `hub_relay.go`; tests next to them and in `AgentSettingsTest.java`.
+
+**Still the owner's alone:** protected apps, the first approval on a phone without any connected AI, ending a Pause unless the owner allowed that, and the switches that say what AIs may do.
+
+| Threat | What stops it |
+|---|---|
+| A wrong relay address cuts the phone off | The phone keeps the old relay and connects to the new one next to it. It moves only when a call arrives through the new address, which proves DNS, relay, certificate, sign-in and tool call. A failure, 30 minutes without that call, Pause, Revoke All or a restart leave it where it was |
+| Moving the hub cuts off every phone behind it | The same proof is needed for the hub, by an AI that reached it at the new address, so moving a hub is allowed and not refused. The phones behind it follow no address of the hub: they know it by its key |
+| A phone behind the hub gives the address of another phone | The hub takes only an address whose first label is derived from the same phone's key |
+| A hub turns updates off on a phone that does not take them from it | Refused (`hub_cannot_update`) |
+| A read-only AI, a revoked one, or one during Pause changes something | Refused before anything is read or changed |
+
+What it does not stop: an AI that was tricked can switch on a script the owner had switched off, turn updates off, or move the phone to a relay that someone else runs. **Whoever runs a relay and its domain can get a certificate for the phone's address there and so read and change what passes** ([below](#what-the-relay-can-and-cannot-do)). Name a relay to your AI only if you trust who runs it. The notice and **Recent activity** show the change; the Settings screen changes it back.
+
 ## Several phones: the first phone is the hub
 
 An AI connects to one phone, the hub. With `device` naming another phone, the hub sends the call on through the relay, end to end over TLS, signed with the hub's relay identity key (Ed25519). The code is `app/tsfunnel/hub.go`.

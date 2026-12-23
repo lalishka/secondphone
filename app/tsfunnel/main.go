@@ -162,6 +162,8 @@ type App struct {
 	hub       hubRuntime
 	hubClient *http.Client
 	hubURL    func(host string) string
+	// relay is the relay in use and the one an AI tries (relay_trial.go).
+	relay relayRuntime
 }
 
 func randomB64(n int) string {
@@ -249,6 +251,11 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 }
 
 func (a *App) baseURL(r *http.Request) string {
+	if r != nullRequest {
+		if base := servedBase(r.Context()); base != "" {
+			return base
+		}
+	}
 	if a.publicBase != "" {
 		return a.publicBase
 	}

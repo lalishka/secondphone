@@ -67,6 +67,8 @@ const (
 	activityScriptDisabled  = "script_disabled"
 	activityScriptDeleted   = "script_deleted"
 	activityScriptPolicy    = "script_policy_changed"
+	activityUpdateMode      = "update_mode_changed"
+	activityRelayChanged    = "relay_changed"
 )
 
 // activityTempFull is the detail of a temporary elevation to full scripting.
@@ -75,7 +77,8 @@ const activityTempFull = "temp_full"
 // activityDetails lists the kinds of entries and, for each, the details it
 // may carry.
 var activityDetails = map[string][]string{
-	activityCall:            {"list", "get", "save", "delete", "open", "approve", "decline", "revoke"}, // the phone_scripts or phone_connections action
+	activityCall: {"list", "get", "save", "delete", "open", "approve", "decline", "revoke", // the phone_scripts or phone_connections action
+		"script", "updates", "relay_try", "relay_confirm", "relay_cancel"}, // or the phone_settings one
 	activityPaired:          {"read", "control"},
 	activityPairingFailed:   nil,
 	activityPairingLocked:   nil,
@@ -93,6 +96,9 @@ var activityDetails = map[string][]string{
 	activityScriptDeleted:   nil,
 	// Script approvals and policies ended in 0.4.6; older entries still read.
 	activityScriptPolicy: {"off", "saved_only", "run_approve_save", "full", activityTempFull},
+	activityUpdateMode:   {"off", "notify", "auto"},
+	// Which relay is not said: an address is nothing for this log.
+	activityRelayChanged: nil,
 }
 
 // How a call ended: the outcome of an input, or ok / failed for a call where
@@ -139,6 +145,8 @@ var activityCodes = func() map[string]bool {
 		"script_disabled", "script_not_found",
 		"script_save_failed", "set_text_failed", "stale_node", "stale_screenshot", "unknown_action", "unknown_tool",
 		"unsupported", "client_not_found", "connections_off", "not_waiting", "own_connection", "revoke_not_saved",
+		"relay_unavailable", "relay_same_address", "relay_trial_running", "relay_no_trial", "relay_not_ready",
+		"relay_not_through", "relay_unreachable", "relay_no_certificate", "setting_not_saved", "hub_cannot_update",
 		"too_many_tries", "wrong_number", "update_agents_off", "update_cancelled", "update_check_failed", "update_not_official",
 		"update_permission_missing", "update_running", "wait_timeout", "wake_failed", activityOtherCode,
 	} {
@@ -176,7 +184,8 @@ type activityEntry struct {
 	// Device is the other phone a hub sent the call to (hub.go).
 	Device string `json:"device,omitempty"`
 	// By is the AI that approved or revoked the client, through
-	// phone_connections; "" when the owner did.
+	// phone_connections, or changed the setting, through phone_settings; ""
+	// when the owner did.
 	By string `json:"by,omitempty"`
 }
 
@@ -257,7 +266,9 @@ func sanitizeActivity(e activityEntry) (activityEntry, bool) {
 	}
 	e.ClientID = strings.Clone(activityClientID(e.ClientID))
 	e.ClientName = strings.Clone(activityName(e.ClientName))
-	if e.Kind != activityPaired && e.Kind != activityClientRevoked {
+	switch e.Kind {
+	case activityPaired, activityClientRevoked, activityScriptEnabled, activityScriptDisabled, activityUpdateMode, activityRelayChanged:
+	default:
 		e.By = ""
 	}
 	if e.By != "" {
@@ -662,7 +673,8 @@ func noteScreenError(ctx context.Context, res json.RawMessage) {
 
 // startCall notes a tools/call and returns the context to run it in and the
 // function that records it, with its answer, once it has ended. Nothing is
-// taken from args but the action of phone_scripts and phone_connections.
+// taken from args but the action of phone_scripts, phone_connections and
+// phone_settings.
 func (a *App) startCall(ctx context.Context, name string, args map[string]any) (context.Context, func(answer map[string]any)) {
 	note := &callNote{}
 	caller, _ := callerFromContext(ctx)
@@ -684,7 +696,7 @@ func (a *App) startCall(ctx context.Context, name string, args map[string]any) (
 		if _, known := toolActions[name]; !known {
 			e.ErrorCode = "unknown_tool"
 		}
-		if name == "phone_scripts" || name == "phone_connections" {
+		if name == "phone_scripts" || name == "phone_connections" || name == "phone_settings" {
 			e.Detail = optString(args, "action")
 		}
 		a.activity.add(e)

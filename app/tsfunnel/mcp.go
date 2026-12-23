@@ -390,6 +390,9 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 		if name == "phone_connections" {
 			return a.handleConnections(id, args, caller)
 		}
+		if name == "phone_settings" {
+			return a.handleSettings(ctx, id, args, caller)
+		}
 		if spec.local {
 			return a.handleScriptTool(ctx, id, name, args, caller, hasCaller)
 		}

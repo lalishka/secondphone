@@ -486,6 +486,15 @@
     <string name="connection_revoked_by">%1$s revocó la conexión de %2$s</string>
     <string name="connection_revoke_not_saved_by">%1$s cortó el acceso de %2$s, pero el teléfono no pudo guardarlo. Libera espacio y revócalo otra vez.</string>
     <string name="activity_by">por %1$s</string>
+    <string name="activity_tool_settings">Ajustes de SecondPhone</string>
+    <string name="activity_event_update_mode">Modo de actualización: %1$s</string>
+    <string name="activity_event_relay">Dirección del relay cambiada</string>
+    <string name="setting_script_on_by">%1$s activó el script %2$s</string>
+    <string name="setting_script_off_by">%1$s desactivó el script %2$s</string>
+    <string name="setting_updates_by">%1$s cambió las actualizaciones a: %2$s</string>
+    <string name="setting_relay_by">%1$s pasó este teléfono a otro relay. Su URL de MCP ha cambiado.</string>
+    <string name="setting_updates_auto">Automático</string>
+    <string name="setting_updates_notify">Avisar antes</string>
     <string name="activity_tool_connections">Gestionó conexiones de IA</string>
     <string name="agent_connections_notice">Una IA conectada también puede aprobar otras IA · desactivar: Inicio → Acceso y protección → Las IA conectan otras IA</string>
     <string name="connections_offer_title">¿Dejar que las IA conecten otras IA?</string>

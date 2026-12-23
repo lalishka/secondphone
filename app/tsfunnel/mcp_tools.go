@@ -52,6 +52,8 @@ var toolActions = map[string]toolSpec{
 	// Who may use the phone, answered here (connections.go). Read-only tokens
 	// do not get it.
 	"phone_connections": {"", true, screenNone, true},
+	// SecondPhone's own settings (settings.go), not Android's.
+	"phone_settings": {"", true, screenNone, true},
 	// Answered by the hub itself (hub.go).
 	"phone_list": {"", false, screenNone, true},
 }

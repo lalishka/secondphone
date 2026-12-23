@@ -240,6 +240,20 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 	if err := os.MkdirAll(cacheDir, 0700); err != nil {
 		return err
 	}
+	// Another relay can be tried next to this one (relay_trial.go).
+	app.setRelay(address, app.relayTrialOpener(pub, relayTrialServer{
+		listen: func(addr string, onState func(string)) (*client.Listener, error) {
+			return client.Listen(client.Options{RelayAddr: addr, Key: key, OnState: onState})
+		},
+		tls: func(h string) *tls.Config { return client.CertManager(h, cacheDir, "", directory) },
+		check: func(ctx context.Context, h string) error {
+			if directory == stagingACMEURL {
+				return probeStagingHealth(ctx, h)
+			}
+			return probeOwnHealth(h)(ctx)
+		},
+		retry: relayRetryEvery,
+	}))
 	tlsCfg := client.CertManager(host, cacheDir, "", directory)
 	// The connection limiter wraps TLS connections, so net/http does not
 	// negotiate HTTP/2 automatically. Keep HTTP/1.1 and the ACME challenge.
@@ -264,18 +278,22 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 	return <-lifecycle.errors
 }
 
-func warmRelayCert(cfg *tls.Config, host string, lifecycle *relayLifecycle, wake <-chan struct{}) {
-	emit("CERT_PROVISIONING=relay")
-	backoff := 10 * time.Second
-	// Match modern TLS clients so warming uses the same ECDSA certificate
-	// rather than needlessly issuing an additional RSA certificate.
-	hello := &tls.ClientHelloInfo{
+// certHello matches modern TLS clients so warming uses the same ECDSA
+// certificate rather than needlessly issuing an additional RSA certificate.
+func certHello(host string) *tls.ClientHelloInfo {
+	return &tls.ClientHelloInfo{
 		ServerName:       host,
 		SignatureSchemes: []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256},
 		SupportedCurves:  []tls.CurveID{tls.CurveP256},
 		CipherSuites:     []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
 		SupportedProtos:  []string{"http/1.1"},
 	}
+}
+
+func warmRelayCert(cfg *tls.Config, host string, lifecycle *relayLifecycle, wake <-chan struct{}) {
+	emit("CERT_PROVISIONING=relay")
+	backoff := 10 * time.Second
+	hello := certHello(host)
 	for {
 		_, err := cfg.GetCertificate(hello)
 		if err == nil {

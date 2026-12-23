@@ -479,6 +479,15 @@
     <string name="connection_revoked_by">%1$s 撤销了 %2$s 的连接</string>
     <string name="connection_revoke_not_saved_by">%1$s 已切断 %2$s，但手机未能保存。请清理存储空间后再次撤销。</string>
     <string name="activity_by">由 %1$s 操作</string>
+    <string name="activity_tool_settings">SecondPhone 设置</string>
+    <string name="activity_event_update_mode">更新方式已改为：%1$s</string>
+    <string name="activity_event_relay">中继地址已更改</string>
+    <string name="setting_script_on_by">%1$s 启用了脚本：%2$s</string>
+    <string name="setting_script_off_by">%1$s 停用了脚本：%2$s</string>
+    <string name="setting_updates_by">%1$s 将更新方式改为：%2$s</string>
+    <string name="setting_relay_by">%1$s 将此手机移到了另一个中继，MCP 地址已更改。</string>
+    <string name="setting_updates_auto">自动</string>
+    <string name="setting_updates_notify">先通知我</string>
     <string name="activity_tool_connections">管理 AI 连接</string>
     <string name="agent_connections_notice">已连接的 AI 也可以批准其他 AI · 关闭方法：主页 → 访问与保护 → 允许 AI 连接其他 AI</string>
     <string name="connections_offer_title">允许 AI 连接其他 AI？</string>

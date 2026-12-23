@@ -16,7 +16,9 @@ import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.net.ConnectivityManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
@@ -131,11 +133,22 @@ public class BridgeService extends Service {
 
     /** Change relay endpoint without changing the device identity or pairing state. */
     static boolean setRelayAddress(Context ctx, String address) {
+        return setRelayAddress(ctx, address, 0L);
+    }
+
+    /** The address is saved at once; the connection moves to it after delayMs. */
+    static boolean setRelayAddress(Context ctx, String address, long delayMs) {
         Context app = ctx.getApplicationContext();
         String want = RelayAddress.normalize(address);
         if (want.isEmpty()) return false;
         if (want.equals(Prefs.relayAddress(app))) return true;
         if (!app.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit().putString(Prefs.KEY_RELAY_ADDR, want).commit()) return false;
+        if (delayMs > 0L) new Handler(Looper.getMainLooper()).postDelayed(() -> restartOnRelay(app), delayMs);
+        else restartOnRelay(app);
+        return true;
+    }
+
+    private static void restartOnRelay(Context app) {
         BridgeState.update(bs -> {
             bs.funnelReady = false;
             bs.tsOnline = false;
@@ -150,7 +163,6 @@ public class BridgeService extends Service {
             svc.updateStatus(svc.getString(R.string.relay_connecting));
             svc.supervisor.restartTsProcess();
         } else ensureStarted(app);
-        return true;
     }
 
     /**

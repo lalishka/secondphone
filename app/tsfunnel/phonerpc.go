@@ -182,7 +182,10 @@ func (a *App) isSelfHostURL(raw string) bool {
 			return false
 		}
 	}
-	return strings.EqualFold(strings.TrimSuffix(u.Hostname(), "."), self)
+	host := strings.TrimSuffix(u.Hostname(), ".")
+	// The address at a relay being tried shows the same pages.
+	trial := a.trialHost()
+	return strings.EqualFold(host, self) || trial != "" && strings.EqualFold(host, trial)
 }
 
 // hostOnly is the host of a base URL such as https://phone.tailnet.ts.net.

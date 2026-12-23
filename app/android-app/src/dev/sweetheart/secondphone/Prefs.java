@@ -299,12 +299,13 @@ final class Prefs {
         return sp.getBoolean(KEY_UPDATE_CHECKS, false) ? UpdateRules.MODE_NOTIFY : UpdateRules.MODE_OFF;
     }
 
-    /** The app's screen and setup over adb (UpdateProvider) call this; no client can. */
-    static void setUpdateMode(Context ctx, String mode) {
+    /** From the app's screen, setup over adb (UpdateProvider) and a client's phone_settings. */
+    static boolean setUpdateMode(Context ctx, String mode) {
         String m = UpdateRules.mode(mode);
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_UPDATE_MODE, m)
+        boolean saved = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_UPDATE_MODE, m)
                 .putBoolean(KEY_UPDATE_CHECKS, !UpdateRules.MODE_OFF.equals(m)).commit();
         Log.i(TAG, "update_mode=" + m);
+        return saved;
     }
 
     /** On unless the owner turned it off (owner decision 2026-12-22: updates without a cable). */

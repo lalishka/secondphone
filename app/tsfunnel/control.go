@@ -89,6 +89,7 @@ func (a *App) setPaused(paused bool) bool {
 			a.phoneApproval = nil // an AI's approval nobody has collected yet
 		}
 		a.mu.Unlock()
+		a.dropRelayTrial()
 	} else {
 		a.kickHubScripts()
 	}
@@ -220,6 +221,7 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	_ = a.saveRevokesLocked() // settleRevokes reports it
 	a.mu.Unlock()
 	a.cancelRuns("")
+	a.dropRelayTrial()
 	if a.lease != nil {
 		a.lease.clear()
 	}

@@ -524,6 +524,15 @@
     <string name="connection_revoked_by">%1$s revoked the connection of %2$s</string>
     <string name="connection_revoke_not_saved_by">%1$s cut off %2$s, but the phone could not save that. Free up storage and revoke it again.</string>
     <string name="activity_by">by %1$s</string>
+    <string name="activity_tool_settings">SecondPhone settings</string>
+    <string name="activity_event_update_mode">Update mode set to %1$s</string>
+    <string name="activity_event_relay">Relay address changed</string>
+    <string name="setting_script_on_by">%1$s switched on the script %2$s</string>
+    <string name="setting_script_off_by">%1$s switched off the script %2$s</string>
+    <string name="setting_updates_by">%1$s set updates to: %2$s</string>
+    <string name="setting_relay_by">%1$s moved this phone to another relay. Its MCP URL has changed.</string>
+    <string name="setting_updates_auto">Automatic</string>
+    <string name="setting_updates_notify">Tell me first</string>
     <string name="activity_tool_connections">Managed AI connections</string>
     <string name="agent_connections_notice">A connected AI can also approve other AIs · turn off: Home → Protection &amp; activity → AIs connect other AIs</string>
     <string name="connections_offer_title">Let AIs connect other AIs?</string>
