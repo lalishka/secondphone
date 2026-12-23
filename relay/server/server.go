@@ -89,7 +89,7 @@ type Config struct {
 	// Contacts shown on the info pages and in security.txt.
 	AbuseEmail    string
 	SecurityEmail string
-	// SecondCA offers phones a second certificate authority; nil: never.
+	// SecondCA orders phones' certificates at a second authority; nil: never.
 	SecondCA *SecondCA
 }
 
@@ -113,7 +113,7 @@ type Server struct {
 	newKeys       registrations        // new keys in the last hour, relay-wide
 	conns         map[*activity]struct{}
 	limits        limitLog
-	bind          *bindDesk // nil without Config.SecondCA
+	desk          *certDesk // nil without Config.SecondCA
 }
 
 // activity records the last byte in each direction on a forwarded connection.
@@ -223,21 +223,21 @@ func New(cfg Config) *Server {
 		// The info page is served over HTTP/1.1 only; drop h2 so clients don't pick it.
 		protos := []string{proto.TunnelALPN}
 		if cfg.SecondCA != nil {
-			protos = append(protos, proto.BindALPN)
+			protos = append(protos, proto.CertALPN)
 		}
 		for _, p := range t.NextProtos {
-			if p != "h2" && p != proto.TunnelALPN && p != proto.BindALPN {
+			if p != "h2" && p != proto.TunnelALPN && p != proto.CertALPN {
 				protos = append(protos, p)
 			}
 		}
 		t.NextProtos = protos
 		cfg.TLS = t
 	}
-	var desk *bindDesk
+	var desk *certDesk
 	if cfg.SecondCA != nil {
-		desk = &bindDesk{cfg: cfg.SecondCA.withDefaults(), byIP: map[netip.Addr][]time.Time{}, recent: map[string]givenBinding{}}
+		desk = newCertDesk(cfg.SecondCA, cfg.Domain)
 	}
-	return &Server{cfg: cfg, bind: desk, limits: limitLog{logf: cfg.Logf, every: limitLogEvery}, phones: map[string]*phone{}, started: time.Now(),
+	return &Server{cfg: cfg, desk: desk, limits: limitLog{logf: cfg.Logf, every: limitLogEvery}, phones: map[string]*phone{}, started: time.Now(),
 		onlineCh: make(chan struct{}), offline: map[string]time.Time{}, seen: map[string]time.Time{}, conns: map[*activity]struct{}{}}
 }
 
@@ -536,8 +536,8 @@ func (s *Server) handleControl(c net.Conn, ip netip.Addr, tunnels bool) {
 		tc.Close()
 		return
 	}
-	if tunnels && s.bind != nil && tc.ConnectionState().NegotiatedProtocol == proto.BindALPN {
-		s.serveBind(tc, ip)
+	if tunnels && s.desk != nil && tc.ConnectionState().NegotiatedProtocol == proto.CertALPN {
+		s.serveCert(tc, ip)
 		return
 	}
 	if !tunnels || tc.ConnectionState().NegotiatedProtocol != proto.TunnelALPN {

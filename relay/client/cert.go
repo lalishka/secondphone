@@ -15,6 +15,7 @@ import (
 
 	"github.com/caddyserver/certmagic"
 	"github.com/mholt/acmez/v3/acme"
+	"github.com/sweetheart-dev/secondphone/relay/internal/proto"
 	"go.uber.org/zap"
 )
 
@@ -58,15 +59,15 @@ func CertManager(o CertOptions) *tls.Config {
 	if o.Directory == "" {
 		o.Directory = certmagic.LetsEncryptProductionCA
 	}
-	c := &certs{host: o.Host, first: newAuthority(o, o.Directory, &certmagic.FileStorage{Path: o.CacheDir}, &limitGate{})}
+	c := &certs{host: o.Host, first: newAuthority(o, &certmagic.FileStorage{Path: o.CacheDir}, &limitGate{}, acmeIssuer(o))}
 	if o.Second != nil {
-		c.second = newSecondAuthority(o)
+		c.second, c.relayed = newSecondAuthority(o)
 		c.onlySecond = o.Second.Only
 	}
 	t := c.first.magic.TLSConfig()
 	t.MinVersion = tls.VersionTLS12
 	// Serve HTTP/1.1 and answer TLS-ALPN-01 challenges (acme-tls/1).
-	t.NextProtos = []string{"http/1.1", "acme-tls/1"}
+	t.NextProtos = []string{"http/1.1", proto.ACMETLSALPN}
 	t.GetCertificate = c.get
 	return t
 }
@@ -77,14 +78,29 @@ func CertManager(o CertOptions) *tls.Config {
 type authority struct {
 	host   string
 	magic  *certmagic.Config
-	issuer *certmagic.ACMEIssuer
+	issuer certmagic.Issuer
 	gate   *limitGate
 
 	mu      sync.Mutex
 	expires time.Time // of the certificate this authority gave; zero: none
 }
 
-func newAuthority(o CertOptions, directory string, storage certmagic.Storage, gate *limitGate) *authority {
+// acmeIssuer asks o.Directory for certificates, with an account of the phone's own.
+func acmeIssuer(o CertOptions) func(*certmagic.Config) certmagic.Issuer {
+	return func(magic *certmagic.Config) certmagic.Issuer {
+		return certmagic.NewACMEIssuer(magic, certmagic.ACMEIssuer{
+			CA:                   o.Directory,
+			Email:                o.Email,
+			Agreed:               true,
+			DisableHTTPChallenge: true, // no port 80 on a phone
+			ListenHost:           "127.0.0.1",
+			AltTLSALPNPort:       challengePort,
+			Logger:               zap.NewNop(),
+		})
+	}
+}
+
+func newAuthority(o CertOptions, storage certmagic.Storage, gate *limitGate, issuer func(*certmagic.Config) certmagic.Issuer) *authority {
 	a := &authority{host: o.Host, gate: gate}
 	cache := certmagic.NewCache(certmagic.CacheOptions{
 		GetConfigForCert: func(certmagic.Certificate) (*certmagic.Config, error) { return a.magic, nil },
@@ -103,15 +119,7 @@ func newAuthority(o CertOptions, directory string, storage certmagic.Storage, ga
 			},
 		},
 	})
-	a.issuer = certmagic.NewACMEIssuer(a.magic, certmagic.ACMEIssuer{
-		CA:                   directory,
-		Email:                o.Email,
-		Agreed:               true,
-		DisableHTTPChallenge: true, // no port 80 on a phone
-		ListenHost:           "127.0.0.1",
-		AltTLSALPNPort:       challengePort,
-		Logger:               zap.NewNop(),
-	})
+	a.issuer = issuer(a.magic)
 	a.magic.Issuers = []certmagic.Issuer{a.issuer}
 	a.readExpiry()
 	return a
@@ -189,6 +197,7 @@ const (
 type certs struct {
 	host          string
 	first, second *authority
+	relayed       *secondAuthority // what second orders with
 	onlySecond    bool
 
 	mu       sync.Mutex
@@ -196,10 +205,13 @@ type certs struct {
 }
 
 func (c *certs) get(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-	challenge := len(hello.SupportedProtos) == 1 && hello.SupportedProtos[0] == "acme-tls/1"
-	if c.second == nil || challenge || !strings.EqualFold(hello.ServerName, c.host) {
-		// CertMagic keeps open challenges for the whole process, so either
-		// one answers for both.
+	if c.second == nil || !strings.EqualFold(hello.ServerName, c.host) {
+		return c.first.get(hello)
+	}
+	if len(hello.SupportedProtos) == 1 && hello.SupportedProtos[0] == proto.ACMETLSALPN {
+		if proof := c.relayed.openProof(); proof != nil {
+			return proof, nil
+		}
 		return c.first.get(hello)
 	}
 	if c.onlySecond {

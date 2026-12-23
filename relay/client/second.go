@@ -1,38 +1,42 @@
 package client
 
 import (
+	"bytes"
 	"context"
-	"crypto"
-	"encoding/json"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
-	"regexp"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/caddyserver/certmagic"
+	"github.com/mholt/acmez/v3"
 	"github.com/mholt/acmez/v3/acme"
 	"github.com/sweetheart-dev/secondphone/relay/internal/proto"
 )
 
-// SecondAuthority is a certificate authority that only takes accounts bound to
-// one of its customers (RFC 8555 section 7.3.4).
+// SecondAuthority is a certificate authority where the relay orders for the phone.
 type SecondAuthority struct {
+	// Order gets a certificate for csr (DER) and returns the chain (DER).
+	// Before the authority checks the phone it calls prove with the key
+	// authorization to answer with.
+	Order func(ctx context.Context, csr []byte, prove func(keyAuth string) error) ([][]byte, error)
+	// Directory is where the authority says when to renew (RFC 9773). Nothing
+	// is ordered there.
 	Directory string
-	// Bind returns the binding for the phone's new account key.
-	Bind func(ctx context.Context, account crypto.PublicKey) (json.RawMessage, error)
 	// Only leaves the first authority out, to try this one on a phone.
 	Only bool
 }
 
-// Google is Google Trust Services, bound to the account of whoever runs the
-// relay in opts. The phone makes the account key, and the relay vouches for its
-// public half; the phone's certificate key stays out of it.
+// Google is Google Trust Services, through the relay in opts.
 func Google(opts Options) *SecondAuthority {
 	return &SecondAuthority{
 		Directory: proto.GoogleDirectory,
-		Bind: func(ctx context.Context, account crypto.PublicKey) (json.RawMessage, error) {
-			return BindAccount(ctx, opts, proto.GoogleCA, account)
+		Order: func(ctx context.Context, csr []byte, prove func(string) error) ([][]byte, error) {
+			return OrderCertificate(ctx, opts, proto.GoogleCA, csr, prove)
 		},
 	}
 }
@@ -44,18 +48,13 @@ var (
 	secondRetryMax = time.Hour
 )
 
-// pendingAccountKey is where the account key waits until the authority has
-// opened the account and CertMagic keeps it. The relay counts keys, so an
-// answer lost on the way must not lead to another one.
-func pendingAccountKey(host string) string { return "second-authority/" + host + ".key" }
-
+// secondAuthority is the CertMagic issuer that orders through the relay.
 type secondAuthority struct {
-	bind func(context.Context, crypto.PublicKey) (json.RawMessage, error)
+	SecondAuthority
+	host string
 
 	mu       sync.Mutex
-	storage  certmagic.Storage
-	pending  string // pendingAccountKey
-	bindErr  error  // CertMagic passes on only the text of an error from bind
+	proof    *tls.Certificate // answers the authority's check while one is on
 	failures int
 }
 
@@ -74,63 +73,84 @@ func (s ownLocks) Unlock(ctx context.Context, name string) error {
 	return s.FileStorage.Unlock(ctx, "second-"+name)
 }
 
-func newSecondAuthority(o CertOptions) *authority {
-	s := &secondAuthority{bind: o.Second.Bind, pending: pendingAccountKey(o.Host), storage: ownLocks{&certmagic.FileStorage{Path: o.CacheDir}}}
-	a := newAuthority(o, o.Second.Directory, s.storage, &limitGate{hold: s.wait})
-	a.issuer.NewAccountFunc = s.newAccount
-	events := a.magic.OnEvent
-	a.magic.OnEvent = func(ctx context.Context, event string, data map[string]any) error {
-		if event == "cert_obtained" {
-			s.mu.Lock()
-			s.failures = 0
-			s.mu.Unlock()
-			_ = s.storage.Delete(context.Background(), s.pending)
-		}
-		return events(ctx, event, data)
-	}
-	return a
+func newSecondAuthority(o CertOptions) (*authority, *secondAuthority) {
+	s := &secondAuthority{SecondAuthority: *o.Second, host: o.Host}
+	return newAuthority(o, ownLocks{&certmagic.FileStorage{Path: o.CacheDir}}, &limitGate{hold: s.wait},
+		func(*certmagic.Config) certmagic.Issuer { return s }), s
 }
 
-func (s *secondAuthority) newAccount(ctx context.Context, _ *certmagic.ACMEIssuer, a acme.Account) (acme.Account, error) {
-	a, err := s.bindNew(ctx, a)
+// IssuerKey names the folder its certificates are kept in.
+func (s *secondAuthority) IssuerKey() string { return "second-authority" }
+
+func (s *secondAuthority) Issue(ctx context.Context, csr *x509.CertificateRequest) (*certmagic.IssuedCertificate, error) {
+	defer s.answer(nil)
+	chain, err := s.Order(ctx, csr.Raw, func(keyAuth string) error {
+		proof, err := acmez.TLSALPN01ChallengeCert(acme.Challenge{
+			Identifier: acme.Identifier{Type: "dns", Value: s.host}, KeyAuthorization: keyAuth})
+		if err == nil {
+			s.answer(proof)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Checked before CertMagic puts it in the place of the one the phone has.
+	leaf, err := x509.ParseCertificate(chain[0])
+	if err != nil {
+		return nil, fmt.Errorf("certificate from the relay: %w", err)
+	}
+	if !bytes.Equal(leaf.RawSubjectPublicKeyInfo, csr.RawSubjectPublicKeyInfo) || leaf.VerifyHostname(s.host) != nil || !time.Now().Before(leaf.NotAfter) {
+		return nil, errors.New("certificate from the relay: not the one this phone asked for")
+	}
+	var out bytes.Buffer
+	for _, der := range chain {
+		_ = pem.Encode(&out, &pem.Block{Type: "CERTIFICATE", Bytes: der})
+	}
+	s.mu.Lock()
+	s.failures = 0
+	s.mu.Unlock()
+	// CertMagic goes on asking when to renew only if it got a first answer here.
+	var meta acme.Certificate
+	ask, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if when, err := s.renewalInfo(ask, leaf); err == nil {
+		meta.RenewalInfo = &when
+	}
+	return &certmagic.IssuedCertificate{Certificate: out.Bytes(), Metadata: meta}, nil
+}
+
+// GetRenewalInfo is how CertMagic asks when to renew.
+func (s *secondAuthority) GetRenewalInfo(ctx context.Context, cert certmagic.Certificate) (acme.RenewalInfo, error) {
+	return s.renewalInfo(ctx, cert.Leaf)
+}
+
+func (s *secondAuthority) renewalInfo(ctx context.Context, leaf *x509.Certificate) (acme.RenewalInfo, error) {
+	return (&acme.Client{Directory: s.Directory}).GetRenewalInfo(ctx, leaf)
+}
+
+func (s *secondAuthority) answer(proof *tls.Certificate) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.bindErr = err
-	return a, err
+	s.proof = proof
 }
 
-func (s *secondAuthority) bindNew(ctx context.Context, a acme.Account) (acme.Account, error) {
-	if data, err := s.storage.Load(ctx, s.pending); err == nil {
-		if key, err := certmagic.PEMDecodePrivateKey(data); err == nil {
-			a.PrivateKey = key
-		}
-	}
-	data, err := certmagic.PEMEncodePrivateKey(a.PrivateKey)
-	if err != nil {
-		return a, err
-	}
-	if err := s.storage.Store(ctx, s.pending, data); err != nil {
-		return a, err
-	}
-	a.ExternalAccountBinding, err = s.bind(ctx, a.PrivateKey.Public())
-	return a, err
+// openProof is the answer to the authority's check, or nil when none is on.
+func (s *secondAuthority) openProof() *tls.Certificate {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.proof
 }
 
 // wait decides when to try again after err, whatever it is.
 func (s *secondAuthority) wait(err error) *RateLimitError {
-	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.bindErr != nil {
-		err, s.bindErr = s.bindErr, nil
-	}
 	s.failures++
 	pause := min(secondRetryMin<<min(s.failures-1, 10), secondRetryMax)
-	limited := rateLimit(err, now)
-	var refused *BindError
+	var refused *OrderError
 	switch {
-	case limited != nil:
-	case errors.Is(err, ErrBindUnsupported):
+	case errors.Is(err, ErrOrderUnsupported):
 		pause = secondRetryMax // it takes a new relay or its operator
 	case errors.As(err, &refused):
 		pause = secondRetryMax
@@ -138,39 +158,22 @@ func (s *secondAuthority) wait(err error) *RateLimitError {
 			pause = max(refused.RetryAfter, secondRetryMin)
 		}
 	}
-	if limited == nil {
-		limited = &RateLimitError{RetryAt: now.Add(pause), Err: err}
-	}
-	limited.Second = secondReason(err)
-	var problem acme.Problem
-	if errors.As(err, &problem) && problem.Status != 429 {
-		// Perhaps the binding or the key is what it does not like.
-		_ = s.storage.Delete(context.Background(), s.pending)
-	}
-	return limited
+	return &RateLimitError{RetryAt: time.Now().Add(pause), Second: secondReason(err), Err: err}
 }
 
-var problemName = regexp.MustCompile(`^urn:ietf:params:acme:error:([A-Za-z]{1,40})$`)
-
-// secondReason names a failure for the phone's log. What the relay and the
-// authority wrote is left out: it can name the phone or the account.
+// secondReason names a failure for the phone's log. What the relay wrote is
+// left out unless it is one of the known reasons.
 func secondReason(err error) string {
-	var refused *BindError
-	var problem acme.Problem
+	var refused *OrderError
 	switch {
-	case errors.Is(err, ErrBindUnsupported):
+	case errors.Is(err, ErrOrderUnsupported):
 		return "not offered"
 	case errors.As(err, &refused):
 		switch refused.Code {
-		case proto.BindOff, proto.BindNotOnline, proto.BindLimit, proto.BindFailed, proto.BindBad:
+		case proto.CertOff, proto.CertNotOnline, proto.CertBusy, proto.CertLimit, proto.CertFailed, proto.CertBad:
 			return "relay: " + strings.ReplaceAll(refused.Code, "_", " ")
 		}
 		return "relay: refused"
-	case errors.As(err, &problem):
-		if m := problemName.FindStringSubmatch(problem.Type); m != nil {
-			return m[1]
-		}
-		return "refused"
 	}
 	return "no answer"
 }

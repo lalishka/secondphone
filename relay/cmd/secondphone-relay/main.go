@@ -20,7 +20,6 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -48,8 +47,8 @@ func main() {
 	securityEmail := flag.String("security-email", "", "security contact for security.txt")
 	drain := flag.Duration("drain", 10*time.Second, "on SIGTERM, wait up to this long for calls in flight")
 	phoneWait := flag.Duration("phone-wait", server.DefaultPhoneWait, "hold a call this long for a phone that is reconnecting (negative: refuse at once)")
-	secondCA := flag.String("second-ca-file", "", "file that names the second certificate authority phones may use when Let's Encrypt's limit is reached: a line \"google\". Empty or no file: off. Reloaded on SIGHUP and every 30s")
-	googleKey := flag.String("google-key-file", os.Getenv("SECONDPHONE_GOOGLE_KEY_FILE"), "key file of the Google Cloud service account that makes account secrets for the second authority (default $SECONDPHONE_GOOGLE_KEY_FILE)")
+	secondCA := flag.String("second-ca-file", "", "file that switches on the second certificate authority, where the relay orders for phones that met Let's Encrypt's limit: a line \"google\". Anything else: off. Reloaded on SIGHUP and every 30s")
+	googleKey := flag.String("google-key-file", os.Getenv("SECONDPHONE_GOOGLE_KEY_FILE"), "key file of the Google Cloud service account that opens the relay's account at the second authority (default $SECONDPHONE_GOOGLE_KEY_FILE)")
 	flag.Parse()
 	if *domain == "" {
 		log.Fatal("-domain is required")
@@ -65,12 +64,10 @@ func main() {
 	}
 	tcfg := m.TLSConfig()
 	tcfg.MinVersion = tls.VersionTLS12
+	google := &googleca.Source{KeyFile: *googleKey}
 	var second *server.SecondCA
 	if *secondCA != "" {
-		second = &server.SecondCA{
-			NewEAB:    (&googleca.Source{KeyFile: *googleKey}).NewEAB,
-			StateFile: filepath.Join(*cache, "second-ca-accounts.json"),
-		}
+		second = &server.SecondCA{NewEAB: google.NewEAB, Email: *email, StateDir: *cache}
 	}
 	srv := server.New(server.Config{
 		SecondCA:               second,
@@ -92,19 +89,17 @@ func main() {
 		if err := srv.LoadDenyFile(*denyFile); err != nil {
 			log.Fatalf("deny file: %v", err)
 		}
-		go reload("deny file", *denyFile, srv.LoadDenyFile)
+		go reload("deny file", "previous list kept", *denyFile, srv.LoadDenyFile)
 	}
 	if *secondCA != "" {
-		// Only new phones depend on it: a mistake in it must not keep the relay down.
-		if f, err := os.Open(*googleKey); err != nil {
+		// Only the second authority depends on it: a mistake in it must not keep the relay down.
+		if err := google.Check(); err != nil {
 			log.Printf("google key file: %v", err)
-		} else {
-			f.Close()
 		}
 		if err := srv.LoadSecondCAFile(*secondCA); err != nil {
 			log.Printf("second CA file: %v (off)", err)
 		}
-		go reload("second CA file", *secondCA, srv.LoadSecondCAFile)
+		go reload("second CA file", "off", *secondCA, srv.LoadSecondCAFile)
 	}
 	ln, from, err := listener(*listen)
 	if err != nil {
@@ -147,8 +142,9 @@ func listener(addr string) (net.Listener, string, error) {
 	return ln, addr, err
 }
 
-// reload loads path again when it changes or goes away, and on SIGHUP.
-func reload(name, path string, load func(string) error) {
+// reload loads path again when it changes or goes away, and on SIGHUP. onError
+// says what a failure leaves in force.
+func reload(name, onError, path string, load func(string) error) {
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	tick := time.NewTicker(30 * time.Second)
@@ -168,7 +164,7 @@ func reload(name, path string, load func(string) error) {
 		}
 		if err := load(path); err != nil {
 			if err.Error() != failed {
-				log.Printf("%s: %v (previous list kept)", name, err)
+				log.Printf("%s: %v (%s)", name, err, onError)
 			}
 			failed = err.Error()
 			continue

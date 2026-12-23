@@ -7,8 +7,8 @@
 // Certificates come from Let's Encrypt's staging directory, which clients do not
 // trust. -production asks for a real one: each new state directory then uses up
 // one of the 50 certificates a week that the whole registered domain gets.
-// -second (with -production) asks only the second authority, which the relay has
-// to vouch at.
+// -second (with -production) asks only the second authority, where the relay has
+// to order.
 package main
 
 import (

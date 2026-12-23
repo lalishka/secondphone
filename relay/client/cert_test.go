@@ -2,13 +2,11 @@ package client
 
 import (
 	"context"
-	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -20,6 +18,9 @@ import (
 	"time"
 
 	"github.com/caddyserver/certmagic"
+	"github.com/mholt/acmez/v3"
+	"github.com/mholt/acmez/v3/acme"
+	"github.com/sweetheart-dev/secondphone/relay/internal/acmetest"
 )
 
 const testHost = "phone.sp.example.com"
@@ -35,9 +36,9 @@ func helloFor(host string) *tls.ClientHelloInfo {
 
 func TestRateLimitIsReportedAtOnceAndNotAskedAgain(t *testing.T) {
 	retryAt := time.Now().Add(4 * time.Hour).Truncate(time.Second)
-	ca := newFakeCA(t)
-	ca.retryAt = func() time.Time { return retryAt }
-	cfg := CertManager(CertOptions{Host: testHost, CacheDir: t.TempDir(), Directory: ca.directory()})
+	ca := acmetest.New(t)
+	ca.RetryAt = func() time.Time { return retryAt }
+	cfg := CertManager(CertOptions{Host: testHost, CacheDir: t.TempDir(), Directory: ca.Directory()})
 	for i := range 3 {
 		start := time.Now()
 		_, err := cfg.GetCertificate(helloFor(testHost))
@@ -52,22 +53,22 @@ func TestRateLimitIsReportedAtOnceAndNotAskedAgain(t *testing.T) {
 			t.Fatalf("the message names the phone: %s", err)
 		}
 	}
-	if n := ca.count(); n != 1 {
+	if n := ca.Count(); n != 1 {
 		t.Fatalf("asked the CA %d times while limited, want 1", n)
 	}
 }
 
 func TestAsksAgainOnceTheLimitHasPassed(t *testing.T) {
-	ca := newFakeCA(t)
-	ca.retryAt = func() time.Time { return time.Now().Add(2 * time.Second) }
+	ca := acmetest.New(t)
+	ca.RetryAt = func() time.Time { return time.Now().Add(2 * time.Second) }
 	old := minLimitWait
 	minLimitWait = 0
 	defer func() { minLimitWait = old }()
-	cfg := CertManager(CertOptions{Host: testHost, CacheDir: t.TempDir(), Directory: ca.directory()})
+	cfg := CertManager(CertOptions{Host: testHost, CacheDir: t.TempDir(), Directory: ca.Directory()})
 	cfg.GetCertificate(helloFor(testHost))
 	time.Sleep(3 * time.Second)
 	cfg.GetCertificate(helloFor(testHost))
-	if n := ca.count(); n != 2 {
+	if n := ca.Count(); n != 2 {
 		t.Fatalf("asked the CA %d times, want 2", n)
 	}
 }
@@ -78,9 +79,9 @@ var phones atomic.Int32
 type twoCAs struct {
 	t             *testing.T
 	dir, host     string
-	first, second *fakeCA
-	keys          []crypto.PublicKey // asked to be bound
-	refuse        error
+	first, second *acmetest.CA
+	refuse        error // the relay's answer in place of an order
+	asked         int   // how often the relay was
 }
 
 func newTwoCAs(t *testing.T) *twoCAs {
@@ -91,34 +92,70 @@ func newTwoCAs(t *testing.T) *twoCAs {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { time.Sleep(50 * time.Millisecond); os.RemoveAll(dir) })
-	c := &twoCAs{t: t, dir: dir, first: newFakeCA(t), second: newFakeCA(t)}
+	c := &twoCAs{t: t, dir: dir, first: acmetest.New(t), second: acmetest.New(t)}
 	// CertMagic lets one request for a name wait for another one, anywhere in
 	// the process, so every test is a phone of its own.
 	c.host = fmt.Sprintf("phone%d.sp.example.com", phones.Add(1))
-	c.first.host, c.second.host = c.host, c.host
-	c.second.eab = true
 	return c
 }
 
 func (c *twoCAs) limitFirst(d time.Duration) time.Time {
 	at := time.Now().Add(d).Truncate(time.Second)
-	c.first.set(func() { c.first.retryAt = func() time.Time { return at } })
+	c.first.Set(func() { c.first.RetryAt = func() time.Time { return at } })
 	return at
 }
 
 // open is a start of the app with what is on disk.
 func (c *twoCAs) open() *tls.Config {
-	return CertManager(CertOptions{Host: c.host, CacheDir: c.dir, Directory: c.first.directory(), Second: &SecondAuthority{
-		Directory: c.second.directory(),
-		Bind: func(_ context.Context, account crypto.PublicKey) (json.RawMessage, error) {
-			c.keys = append(c.keys, account)
-			return json.RawMessage(`{"protected":"","payload":"","signature":""}`), c.refuse
+	var cfg *tls.Config
+	cfg = CertManager(CertOptions{Host: c.host, CacheDir: c.dir, Directory: c.first.Directory(), Second: &SecondAuthority{
+		Directory: c.second.Directory(),
+		// The relay's part: ../order_test.go has the real one.
+		Order: func(ctx context.Context, csr []byte, prove func(string) error) ([][]byte, error) {
+			c.asked++
+			if c.refuse != nil {
+				return nil, c.refuse
+			}
+			client := acmez.Client{Client: &acme.Client{Directory: c.second.Directory()}}
+			key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			account, err := client.NewAccount(ctx, acme.Account{PrivateKey: key})
+			if err != nil {
+				return nil, err
+			}
+			if err := prove("a.b"); err != nil {
+				return nil, err
+			}
+			hello := helloFor(c.host)
+			hello.SupportedProtos = []string{"acme-tls/1"}
+			proof, err := cfg.GetCertificate(hello)
+			if err != nil {
+				return nil, err
+			}
+			leaf, _ := x509.ParseCertificate(proof.Certificate[0])
+			if err := acmetest.Proves(leaf, c.host, "a.b"); err != nil {
+				c.t.Error(err)
+			}
+			request, err := x509.ParseCertificateRequest(csr)
+			if err != nil {
+				return nil, err
+			}
+			params, err := acmez.OrderParametersFromCSR(account, request)
+			if err != nil {
+				return nil, err
+			}
+			certs, err := client.ObtainCertificate(ctx, params)
+			if err != nil {
+				return nil, &OrderError{Code: "failed", RetryAfter: 15 * time.Minute}
+			}
+			block, _ := pem.Decode(certs[0].ChainPEM)
+			return [][]byte{block.Bytes, c.second.Cert.Raw}, nil
 		},
 	}})
+	return cfg
 }
 
 // store puts a certificate where ca's are kept, with its age and time left.
-func (c *twoCAs) store(ca *fakeCA, directory string, age, left time.Duration) {
+func (c *twoCAs) store(ca *acmetest.CA, directory string, age, left time.Duration) {
 	c.t.Helper()
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	der, err := x509.MarshalECPrivateKey(key)
@@ -126,13 +163,16 @@ func (c *twoCAs) store(ca *fakeCA, directory string, age, left time.Duration) {
 		c.t.Fatal(err)
 	}
 	// Spelled out as versions up to 0.4.12 wrote it, not asked of CertMagic.
-	folder := strings.NewReplacer("https://", "", "http://", "", ":", "-", "/", "-").Replace(directory)
+	folder := "second-authority"
+	if ca == c.first {
+		folder = strings.NewReplacer("https://", "", "http://", "", ":", "-", "/", "-").Replace(directory)
+	}
 	base := filepath.Join(c.dir, "certificates", folder, c.host, c.host)
 	if err := os.MkdirAll(filepath.Dir(base), 0o700); err != nil {
 		c.t.Fatal(err)
 	}
 	for ext, data := range map[string][]byte{
-		".crt":  append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.sign(key.Public(), age, left)}), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.crt.Raw})...),
+		".crt":  append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Sign(c.host, key.Public(), age, left)}), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Cert.Raw})...),
 		".key":  pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}),
 		".json": []byte(`{"sans":["` + c.host + `"],"issuer_data":{}}`),
 	} {
@@ -148,14 +188,14 @@ func (c *twoCAs) want(cfg *tls.Config, ca int) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	if got := issuedBy(cert, c.first, c.second); got != ca {
-		c.t.Fatalf("certificate from authority %d, want %d", got, ca)
+	if ![]*acmetest.CA{c.first, c.second}[ca].Issued(cert) {
+		c.t.Fatalf("the certificate is not from authority %d", ca)
 	}
 }
 
 func (c *twoCAs) orders(first, second int) {
 	c.t.Helper()
-	if a, b := c.first.count(), c.second.count(); a != first || b != second {
+	if a, b := c.first.Count(), c.second.Count(); a != first || b != second {
 		c.t.Fatalf("orders: %d at the first authority and %d at the second, want %d and %d", a, b, first, second)
 	}
 }
@@ -183,18 +223,15 @@ func TestALimitSendsThePhoneToTheSecondAuthorityAndItStaysThere(t *testing.T) {
 	c.want(cfg, 1)
 	c.want(cfg, 1)
 	c.orders(1, 1)
-	if len(c.keys) != 1 {
-		t.Fatalf("%d accounts were bound, want 1", len(c.keys))
-	}
 	// After a restart, with room again at the first authority.
-	c.first.set(func() { c.first.retryAt = nil })
+	c.first.Set(func() { c.first.RetryAt = nil })
 	c.want(c.open(), 1)
 	c.orders(1, 1)
 }
 
 func TestOnlyALimitSendsThePhoneToTheSecondAuthority(t *testing.T) {
 	c := newTwoCAs(t)
-	c.first.broken = true
+	c.first.Problem = brokenOrders
 	cfg := c.open()
 	hello := helloFor(c.host)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -208,7 +245,7 @@ func TestOnlyALimitSendsThePhoneToTheSecondAuthority(t *testing.T) {
 		}
 	case <-ctx.Done(): // CertMagic tries again by itself
 	}
-	if c.first.count() == 0 || c.second.count() != 0 || len(c.keys) != 0 {
+	if c.first.Count() == 0 || c.asked != 0 {
 		t.Fatal("asked the second authority")
 	}
 }
@@ -217,9 +254,9 @@ func TestOnlyALimitSendsThePhoneToTheSecondAuthority(t *testing.T) {
 func TestAnOlderVersionsCertificateIsServedAsItIs(t *testing.T) {
 	c := newTwoCAs(t)
 	c.store(c.first, certmagic.LetsEncryptProductionCA, 24*time.Hour, 80*24*time.Hour)
-	cfg := CertManager(CertOptions{Host: c.host, CacheDir: c.dir, Second: &SecondAuthority{Directory: c.second.directory(),
-		Bind: func(context.Context, crypto.PublicKey) (json.RawMessage, error) {
-			t.Error("asked for a second account")
+	cfg := CertManager(CertOptions{Host: c.host, CacheDir: c.dir, Second: &SecondAuthority{Directory: c.second.Directory(),
+		Order: func(context.Context, []byte, func(string) error) ([][]byte, error) {
+			t.Error("asked the relay for a certificate")
 			return nil, errors.New("no")
 		}}})
 	c.want(cfg, 0)
@@ -230,8 +267,8 @@ func TestRenewalStaysWithTheAuthorityThatIssued(t *testing.T) {
 	for holder, name := range []string{"first", "second"} {
 		t.Run(name, func(t *testing.T) {
 			c := newTwoCAs(t)
-			cas := []*fakeCA{c.first, c.second}
-			c.store(cas[holder], cas[holder].directory(), 70*24*time.Hour, 20*24*time.Hour)
+			cas := []*acmetest.CA{c.first, c.second}
+			c.store(cas[holder], cas[holder].Directory(), 70*24*time.Hour, 20*24*time.Hour)
 			cfg := c.open()
 			c.want(cfg, holder) // the old one is served while a new one comes
 			c.until("the renewed certificate", func() bool {
@@ -239,10 +276,10 @@ func TestRenewalStaysWithTheAuthorityThatIssued(t *testing.T) {
 				return err == nil && time.Until(cert.Leaf.NotAfter) > 80*24*time.Hour
 			})
 			c.want(cfg, holder)
-			if n := cas[holder].count(); n != 1 {
+			if n := cas[holder].Count(); n != 1 {
 				t.Fatalf("%d orders, want 1", n)
 			}
-			if n := cas[1-holder].count(); n != 0 {
+			if n := cas[1-holder].Count(); n != 0 {
 				t.Fatalf("%d orders at the other authority", n)
 			}
 		})
@@ -259,33 +296,33 @@ func TestTheOtherAuthorityIsTheLastResortOfARenewal(t *testing.T) {
 		}{{"eight days left", 8 * day, false}, {"six days left", 6 * day, true}, {"expired", -day, true}} {
 			t.Run(name+", "+c.name, func(t *testing.T) {
 				p := newTwoCAs(t)
-				cas := []*fakeCA{p.first, p.second}
+				cas := []*acmetest.CA{p.first, p.second}
 				if holder == 0 {
 					p.limitFirst(4 * time.Hour)
 				} else {
-					p.second.broken = true
+					p.second.Problem = brokenOrders
 				}
-				p.store(cas[holder], cas[holder].directory(), 84*day, c.left)
+				p.store(cas[holder], cas[holder].Directory(), 84*day, c.left)
 				cfg := p.open()
 				if c.left > 0 {
 					p.want(cfg, holder)
 				}
 				if !c.moves {
-					p.until("renewal", func() bool { return cas[holder].count() == 1 })
+					p.until("renewal", func() bool { return cas[holder].Count() == 1 })
 					time.Sleep(200 * time.Millisecond)
 					p.want(cfg, holder)
 					time.Sleep(200 * time.Millisecond)
-					if n := cas[1-holder].count(); n != 0 {
+					if n := cas[1-holder].Count(); n != 0 {
 						t.Fatalf("%d orders at the other authority", n)
 					}
 					return
 				}
 				p.until("the other authority", func() bool {
 					cert, err := cfg.GetCertificate(helloFor(p.host))
-					return err == nil && issuedBy(cert, cas...) == 1-holder
+					return err == nil && cas[1-holder].Issued(cert)
 				})
 				p.want(p.open(), 1-holder) // and after a restart
-				if n := cas[1-holder].count(); n != 1 {
+				if n := cas[1-holder].Count(); n != 1 {
 					t.Fatalf("%d orders at the other authority, want 1", n)
 				}
 			})
@@ -297,19 +334,19 @@ func TestWhenBothRefuseThePhoneSaysWhenItTriesAgain(t *testing.T) {
 	for _, c := range []struct {
 		name, second string
 		refuse       error
-		broken       bool
 		wait         time.Duration
 	}{
-		{"the relay is older", "not offered", ErrBindUnsupported, false, time.Hour},
-		{"the relay's limit", "relay: limit", &BindError{Code: "limit", RetryAfter: 2 * time.Hour}, false, 2 * time.Hour},
-		{"the relay says anything", "relay: refused", &BindError{Code: "<script>"}, false, time.Hour},
-		{"the first one is sooner", "relay: limit", &BindError{Code: "limit", RetryAfter: 24 * time.Hour}, false, 4 * time.Hour},
-		{"the authority refuses", "unauthorized", nil, true, secondRetryMin},
+		{"the relay is older", "not offered", ErrOrderUnsupported, time.Hour},
+		{"the relay's limit", "relay: limit", &OrderError{Code: "limit", RetryAfter: 2 * time.Hour}, 2 * time.Hour},
+		{"the relay says anything", "relay: refused", &OrderError{Code: "<script>"}, time.Hour},
+		{"the first one is sooner", "relay: limit", &OrderError{Code: "limit", RetryAfter: 24 * time.Hour}, 4 * time.Hour},
+		{"the authority refuses", "relay: failed", &OrderError{Code: "failed", RetryAfter: 15 * time.Minute}, 15 * time.Minute},
+		{"the relay cannot be reached", "no answer", errors.New("secret-detail"), secondRetryMin},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := newTwoCAs(t)
 			p.limitFirst(4 * time.Hour)
-			p.refuse, p.second.broken = c.refuse, c.broken
+			p.refuse = c.refuse
 			cfg := p.open()
 			for range 3 {
 				start := time.Now()
@@ -321,34 +358,50 @@ func TestWhenBothRefuseThePhoneSaysWhenItTriesAgain(t *testing.T) {
 				if d := time.Until(limited.RetryAt) - c.wait; d > time.Minute || d < -time.Minute {
 					t.Fatalf("tries again in %s, want %s", time.Until(limited.RetryAt), c.wait)
 				}
-				if !strings.HasSuffix(err.Error(), " (second authority: "+c.second+")") || strings.Contains(err.Error(), "secret-key-id") {
+				if !strings.HasSuffix(err.Error(), " (second authority: "+c.second+")") || strings.Contains(err.Error(), "secret-detail") {
 					t.Fatalf("message: %s", err)
 				}
 				if took := time.Since(start); took > 10*time.Second {
 					t.Fatalf("told only after %s", took)
 				}
 			}
-			if p.first.count() != 1 || p.second.count() > 1 || len(p.keys) != 1 {
-				t.Fatalf("asked again while refused: %d, %d, %d", p.first.count(), p.second.count(), len(p.keys))
+			if p.first.Count() != 1 || p.asked != 1 {
+				t.Fatalf("asked again while refused: %d, %d", p.first.Count(), p.asked)
 			}
 		})
 	}
 }
 
-// The relay counts account keys, so a lost answer must not cost a new one.
-func TestTheAccountKeySurvivesALostAnswer(t *testing.T) {
-	old := secondRetryMin
-	secondRetryMin = 0
-	defer func() { secondRetryMin = old }()
+// A relay must not be able to put anything but the phone's certificate in the
+// place of the one the phone has.
+func TestAWrongCertificateFromTheRelayIsNotKept(t *testing.T) {
 	c := newTwoCAs(t)
 	c.limitFirst(4 * time.Hour)
-	c.second.noAnswer = 100
-	if _, err := c.open().GetCertificate(helloFor(c.host)); err == nil {
-		t.Fatal("got a certificate")
+	other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	for name, make := range map[string]func(pub any) []byte{
+		"another key":  func(any) []byte { return c.second.Sign(c.host, other.Public(), 0, 24*time.Hour) },
+		"another name": func(pub any) []byte { return c.second.Sign("other.example.com", pub, 0, 24*time.Hour) },
+		"run out":      func(pub any) []byte { return c.second.Sign(c.host, pub, 24*time.Hour, -time.Hour) },
+		"no such":      func(any) []byte { return []byte("no certificate") },
+	} {
+		cfg := CertManager(CertOptions{Host: c.host, CacheDir: c.dir, Second: &SecondAuthority{Only: true,
+			Order: func(_ context.Context, csr []byte, _ func(string) error) ([][]byte, error) {
+				request, _ := x509.ParseCertificateRequest(csr)
+				return [][]byte{make(request.PublicKey)}, nil
+			}}})
+		if _, err := cfg.GetCertificate(helloFor(c.host)); err == nil {
+			t.Errorf("%s: served", name)
+		}
 	}
-	c.second.set(func() { c.second.noAnswer = 0 })
-	c.want(c.open(), 1) // even after a restart
-	if len(c.keys) != 2 || !c.keys[0].(*ecdsa.PublicKey).Equal(c.keys[1]) {
-		t.Fatalf("%d keys were bound, want the same one twice", len(c.keys))
+	if kept, _ := filepath.Glob(filepath.Join(c.dir, "certificates", "*", "*", "*.crt")); len(kept) != 0 {
+		t.Fatalf("kept %v", kept)
 	}
+}
+
+// brokenOrders is an authority that refuses every order, for no limit.
+func brokenOrders(path string) (int, string) {
+	if path == "/order" {
+		return 403, acme.ProblemTypeUnauthorized
+	}
+	return 0, ""
 }

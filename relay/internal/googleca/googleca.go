@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"github.com/mholt/acmez/v3/acme"
-	"github.com/sweetheart-dev/secondphone/relay/internal/proto"
 )
 
 const scope = "https://www.googleapis.com/auth/cloud-platform"
@@ -53,13 +52,10 @@ type serviceAccount struct {
 
 // NewEAB returns a fresh account secret, good for one ACME account within 7
 // days. Errors name the step and the HTTP status only: they are logged.
-func (s *Source) NewEAB(ctx context.Context, ca string) (acme.EAB, error) {
+func (s *Source) NewEAB(ctx context.Context) (acme.EAB, error) {
 	endpoint := s.Endpoint
 	if endpoint == "" {
 		endpoint = apiEndpoint
-	}
-	if ca != proto.GoogleCA {
-		return acme.EAB{}, errors.New("unknown authority")
 	}
 	sa, err := s.account()
 	if err != nil {
@@ -95,10 +91,31 @@ func (s *Source) NewEAB(ctx context.Context, ca string) (acme.EAB, error) {
 	return acme.EAB{KeyID: out.KeyID, MACKey: mac}, nil
 }
 
+// Check reads the key file and says what is wrong with it, if anything.
+func (s *Source) Check() error {
+	_, err := s.account()
+	return err
+}
+
 func (s *Source) account() (*serviceAccount, error) {
-	data, err := os.ReadFile(s.KeyFile)
+	unreadable := errors.New("service account key file cannot be read")
+	f, err := os.Open(s.KeyFile)
 	if err != nil {
-		return nil, errors.New("service account key file cannot be read")
+		return nil, unreadable
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, unreadable
+	}
+	// The group bits are left alone: systemd's LoadCredential lets the service
+	// in with an ACL, and those bits then show the ACL's mask.
+	if info.Mode().Perm()&0o007 != 0 {
+		return nil, errors.New("service account key file is open to every user of this machine: chmod 600 it")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 64<<10))
+	if err != nil {
+		return nil, unreadable
 	}
 	bad := errors.New("not a service account key file")
 	var sa serviceAccount

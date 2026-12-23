@@ -12,7 +12,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/caddyserver/certmagic"
 	"github.com/mholt/acmez/v3/acme"
 	"github.com/miekg/dns"
 	"github.com/sweetheart-dev/secondphone/relay/client"
+	"github.com/sweetheart-dev/secondphone/relay/internal/acmetest"
 	"github.com/sweetheart-dev/secondphone/relay/internal/googleca"
 	"github.com/sweetheart-dev/secondphone/relay/internal/proto"
 	"github.com/sweetheart-dev/secondphone/relay/server"
@@ -31,27 +30,9 @@ import (
 
 // fullCA is a first authority whose limit is reached.
 func fullCA(t *testing.T) string {
-	t.Helper()
-	mux := http.NewServeMux()
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	answer := func(status int, v any) http.HandlerFunc {
-		return func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Replay-Nonce", fmt.Sprint(time.Now().UnixNano()))
-			w.Header().Set("Content-Type", "application/json")
-			if status >= 400 {
-				w.Header().Set("Content-Type", "application/problem+json")
-			}
-			w.Header().Set("Location", srv.URL+"/1")
-			w.WriteHeader(status)
-			json.NewEncoder(w).Encode(v)
-		}
-	}
-	mux.HandleFunc("/directory", answer(200, map[string]string{"newNonce": srv.URL + "/nonce", "newAccount": srv.URL + "/account", "newOrder": srv.URL + "/order"}))
-	mux.HandleFunc("/nonce", answer(200, nil))
-	mux.HandleFunc("/account", answer(201, map[string]string{"status": "valid"}))
-	mux.HandleFunc("/order", answer(429, map[string]any{"type": acme.ProblemTypeRateLimited, "status": 429, "detail": "too many certificates"}))
-	return srv.URL + "/directory"
+	ca := acmetest.New(t)
+	ca.RetryAt = func() time.Time { return time.Now().Add(4 * time.Hour) }
+	return ca.Directory()
 }
 
 // serveWith answers on l with the certificate certs gets, and returns the
@@ -80,8 +61,8 @@ func serveWith(t *testing.T, l net.Listener, host string, certs client.CertOptio
 }
 
 // TestSecondAuthorityWithPebble goes the whole way against a real ACME server
-// that insists on account binding: limit, binding, TLS-ALPN-01 through the
-// relay, certificate, call. It needs pebble (go install
+// that insists on account binding: limit, order by the relay, TLS-ALPN-01
+// through the relay, certificate, call. It needs pebble (go install
 // github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3) in $PEBBLE.
 func TestSecondAuthorityWithPebble(t *testing.T) {
 	pebble := os.Getenv("PEBBLE")
@@ -101,11 +82,10 @@ func TestSecondAuthorityWithPebble(t *testing.T) {
 	_, acmePort, _ := net.SplitHostPort(acmeAddr)
 	directory := "https://localhost:" + acmePort + "/dir"
 
-	state := filepath.Join(dir, "second-ca.json")
 	h := startRelayWith(t, server.Config{SecondCA: &server.SecondCA{
-		Directories: map[string]string{proto.GoogleCA: directory},
-		StateFile:   state,
-		NewEAB: func(context.Context, string) (acme.EAB, error) {
+		Directory: directory,
+		StateDir:  dir,
+		NewEAB: func(context.Context) (acme.EAB, error) {
 			return acme.EAB{KeyID: testEABID, MACKey: testEABKey}, nil
 		},
 	}})
@@ -180,9 +160,7 @@ func TestSecondAuthorityWithPebble(t *testing.T) {
 	opts := client.Options{RelayAddr: h.relayAddr, ControlHost: control, Key: key, TLS: &tls.Config{RootCAs: h.ca.pool}}
 	host, l := online(t, opts)
 	chain := serveWith(t, l, host, client.CertOptions{Host: host, CacheDir: filepath.Join(dir, "certs"), Directory: fullCA(t),
-		Second: &client.SecondAuthority{Directory: directory, Bind: func(ctx context.Context, account crypto.PublicKey) (json.RawMessage, error) {
-			return client.BindAccount(ctx, opts, proto.GoogleCA, account)
-		}}})
+		Second: &client.SecondAuthority{Directory: directory, Order: client.Google(opts).Order}})
 	if !strings.Contains(chain[0].Issuer.CommonName, "Pebble") {
 		t.Fatalf("issued by %s", chain[0].Issuer)
 	}
@@ -194,15 +172,12 @@ func TestSecondAuthorityWithPebble(t *testing.T) {
 	}
 }
 
-// trustForThisTest lets the ACME clients of the relay (Go's default transport)
-// and of the phone (CertMagic's own) trust pebble's address.
+// trustForThisTest lets ACME clients trust pebble's address.
 func trustForThisTest(t *testing.T, pool *x509.CertPool) {
 	tr := http.DefaultTransport.(*http.Transport)
 	old := tr.TLSClientConfig
 	tr.TLSClientConfig = &tls.Config{RootCAs: pool}
-	oldRoots := certmagic.DefaultACME.TrustedRoots
-	certmagic.DefaultACME.TrustedRoots = pool
-	t.Cleanup(func() { tr.TLSClientConfig, certmagic.DefaultACME.TrustedRoots = old, oldRoots })
+	t.Cleanup(func() { tr.TLSClientConfig = old })
 }
 
 func online(t *testing.T, opts client.Options) (string, *client.Listener) {
@@ -229,15 +204,24 @@ const (
 
 func TestShippedCodeKnowsNoGoogleTestServer(t *testing.T) {
 	files := 0
-	for _, root := range []string{".", "../app/tsfunnel", "../app/android-app/src", "../app/android-app/res", "../lib", "../bin"} {
+	for _, root := range []string{".", "../app", "../lib", "../bin", "../scripts", "../.github"} {
 		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") {
+			if err != nil || strings.HasSuffix(path, "_test.go") {
 				return err
 			}
+			if d.IsDir() {
+				if d.Name() == "build" || d.Name() == "target" || d.Name() == "node_modules" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			build := false // may set Go variables in what is shipped
 			switch filepath.Ext(path) {
-			case ".go", ".java", ".xml", ".js", ".json", ".sh", ".conf", ".socket":
+			case ".sh", ".yml", ".yaml", ".mjs", ".py":
+				build = true
+			case ".go", ".java", ".xml", ".js", ".json", ".conf", ".socket":
 			default:
-				return nil // binaries, pictures
+				return nil // binaries, pictures, documents
 			}
 			data, err := os.ReadFile(path)
 			files++
@@ -246,49 +230,47 @@ func TestShippedCodeKnowsNoGoogleTestServer(t *testing.T) {
 					t.Errorf("%s names Google's test server", path)
 				}
 			}
+			if build && strings.Contains(string(data), "main.relay") {
+				t.Errorf("%s sets a variable meant for test builds", path)
+			}
 			return err
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if files < 50 {
+	if files < 100 {
 		t.Fatalf("looked at %d files only", files)
 	}
 }
 
-// closeAccounts ends the ACME accounts a test opened. Their keys and
-// certificates go with the test's directory.
-func closeAccounts(t *testing.T, cacheDir string) {
-	regs, _ := filepath.Glob(filepath.Join(cacheDir, "acme", "*goog*", "users", "*", "*.json"))
-	for _, path := range regs {
-		var a acme.Account
-		reg, err := os.ReadFile(path)
-		if err == nil {
-			err = json.Unmarshal(reg, &a)
-		}
-		key, keyErr := os.ReadFile(strings.TrimSuffix(path, ".json") + ".key")
-		if err != nil || keyErr != nil {
-			t.Error("cannot read the test account")
-			continue
-		}
-		if a.PrivateKey, err = certmagic.PEMDecodePrivateKey(key); err != nil {
-			t.Error("cannot read the test account's key")
-			continue
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		a.Status, a.ExternalAccountBinding = "deactivated", nil
-		a, err = (&acme.Client{Directory: stagingDirectory}).UpdateAccount(ctx, a)
-		cancel()
-		t.Logf("test account closed: %q, %v", a.Status, err)
+// closeAccount ends the relay's ACME account. Its key goes with the test's directory.
+func closeAccount(t *testing.T, stateDir string) {
+	var kept struct {
+		Location string
+		Key      []byte
 	}
-	if len(regs) == 0 {
+	data, err := os.ReadFile(filepath.Join(stateDir, "second-ca-account.json"))
+	if err == nil {
+		err = json.Unmarshal(data, &kept)
+	}
+	if err != nil || kept.Location == "" {
 		t.Log("no test account to close")
+		return
 	}
+	key, err := x509.ParsePKCS8PrivateKey(kept.Key)
+	if err != nil {
+		t.Error("cannot read the test account's key")
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	a, err := (&acme.Client{Directory: stagingDirectory}).UpdateAccount(ctx, acme.Account{Status: "deactivated", Location: kept.Location, PrivateKey: key.(crypto.Signer)})
+	t.Logf("test account closed: %q, %v", a.Status, err)
 }
 
 // TestSecondAuthorityWithGoogleStaging gets a certificate from Google's test
-// servers. A relay started here vouches for the phone, with the service account
+// servers. A relay started here orders for the phone, with the service account
 // key in $GOOGLE_STAGING_KEY_FILE. The authority has to reach the phone's name
 // from outside, so the phone is also online, as any phone would be, at the
 // public relay $GOOGLE_STAGING_RELAY (host:port), which stays as it is.
@@ -299,10 +281,12 @@ func TestSecondAuthorityWithGoogleStaging(t *testing.T) {
 	}
 	dir := t.TempDir()
 	var log logLines
-	h := startRelayWith(t, server.Config{Logf: log.logf, SecondCA: &server.SecondCA{
-		Directories: map[string]string{proto.GoogleCA: stagingDirectory},
-		StateFile:   filepath.Join(dir, "second-ca.json"),
-		NewEAB:      (&googleca.Source{KeyFile: keyFile, Endpoint: stagingAPI}).NewEAB,
+	// It orders names below the public relay's domain, not below its own.
+	publicHost, _, _ := net.SplitHostPort(public)
+	h := startRelayWith(t, server.Config{Domain: strings.TrimPrefix(publicHost, "relay."), Logf: log.logf, SecondCA: &server.SecondCA{
+		Directory: stagingDirectory,
+		StateDir:  dir,
+		NewEAB:    (&googleca.Source{KeyFile: keyFile, Endpoint: stagingAPI}).NewEAB,
 	}})
 	on := filepath.Join(dir, "on")
 	if err := os.WriteFile(on, []byte(proto.GoogleCA), 0o600); err != nil {
@@ -314,17 +298,15 @@ func TestSecondAuthorityWithGoogleStaging(t *testing.T) {
 	t.Cleanup(func() {
 		log.mu.Lock()
 		defer log.mu.Unlock()
-		t.Log("vouching relay:", strings.Join(log.lines, " | "))
+		t.Log("ordering relay:", strings.Join(log.lines, " | "))
 	})
 	key := newKey(t)
-	vouching := client.Options{RelayAddr: h.relayAddr, ControlHost: control, Key: key, TLS: &tls.Config{RootCAs: h.ca.pool}}
-	online(t, vouching)
+	t.Cleanup(func() { closeAccount(t, dir) })
+	ordering := client.Options{RelayAddr: h.relayAddr, ControlHost: control, Key: key, TLS: &tls.Config{RootCAs: h.ca.pool}}
+	online(t, ordering)
 	host, l := online(t, client.Options{RelayAddr: public, Key: key})
-	certs := client.CertOptions{Host: host, CacheDir: filepath.Join(dir, "certs"), Directory: fullCA(t), Second: &client.SecondAuthority{Directory: stagingDirectory,
-		Bind: func(ctx context.Context, account crypto.PublicKey) (json.RawMessage, error) {
-			return client.BindAccount(ctx, vouching, proto.GoogleCA, account)
-		}}}
-	t.Cleanup(func() { closeAccounts(t, certs.CacheDir) })
+	certs := client.CertOptions{Host: host, CacheDir: filepath.Join(dir, "certs"), Directory: fullCA(t),
+		Second: &client.SecondAuthority{Directory: stagingDirectory, Order: client.Google(ordering).Order}}
 	chain := serveWith(t, l, host, certs)
 	for _, c := range chain {
 		t.Logf("%s, issued by %s, %s, until %s", c.PublicKeyAlgorithm, c.Issuer, c.SignatureAlgorithm, c.NotAfter.Format(time.DateOnly))

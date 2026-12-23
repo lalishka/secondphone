@@ -32,8 +32,8 @@ var relayACMEDirectory string
 var relaySecondCAOnly string
 
 // secondCA is who gives a certificate when the first authority's limit is
-// reached. The relay at addr vouches for the phone there. With test
-// certificates (directory is set) there is none.
+// reached. The relay at addr orders it for the phone. With test certificates
+// (directory is set) there is none.
 func secondCA(addr string, key ed25519.PrivateKey, directory string) *client.SecondAuthority {
 	if directory != "" {
 		return nil

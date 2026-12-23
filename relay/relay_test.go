@@ -105,7 +105,9 @@ func startRelay(t *testing.T) *harness {
 func startRelayWith(t *testing.T, cfg server.Config) *harness {
 	t.Helper()
 	ca := newCA(t)
-	cfg.Domain = domain
+	if cfg.Domain == "" {
+		cfg.Domain = domain
+	}
 	cfg.ControlHost = control
 	cfg.TLS = &tls.Config{Certificates: []tls.Certificate{ca.leaf(t, control), ca.leaf(t, domain)}, NextProtos: []string{"h2", "http/1.1"}}
 	if cfg.AbuseEmail == "" {

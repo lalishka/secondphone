@@ -17,8 +17,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/sweetheart-dev/secondphone/relay/internal/proto"
 )
 
 const macKey = "zWNDZM6eQGHWpSRTPal5eIUYFTu7EajVIoguysqZ9wG44nMEtx3MUAsUDkMTQ12W"
@@ -82,7 +80,7 @@ func TestNewEAB(t *testing.T) {
 	raw, _ := base64.RawURLEncoding.DecodeString(macKey)
 	for _, encoded := range []string{g.b64MacKey, base64.StdEncoding.EncodeToString(raw)} {
 		g.b64MacKey = encoded
-		eab, err := g.source().NewEAB(context.Background(), proto.GoogleCA)
+		eab, err := g.source().NewEAB(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,6 +125,7 @@ func TestErrorsSayWhatFailedAndHoldNoSecret(t *testing.T) {
 		{"unreachable", "Google sign-in: no answer", func(g *google) { g.Close() }},
 		{"empty key", "Google account key: unexpected answer", func(g *google) { g.b64MacKey = "" }},
 		{"no key file", "service account key file cannot be read", func(g *google) { os.Remove(g.keyFile) }},
+		{"key file open to all", "service account key file is open to every user of this machine: chmod 600 it", func(g *google) { os.Chmod(g.keyFile, 0o644) }},
 		{"damaged key file", "not a service account key file", func(g *google) { os.WriteFile(g.keyFile, []byte(`{"private_key":"top-secret"`), 0o600) }},
 		{"damaged private key", "not a service account key file", func(g *google) {
 			os.WriteFile(g.keyFile, []byte(`{"client_email":"relay@example.com","project_id":"p","token_uri":"x","private_key":"top-secret"}`), 0o600)
@@ -135,7 +134,7 @@ func TestErrorsSayWhatFailedAndHoldNoSecret(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			g := startGoogle(t)
 			c.breakIt(g)
-			eab, err := g.source().NewEAB(context.Background(), proto.GoogleCA)
+			eab, err := g.source().NewEAB(context.Background())
 			if err == nil || err.Error() != c.want {
 				t.Fatalf("got %v, want %s", err, c.want)
 			}
@@ -144,7 +143,10 @@ func TestErrorsSayWhatFailedAndHoldNoSecret(t *testing.T) {
 			}
 		})
 	}
-	if _, err := startGoogle(t).source().NewEAB(context.Background(), "other"); err == nil {
-		t.Fatal("unknown authority accepted")
+	// What systemd's LoadCredential makes of the file: see account.
+	g := startGoogle(t)
+	os.Chmod(g.keyFile, 0o440)
+	if err := g.source().Check(); err != nil {
+		t.Fatal(err)
 	}
 }

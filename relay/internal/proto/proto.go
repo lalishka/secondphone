@@ -65,12 +65,15 @@ func DeviceID(pub ed25519.PublicKey) string {
 }
 
 // WriteMsg writes one JSON message followed by a newline.
-func WriteMsg(w io.Writer, v any) error {
+func WriteMsg(w io.Writer, v any) error { return WriteMsgMax(w, v, MaxLine) }
+
+// WriteMsgMax is WriteMsg with another bound than MaxLine.
+func WriteMsgMax(w io.Writer, v any, limit int) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	if len(b) >= MaxLine {
+	if len(b) >= limit {
 		return errors.New("message too large")
 	}
 	_, err = w.Write(append(b, '\n'))
@@ -79,7 +82,10 @@ func WriteMsg(w io.Writer, v any) error {
 
 // ReadMsg reads one newline-terminated JSON message, byte by byte so nothing
 // past the newline is consumed (the yamux session starts right after).
-func ReadMsg(r io.Reader, v any) error {
+func ReadMsg(r io.Reader, v any) error { return ReadMsgMax(r, v, MaxLine) }
+
+// ReadMsgMax is ReadMsg with another bound than MaxLine.
+func ReadMsgMax(r io.Reader, v any, limit int) error {
 	buf := make([]byte, 0, 256)
 	one := make([]byte, 1)
 	for {
@@ -90,7 +96,7 @@ func ReadMsg(r io.Reader, v any) error {
 			break
 		}
 		buf = append(buf, one[0])
-		if len(buf) >= MaxLine {
+		if len(buf) >= limit {
 			return errors.New("message too large")
 		}
 	}
