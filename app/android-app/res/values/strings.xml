@@ -42,14 +42,14 @@
     <string name="setup_continue_without_all">Continue without all permissions →</string>
 
     <!-- Connection Step (shared by Setup and Settings System Checks) -->
-    <string name="ts_step_sub_cert_prefix">Issuing HTTPS certificate via Let\'s Encrypt</string>
+    <string name="ts_step_sub_cert_prefix">Getting an HTTPS certificate</string>
 
     <!-- Certificate wait formatting -->
     <string name="cert_wait_initial">%1$s (usually 20–45s)…</string>
     <string name="cert_wait_elapsed">%1$s (usually 20–45s · %2$ds)</string>
     <string name="cert_wait_slow">%1$s (still working · %2$ds)</string>
-    <string name="cert_error_network">Could not reach Let\'s Encrypt. Check mobile data/DNS or try Wi-Fi — retrying automatically.</string>
-    <string name="cert_error_rate_limit">Let\'s Encrypt rate limit reached. Retrying automatically later.</string>
+    <string name="cert_error_network">Could not reach the certificate authority. Check mobile data/DNS or try Wi-Fi — retrying automatically.</string>
+    <string name="cert_error_rate_limit">The certificate authority\'s limit is reached. Trying again by itself soon.</string>
     <string name="cert_error_rate_limit_hours">The certificate authority\'s limit is reached, so this phone cannot get its certificate yet. It tries again by itself in about %1$d h. There is nothing you need to do.</string>
     <string name="cert_error_generic">Certificate request failed — retrying automatically.</string>
 
@@ -251,7 +251,7 @@
     <string name="status_missing_binary">Missing libtsfunnel.so at %1$s</string>
     <string name="status_ts_stopped">Connection process stopped (%1$d). Restarting…</string>
     <string name="status_supervisor_error">Error: %1$s</string>
-    <string name="status_cert_provisioning">Getting a Let\'s Encrypt certificate… The first time can take a minute.</string>
+    <string name="status_cert_provisioning">Getting an HTTPS certificate… The first time can take a minute.</string>
     <string name="status_cert_retrying">Certificate request failed, retrying: %1$s</string>
     <string name="notice_bg_kill_low_memory">Android stopped SecondPhone due to low memory. Keep battery usage Unrestricted.</string>
     <string name="notice_bg_kill_generic">Android stopped SecondPhone in the background earlier. Check battery and autostart settings.</string>

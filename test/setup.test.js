@@ -99,10 +99,23 @@ async function limitedSetup(certError) {
 
 test('setup and doctor say at once that the certificate limit is reached and when the phone tries again', {timeout:20000}, async () => {
   const {error,report}=await limitedSetup('certificate authority rate limit reached; retry after '+new Date(Date.now()+4*3600000-60000).toISOString());
-  assert.match(error.message,/certificate authority's limit is reached.*in about 4 h.*Leave SecondPhone on/);
+  assert.match(error.message,/in about 4 h.*Leave SecondPhone on|약 4시간 뒤.*SecondPhone을 켜 두고/);
   const relay=report.checks.find(c=>c.name==='Relay / LIVE');
   assert.equal(relay.ok,false);
-  assert.match(relay.detail,/in about 4 h/);
+  assert.match(relay.detail,/in about 4 h|약 4시간 뒤/);
+});
+
+test('setup waits when the phone tries again for a certificate in minutes, and goes on by itself', {timeout:30000}, async () => {
+  const calls=[], phone=readyPhone(calls), shell=phone.shell, saved=globalThis.fetch, said=[], start=Date.now(), retry=start+2000;
+  const issued=()=>Date.now()>retry+1000;
+  phone.shell=args=>args[0]==='pidof'?'4321':args.join(' ').startsWith('dumpsys notification')&&!issued()?shell(args).replace('Serving MCP through the relay.','Starting'):shell(args);
+  phone.adb=args=>args[0]==='logcat'?'I SecondPhone: [tsfunnel] MCP_URL='+URL_MCP+'\nI SecondPhone: [tsfunnel] CERT_ERROR=certificate authority rate limit reached; retry after '+new Date(retry).toISOString()+' (second authority: no answer)\n'
+    +(issued()?'I SecondPhone: [tsfunnel] CERT_READY=relay\nI SecondPhone: [tsfunnel] RELAY_READY\n':''):'';
+  const github=fakeFetch([]);
+  globalThis.fetch=async input=>{if(String(input).endsWith('/health')&&!issued())throw new Error('no certificate');return github(input);};
+  try{assert.equal((await setup(phone,{noClaude:true},m=>said.push(m),{otherPhones:()=>[]})).mcpUrl,URL_MCP);}
+  finally{globalThis.fetch=saved;}
+  assert.ok(said.some(m=>/tries again by itself/.test(m)),said.join('\n'));
 });
 
 test('setup --no-claude never runs the claude command and says that registration was skipped', async () => {

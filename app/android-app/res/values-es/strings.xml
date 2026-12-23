@@ -42,14 +42,14 @@
     <string name="setup_continue_without_all">Continuar sin todos los permisos →</string>
 
     <!-- Connection Step (shared by Setup and Settings System Checks) -->
-    <string name="ts_step_sub_cert_prefix">Emitiendo certificado HTTPS con Let\'s Encrypt</string>
+    <string name="ts_step_sub_cert_prefix">Obteniendo un certificado HTTPS</string>
 
     <!-- Certificate wait formatting -->
     <string name="cert_wait_initial">%1$s (normalmente 20–45 s)…</string>
     <string name="cert_wait_elapsed">%1$s (normalmente 20–45 s · %2$d s)</string>
     <string name="cert_wait_slow">%1$s (aún trabajando · %2$d s)</string>
-    <string name="cert_error_network">No se pudo contactar a Let\'s Encrypt. Revisa los datos móviles o el DNS o prueba con Wi-Fi; se reintentará automáticamente.</string>
-    <string name="cert_error_rate_limit">Límite de solicitudes de Let\'s Encrypt alcanzado. Se reintentará automáticamente más tarde.</string>
+    <string name="cert_error_network">No se pudo contactar a la autoridad de certificación. Revisa los datos móviles o el DNS o prueba con Wi-Fi; se reintentará automáticamente.</string>
+    <string name="cert_error_rate_limit">Se alcanzó el límite de la autoridad de certificación. Se reintentará solo en breve.</string>
     <string name="cert_error_rate_limit_hours">Se alcanzó el límite de la autoridad de certificación, así que este teléfono aún no puede obtener su certificado. Lo reintentará solo en unas %1$d h. No tienes que hacer nada.</string>
     <string name="cert_error_generic">La solicitud del certificado falló; se reintentará automáticamente.</string>
 
@@ -227,7 +227,7 @@
     <string name="status_missing_binary">Falta libtsfunnel.so en %1$s</string>
     <string name="status_ts_stopped">El proceso de conexión se detuvo (%1$d). Reiniciando…</string>
     <string name="status_supervisor_error">Error: %1$s</string>
-    <string name="status_cert_provisioning">Obteniendo un certificado de Let\'s Encrypt… La primera vez puede tardar un minuto.</string>
+    <string name="status_cert_provisioning">Obteniendo un certificado HTTPS… La primera vez puede tardar un minuto.</string>
     <string name="status_cert_retrying">Falló la solicitud del certificado, reintentando: %1$s</string>
     <string name="notice_bg_kill_low_memory">Android detuvo SecondPhone por falta de memoria. Mantén el uso de batería en Sin restricciones.</string>
     <string name="notice_bg_kill_generic">Android detuvo SecondPhone en segundo plano hace un rato. Revisa los ajustes de batería y de inicio automático.</string>

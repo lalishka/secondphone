@@ -313,7 +313,7 @@ final class MainUi {
             } else {
                 ui.status = Status.WAITING;
                 ui.statusTitle = s.get(UiStrings.Key.BANNER_CERT_TITLE);
-                ui.statusDetail = certWait("Let's Encrypt", st.certProvisioningSince, in.elapsedNow, s);
+                ui.statusDetail = certWait(s.get(UiStrings.Key.TS_STEP_SUB_CERT_PREFIX), st.certProvisioningSince, in.elapsedNow, s);
             }
             ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
         } else {
@@ -556,6 +556,9 @@ final class MainUi {
     private static final java.util.regex.Pattern LIMIT_UNTIL =
             java.util.regex.Pattern.compile("rate limit reached; retry after (\\S+Z)");
 
+    /** A wait up to this long is "soon", not a number of hours. */
+    private static final long LIMIT_SOON_MS = 30 * 60_000L;
+
     /** The plain words for a used-up limit and the hours left, or "" when raw does not say when it ends. */
     static String certLimitNotice(String raw, long wallNow, UiStrings s) {
         java.util.regex.Matcher m = LIMIT_UNTIL.matcher(raw == null ? "" : raw);
@@ -566,6 +569,7 @@ final class MainUi {
         } catch (java.time.DateTimeException e) {
             return "";
         }
+        if (until - wallNow <= LIMIT_SOON_MS) return s.get(UiStrings.Key.CERT_ERROR_RATE_LIMIT);
         long hours = Math.max(1L, (until - wallNow + 3_599_999L) / 3_600_000L);
         return s.get(UiStrings.Key.CERT_ERROR_RATE_LIMIT_HOURS, hours);
     }

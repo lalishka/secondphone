@@ -42,14 +42,14 @@
     <string name="setup_continue_without_all">暂不授予全部权限并继续 →</string>
 
     <!-- Connection Step (shared by Setup and Settings System Checks) -->
-    <string name="ts_step_sub_cert_prefix">正在通过 Let\'s Encrypt 签发 HTTPS 证书</string>
+    <string name="ts_step_sub_cert_prefix">正在获取 HTTPS 证书</string>
 
     <!-- Certificate wait formatting -->
     <string name="cert_wait_initial">%1$s（通常需要 20–45 秒）…</string>
     <string name="cert_wait_elapsed">%1$s（通常需要 20–45 秒 · 已等待 %2$d 秒）</string>
     <string name="cert_wait_slow">%1$s（仍在处理 · 已等待 %2$d 秒）</string>
-    <string name="cert_error_network">无法连接 Let\'s Encrypt。请检查移动数据/DNS 或尝试 Wi-Fi，系统将自动重试。</string>
-    <string name="cert_error_rate_limit">已达到 Let\'s Encrypt 请求限制，稍后将自动重试。</string>
+    <string name="cert_error_network">无法连接证书颁发机构。请检查移动数据/DNS 或尝试 Wi-Fi，系统将自动重试。</string>
+    <string name="cert_error_rate_limit">已达到证书颁发机构的限额，稍后将自动重试。</string>
     <string name="cert_error_rate_limit_hours">已达到证书颁发机构的限额，这部手机暂时无法获取证书。大约 %1$d 小时后会自动重试，您无需进行任何操作。</string>
     <string name="cert_error_generic">证书请求失败，正在自动重试。</string>
 
@@ -245,7 +245,7 @@
     <string name="status_missing_binary">缺少 libtsfunnel.so，路径为 %1$s</string>
     <string name="status_ts_stopped">连接进程已停止（%1$d），正在重启…</string>
     <string name="status_supervisor_error">错误：%1$s</string>
-    <string name="status_cert_provisioning">正在获取 Let\'s Encrypt 证书…首次获取可能需要一分钟。</string>
+    <string name="status_cert_provisioning">正在获取 HTTPS 证书…首次获取可能需要一分钟。</string>
     <string name="status_cert_retrying">证书请求失败，正在重试：%1$s</string>
     <string name="notice_bg_kill_low_memory">Android 因内存不足停止了 SecondPhone。请将电池使用设置为「不受限制」。</string>
     <string name="notice_bg_kill_generic">Android 此前在后台停止了 SecondPhone。请检查电池和自启动设置。</string>
