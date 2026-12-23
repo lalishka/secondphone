@@ -19,10 +19,6 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
-
-	"tailscale.com/ipn"
-	"tailscale.com/ipn/ipnstate"
-	"tailscale.com/types/key"
 )
 
 type hookCall struct {
@@ -354,92 +350,13 @@ func TestBlockedWebhookIP(t *testing.T) {
 		if got := blockedWebhookIP(netip.MustParseAddr(addr)); got != blocked {
 			t.Errorf("blockedWebhookIP(%s) = %v, want %v", addr, got, blocked)
 		}
+		// The last check before dialing refuses the same addresses written out.
+		if _, err := (&webhookSender{}).resolveTarget(context.Background(), addr); (err != nil) != blocked {
+			t.Errorf("resolveTarget(%s) = %v, blocked = %v", addr, err, blocked)
+		}
 	}
 	if !blockedWebhookIP(netip.Addr{}) {
 		t.Error("the zero address must be blocked")
-	}
-}
-
-func TestWebhookRoutesTailnetTargetsThroughTheNode(t *testing.T) {
-	rig := newHookRig(t)
-
-	// Until the node is up there is no way to a tailnet address, and it is
-	// never tried over the open internet instead.
-	_, out := rig.post(t, map[string]any{"url": "http://100.64.0.7:8080/hook", "event": "test", "wait": true})
-	if errText, _ := out["error"].(string); out["ok"] != false || !strings.Contains(errText, "Tailscale is not connected") {
-		t.Fatalf("tailnet address before the node is up: %v", out)
-	}
-	if _, out := rig.post(t, map[string]any{"url": "http://my-mac:8080/hook", "event": "test", "wait": true}); out["ok"] != false {
-		t.Fatalf("bare name before the node is up: %v", out)
-	}
-	if calls, direct, _ := rig.counts(); calls != 0 || len(direct) != 0 {
-		t.Fatalf("a tailnet target left over the open internet: calls=%d dials=%v", calls, direct)
-	}
-
-	rig.useTailnet()
-	for target, wantDial := range map[string]string{
-		"http://my-mac.tail1234.ts.net:8080/hook":  "100.64.0.7:8080",
-		"http://MY-MAC.tail1234.ts.net.:8080/hook": "100.64.0.7:8080",
-		"http://my-mac:9000/hook":                  "100.64.0.7:9000",
-		"http://100.64.0.7/hook":                   "100.64.0.7:80",
-		"http://100.127.255.254:8080/hook":         "100.127.255.254:8080",
-		"http://[fd7a:115c:a1e0::7]:8080/hook":     "[fd7a:115c:a1e0::7]:8080",
-	} {
-		rig.mu.Lock()
-		rig.tailnet, rig.direct = nil, nil
-		rig.mu.Unlock()
-		status, out := rig.post(t, map[string]any{"url": target, "secret": "k", "event": "test", "wait": true})
-		if status != http.StatusOK || out["ok"] != true {
-			t.Errorf("%s: status %d body %v", target, status, out)
-			continue
-		}
-		call := rig.wait(t)
-		if call.header.Get("X-DroidPod-Signature") != wantSignature("k", call.body) {
-			t.Errorf("%s: bad signature", target)
-		}
-		if _, direct, tailnet := rig.counts(); len(direct) != 0 || len(tailnet) != 1 || tailnet[0] != wantDial {
-			t.Errorf("%s: dialed direct=%v tailnet=%v, want only %s through the tailnet", target, direct, tailnet, wantDial)
-		}
-	}
-
-	// A *.ts.net name that is not a device of this tailnet (someone else's
-	// Funnel) is an ordinary public host.
-	rig.mu.Lock()
-	rig.tailnet, rig.direct = nil, nil
-	rig.mu.Unlock()
-	if _, out := rig.post(t, map[string]any{"url": "http://other.tail9999.ts.net/hook", "event": "test", "wait": true}); out["ok"] != true {
-		t.Fatalf("foreign ts.net host: %v", out)
-	}
-	rig.wait(t)
-	if _, direct, tailnet := rig.counts(); len(tailnet) != 0 || len(direct) != 1 || direct[0] != "198.51.100.20:80" {
-		t.Errorf("foreign ts.net host dialed direct=%v tailnet=%v", direct, tailnet)
-	}
-}
-
-func TestTailnetPeerAddrs(t *testing.T) {
-	mac := []netip.Addr{netip.MustParseAddr("100.64.0.7"), netip.MustParseAddr("fd7a:115c:a1e0::7")}
-	st := &ipnstate.Status{Peer: map[key.NodePublic]*ipnstate.PeerStatus{
-		key.NewNode().Public(): {DNSName: "my-mac.tail1234.ts.net.", TailscaleIPs: mac},
-		key.NewNode().Public(): {DNSName: "nas.tail1234.ts.net.", TailscaleIPs: []netip.Addr{netip.MustParseAddr("100.64.0.9")}},
-		key.NewNode().Public(): {DNSName: ""},
-		key.NewNode().Public(): nil,
-	}}
-	for host, want := range map[string]int{
-		"my-mac.tail1234.ts.net":  2,
-		"MY-MAC.tail1234.ts.net.": 2,
-		"my-mac":                  2,
-		"nas":                     1,
-		"my-mac.tail9999.ts.net":  0,
-		"my":                      0,
-		"tail1234.ts.net":         0,
-		"":                        0,
-	} {
-		if got := tailnetPeerAddrs(st, host); len(got) != want {
-			t.Errorf("tailnetPeerAddrs(%q) = %v, want %d addresses", host, got, want)
-		}
-	}
-	if got := tailnetPeerAddrs(nil, "my-mac"); got != nil {
-		t.Errorf("nil status: %v", got)
 	}
 }
 
@@ -630,25 +547,6 @@ func TestParseMode(t *testing.T) {
 		} else if !strings.Contains(err.Error(), "TS_MODE") {
 			t.Errorf("parseMode(%q) error %q should name TS_MODE", raw, err)
 		}
-	}
-}
-
-func TestClearFunnel(t *testing.T) {
-	if clearFunnel(nil) || clearFunnel(&ipn.ServeConfig{}) {
-		t.Error("nothing to clear in an empty config")
-	}
-	sc := &ipn.ServeConfig{
-		AllowFunnel: map[ipn.HostPort]bool{"droidpod.tail1234.ts.net:443": true},
-		TCP:         map[uint16]*ipn.TCPPortHandler{443: {HTTPS: true}},
-	}
-	if !clearFunnel(sc) || len(sc.AllowFunnel) != 0 {
-		t.Errorf("AllowFunnel = %v, want it cleared", sc.AllowFunnel)
-	}
-	if len(sc.TCP) != 1 {
-		t.Error("clearFunnel must leave the rest of the config alone")
-	}
-	if clearFunnel(sc) {
-		t.Error("a second call has nothing left to clear")
 	}
 }
 

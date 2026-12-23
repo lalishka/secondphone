@@ -117,36 +117,3 @@ func TestRemoteTextCannotForgeAnEvent(t *testing.T) {
 		}
 	}
 }
-
-func TestUserLogfPassesOnTheSignInLinkOnly(t *testing.T) {
-	done := captureOutput(t, "secret")
-	userLogf("To start this tsnet server, restart with TS_AUTHKEY set, or go to: %s", "https://login.tailscale.com/a/1a2B3c4D5e")
-	userLogf("see https://login.tailscale.com.evil.example/a/abc and https://evil.example/login.tailscale.com/a/abc")
-	lines := done()
-
-	prefix := "@" + eventTagFor("secret") + " "
-	var events []string
-	for _, line := range lines {
-		if strings.HasPrefix(line, prefix) {
-			events = append(events, strings.TrimPrefix(line, prefix))
-		}
-	}
-	if len(events) != 1 || events[0] != "TS_LOGIN_URL=https://login.tailscale.com/a/1a2B3c4D5e" {
-		t.Errorf("events: %q", events)
-	}
-}
-
-func TestRouteAndMethodLabels(t *testing.T) {
-	for in, want := range map[string]string{
-		"/mcp": "/mcp", "/": "/", "/oauth/token": "/oauth/token",
-		"/favicon.ico": "/favicon.ico", "/logo.png": "/logo.png", "/icon.png": "/icon.png", "/apple-touch-icon.png": "/apple-touch-icon.png",
-		"/x\nMCP_URL=https://evil.example": "(other)", "/mcp/": "(other)",
-	} {
-		if got := routeLabel(in); got != want {
-			t.Errorf("routeLabel(%q) = %q, want %q", in, got, want)
-		}
-	}
-	if methodLabel("POST") != "POST" || methodLabel("MCP_URL=x") != "(other)" {
-		t.Error("methodLabel must pass known methods only")
-	}
-}

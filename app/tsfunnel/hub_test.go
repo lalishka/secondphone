@@ -323,8 +323,10 @@ func TestHubSignatureIsChecked(t *testing.T) {
 	if code, _ := f.signedCall(t, stranger, f.targetHost, "phone_status", nil, now); code != 401 {
 		t.Fatalf("unpinned key: %d, want 401", code)
 	}
-	// A pinned key's signature does not cover another key's claim.
-	payload, _, _ := strings.Cut(strings.TrimPrefix(auth, hubAuthScheme+" "), ".")
+	// A pinned key's signature does not cover another key's claim. The call is a
+	// new one: a used nonce would be refused whatever the signature says.
+	unused := signHubCall(f.hubKey, f.targetHost, "Muse", "c", scopeFull, false, body, now)
+	payload, _, _ := strings.Cut(strings.TrimPrefix(unused, hubAuthScheme+" "), ".")
 	forged := hubAuthScheme + " " + payload + "." + base64.RawURLEncoding.EncodeToString(ed25519.Sign(stranger, []byte(hubCallContext+payload)))
 	if code, _ := f.post(t, forged, body); code != 401 {
 		t.Fatalf("forged signature: %d, want 401", code)

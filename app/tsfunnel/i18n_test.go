@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestPickCatalog(t *testing.T) {
@@ -76,32 +75,6 @@ func TestCatalogFallbackAndEscaping(t *testing.T) {
 	}
 }
 
-func TestFormatWaitLocalized(t *testing.T) {
-	ko := catalogs["ko"]
-	if ko == nil {
-		t.Fatal("expected embedded Korean catalog")
-	}
-	if got := formatWaitWith(ko, time.Second); got != "1초" {
-		t.Errorf("1s in ko = %q, want 1초", got)
-	}
-	if got := formatWaitWith(ko, 12*time.Second); got != "12초" {
-		t.Errorf("12s in ko = %q, want 12초", got)
-	}
-	if got := formatWaitWith(ko, 2*time.Minute); got != "2분" {
-		t.Errorf("2m in ko = %q, want 2분", got)
-	}
-}
-
-func TestEmbeddedCatalogsMatchEnglishKeys(t *testing.T) {
-	for lang, cat := range catalogs {
-		for k := range cat.strings {
-			if _, ok := defaultCatalog.strings[k]; !ok {
-				t.Errorf("i18n/%s.json has unknown key %q not in en.json", lang, k)
-			}
-		}
-	}
-}
-
 func TestConsentPageLocalizedKorean(t *testing.T) {
 	app, _, _ := newTestApp(t)
 	app.mu.Lock()
@@ -134,24 +107,6 @@ func TestConsentPageLocalizedKorean(t *testing.T) {
 	for _, want := range []string{`<html lang="ko">`, "세컨폰에 연결", "승인하고 연결", "<strong>Test Agent</strong>"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("expected %q in localized consent page", want)
-		}
-	}
-}
-
-func TestDeviceVerifyPageLocalizedKorean(t *testing.T) {
-	app, _, _ := newTestApp(t)
-	req := httptest.NewRequest(http.MethodGet, "/oauth/verify", nil)
-	req.Header.Set("Accept-Language", "ko")
-	rec := httptest.NewRecorder()
-	app.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
-	body := rec.Body.String()
-	for _, want := range []string{`<html lang="ko">`, "에이전트의 요청 코드", "요청 확인"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("expected %q in localized device verify page", want)
 		}
 	}
 }

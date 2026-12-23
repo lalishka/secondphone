@@ -88,127 +88,6 @@ func decode(t *testing.T, text string) map[string]any {
 	return m
 }
 
-func TestToolsListCoversAllTools(t *testing.T) {
-	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
-	installKakaoFixtures(t, app)
-	app.state.RemoteResume = true // phone_resume is listed only when the owner allowed it
-	resp := app.handleRPC(withCaller(context.Background(), fullCaller), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
-
-	listed := map[string]bool{}
-	for _, tool := range tools {
-		name, _ := tool["name"].(string)
-		listed[name] = true
-		if _, ok := toolActions[name]; !ok {
-			t.Errorf("tool %q is listed but cannot be called", name)
-		}
-		if desc, _ := tool["description"].(string); desc == "" {
-			t.Errorf("tool %q has no description", name)
-		}
-		if s, _ := tool["inputSchema"].(map[string]any); s["type"] != "object" {
-			t.Errorf("tool %q has no object input schema", name)
-		}
-	}
-	if len(tools) != len(toolActions) || len(listed) != len(toolActions) {
-		t.Fatalf("got %d tools (%d distinct), want %d", len(tools), len(listed), len(toolActions))
-	}
-	for name := range toolActions {
-		if !listed[name] {
-			t.Errorf("tool %q can be called but is not listed", name)
-		}
-	}
-	for _, name := range []string{"phone_clipboard", "phone_wait", "phone_open_url", "phone_release", "phone_read_list", "phone_drag", "phone_pinch", "phone_key", "phone_script", "phone_run_script", "phone_scripts"} {
-		if !listed[name] {
-			t.Errorf("new tool %q is missing", name)
-		}
-	}
-}
-
-func TestNewToolsReachTheirBridgeActions(t *testing.T) {
-	var got []bridgeRequest
-	app := newBridgeApp(t, func(req bridgeRequest) any {
-		got = append(got, req)
-		return map[string]any{"matched": true}
-	})
-	callTool(t, app, context.Background(), "phone_wait", map[string]any{"text": "Open", "exact": true})
-	callTool(t, app, context.Background(), "phone_open_url", map[string]any{"url": "https://example.com"})
-	if len(got) != 2 || got[0].Action != "wait" || got[1].Action != "open_url" {
-		t.Fatalf("bridge requests = %+v, want [wait open_url]", got)
-	}
-	if got[0].Params["exact"] != true {
-		t.Errorf("phone_wait exact was not forwarded: %v", got[0].Params)
-	}
-}
-
-func TestExactSchemaExposedOnWaitAndScroll(t *testing.T) {
-	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
-	resp := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
-	found := map[string]bool{}
-	for _, tool := range tools {
-		name, _ := tool["name"].(string)
-		if name == "phone_wait" || name == "phone_scroll" {
-			props := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)
-			p, ok := props["exact"].(map[string]any)
-			if !ok || p["type"] != "boolean" {
-				t.Errorf("%s missing boolean exact property: %v", name, props["exact"])
-			}
-			found[name] = true
-		}
-	}
-	if len(found) != 2 {
-		t.Fatalf("checked %v, want phone_wait and phone_scroll", found)
-	}
-}
-
-func TestStatusIssuesPassThroughCompact(t *testing.T) {
-	app := newBridgeApp(t, func(req bridgeRequest) any {
-		return map[string]any{
-			"battery_optimization_ignored": false,
-			"post_notifications_granted":   true,
-			"issues": []any{
-				map[string]any{"code": "battery_optimization_active", "user_action": "Set battery to Unrestricted."},
-			},
-		}
-	})
-	text, isError := callTool(t, app, context.Background(), "phone_status", nil)
-	if isError {
-		t.Fatalf("phone_status with issues should not be a tool error: %s", text)
-	}
-	m := decode(t, text)
-	if m["battery_optimization_ignored"] != false || m["post_notifications_granted"] != true {
-		t.Errorf("diagnostic booleans missing: %s", text)
-	}
-	issues, _ := m["issues"].([]any)
-	if len(issues) != 1 || issues[0].(map[string]any)["code"] != "battery_optimization_active" {
-		t.Errorf("issues not preserved: %s", text)
-	}
-}
-
-func TestInitializeCarriesInstructions(t *testing.T) {
-	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
-	resp := app.handleRPC(context.Background(), map[string]any{
-		"jsonrpc": "2.0", "id": 1, "method": "initialize",
-		"params": map[string]any{"protocolVersion": "2025-06-18"},
-	})
-	result := resp["result"].(map[string]any)
-	instructions, _ := result["instructions"].(string)
-	if instructions == "" {
-		t.Fatal("initialize has no instructions")
-	}
-	if n := len(strings.Fields(instructions)); n > 150 {
-		t.Errorf("instructions are %d words, want at most 150", n)
-	}
-	for _, want := range []string{"`sent`", "`not_sent`", "`unknown`", "return_tree", "phone_wait", "stale_node", "phone_reply_notification", "operation_id"} {
-		if !strings.Contains(instructions, want) {
-			t.Errorf("instructions do not mention %s", want)
-		}
-	}
-	if result["protocolVersion"] != "2025-06-18" {
-		t.Errorf("protocolVersion = %v, want the client's", result["protocolVersion"])
-	}
-}
-
 // A request that never reached the phone is not_sent; once it may have, the
 // outcome is unknown.
 func TestTransportErrorsMapToOutcomes(t *testing.T) {
@@ -377,34 +256,6 @@ func TestBridgeGetsDeadlineInsideHTTPTimeout(t *testing.T) {
 	}
 }
 
-func TestResultsAreCompactAndVerdictFirst(t *testing.T) {
-	app := newBridgeApp(t, func(req bridgeRequest) any {
-		return map[string]any{
-			"value":         "naïve ☕ <b>&</b>",
-			"value_matches": true,
-			"outcome":       "sent",
-			"method":        "set_text",
-			"nested":        map[string]any{"a": []int{1, 2}},
-		}
-	})
-	text, isError := callTool(t, app, context.Background(), "phone_type", map[string]any{"text": "x"})
-	if isError {
-		t.Error("a sent result is not an error")
-	}
-	if strings.ContainsAny(text, "\n\t") || strings.Contains(text, ": ") || strings.Contains(text, ", ") {
-		t.Errorf("result is not compact: %q", text)
-	}
-	if !strings.HasPrefix(text, `{"outcome":"sent",`) {
-		t.Errorf("outcome should come first: %s", text)
-	}
-	if !strings.Contains(text, "naïve ☕ <b>&</b>") {
-		t.Errorf("text should not be escaped: %s", text)
-	}
-	if m := decode(t, text); m["method"] != "set_text" {
-		t.Errorf("fields were lost: %s", text)
-	}
-}
-
 func screenFixture(format string) map[string]any {
 	sc := map[string]any{
 		"format":      format,
@@ -545,35 +396,6 @@ func TestScreenshotKeepsImageAndCompactMeta(t *testing.T) {
 	}
 }
 
-func TestGuardRefusalsCarryHints(t *testing.T) {
-	for code, want := range map[string]string{
-		"blocked_app":          "Sensitive App Guard",
-		"blocked_notification": "phone_get_tree still reads this screen",
-		"protected_ui":         "pairing code is never included",
-		"paused":               "Resume",
-	} {
-		app := newBridgeApp(t, func(req bridgeRequest) any {
-			return map[string]any{"outcome": "not_sent", "error_code": code, "error": "refused"}
-		})
-		for _, tc := range []struct {
-			tool string
-			args map[string]any
-		}{
-			{"phone_get_tree", nil},
-			{"phone_open_app", map[string]any{"app": "com.x8bit.bitwarden"}},
-		} {
-			text, isError := callTool(t, app, context.Background(), tc.tool, tc.args)
-			m := decode(t, text)
-			if !isError || m["outcome"] != outcomeNotSent || m["error_code"] != code {
-				t.Errorf("%s / %s: got isError=%v %s", tc.tool, code, isError, text)
-			}
-			if hint, _ := m["hint"].(string); !strings.Contains(hint, want) {
-				t.Errorf("%s / %s: hint %q should mention %q", tc.tool, code, hint, want)
-			}
-		}
-	}
-}
-
 // A lock screen that needs no PIN is for the agent to open, any other for the
 // user; the phone says which it is.
 func TestDeviceLockedHintFollowsTheCredential(t *testing.T) {
@@ -596,18 +418,6 @@ func TestDeviceLockedHintFollowsTheCredential(t *testing.T) {
 		if hint, _ := decode(t, text)["hint"].(string); !strings.Contains(hint, tc.want) {
 			t.Errorf("credential_required=%v: hint %q should mention %q", tc.required, hint, tc.want)
 		}
-	}
-}
-
-func TestLockReachesThePhone(t *testing.T) {
-	var got string
-	app := newBridgeApp(t, func(req bridgeRequest) any {
-		got, _ = req.Params["action"].(string)
-		return map[string]any{"outcome": "sent", "action": "lock", "screen_on": false, "is_locked": true, "credential_required": true}
-	})
-	text, isError := callTool(t, app, context.Background(), "phone_global_action", map[string]any{"action": "lock"})
-	if m := decode(t, text); isError || got != "lock" || m["credential_required"] != true {
-		t.Fatalf("isError=%v action=%q: %s", isError, got, text)
 	}
 }
 

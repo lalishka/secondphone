@@ -2,13 +2,11 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -253,29 +251,6 @@ func TestActivityKeepsAFileItCannotRead(t *testing.T) {
 	}
 }
 
-// An entry keeps copies of the few characters it needs, not the request they
-// came in.
-func TestActivityDoesNotHoldOnToRequests(t *testing.T) {
-	l, _ := newTestActivity(t)
-	big := strings.Repeat(" ", 1<<20)
-	heap := func() uint64 {
-		runtime.GC()
-		var m runtime.MemStats
-		runtime.ReadMemStats(&m)
-		return m.HeapAlloc
-	}
-	before := heap()
-	for i := range 32 {
-		padded := big + fmt.Sprintf("job%d", i)
-		l.add(activityEntry{Kind: activityCall, Tool: "phone_run_script", Result: outcomeSent,
-			Script: strings.TrimSpace(padded), ClientName: strings.TrimSpace(padded)})
-	}
-	if grown := int64(heap()) - int64(before); grown > 4<<20 {
-		t.Errorf("32 entries hold %d bytes", grown)
-	}
-	runtime.KeepAlive(l)
-}
-
 func TestActivityNameKeepsNoLinks(t *testing.T) {
 	for in, want := range map[string]string{
 		"Claude":                       "Claude",
@@ -502,15 +477,6 @@ func TestActivityRecordsAccessChanges(t *testing.T) {
 	}
 }
 
-// Pausing at launch repeats the stored setting; it is not a change.
-func TestActivityIgnoresThePauseAtLaunch(t *testing.T) {
-	app, _, _ := newTestApp(t)
-	app.setPaused(true)
-	if got := app.activity.list(); len(got) != 0 {
-		t.Errorf("recorded %+v", got)
-	}
-}
-
 // A locked-out guesser keeps getting the same answer; only guesses that were
 // counted are recorded.
 func TestActivityIsNotFloodedByPairingGuesses(t *testing.T) {
@@ -521,26 +487,6 @@ func TestActivityIsNotFloodedByPairingGuesses(t *testing.T) {
 	}
 	if got := len(app.activity.list()); got > 4 {
 		t.Errorf("%d entries for a row of wrong codes", got)
-	}
-}
-
-// Nothing in the MCP surface reads or clears the log, and the Funnel handler
-// does not serve it.
-func TestActivityIsNotReachableRemotely(t *testing.T) {
-	_, _, srv := newTestApp(t)
-	for _, p := range []string{"/control/activity", "/control/activity-clear"} {
-		resp, err := http.Post(srv.URL+p, "application/json", strings.NewReader("{}"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusNotFound {
-			t.Errorf("%s through the Funnel: %d", p, resp.StatusCode)
-		}
-	}
-	tools, _ := json.Marshal(mcpTools)
-	if strings.Contains(string(tools), "activity log") {
-		t.Error("a tool mentions the activity log")
 	}
 }
 

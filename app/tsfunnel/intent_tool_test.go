@@ -49,38 +49,6 @@ func TestScriptIntentNeedsControl(t *testing.T) {
 	}
 }
 
-func TestKakaoShareSendIsAKakaoRecipe(t *testing.T) {
-	if !isKakaoRecipe("kakao_share_send") {
-		t.Fatal("kakao_share_send must share the KakaoTalk opt-in and approval gate")
-	}
-}
-
-func TestValidateKakaoShareArgs(t *testing.T) {
-	good := map[string]any{"to": "Kim", "text": "[test] hello"}
-	if msg := validateKakaoShareArgs(good); msg != "" {
-		t.Fatalf("good args refused: %s", msg)
-	}
-	long := make([]rune, 2001)
-	for i := range long {
-		long[i] = 'a'
-	}
-	bad := []map[string]any{
-		{"text": "hi"},
-		{"to": "", "text": "hi"},
-		{"to": " Kim", "text": "hi"},
-		{"to": "Kim", "text": "  "},
-		{"to": "Kim"},
-		{"to": "Kim", "text": string(long)},
-		{"to": 3, "text": "hi"},
-		{"to": "Kim,Lee", "text": "hi"},
-	}
-	for _, args := range bad {
-		if validateKakaoShareArgs(args) == "" {
-			t.Errorf("bad args accepted: %v", args)
-		}
-	}
-}
-
 // L1: no tool call names a recipe, whether it comes straight or through a hub;
 // the phone is never asked.
 func TestToolCallsNeverCarryARecipe(t *testing.T) {

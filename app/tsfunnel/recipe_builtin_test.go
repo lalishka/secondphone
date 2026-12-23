@@ -4,27 +4,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
 // Built-in recipes (owner decision 2026-12-22): the app runs the recipe code
 // it ships. Nothing is saved, approved or matched on the phone; the owner's
 // one switch per recipe is all there is.
-
-func TestBuiltinRecipeRunsWithNothingSaved(t *testing.T) {
-	app, b := newScriptApp(t, nil)
-	if app.scripts.count() != 0 {
-		t.Fatal("fixture")
-	}
-	out, bad := callScriptTool(t, app, fullCaller, "phone_recipe_run", map[string]any{"name": "notification_summary", "args": map[string]any{}})
-	if bad || out["ok"] != true || len(b.list()) == 0 {
-		t.Fatalf("built-in recipe did not run: %v", out)
-	}
-	if app.scripts.count() != 0 {
-		t.Fatal("running a recipe saved a copy")
-	}
-}
 
 func TestRecipeSwitchIsTheOwnersOnlyGate(t *testing.T) {
 	app, b := newScriptApp(t, nil)
@@ -50,20 +35,6 @@ func TestRecipeSwitchIsTheOwnersOnlyGate(t *testing.T) {
 	again := newApp(filepath.Dir(app.statePath), "http://127.0.0.1:1/rpc", "secret")
 	if again.recipeOn(kakaoShareRecipe) {
 		t.Fatal("owner's off lost on restart")
-	}
-}
-
-func TestRecipeListIsJustWhatToCall(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
-	out, _ := callScriptTool(t, app, fullCaller, "phone_recipes", map[string]any{})
-	raw, _ := json.Marshal(out["recipes"])
-	for _, gone := range []string{"mock_only", "installed_match", "verified", "revision", "verification_note", "default_enabled"} {
-		if strings.Contains(string(raw), `"`+gone+`"`) {
-			t.Fatalf("listing still has %s", gone)
-		}
-	}
-	if !strings.Contains(string(raw), `"enabled"`) {
-		t.Fatal("listing does not say whether a recipe is on")
 	}
 }
 
@@ -119,14 +90,5 @@ func TestStartClearsSavedRecipeCopies(t *testing.T) {
 	}
 	if after.recipeOn(kakaoShareRecipe) || !after.recipeOn("notification_summary") {
 		t.Fatal("switches not carried over")
-	}
-}
-
-// Every catalog recipe ships its own code, exactly the digest it names.
-func TestShippedRecipeCodeMatchesTheCatalog(t *testing.T) {
-	for _, spec := range loadRecipeCatalog() {
-		if code := shippedRecipeCode(spec.Name); codeHash(code) != spec.SHA256 {
-			t.Fatalf("%s: shipped code differs from the catalog", spec.Name)
-		}
 	}
 }

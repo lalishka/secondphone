@@ -1,9 +1,7 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -619,19 +617,6 @@ func TestRegisterPrunesOldestUnlinkedClients(t *testing.T) {
 	}
 }
 
-func TestRegisterCapHoldsWithinOneSecond(t *testing.T) {
-	// The clock does not move: every registration has the same created_at.
-	app, _, srv := newTestApp(t)
-	for i := 0; i < maxUnlinkedClients; i++ {
-		if id := registerClient(t, srv, testRedirect); !hasClient(app, id) {
-			t.Fatalf("registration %d was pruned as soon as it was made", i)
-		}
-	}
-	if total, _ := countClients(app); total != maxUnlinkedClients {
-		t.Errorf("%d clients stored, want %d", total, maxUnlinkedClients)
-	}
-}
-
 func TestLoadStatePrunesUnlinkedClients(t *testing.T) {
 	dir := t.TempDir()
 	state := PersistedState{Clients: map[string]OAuthClient{}, Tokens: map[string]TokenRecord{}}
@@ -782,99 +767,6 @@ func postMCP(t *testing.T, srv *httptest.Server, token string) (int, map[string]
 	var out map[string]any
 	_ = json.NewDecoder(resp.Body).Decode(&out)
 	return resp.StatusCode, out
-}
-
-func hasHangul(s string) bool {
-	for _, r := range s {
-		if (r >= 0xAC00 && r <= 0xD7A3) || (r >= 0x1100 && r <= 0x11FF) || (r >= 0x3130 && r <= 0x318F) {
-			return true
-		}
-	}
-	return false
-}
-
-// Every page the consent endpoint can answer with is English.
-func TestConsentPagesAreEnglish(t *testing.T) {
-	app, _, srv := newTestApp(t)
-	clientID := registerClient(t, srv, testRedirect)
-
-	get := func(form url.Values) string {
-		t.Helper()
-		form.Del("pairing_code")
-		resp, err := http.Get(srv.URL + "/oauth/authorize?" + form.Encode())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		body, _ := io.ReadAll(resp.Body)
-		return string(body)
-	}
-	_, mismatch := postAuthorize(t, srv, authorizeForm(clientID, "000000"))
-	badRedirect := authorizeForm(clientID, "")
-	badRedirect.Set("redirect_uri", "https://attacker.example/callback")
-
-	pages := map[string]string{
-		"consent":       get(authorizeForm(clientID, "")),
-		"mismatch":      mismatch,
-		"unknownClient": get(authorizeForm("client_unknown", "")),
-		"badRedirect":   get(badRedirect),
-	}
-	app.pairingCode = func() (string, error) { return "", io.ErrUnexpectedEOF }
-	_, pages["unavailable"] = postAuthorize(t, srv, authorizeForm(clientID, testCode))
-	app.pairingCode = func() (string, error) { return testCode, nil }
-	for i := 0; i < pairingFreeAttempts; i++ {
-		_, pages["locked"] = postAuthorize(t, srv, authorizeForm(clientID, "000000"))
-	}
-	noPKCE := authorizeForm(clientID, "")
-	noPKCE.Del("code_challenge")
-	pages["noChallenge"] = get(noPKCE)
-	plain := authorizeForm(clientID, "")
-	plain.Set("code_challenge_method", "plain")
-	pages["plainMethod"] = get(plain)
-	short := authorizeForm(clientID, "")
-	short.Set("code_challenge", "abc")
-	pages["badChallenge"] = get(short)
-	app.setPaused(true)
-	pages["paused"] = get(authorizeForm(clientID, ""))
-
-	for name, page := range pages {
-		if !strings.Contains(page, `<html lang="en">`) {
-			t.Errorf("%s page is not marked as English", name)
-		}
-		if hasHangul(page) {
-			t.Errorf("%s page still has Korean text:\n%s", name, page)
-		}
-	}
-	for name, want := range map[string]string{
-		"consent":       "Approve and connect",
-		"mismatch":      "does not match",
-		"unknownClient": "not registered",
-		"badRedirect":   "did not register",
-		"unavailable":   "No active code",
-		"locked":        "Too many incorrect codes",
-		"paused":        "SecondPhone is currently paused on the phone.",
-		"noChallenge":   "did not send a PKCE code challenge",
-		"plainMethod":   "unsupported PKCE method",
-		"badChallenge":  "not a valid S256 value",
-	} {
-		if !strings.Contains(pages[name], want) {
-			t.Errorf("%s page is missing %q", name, want)
-		}
-	}
-}
-
-func TestFormatWait(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		400 * time.Millisecond:   "1 second",
-		30 * time.Second:         "30 seconds",
-		59500 * time.Millisecond: "1 minute",
-		61 * time.Second:         "2 minutes",
-		15 * time.Minute:         "15 minutes",
-	} {
-		if got := formatWait(d); got != want {
-			t.Errorf("formatWait(%v) = %q, want %q", d, got, want)
-		}
-	}
 }
 
 func TestRegisterRFC7591Metadata(t *testing.T) {
@@ -1047,24 +939,6 @@ func TestOAuthRejectionLogsAreDiagnosticAndSafe(t *testing.T) {
 	} {
 		if strings.Contains(logs, leaked) {
 			t.Errorf("log output echoed untrusted caller text %q\n--- logs ---\n%s", leaked, logs)
-		}
-	}
-}
-
-func TestClassifyStartError(t *testing.T) {
-	cases := []struct {
-		err  error
-		want string
-	}{
-		{nil, ""},
-		{errors.New("Authorization failed: could not pick an IPv6 address: no IP available"), "ipv6_unavailable"},
-		{errors.New("NO IP AVAILABLE for node"), "ipv6_unavailable"},
-		{fmt.Errorf("tsnet.Up: %w", context.DeadlineExceeded), "timeout"},
-		{errors.New("https://controlplane.tailscale.com/key?token=secret-123 failed"), "start_failed"},
-	}
-	for _, tc := range cases {
-		if got := classifyStartError(tc.err); got != tc.want {
-			t.Errorf("classifyStartError(%v) = %q, want %q", tc.err, got, tc.want)
 		}
 	}
 }

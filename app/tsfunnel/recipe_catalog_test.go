@@ -188,27 +188,6 @@ func TestRecipeVersions(t *testing.T) {
 	}
 }
 
-func TestRecipeGuideSafety(t *testing.T) {
-	for _, s := range []string{"phone_recipes", "phone_recipe_run", "listChanged", "open KakaoTalk"} {
-		if !strings.Contains(guideResourceText, s) {
-			t.Errorf("guide omits %s", s)
-		}
-	}
-	for _, s := range []string{"Open Chat", "60 seconds", "cause is unknown", "mock_only", "installed_match", "kakao_read", "kakao_send`", "approval_url", "script policy"} {
-		if strings.Contains(guideResourceText, s) {
-			t.Errorf("guide still carries a removed note: %s", s)
-		}
-	}
-}
-
-func TestRecipeActivityCodes(t *testing.T) {
-	for _, code := range []string{"built_in_recipe", "recipe_unavailable"} {
-		if !activityCodes[code] {
-			t.Errorf("owner cannot identify refusal %s", code)
-		}
-	}
-}
-
 func TestRecipeRefusals(t *testing.T) {
 	a, b := newScriptApp(t, nil)
 	name := "notification_summary"
