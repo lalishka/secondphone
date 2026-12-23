@@ -58,7 +58,7 @@ Every moving part lives inside one Android APK (`dev.sweetheart.secondphone`): a
 
 - Released `v0.7.1` Android APK (version code 7) + Go `tsfunnel` server. GitHub Actions CI runs `go vet`, `go test -race`, the plain-JVM app tests (`android-app/test.sh`), and the Robolectric screen and service tests (`android-app/test-robolectric.sh`).
 - Verified by the project on one physical device (`POCO X3 Pro`, Android 17 / API 37). Users have reported on more devices, with Android 10, 13, 15, 16 and 17: `docs/setup.md`, "Tested on".
-- Shipped: adaptive launcher icon (`@mipmap/ic_launcher`, `ic_launcher_round`, including the Android 13+ monochrome themed-icon layer `@drawable/ic_launcher_monochrome`); README branding and a GitHub Pages landing page with an install and connect flow (`docs/index.html`, `docs/install.html`); separated first-run Setup vs headless-appliance `Home` / `Settings` IA.
+- Shipped: adaptive launcher icon (`@mipmap/ic_launcher`, `ic_launcher_round`, including the Android 13+ monochrome themed-icon layer `@drawable/ic_launcher_monochrome`); README branding; separated first-run Setup vs headless-appliance `Home` / `Settings` IA.
 - Reference screenshots live in `docs/screenshots/`.
 - No fabricated user counts, testimonials, or unverified device compatibility claims.
 
