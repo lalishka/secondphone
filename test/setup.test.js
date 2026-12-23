@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setup, plan, doctor} from '../lib/device.js';
 import {PKG, ACCESS, LISTENER, VERSION} from '../lib/core.js';
+import {approvalByAi} from '../lib/usb-approval.js';
 
 const URL_MCP='https://device.sp.log8.kr/mcp';
 /** One patch below this CLI: the release GitHub still called latest. */
@@ -217,11 +218,17 @@ test('a second phone is tied to the hub by default, and gets no new AI entry', a
   }finally{globalThis.fetch=saved;}
 });
 
+test('an app before 0.4.12 has no switch for AIs approving others, so nothing is said', () => {
+  const quiet={serial:'X',user:'0',shell:()=>''};
+  assert.equal(approvalByAi(quiet,'0.4.11'),undefined);
+  assert.equal(approvalByAi(quiet,'0.4.12'),null);
+});
+
 test('setup reads whether AIs may approve others, says so when on, and never sets it', async () => {
   const byAi=(calls,answer,version)=>{const p=readyPhone(calls,version);const shell=p.shell;
     p.shell=a=>{if(!a.includes('by_ai'))return shell(a);calls.push(a.join(' '));return answer;};return p;};
   for(const [answer,want,version] of [['Result: Bundle[{json={"ok":true,"by_ai":true}}]',true],['Result: Bundle[{json={"ok":true,"by_ai":false}}]',false],
-    ['',null,'0.4.12'],['',undefined,'0.4.11']]){
+    ['',null,'0.4.13']]){
     const calls=[],saved=[globalThis.fetch,process.env.XDG_CONFIG_HOME],dir=mkdtempSync(join(tmpdir(),'secondphone-byai-'));
     try{
       globalThis.fetch=fakeFetch([]);process.env.XDG_CONFIG_HOME=dir;

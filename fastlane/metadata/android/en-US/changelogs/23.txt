@@ -1,0 +1,1 @@
+Connect once, then the AI does the rest: a connected AI can approve and revoke other AI connections. On by default for new installs; phones that update ask once.
