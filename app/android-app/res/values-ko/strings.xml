@@ -113,6 +113,7 @@
     <!-- Home Warning Banner -->
     <string name="warning_setup_incomplete">설정 미완료 · %1$d/5 완료</string>
     <string name="warning_key_expires_24h">Tailscale 키가 24시간 내에 만료됩니다. 관리 콘솔에서 키 만료를 해제하세요.</string>
+    <string name="warning_background_limited">쓰지 않는 동안 Android가 세컨폰을 멈출 수 있어요. 케이블을 꽂고 secondphone update를 실행하거나, 열기를 눌러 배터리를 제한 없음으로 바꾸고 앱을 쓰지 않을 때 멈추는 설정을 끄세요.</string>
     <plurals name="warning_key_expires_days">
         <item quantity="other">Tailscale 키가 %1$d일 후 만료됩니다. 관리 콘솔에서 키 만료를 해제하세요.</item>
     </plurals>
@@ -460,6 +461,7 @@
     <string name="update_available_body">세컨폰을 열어 업데이트하세요.</string>
     <string name="update_done_title">세컨폰이 %1$s 버전으로 업데이트되었습니다</string>
     <string name="update_done_body">설정과 권한은 그대로입니다. 문제가 있으면 설정 → 업데이트 → 끔으로 바꾸고 GitHub에 알려 주세요. 고친 버전이 뒤따릅니다(Android는 이전 버전으로 되돌릴 수 없습니다).</string>
+    <string name="update_done_changes">바뀐 점은 GitHub 릴리스 노트에 있습니다.</string>
     <string name="update_confirm_title">세컨폰 업데이트를 확인하세요</string>
     <string name="update_confirm_body">에이전트가 시작했으며 Android가 확인을 기다립니다. 세컨폰을 열고 계속을 누르세요.</string>
     <string name="activity_tool_update">세컨폰 업데이트</string>

@@ -143,3 +143,15 @@ Text "SecondPhone <version>"
   Button "Pause" plain tappable
 - Text "Android stopped SecondPhone in the background 2 hours ago."
 - Button "Dismiss" plain tappable
+== Android may pause the app when nobody opens it (changes)
+  Button "Pause" plain tappable
++ Text "Android may stop SecondPhone while nobody uses it. Plug in the cable and run secondphone update, or tap Open: set Battery to Unrestricted and turn off pausing the app when unused."
++ Button "Open" plain tappable
+> tap "Open"
+  opens: android.settings.APPLICATION_DETAILS_SETTINGS package:dev.sweetheart.secondphone
+== restricted in the battery settings (changes)
+(nothing changed)
+== both lifted (changes)
+  Button "Pause" plain tappable
+- Text "Android may stop SecondPhone while nobody uses it. Plug in the cable and run secondphone update, or tap Open: set Battery to Unrestricted and turn off pausing the app when unused."
+- Button "Open" plain tappable

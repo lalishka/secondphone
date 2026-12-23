@@ -3,6 +3,7 @@ package dev.sweetheart.secondphone;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -82,6 +83,13 @@ final class TestApp {
         }
         PhoneAccessibilityService.lastPackage = "";
         allow(false, false, false, false);
+        backgroundLimits(false, false);
+    }
+
+    /** What can stop the app besides battery optimization: Restricted on the battery page, and Android's pause of unused apps. */
+    static void backgroundLimits(boolean restricted, boolean pausedIfUnused) {
+        shadowOf((ActivityManager) app().getSystemService(Context.ACTIVITY_SERVICE)).setBackgroundRestricted(restricted);
+        shadowOf(app().getPackageManager()).setAutoRevokeWhitelisted(!pausedIfUnused);
     }
 
     /**

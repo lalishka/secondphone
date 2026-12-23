@@ -48,6 +48,8 @@ final class MainUi {
         OPEN_NOTIFICATION_ACCESS,
         /** Ask Android for the battery optimization exemption. */
         REQUEST_BATTERY,
+        /** Open Android's App info page of SecondPhone. */
+        OPEN_APP_INFO,
         /** Clear the notice that Android stopped the app in the background. */
         DISMISS_KILL_NOTICE,
         /** Ask GitHub now whether there is a newer release. */
@@ -100,6 +102,8 @@ final class MainUi {
         /** Access is granted in system settings, whether or not Android has connected the listener. */
         boolean listenerGranted;
         boolean batteryOk;
+        /** Restricted on the battery page, or paused by Android when nobody opens the app for months. */
+        boolean backgroundLimited;
         boolean setupCompletedOnce;
         int activeTab;
         int manualSetupStep;
@@ -478,6 +482,11 @@ final class MainUi {
             ui.warningText = UiStrings.bgKillNotice(st.recentBackgroundKillNotice, s);
             ui.warningAction = s.get(UiStrings.Key.ACTION_DISMISS);
             ui.warningRun = new Action(Act.DISMISS_KILL_NOTICE);
+        } else if (in.backgroundLimited) {
+            ui.warningVisible = true;
+            ui.warningText = s.get(UiStrings.Key.WARNING_BACKGROUND_LIMITED);
+            ui.warningAction = s.get(UiStrings.Key.ACTION_OPEN);
+            ui.warningRun = new Action(Act.OPEN_APP_INFO);
         }
 
         // Home Connect & Access cards

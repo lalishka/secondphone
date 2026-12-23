@@ -11,7 +11,7 @@ A stolen CI secret alone cannot ship an update, and neither can a stolen MacBook
 
 | Setting (Settings → Updates) | What happens |
 | --- | --- |
-| **Automatic (recommended)** | Once a day the app asks GitHub for the latest release and its approval. It installs an approved release **24 hours after** the approval's `not_before`, **only while the phone is idle** (screen off, or charging), **never while paused**, and **never during an agent's task**: it waits for the screen lease, a running script and a pending approval to end. If agents keep reading for 72 hours, reads stop holding it back. Afterwards one notification says the new version, up to three lines of what changed, and how to stop updates. Home shows the version and when it last updated. |
+| **Automatic (recommended)** | Once a day the app asks GitHub for the latest release and its approval. It installs an approved release **24 hours after** the approval's `not_before`, **only while the phone is idle** (screen off, or charging), **never while paused**, and **never during an agent's task**: it waits for the screen lease, a running script and a pending approval to end. If agents keep reading for 72 hours, reads stop holding it back. Afterwards one notification says the new version, up to three lines of what changed (on a phone not in English, a pointer to the release notes on GitHub), and how to stop updates. Home shows the version and when it last updated. |
 | **Tell me, I tap Update** | The same check; a notification, and the owner taps Update. |
 | **Off** | The app never asks GitHub. |
 
@@ -24,7 +24,7 @@ A fresh app is **Off** (IzzyOnDroid's rule for self-updaters, [distribution.md](
 ### Over the cable
 
 - `secondphone update --check`: what is out, and whether it is approved. Changes nothing.
-- `secondphone update`: checks both keys, asks the phone to stop taking screen work (refused while an agent works or the phone is paused), installs with `adb install -r`, and checks the version. It does not wait for `not_before`; a halted or expired approval stops it.
+- `secondphone update`: checks both keys, asks the phone to stop taking screen work (refused while an agent works or the phone is paused), installs with `adb install -r`, and checks the version. It does not wait for `not_before`; a halted or expired approval stops it. Like `setup`, it also lifts what stops the app in the background (Restricted in the battery settings, Android's pause of unused apps), also when the phone is up to date. A phone that updated without a cable says on Home when that is needed.
 - `secondphone update --mode auto|notify|off`, `--hub on|off`: set how the phone updates itself, and whether its hub may start an update (also needs **Let agents update SecondPhone**). These go through an adb-only provider (`UpdateProvider`, shell UID only); no AI can reach them.
 
 **Let agents update SecondPhone** (on by default since 0.4.4): an agent that may control the phone can start an update with `phone_update`, on the phone itself or through the hub (`device`). It downloads and installs the latest approved release **now**: no day's wait, no idle or charging condition; both keys are still checked. Through a hub it also needs the phone's hub switch (`--hub`, on by default since 0.4.4); a main phone (mp…) follows the same switches. The owner turns either off: the switch in Settings → Updates, or `--hub off` over the cable. Automatic mode keeps its day's wait.
@@ -45,7 +45,7 @@ The signature covers `secondphone-approval-v1\n` followed by the payload bytes, 
 | `apk` | SHA-256 of the APK per ABI (`arm64-v8a`) |
 | `not_before`, `expires` | Automatic installs wait for `not_before` (24 hours after signing by default); `expires` is 90 days |
 | `halt` | `true` stops every install of this version, up to the last moment before commit |
-| `notes` | Up to three lines of what changed, shown after the update |
+| `notes` | Up to three lines of what changed, in English, shown after the update on a phone in English |
 
 ### Signing a release (maintainer)
 

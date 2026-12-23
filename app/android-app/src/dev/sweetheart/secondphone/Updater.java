@@ -285,7 +285,10 @@ final class Updater {
                 sp.edit().putLong(Prefs.KEY_UPDATE_LAST_AT, System.currentTimeMillis())
                         .remove(Prefs.KEY_UPDATE_NOTES).remove(Prefs.KEY_UPDATE_WAITING_SINCE).apply();
                 String body = ctx.getString(R.string.update_done_body);
-                notify(ctx, ctx.getString(R.string.update_done_title, current), notes.isEmpty() ? body : notes + "\n" + body);
+                // The approval carries the notes in English only.
+                boolean english = "en".equals(ctx.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                String changes = notes.isEmpty() || english ? notes : ctx.getString(R.string.update_done_changes);
+                notify(ctx, ctx.getString(R.string.update_done_title, current), changes.isEmpty() ? body : changes + "\n" + body);
             }
         }
         updatePool.execute(() -> {

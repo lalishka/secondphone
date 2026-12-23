@@ -136,6 +136,28 @@ test('update says when it gives the app the permission to write secure settings,
   assert.match(helpText('update'),/WRITE_SECURE_SETTINGS/);
 });
 
+test('update lifts what stops the app in the background, as setup does, also on a phone that is already up to date', async () => {
+  // version on the phone, RUN_ANY_IN_BACKGROUND, AUTO_REVOKE_PERMISSIONS_IF_UNUSED, what is set
+  for(const [version,run,unused,want] of [
+    ['0.4.0','ignore','default',['RUN_ANY_IN_BACKGROUND allow','AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore']],
+    ['0.4.1','allow','default',['AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore']],
+    ['0.4.1','allow','ignore',[]]]){
+    const calls=[], d=phone(calls,{version}), base=d.shell, ops={RUN_ANY_IN_BACKGROUND:run,AUTO_REVOKE_PERMISSIONS_IF_UNUSED:unused};
+    d.shell=args=>{
+      const op=args.find(a=>a in ops);
+      if(args.join(' ')==='getprop ro.build.version.sdk')return '33';
+      if(op&&args[1]==='get')return op+': '+ops[op];
+      if(op&&args[1]==='set'){calls.push('set '+op+' '+args.at(-1));ops[op]=args.at(-1);return '';}
+      return base(args);
+    };
+    const set=()=>calls.filter(c=>c.startsWith('set ')).map(c=>c.slice(4));
+    const check=await updatePhone(d,{check:true},{...deps(d,calls),fetch:github(approvalFile(payload()))});
+    assert.ok(!('background' in check)); assert.deepEqual(set(),[],'--check changes nothing');
+    const r=await updatePhone(d,{},{...deps(d,calls),fetch:github(approvalFile(payload()))});
+    assert.deepEqual(set(),want); assert.equal(r.background.length,want.length);
+  }
+});
+
 test('setUpdates sets the mode and the hub switch through the adb-only provider', () => {
   const calls=[], d=phone(calls);
   const r=setUpdates(d,{mode:'notify',hub:'off'});

@@ -113,6 +113,7 @@
     <!-- Home Warning Banner -->
     <string name="warning_setup_incomplete">设置未完成 · 已完成 %1$d/5</string>
     <string name="warning_key_expires_24h">Tailscale 密钥将在 24 小时内过期。请在管理控制台中禁用密钥过期。</string>
+    <string name="warning_background_limited">无人使用时，Android 可能会停止 SecondPhone。请连接数据线并运行 secondphone update，或点按“打开”：将电池设为“无限制”，并关闭未使用时暂停应用的设置。</string>
     <plurals name="warning_key_expires_days">
         <item quantity="other">Tailscale 密钥将在 %1$d 天后过期。请在管理控制台中禁用密钥过期。</item>
     </plurals>
@@ -463,6 +464,7 @@
     <string name="update_available_body">打开 SecondPhone 进行更新。</string>
     <string name="update_done_title">SecondPhone 已更新到 %1$s</string>
     <string name="update_done_body">设置和权限均已保留。有问题？设置 → 更新 → 关闭，并在 GitHub 告诉我们：修复版本会随后发布（Android 无法退回旧版本）。</string>
+    <string name="update_done_changes">更新内容：请查看 GitHub 上的发行说明。</string>
     <string name="update_confirm_title">确认更新 SecondPhone</string>
     <string name="update_confirm_body">由智能体启动，Android 需要你确认。请打开 SecondPhone 并点按「继续」。</string>
     <string name="activity_tool_update">更新 SecondPhone</string>

@@ -241,7 +241,7 @@ async function main(){
     }
     const r=await updatePhone(d,{check:Boolean(options.check)});
     const approval=r.halted?'halted by the owner':r.approved?'approved':'not approved yet';
-    const access=restoreNote(r.restore), more=access?'\n'+access:'';
+    const access=restoreNote(r.restore), more=[access,...(r.background??[])].filter(Boolean).map(l=>'\n'+l).join('');
     const notes=r.notes.length?'\n'+r.notes.map(n=>'  - '+n).join('\n'):'';
     if(r.updated)return print(r,'Updated '+d.serial+' from '+r.phone+' to '+r.version+'.'+notes+more);
     if(!r.newer)return print(r,'SecondPhone '+r.phone+' on '+d.serial+' is the latest.'+more);

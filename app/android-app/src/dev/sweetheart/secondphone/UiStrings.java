@@ -93,6 +93,7 @@ interface UiStrings {
         STATUS_STARTING("status_starting"),
         WARNING_SETUP_INCOMPLETE("warning_setup_incomplete"),
         WARNING_KEY_EXPIRES_24H("warning_key_expires_24h"),
+        WARNING_BACKGROUND_LIMITED("warning_background_limited"),
         PAIRING_RESET_REQUIRED("pairing_reset_required"),
         PAIRING_LOCK_LESS_THAN_MINUTE("pairing_lock_less_than_minute"),
         MCP_URL_PLACEHOLDER("mcp_url_placeholder"),

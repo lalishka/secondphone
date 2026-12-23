@@ -86,6 +86,15 @@ public class HomeScreenTest {
                 "Android stopped SecondPhone in the background 2 hours ago.").show("the stop notice shows");
         s.tap("Dismiss").show("dismissed");
 
+        // A phone that only updated: setup never lifted these over the cable, and the app cannot.
+        TestApp.backgroundLimits(false, true);
+        s.refresh().show("Android may pause the app when nobody opens it");
+        s.tap("Open");
+        TestApp.backgroundLimits(true, false);
+        s.refresh().show("restricted in the battery settings");
+        TestApp.backgroundLimits(false, false);
+        s.refresh().show("both lifted");
+
         Golden.check("screen-home-warnings", log.text());
     }
 

@@ -114,6 +114,7 @@
     <!-- Home Warning Banner -->
     <string name="warning_setup_incomplete">Setup incomplete · %1$d/5 ready</string>
     <string name="warning_key_expires_24h">Tailscale key expires within 24 hours. Disable key expiry in the admin console.</string>
+    <string name="warning_background_limited">Android may stop SecondPhone while nobody uses it. Plug in the cable and run secondphone update, or tap Open: set Battery to Unrestricted and turn off pausing the app when unused.</string>
     <plurals name="warning_key_expires_days">
         <item quantity="one">Tailscale key expires in %1$d day. Disable key expiry in the admin console.</item>
         <item quantity="other">Tailscale key expires in %1$d days. Disable key expiry in the admin console.</item>
@@ -481,6 +482,7 @@
     <string name="update_available_body">Open SecondPhone to update it.</string>
     <string name="update_done_title">SecondPhone is now %1$s</string>
     <string name="update_done_body">Settings and permissions were kept. Something wrong? Settings → Updates → Off, and tell us on GitHub: a fixed version follows (Android cannot go back to an older one).</string>
+    <string name="update_done_changes">What changed: see the release notes on GitHub.</string>
     <string name="update_confirm_title">Confirm the SecondPhone update</string>
     <string name="update_confirm_body">An agent started it, and Android wants your OK. Open SecondPhone and tap Continue.</string>
     <string name="activity_tool_update">Updated SecondPhone</string>

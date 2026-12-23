@@ -357,6 +357,13 @@ public class UpdaterTest {
         start();
         Notification n = shadowOf(notifications()).getNotification(3);
         assertTrue(String.valueOf(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)).startsWith("Faster.\nSafer.\nSmaller.\n"));
+        // The approval carries the notes in English only, so a phone in another language does not show them.
+        org.robolectric.RuntimeEnvironment.setQualifiers("ko-rKR");
+        TestApp.prefs().edit().putString(Prefs.KEY_UPDATE_NOTES, "Faster.").putString(Prefs.KEY_UPDATE_FROM, "0.0.1").commit();
+        start();
+        String korean = String.valueOf(shadowOf(notifications()).getNotification(3).extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+        assertFalse(korean, korean.contains("Faster."));
+        assertTrue(korean, korean.endsWith(ctx.getString(R.string.update_done_body)));
         assertTrue(TestApp.prefs().getLong(Prefs.KEY_UPDATE_LAST_AT, 0L) > 0L);
     }
 

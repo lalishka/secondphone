@@ -114,6 +114,7 @@
     <!-- Home Warning Banner -->
     <string name="warning_setup_incomplete">Configuración incompleta · %1$d/5 listos</string>
     <string name="warning_key_expires_24h">La clave de Tailscale vence en menos de 24 horas. Desactiva la expiración de la clave en la consola de administración.</string>
+    <string name="warning_background_limited">Android puede detener SecondPhone mientras nadie lo usa. Conecta el cable y ejecuta secondphone update, o toca Abrir: pon Batería en Sin restricciones y desactiva la pausa de la app cuando no se usa.</string>
     <plurals name="warning_key_expires_days">
         <item quantity="one">La clave de Tailscale vence en %1$d día. Desactiva la expiración de la clave en la consola de administración.</item>
         <item quantity="other">La clave de Tailscale vence en %1$d días. Desactiva la expiración de la clave en la consola de administración.</item>
@@ -470,6 +471,7 @@
     <string name="update_available_body">Abre SecondPhone para actualizarlo.</string>
     <string name="update_done_title">SecondPhone ahora es la %1$s</string>
     <string name="update_done_body">Los ajustes y permisos se mantienen. ¿Algo va mal? Ajustes → Actualizaciones → Desactivado, y avísanos en GitHub: llegará una versión corregida (Android no puede volver a una anterior).</string>
+    <string name="update_done_changes">Qué ha cambiado: consulta las notas de la versión en GitHub.</string>
     <string name="update_confirm_title">Confirma la actualización de SecondPhone</string>
     <string name="update_confirm_body">La inició un agente y Android espera tu confirmación. Abre SecondPhone y toca Continuar.</string>
     <string name="activity_tool_update">Actualizó SecondPhone</string>
