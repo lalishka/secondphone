@@ -38,6 +38,9 @@ deploy)
   esac
   work=$(mktemp -d)
   (cd "$here/.." && CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go build -trimpath -o "$work/secondphone-relay" ./cmd/secondphone-relay)
+  if grep -aqE 'test-api[.]pki[.]goog|preprod[-]publicca' "$work/secondphone-relay"; then
+    echo "the binary names a Google test server" >&2; exit 1
+  fi
   # A fresh private directory on the host, not fixed names in /tmp another
   # account there could place first.
   stage=$(ssh "$@" "$host" 'mktemp -d')

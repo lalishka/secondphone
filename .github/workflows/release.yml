@@ -77,6 +77,15 @@ jobs:
           GOARCH: arm64
         run: go build -trimpath -ldflags="-s -w -buildid=" -o libtsfunnel.so .
 
+      # TestShippedCodeKnowsNoGoogleTestServer looks at the sources; this looks at what is shipped.
+      - name: Refuse a build that knows Google's test servers
+        working-directory: app/tsfunnel
+        run: |
+          grep -aqF dv.acme-v02.api.pki.goog libtsfunnel.so || { echo "The second authority is missing: is this check still right?"; exit 1; }
+          if grep -aqE 'test-api[.]pki[.]goog|preprod[-]publicca' libtsfunnel.so; then
+            echo "libtsfunnel.so names a Google test server"; exit 1
+          fi
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
