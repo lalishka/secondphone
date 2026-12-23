@@ -6,6 +6,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {signedBytes} from '../lib/approval.js';
 import {updatePhone, setUpdates, UPDATE_URI} from '../lib/update.js';
+import {restoreNote} from '../lib/restore.js';
+import {helpText} from '../lib/commands.js';
 
 const {privateKey,publicKey}=generateKeyPairSync('ed25519');
 const keys={t1:publicKey.export({format:'der',type:'spki'}).subarray(12).toString('base64')};
@@ -111,6 +113,27 @@ test('update grants CALL_PHONE over the cable, also on a phone that is already u
   const check=[];
   await updatePhone(phone(check,{version:'0.4.1'}),{check:true},{...deps(d,check),fetch:github(approvalFile(payload()))});
   assert.ok(!check.some(c=>c.startsWith('pm grant')),'--check changes nothing');
+});
+
+test('update says when it gives the app the permission to write secure settings, or that the phone refused', async () => {
+  const PERMISSION='android.permission.WRITE_SECURE_SETTINGS';
+  for(const version of ['0.4.0','0.4.1'])for(const [had,refuses,restore,line] of [[false,false,'granted',/pm revoke/],[false,true,false,/did not let/],[true,false,'already',undefined]]){
+    const calls=[], d=phone(calls,{version}), base=d.shell; let granted=had;
+    d.shell=args=>{
+      const a=args.join(' ');
+      if(a.startsWith('pm grant')&&a.endsWith(PERMISSION)){calls.push(a);granted=!refuses;return '';}
+      return a.startsWith('dumpsys package')?base(args)+'  '+PERMISSION+': granted='+granted+'\n':base(args);
+    };
+    const r=await updatePhone(d,{},{...deps(d,calls),fetch:github(approvalFile(payload()))});
+    assert.equal(r.restore,restore);
+    if(line)assert.match(restoreNote(r.restore),line); else assert.equal(restoreNote(r.restore),'');
+    assert.equal(calls.filter(c=>c.startsWith('pm grant')&&c.endsWith(PERMISSION)).length,had?0:1);
+    const check=await updatePhone(d,{check:true},{...deps(d,calls),fetch:github(approvalFile(payload()))});
+    assert.ok(!('restore' in check),'--check neither gives it nor speaks of it');
+  }
+  const calls=[], old=phone(calls,{version:'0.4.1'});
+  assert.ok(!('restore' in await updatePhone(old,{},{...deps(old,calls),fetch:github(approvalFile(payload()))})),'an app that does not ask');
+  assert.match(helpText('update'),/WRITE_SECURE_SETTINGS/);
 });
 
 test('setUpdates sets the mode and the hub switch through the adb-only provider', () => {

@@ -269,7 +269,7 @@ test('setup and doctor grant what turning accessibility back on needs, and a ref
     assert.deepEqual(await row(),{name:'Turn accessibility back on',ok:true,detail:'Allowed now, over adb'});
     assert.equal((await row()).detail,'Allowed');
     assert.equal(grants(seen).length,1);
-    assert.equal((await doctor(restorePhone([],true),{url:URL_MCP})).checks.find(c=>c.name==='Turn accessibility back on').ok,false);
+    assert.equal((await doctor(restorePhone([],true),{url:URL_MCP})).checks.find(c=>c.name==='Turn accessibility back on').ok,true,"everything else works without it");
     const old=await doctor(readyPhone([]),{url:URL_MCP});
     assert.ok(!old.checks.some(c=>c.name==='Turn accessibility back on'));
   }finally{
