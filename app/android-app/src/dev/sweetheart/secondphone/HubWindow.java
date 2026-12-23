@@ -23,6 +23,13 @@ final class HubWindow {
         ControlClient.setHubWindow(on, on);
     }
 
+    /** An AI limited the hub's calls: only the owner's tap starts an hour. */
+    static void limitedByAgent(Context ctx) {
+        Prefs.setHubWindow(ctx, true);
+        startedAt = NEVER;
+        ControlClient.setHubWindow(true, false);
+    }
+
     /** SecondPhone came to the front: tsfunnel hears the switch again, in case it missed it. */
     static void opened(Context ctx) {
         if (Prefs.hubWindowEnabled(ctx)) ControlClient.setHubWindow(true, false);

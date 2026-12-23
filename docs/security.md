@@ -97,19 +97,21 @@ What it does not stop: with the switch on, an AI that was tricked, for example b
 
 ## Settings an AI may change
 
-Since 0.4.12 an AI with `phone:control` can change three settings through `phone_settings`, so that a phone far away needs neither a cable nor a tap: the switch of each script and recipe, how the app updates, and the relay. There is no extra switch: such an AI can already run scripts, start an update and use the whole phone. Each change is in the activity log with the AI's name and shows one notice. Code: `app/tsfunnel/settings.go`, `relay_trial.go`, `hub_relay.go`; tests next to them and in `AgentSettingsTest.java`.
+Since 0.4.12 an AI with `phone:control` can change some settings through `phone_settings`, so that a phone far away needs neither a cable nor a tap: the switch of each script and recipe, how the app updates, a few of the app's switches, and the relay. There is no extra switch: such an AI can already run scripts, start an update and use the whole phone. Each change is in the activity log with the AI's name and shows one notice. Code: `app/tsfunnel/settings.go`, `relay_trial.go`, `hub_relay.go`; tests next to them and in `AgentSettingsTest.java`.
 
-**Still the owner's alone:** protected apps, the first approval on a phone without any connected AI, ending a Pause unless the owner allowed that, and the switches that say what AIs may do.
+**Still the owner's alone:** protected apps, the first approval on a phone without any connected AI, ending a Pause unless the owner allowed that, the webhook, clearing the activity log, and loosening a switch that says what AIs may do. An AI may only make those stricter (AIs connect other AIs, AI updates, resume by an AI and updates through the hub off; hub calls limited to an hour), and cannot undo that either.
 
 | Threat | What stops it |
 |---|---|
-| A wrong relay address cuts the phone off | The phone keeps the old relay and connects to the new one next to it. It moves only when a call arrives through the new address, which proves DNS, relay, certificate, sign-in and tool call. A failure, 30 minutes without that call, Pause, Revoke All or a restart leave it where it was |
+| A wrong relay address cuts the phone off | The phone keeps the old relay and connects to the new one next to it. It moves only after a connected AI's call has arrived through the new address, which proves DNS, relay, certificate, sign-in and tool call. A failure, 30 minutes without that call, Pause, Revoke All or a restart leave it where it was |
 | Moving the hub cuts off every phone behind it | The same proof is needed for the hub, by an AI that reached it at the new address, so moving a hub is allowed and not refused. The phones behind it follow no address of the hub: they know it by its key |
+| An AI is talked into a relay that someone else runs, which could read what passes | It chooses only between the public relay and those the owner has set on this phone, by the whole normalized name and port (`relay_not_allowed`). `tsfunnel` and the app both check. Redirects are not followed |
+| An AI that another AI let in changes settings | Refused (`approved_by_ai`), directly and through a hub; it only reads them |
 | A phone behind the hub gives the address of another phone | The hub takes only an address whose first label is derived from the same phone's key |
 | A hub turns updates off on a phone that does not take them from it | Refused (`hub_cannot_update`) |
 | A read-only AI, a revoked one, or one during Pause changes something | Refused before anything is read or changed |
 
-What it does not stop: an AI that was tricked can switch on a script the owner had switched off, turn updates off, or move the phone to a relay that someone else runs. **Whoever runs a relay and its domain can get a certificate for the phone's address there and so read and change what passes** ([below](#what-the-relay-can-and-cannot-do)). Name a relay to your AI only if you trust who runs it. The notice and **Recent activity** show the change; the Settings screen changes it back.
+What it does not stop: an AI that was tricked can switch on a script the owner had switched off, turn updates or the control indicator off, or move the phone back to a relay the owner has used before. **Whoever runs a relay and its domain can get a certificate for the phone's address there and so read and change what passes** ([below](#what-the-relay-can-and-cannot-do)), so a relay you once set on the phone stays a choice for your AIs. The notice and **Recent activity** show the change; the Settings screen changes it back.
 
 ## Turning accessibility back on
 
@@ -146,7 +148,7 @@ Where this is wrong:
 
 An AI connects to one phone, the hub. With `device` naming another phone, the hub sends the call on through the relay, end to end over TLS, signed with the hub's relay identity key (Ed25519). The code is `app/tsfunnel/hub.go`.
 
-- **Pinned over the cable only.** The other phone accepts a hub's calls only after `secondphone hub add` pinned the hub's key through `UsbApprovalProvider` (adb shell, uid 2000). No approval request is involved, so nothing can be picked by name. The phone pins a key only together with the address that key derives (`host = H(key).<domain>`).
+- **Pinned over the cable, or by an AI you let in on both phones.** The other phone accepts a hub's calls only after the hub's key was pinned there: by `secondphone hub add` through `UsbApprovalProvider` (adb shell, uid 2000), or since 0.4.12 with `phone_hub` ([below](#adding-a-phone-to-the-hub-without-a-cable)). No approval request is involved, so nothing can be picked by name. The phone pins a key only together with the address that key derives (`host = H(key).<domain>`).
 - **No OAuth for a hub.** The AI's token never leaves the hub, and the hub holds no token of the other phone. Each call carries a signature over the target address, a time (±2 minutes), a one-time nonce and the body's SHA-256. A replay, another target, a changed body or an unpinned key gets 401.
 - **Only by exact name.** No `device` means the hub itself. Anything that is not exactly a registered name, `all`, `*` or `전부` included, is refused. A call that came through a hub cannot be sent on again.
 - **Who it was.** The phone records "<AI> via <hub>": the AI's name comes from the hub's signed call, the hub's name from the phone's own pin, so one hub cannot pass as another. Its scope is the AI's scope on the hub, capped by the pin (`--read-only` pins read only).
@@ -155,6 +157,19 @@ An AI connects to one phone, the hub. With `device` naming another phone, the hu
 - **Cutting it off.** The pin shows on the phone as "<hub> (hub)" in Connected clients. Revoke there, Revoke All, or `secondphone hub remove` ends it at once, calls in flight included.
 - **Limits.** The hub checks the other phone's TLS certificate like any client: whoever could get a public certificate for that phone's address could read and change the answers (they are not signed), though not change or replay calls. Used nonces live in memory, so a captured call could run once more within its 2 minutes if the phone restarts. `phone_update` is refused through a hub.
 - **What a hub can do.** Whoever controls the hub's app can use every phone pinned to it with the pinned scope. Pin a main phone only when that is wanted, and consider `--read-only`; reading still shows the screen and notifications.
+
+### Adding a phone to the hub without a cable
+
+`phone_hub` (`app/tsfunnel/hub_join.go`) lets one AI that is connected to both phones tie them. A phone's address starts with a hash of its key, so the AI carries each phone's fingerprint to the other over two connections that exist already. The phone takes one hub, the one with that address, for 10 minutes. The hub then sends a request signed with its key; the phone checks key, address, signature, target, time and a one-time nonce, pins the key, and signs its answer, which the hub checks the same way before it adds the phone.
+
+| Threat | What stops it |
+|---|---|
+| A third phone steps in as the hub or as the phone | Its key does not give the expected address. A relay in between can only pass the messages on or drop them: it cannot sign them |
+| The request or the answer is recorded and sent again | One-time nonce, 2 minutes, and an answer names the request it belongs to |
+| An AI gives a hub access that the owner did not want | It needs the owner's switch **AIs connect other AIs** on the phone to be added, `phone:control`, a direct connection and an AI the owner let in, on both phones. At most a few an hour |
+| The tie gives more than the AI had | A pin made this way ends when the AI that allowed it is revoked there. What comes through it counts as let in by an AI: it neither connects others nor changes settings. A pin the owner made over the cable is left as it is, `--read-only` included |
+
+Undo it with `phone_hub` `remove` on the hub, or by revoking the hub on the phone. Each step is in the activity log of its phone and shows one notice. What it does not stop: an AI that was tricked while it is connected to both phones can tie them, and then every AI on the hub that the owner let in there reaches the other phone too.
 
 ## What the relay can and cannot do
 

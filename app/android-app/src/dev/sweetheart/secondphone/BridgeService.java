@@ -144,7 +144,7 @@ public class BridgeService extends Service {
         String want = RelayAddress.normalize(address);
         if (want.isEmpty()) return false;
         if (want.equals(Prefs.relayAddress(app))) return true;
-        if (!app.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit().putString(Prefs.KEY_RELAY_ADDR, want).commit()) return false;
+        if (!Prefs.saveRelay(app, want)) return false;
         if (delayMs > 0L) new Handler(Looper.getMainLooper()).postDelayed(() -> restartOnRelay(app), delayMs);
         else restartOnRelay(app);
         return true;

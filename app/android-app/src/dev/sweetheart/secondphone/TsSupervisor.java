@@ -91,6 +91,7 @@ final class TsSupervisor {
                     env.put("LOCAL_CONTROL_ADDR", "127.0.0.1:" + BridgeService.LOCAL_CONTROL_PORT);
                     env.put("TS_MODE", mode);
                     env.put("RELAY_ADDR", Prefs.relayAddress(svc));
+                    env.put("RELAY_OWNER", Prefs.ownerRelays(svc));
                     // Every fresh install is a new name. Test installs must not use up the
                     // weekly certificate limit that all phones on the relay share.
                     if (Updater.isDebugSigned(svc)) {

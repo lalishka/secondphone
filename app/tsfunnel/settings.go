@@ -38,7 +38,7 @@ func init() {
 		"relay_trial_running":  "Nothing was changed. One relay is tried at a time: see relay.trial in action \"get\", then relay_confirm or relay_cancel.",
 		"relay_no_trial":       "Nothing was changed; the phone is still on relay.address. A trial ends after 30 minutes, on Pause and on a restart. Start again with relay_try.",
 		"relay_not_ready":      "Nothing was changed. The phone is still connecting to the new relay or getting a certificate there. Call action \"get\" until relay.trial.state is ready.",
-		"relay_not_through":    "Nothing was changed. This call came through the old address. Connect to relay.trial.mcp_url and call relay_confirm over that connection: it proves the new relay carries calls.",
+		"relay_not_through":    "Nothing was changed. No AI has called through the new address yet. Connect to relay.trial.mcp_url and call phone_settings get over that connection: it proves the new relay carries calls. Then relay_confirm works.",
 		"relay_unreachable":    "Nothing was changed; the old relay was never left. Check the address: it is host:port of a SecondPhone relay with a valid certificate.",
 		"relay_no_certificate": "Nothing was changed; the old relay was never left. The phone reached the new relay but got no working certificate for its address there: check the relay's wildcard DNS and port 443, or a certificate limit.",
 	} {
@@ -79,7 +79,7 @@ var settingsTool = map[string]any{
 		"script: switch a saved script or built-in recipe on or off. updates: off, notify or auto. " +
 		"switch: keep_screen_on and control_indicator either way; ai_connections, ai_updates, ai_resume and hub_updates only off, hub_calls_limited only on, and only the user changes them back. " +
 		"To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. " +
-		"3) Connect to relay.trial.mcp_url and call relay_confirm over that connection (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. " +
+		"3) Connect to relay.trial.mcp_url and call get over that connection, then relay_confirm there or here (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. " +
 		"Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",
 	"inputSchema": func() map[string]any {
 		s := schema([]string{"action"}, map[string]any{
@@ -158,9 +158,19 @@ func (a *App) handleSettings(ctx context.Context, id any, args map[string]any, c
 	if pe := validateToolArgs("phone_settings", args); pe != nil {
 		return errorResult(id, true, pe)
 	}
+	action := optString(args, "action")
+	a.noteRelayReached(ctx)
+	if action != "get" {
+		a.mu.Lock()
+		byAI := a.aiApprovedLocked(caller)
+		a.mu.Unlock()
+		if byAI {
+			return refuse("approved_by_ai", "An AI let this connection in, so it reads the settings but does not change them.")
+		}
+	}
 	var out map[string]any
 	var pe *phoneError
-	switch optString(args, "action") {
+	switch action {
 	case "get":
 		return textResult(id, marshalResult(a.settingsNow(ctx, caller)), false)
 	case "script":
@@ -278,6 +288,13 @@ func (a *App) setAppSwitch(name string, on bool, caller rpcCaller) (map[string]a
 		a.setAgentConnections(false)
 	case "hub_updates":
 		a.hubUpdates.Store(false)
+	case "ai_resume":
+		a.mu.Lock()
+		a.state.RemoteResume = false
+		if err := a.saveStateLocked(); err != nil {
+			log.Printf("[Settings] could not save: %v", err)
+		}
+		a.mu.Unlock()
 	}
 	if changed {
 		a.activity.add(activityEntry{Kind: activitySwitch, Detail: name + ":" + value, By: caller.displayName()})

@@ -5,9 +5,12 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.util.Log;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -38,6 +41,8 @@ final class Prefs {
     public static final String MODE_FUNNEL = "funnel";
     static final String KEY_LEGACY_NETWORK = "legacy_network_enabled";
     static final String KEY_RELAY_ADDR = "relay_addr";
+    private static final String KEY_OWNER_RELAYS = "owner_relays";
+    private static final int MAX_OWNER_RELAYS = 8;
     public static final String MODE_TAILNET = "tailnet";
     /** Where new notifications are pushed. Empty means the webhook is off. */
     public static final String KEY_WEBHOOK_URL = "webhook_url";
@@ -164,6 +169,41 @@ final class Prefs {
         String saved = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RELAY_ADDR, RelayAddress.DEFAULT);
         String checked = RelayAddress.normalize(saved);
         return checked.isEmpty() ? RelayAddress.DEFAULT : checked;
+    }
+
+    /**
+     * The relays the owner has set on this phone, newest first, separated by commas: with the public one, all that
+     * an AI may choose from (RpcDispatcher.applySetting, tsfunnel's relay_trial.go). Whoever runs a relay can read
+     * what passes, so an AI never adds one.
+     */
+    static String ownerRelays(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_OWNER_RELAYS, "");
+    }
+
+    /** @param address normalized */
+    static boolean relayKnown(Context ctx, String address) {
+        return RelayAddress.DEFAULT.equals(address) || address.equals(relayAddress(ctx))
+                || Arrays.asList(ownerRelays(ctx).split(",")).contains(address);
+    }
+
+    /**
+     * Saves the relay and keeps the one it was on as a choice: only the owner could have put the phone there, or an
+     * AI from this same list.
+     */
+    static boolean saveRelay(Context ctx, String address) {
+        LinkedHashSet<String> known = new LinkedHashSet<>(Arrays.asList(address, relayAddress(ctx)));
+        known.addAll(Arrays.asList(ownerRelays(ctx).split(",")));
+        known.remove("");
+        known.remove(RelayAddress.DEFAULT);
+        List<String> keep = new ArrayList<>(known);
+        if (keep.size() > MAX_OWNER_RELAYS) keep = keep.subList(0, MAX_OWNER_RELAYS);
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_RELAY_ADDR, address)
+                .putString(KEY_OWNER_RELAYS, TextUtils.join(",", keep)).commit();
+    }
+
+    /** Whether everything changed so far is on disk; writes what is not. */
+    static boolean flush(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().commit();
     }
 
     public static boolean isPaused(Context ctx) {
@@ -322,7 +362,10 @@ final class Prefs {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HUB_UPDATES, true);
     }
 
-    /** Over adb only (UpdateProvider): which phone may be updated through the hub is the owner's call at the cable. */
+    /**
+     * On over adb only (UpdateProvider): which phone may be updated through the hub is the owner's call at the cable.
+     * An AI can turn it off (AgentSwitches).
+     */
     static void setHubUpdates(Context ctx, boolean enabled) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_HUB_UPDATES, enabled).commit();
         Log.i(TAG, "hub_updates=" + enabled);
@@ -333,7 +376,7 @@ final class Prefs {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_UPDATES, true);
     }
 
-    /** Only the app's own screen calls this, so no client can give itself the right. */
+    /** On only from the app's own screen, so no client can give itself the right. An AI can turn it off (AgentSwitches). */
     static void setAgentUpdates(Context ctx, boolean enabled) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AGENT_UPDATES, enabled).commit();
         Log.i(TAG, "agent_updates=" + enabled);

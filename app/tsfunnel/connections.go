@@ -121,7 +121,7 @@ func init() {
 		"wrong_number":       "Not approved. " + numberIsOnThePage + " Read it there; do not guess. At tries_left 0 the request is dropped.",
 		"too_many_tries":     "Not approved, whatever the number. Wait for retry_after_ms, or let the owner approve on the phone. " + numberIsOnThePage,
 		"too_many_changes":   "Nothing was done. An AI may approve and revoke only a few connections an hour. Wait for retry_after_ms, or let the owner do it on the phone.",
-		"approved_by_ai":     "Nothing was done. An AI let this connection in, so it can only use action \"list\". The user can ask an AI they approved themselves, or approve this one on the phone.",
+		"approved_by_ai":     "Nothing was done. An AI let this connection in, so it only reads here (list, get, info). The user can ask an AI they approved themselves, or approve this one on the phone.",
 		"approval_not_noted": "Nothing was approved. The phone you are connected to could not write the approval down (storage full?), so it could not take it back later.",
 		"hub_ai_approved":    "Nothing was done. That phone takes such a connection only while its own switch AIs connect other AIs is on. The user can turn that on there, or approve this AI on the hub themselves (Connect a new AI).",
 		"client_not_found":   "Nothing was revoked. Use a client_id from connected in action \"list\".",

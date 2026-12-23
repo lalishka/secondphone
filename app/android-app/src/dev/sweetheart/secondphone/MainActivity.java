@@ -79,7 +79,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
     // Resolved for this Activity's configuration. A system theme change recreates it.
@@ -189,6 +188,10 @@ public class MainActivity extends Activity {
     private Switch guardSwitch;
     private TextView guardAppsText;
     private Switch overlaySwitch;
+    private Switch keepScreenSwitch;
+    private Switch agentUpdatesSwitch;
+    /** The update mode and its button; an AI can change it while this screen is open. */
+    private final Map<String, RadioButton> updateModeButtons = new HashMap<>();
     private Switch hubWindowSwitch;
     private Switch agentConnectionsSwitch;
     private Switch remoteResumeSwitch;
@@ -749,7 +752,15 @@ public class MainActivity extends Activity {
 
         hubWindowSwitch = labeledSwitch(getString(R.string.hub_window_title));
         hubWindowSwitch.setChecked(Prefs.hubWindowEnabled(this));
-        hubWindowSwitch.setOnCheckedChangeListener((v, on) -> HubWindow.switched(this, on));
+        hubWindowSwitch.setOnCheckedChangeListener((v, on) -> {
+            // Also called when refresh follows a change an AI made; that starts no hour.
+            if (Prefs.hubWindowEnabled(this) == on) return;
+            if (!on && maybeAnAisTap()) {
+                v.setChecked(true);
+                return;
+            }
+            HubWindow.switched(this, on);
+        });
         hubWindowRow = settingRow(getString(R.string.hub_window_title),
                 text(getString(R.string.hub_window_desc), 14, secondary, false), hubWindowSwitch);
         accessCard.addView(hubWindowRow, topMargin(10));
@@ -800,6 +811,7 @@ public class MainActivity extends Activity {
         overlaySwitch = labeledSwitch(getString(R.string.overlay_title));
         overlaySwitch.setChecked(Prefs.showOverlayEnabled(this));
         overlaySwitch.setOnCheckedChangeListener((v, on) -> {
+            if (Prefs.showOverlayEnabled(this) == on) return;
             Prefs.setShowOverlay(this, on);
             Toast.makeText(this, on ? R.string.toast_overlay_on : R.string.toast_overlay_off, Toast.LENGTH_SHORT).show();
         });
@@ -839,6 +851,8 @@ public class MainActivity extends Activity {
                     | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             Button saveRelay = button(getString(R.string.action_save_and_restart), false);
             saveRelay.setOnClickListener(v -> {
+                // It also becomes a relay that AIs may choose.
+                if (maybeAnAisTap()) return;
                 String address = RelayAddress.normalize(relayInput.getText().toString());
                 if (address.isEmpty() || !BridgeService.setRelayAddress(this, address)) {
                     Toast.makeText(this, R.string.relay_invalid_address, Toast.LENGTH_SHORT).show();
@@ -901,10 +915,12 @@ public class MainActivity extends Activity {
         String keepTitle = getString(R.string.keep_screen_on_title);
         TextView keepDesc = text(getString(R.string.keep_screen_on_detail), 14, secondary, false);
         keepDesc.setLineSpacing(dp(2), 1f);
-        Switch keepScreen = labeledSwitch(keepTitle);
-        keepScreen.setChecked(Prefs.keepScreenOn(this));
-        keepScreen.setOnCheckedChangeListener((v, on) -> Prefs.setKeepScreenOn(this, on));
-        displayCard.addView(settingRow(keepTitle, keepDesc, keepScreen));
+        keepScreenSwitch = labeledSwitch(keepTitle);
+        keepScreenSwitch.setChecked(Prefs.keepScreenOn(this));
+        keepScreenSwitch.setOnCheckedChangeListener((v, on) -> {
+            if (Prefs.keepScreenOn(this) != on) Prefs.setKeepScreenOn(this, on);
+        });
+        displayCard.addView(settingRow(keepTitle, keepDesc, keepScreenSwitch));
         container.addView(displayCard, topMargin(14));
 
         // 2) Notification Webhook Card
@@ -1050,9 +1066,10 @@ public class MainActivity extends Activity {
             b.setButtonTintList(ColorStateList.valueOf(accent));
             final String value = modeValues[i];
             modes.addView(b);
+            updateModeButtons.put(value, b);
             if (value.equals(current)) modes.check(b.getId());
             b.setOnCheckedChangeListener((v, on) -> {
-                if (!on) return;
+                if (!on || value.equals(Prefs.updateMode(this))) return;
                 Prefs.setUpdateMode(this, value);
                 if (!UpdateRules.MODE_OFF.equals(value)) Updater.checkNow(this);
                 updateUi();
@@ -1060,8 +1077,16 @@ public class MainActivity extends Activity {
         }
         card.addView(modes, topMargin(6));
         addDivider(card, 14);
-        card.addView(switchRow(R.string.update_agents_title, R.string.update_agents_desc,
-                Prefs.agentUpdatesEnabled(this), on -> Prefs.setAgentUpdates(this, on)), topMargin(14));
+        TextView agentsDesc = text(getString(R.string.update_agents_desc), 14, secondary, false);
+        agentsDesc.setLineSpacing(dp(2), 1f);
+        agentUpdatesSwitch = labeledSwitch(getString(R.string.update_agents_title));
+        agentUpdatesSwitch.setChecked(Prefs.agentUpdatesEnabled(this));
+        agentUpdatesSwitch.setOnCheckedChangeListener((v, on) -> {
+            if (Prefs.agentUpdatesEnabled(this) == on) return;
+            if (!on || !maybeAnAisTap()) Prefs.setAgentUpdates(this, on);
+            v.setChecked(Prefs.agentUpdatesEnabled(this));
+        });
+        card.addView(settingRow(getString(R.string.update_agents_title), agentsDesc, agentUpdatesSwitch), topMargin(14));
         return card;
     }
 
@@ -1074,15 +1099,6 @@ public class MainActivity extends Activity {
         toggle.setMinWidth(dp(48));
         toggle.setContentDescription(title);
         return toggle;
-    }
-
-    private View switchRow(int title, int desc, boolean checked, Consumer<Boolean> changed) {
-        TextView detail = text(getString(desc), 14, secondary, false);
-        detail.setLineSpacing(dp(2), 1f);
-        Switch toggle = labeledSwitch(getString(title));
-        toggle.setChecked(checked);
-        toggle.setOnCheckedChangeListener((v, on) -> changed.accept(on));
-        return settingRow(getString(title), detail, toggle);
     }
 
     private View buildRestrictedHint() {
@@ -1303,8 +1319,13 @@ public class MainActivity extends Activity {
 
         setText(updateStatus, ui.updateStatus);
         setText(homeVersion, ui.homeVersion);
-        // It can change over the cable too.
+        // These can change over the cable or by an AI (phone_settings) too.
         agentConnectionsSwitch.setChecked(Prefs.agentConnectionsEnabled(this));
+        agentUpdatesSwitch.setChecked(Prefs.agentUpdatesEnabled(this));
+        remoteResumeSwitch.setChecked(Prefs.remoteResumeEnabled(this));
+        hubWindowSwitch.setChecked(Prefs.hubWindowEnabled(this));
+        keepScreenSwitch.setChecked(Prefs.keepScreenOn(this));
+        updateModeButtons.get(Prefs.updateMode(this)).setChecked(true);
         connectionsOfferCard.setVisibility(Prefs.connectionsOffered(this) ? View.VISIBLE : View.GONE);
         // A hub has nothing to limit on itself; the switch belongs to the phones behind it.
         hubWindowRow.setVisibility(BridgeState.get().hubPinCount > 0 || Prefs.hubWindowEnabled(this) ? View.VISIBLE : View.GONE);

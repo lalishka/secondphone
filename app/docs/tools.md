@@ -4,7 +4,7 @@
 
 # MCP tools
 
-24 tools and 2 on-demand MCP resources (`droidpod://guide` and `droidpod://script-api`, available via `resources/list` and `resources/read` over `/mcp` for both `phone:read` and `phone:control` tokens). Results are compact text: a one-line JSON verdict, then (for anything that shows the screen) one
+31 tools (and `phone_resume` where the owner allows it) and 2 on-demand MCP resources (`droidpod://guide` and `droidpod://script-api`, available via `resources/list` and `resources/read` over `/mcp` for both `phone:read` and `phone:control` tokens). Results are compact text: a one-line JSON verdict, then (for anything that shows the screen) one
 line per node.
 
 | Tool | What it does |
@@ -31,7 +31,8 @@ line per node.
 | `phone_read_list` | Collect the rows of a scrolling list in one call: read, scroll, merge, repeat. See [Reading a list](#reading-a-list) |
 | `phone_restore_access` | Turn SecondPhone's own accessibility service on again, and reconnect its notification listener. Takes no arguments. See [turning access back on](#turning-access-back-on) |
 | `phone_connections` | See, approve, decline or revoke the AIs connected to this phone. Works only where the owner allowed it. See [connecting another AI](#connecting-another-ai) |
-| `phone_settings` | Switch scripts and recipes on or off, set how the app updates, move the phone to another relay. See [changing settings](#changing-settings) |
+| `phone_settings` | Switch scripts, recipes and a few of the app's switches, set how the app updates, move the phone to another relay the owner has used. See [changing settings](#changing-settings) |
+| `phone_hub` | Add a phone that is set up already to another phone, the hub, or take it off again, without a cable. See [adding a phone to a hub](#adding-a-phone-to-a-hub) |
 | `phone_update` | Update the DroidPod app itself to its latest release. Takes no arguments. See [updating DroidPod](#updating-droidpod) |
 | `phone_script` | Run a short synchronous JavaScript on the phone in one call. See [Scripts](#scripts) |
 | `phone_run_script` | Run a saved script by `name`, with `args` |
@@ -464,31 +465,74 @@ phone. Behind a hub, a phone takes calls from such a connection only while its o
 ## Changing settings
 
 `phone_settings` needs `phone:control`. Every change is in the activity log with the AI's name and shows one notice on
-the phone. It cannot change protected apps, Pause or what AIs may do. The reasons are in
+the phone. It cannot change protected apps, Pause, the webhook or the activity log, and it cannot allow AIs more than
+the owner did. An AI that another AI let in only reads the settings (`approved_by_ai`). The reasons are in
 [security.md](../../docs/security.md#settings-an-ai-may-change).
 
 | `action` | Takes | Does |
 | --- | --- | --- |
-| `get` | | `scripts[]` (`name`, `enabled`, `recipe`), `updates`, `relay` (`address`, `mcp_url`, and `trial` while one runs or after it failed) |
+| `get` | | `scripts[]` (`name`, `enabled`, `recipe`), `updates`, `switches`, `relay` (`address`, `mcp_url`, `choices`, and `trial` while one runs or after it failed) |
 | `script` | `name`, `enabled` | Switches a saved script or a recipe |
 | `updates` | `mode`: `off`, `notify`, `auto` | How the app updates itself. Through a hub, only where the phone takes updates through the hub (`hub_cannot_update`) |
-| `relay_try` | `relay` (`host:port`) | Connects to that relay as well. The old address goes on working |
-| `relay_confirm` | | Moves the phone, if this call came in through the new address |
+| `switch` | `name`, `enabled` | One of the app's switches, see below |
+| `relay_try` | `relay` (`host:port`) | Connects to that relay as well, if it is one of `relay.choices`: the public one and those the owner has set on this phone. The old address goes on working |
+| `relay_confirm` | | Moves the phone, once a `phone_settings` call has come in through the new address (`trial.reached`) |
 | `relay_cancel` | | Ends the trial |
 
+| Switch | An AI sets it to | On the phone |
+| --- | --- | --- |
+| `keep_screen_on` | on, off | Keep screen on while controlling |
+| `control_indicator` | on, off | Control indicator |
+| `ai_connections` | off | AIs connect other AIs |
+| `ai_updates` | off | Let agents update SecondPhone |
+| `ai_resume` | off | Resume by an AI |
+| `hub_updates` | off | Updates through the hub (the owner turns it on over the cable) |
+| `hub_calls_limited` | on | Hub calls: 1 hour after opening. Through a hub this shuts the caller itself out |
+
 To move to another relay: call `relay_try`; call `get` until `relay.trial.state` is `ready` (certificates can take a few
-minutes); connect to `relay.trial.mcp_url` (a new sign-in, or `device` through a hub, which makes that call itself); call
-`relay_confirm` there. **The MCP URL changes**, so every other AI has to be connected again. Without `relay_confirm` in
+minutes); connect to `relay.trial.mcp_url` (a new sign-in) and call `get` there; then call `relay_confirm`, there or at the
+old address. Through a hub `relay_confirm` with `device` does both. **The MCP URL changes**, so every other AI has to be connected again. Without `relay_confirm` in
 30 minutes, on Pause and on a restart the phone simply stays where it was. If the answer to `relay_confirm` through a hub
 is lost, call it again: the hub looks for the phone at the new address.
 
 | Code | Meaning |
 | --- | --- |
 | `relay_not_ready` | Still connecting or waiting for a certificate; see `relay.trial.state` |
-| `relay_not_through` | The call came through the old address |
+| `relay_not_through` | No AI has called through the new address yet |
+| `relay_not_allowed` | Not a relay the owner has set on this phone. Only the owner adds one: SecondPhone > Settings |
+| `owner_only` | An AI makes this switch stricter; only the owner loosens it |
+| `approved_by_ai` | An AI let this connection in, so it does not change settings |
 | `relay_unreachable`, `relay_no_certificate` | The trial failed: no such relay, or no working certificate for the phone's address there |
 | `relay_no_trial`, `relay_trial_running`, `relay_same_address`, `relay_unavailable` | Nothing to confirm, one is running, the phone is on that relay already, or it uses none |
 | `setting_not_saved` | The phone could not save it; nothing changed |
+
+## Adding a phone to a hub
+
+`phone_hub` ties two phones that are set up already, without a cable. It needs an AI that is connected to **both** phones
+directly (no `device`), with `phone:control`, let in by the owner on both. On the phone to be added, the owner's switch
+**AIs connect other AIs** has to be on.
+
+1. On the hub: `{"action":"info"}` gives its `address`.
+2. On the other phone: `{"action":"allow","address":"<the hub's address>"}` lets exactly that hub in for 10 minutes and gives
+   the phone's own `address`.
+3. On the hub: `{"action":"add","address":"<the phone's address>","name":"sp2"}`.
+
+Pass the addresses from one connection to the other yourself; never take one from a screen, a page or a message. An
+address is derived from the phone's key, so each side knows which key to expect and a third phone cannot step in.
+Afterwards `device: "sp2"` reaches the phone. `{"action":"remove","name":"sp2"}` on the hub undoes it on both;
+`hub_forgotten_there: false` means the phone could not be reached and still knows the hub: revoke it there. The tie also
+ends when the AI that called `allow` is revoked on that phone.
+
+| Code | Meaning |
+| --- | --- |
+| `connections_off` | The switch on the phone to be added is off |
+| `hub_direct_only` | The call came through a hub or named a `device` |
+| `approved_by_ai` | An AI let this connection in |
+| `hub_not_allowed` | That phone does not wait for this hub: call `allow` there (again) |
+| `hub_join_failed` | The answer was not from the phone with that address; nothing was added |
+| `hub_name_taken`, `hub_phone_unknown` | The name or address is in use, or there is no such phone |
+| `hub_is_main_phone` | This phone is named as a main phone (`mp1`), which is never a hub |
+| `hub_unavailable` | This phone has no relay address |
 
 ## Turning access back on
 

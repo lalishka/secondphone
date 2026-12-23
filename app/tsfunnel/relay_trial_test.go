@@ -109,6 +109,8 @@ func TestTheRelayMovesOnlyAfterACallThroughTheNewOne(t *testing.T) {
 	}
 	f.refused(t, ai, confirmNew, "relay_not_through")
 	f.refused(t, withBaseURL(ai, "https://"+oldRelayHost), confirmNew, "relay_not_through")
+	f.must(t, ai, map[string]any{"action": "get"})
+	f.refused(t, ai, confirmNew, "relay_not_through")
 	f.refused(t, ai, tryNew, "relay_trial_running")
 	if len(f.seen()) != 0 {
 		t.Fatal("the app was told before the proof")
@@ -548,4 +550,24 @@ func useBridge(t *testing.T, app *App, handle func(bridgeRequest) any) {
 	})
 	t.Cleanup(bridge.Close)
 	app.localRPCURL = bridge.URL
+}
+
+// The sign-in at the new address is often one that an AI approved. It proves
+// that the address works; the connection the owner let in moves the phone.
+func TestAnAIApprovedSignInProvesTheRelayButDoesNotMoveThePhone(t *testing.T) {
+	f, r := newTrialFixture(t)
+	owner := asCaller(fullCaller)
+	letIn := fullCaller
+	letIn.ClientID, letIn.ByAI = "client_letin", true
+	f.must(t, owner, tryNew)
+	close(r.ready)
+	waitTrial(t, f, relayStateReady)
+	there := withBaseURL(asCaller(letIn), "https://"+newRelayHost)
+	f.refused(t, there, confirmNew, "approved_by_ai")
+	if got := f.must(t, owner, map[string]any{"action": "get"}); got["relay"].(map[string]any)["trial"].(map[string]any)["reached"] != true {
+		t.Fatalf("get = %v", got)
+	}
+	if out := f.must(t, owner, confirmNew); out["moved"] != true {
+		t.Fatalf("confirm = %v", out)
+	}
 }

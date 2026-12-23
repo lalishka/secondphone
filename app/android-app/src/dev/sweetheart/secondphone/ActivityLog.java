@@ -138,6 +138,8 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_tool_read_list);
             case "phone_connections":
                 return ctx.getString(R.string.activity_tool_connections);
+            case "phone_hub":
+                return ctx.getString(R.string.activity_tool_hub);
             case "phone_settings":
                 return ctx.getString(R.string.activity_tool_settings);
             case "phone_update":
@@ -197,6 +199,16 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_event_script_policy, policyText(ctx, e.detail));
             case "update_mode_changed":
                 return ctx.getString(R.string.activity_event_update_mode, ctx.getString(RpcDispatcher.updateModeLabel(e.detail)));
+            case "switch_changed":
+                int colon = e.detail.indexOf(':');
+                return ctx.getString(e.detail.endsWith(":on") ? R.string.activity_event_switch_on : R.string.activity_event_switch_off,
+                        ctx.getString(AgentSwitches.label(colon < 0 ? "" : e.detail.substring(0, colon))));
+            case "hub_joined":
+                return ctx.getString(R.string.activity_event_hub_joined);
+            case "phone_added":
+                return ctx.getString(R.string.activity_event_phone_added);
+            case "phone_removed":
+                return ctx.getString(R.string.activity_event_phone_removed);
             case "relay_changed":
                 return ctx.getString(R.string.activity_event_relay);
             default:

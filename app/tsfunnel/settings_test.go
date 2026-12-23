@@ -240,3 +240,28 @@ func TestAnAIOnlyTightensWhatAIsMayDo(t *testing.T) {
 		t.Fatal("the owner cannot switch it on again")
 	}
 }
+
+// One step only: an AI that another AI let in reads the settings.
+func TestAnAIThatAnAILetInChangesNoSetting(t *testing.T) {
+	f := newSettingFixture(t)
+	direct, throughHub := fullCaller, fullCaller
+	direct.ClientID = "client_letin"
+	f.app.state.Clients[direct.ClientID] = OAuthClient{ClientID: direct.ClientID, CreatedAt: 1, ApprovedBy: &approver{ClientID: "client_x", Name: "X"}}
+	hubKey, hubHost := relayHostOf(t)
+	f.app.state.HubPins = []hubPin{{Name: "sp1", Key: pubText(hubKey), Host: hubHost, Scope: scopeFull}}
+	throughHub.HubID, throughHub.ByAI, throughHub.AuthGen = hubKeyID(pubText(hubKey)), true, f.app.authGen.Load()
+	for _, c := range []rpcCaller{direct, throughHub} {
+		f.must(t, asCaller(c), map[string]any{"action": "get"})
+		n := len(f.seen())
+		for _, args := range []map[string]any{
+			{"action": "script", "name": "job", "enabled": false}, {"action": "updates", "mode": "off"},
+			{"action": "switch", "name": "ai_updates", "enabled": false}, {"action": "relay_try", "relay": "relay.two.example:443"},
+			{"action": "relay_confirm"}, {"action": "relay_cancel"},
+		} {
+			f.refused(t, asCaller(c), args, "approved_by_ai")
+		}
+		if len(f.seen()) != n {
+			t.Fatal("a refused change reached the app")
+		}
+	}
+}

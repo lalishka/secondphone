@@ -153,6 +153,14 @@ final class Screen {
         return !found.isEmpty() && found.get(0).isEnabled();
     }
 
+    /** Whether the switch with that label is on. */
+    boolean isOn(String label) {
+        for (View v : all()) {
+            if (v instanceof android.widget.Switch && label.contentEquals(String.valueOf(v.getContentDescription()))) return ((android.widget.Switch) v).isChecked();
+        }
+        throw new AssertionError("no switch " + label);
+    }
+
     /** Replaces the text of the nth visible field, counting from 0. */
     Screen type(int nth, String value) {
         List<EditText> fields = new ArrayList<>();

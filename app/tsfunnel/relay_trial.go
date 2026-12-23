@@ -20,11 +20,13 @@ import (
 // Moving to another relay from far away. The relay is the only way in, so a
 // wrong address would leave a phone nobody can reach. Therefore the phone does
 // not switch and hope: it connects to the new relay next to the old one, with
-// the same key, and serves both addresses. It moves only when a connected AI
-// calls relay_confirm through the new address, which proves the whole way in:
-// DNS, relay, certificate, sign-in and tool call. Anything else, a failure, 30
-// minutes without that call, Pause, Revoke All or a restart, ends the trial,
-// and the phone is where it was because it never left.
+// the same key, and serves both addresses. It moves only on relay_confirm, and
+// only once a connected AI has called phone_settings through the new address,
+// which proves the whole way in: DNS, relay, certificate, sign-in and tool call.
+// The new sign-in may be one that an AI approved, which changes no settings, so
+// relay_confirm may then come by the old address. Anything else, a failure, 30
+// minutes without that, Pause, Revoke All or a restart, ends the trial, and the
+// phone is where it was because it never left.
 //
 // Whoever runs a relay can get a certificate for the phone's address there and
 // read what passes. So an AI chooses only between the public relay and those
@@ -62,6 +64,8 @@ type relayTrial struct {
 	stop        context.CancelFunc
 	// moving: a relay_confirm is being saved, so nothing may end the trial.
 	moving bool
+	// reached: a connected AI with control has called through the new address.
+	reached bool
 }
 
 func (t *relayTrial) live() bool {
@@ -123,6 +127,9 @@ func (a *App) trialRowLocked(t *relayTrial) map[string]any {
 		row["expires_in_ms"] = max(t.endsAt.Sub(a.now()), 0).Milliseconds()
 		if t.host != "" {
 			row["mcp_url"] = "https://" + t.host + "/mcp"
+		}
+		if t.state == relayStateReady {
+			row["reached"] = t.reached
 		}
 	}
 	if t.code != "" {
@@ -190,7 +197,7 @@ func (a *App) tryRelay(raw string, caller rpcCaller) (map[string]any, *phoneErro
 	}()
 	log.Printf("[Settings] an AI tries another relay")
 	return map[string]any{"relay": a.trialRowLocked(t),
-		"next": "The old address goes on working. Call get until relay.trial.state is ready (up to a few minutes), then relay_confirm through relay.trial.mcp_url."}, nil
+		"next": "The old address goes on working. Call get until relay.trial.state is ready (up to a few minutes), then call get through relay.trial.mcp_url once, and relay_confirm."}, nil
 }
 
 // endTrial closes the connection to the relay that was tried. Without a code
@@ -231,8 +238,18 @@ func (a *App) cancelRelay() (map[string]any, *phoneError) {
 	return map[string]any{"cancelled": a.dropRelayTrial()}, nil
 }
 
-// confirmRelay moves the phone, if this very call came through the relay
-// being tried. The app saves the address and starts this process again.
+// noteRelayReached remembers that a call of a connected AI came in through the
+// relay being tried.
+func (a *App) noteRelayReached(ctx context.Context) {
+	a.relay.mu.Lock()
+	defer a.relay.mu.Unlock()
+	if t := a.relay.trial; t.live() && t.state == relayStateReady && baseURLFromContext(ctx) == "https://"+t.host {
+		t.reached = true
+	}
+}
+
+// confirmRelay moves the phone, if this call or one before it came through the
+// relay being tried. The app saves the address and starts this process again.
 func (a *App) confirmRelay(ctx context.Context, caller rpcCaller) (map[string]any, *phoneError) {
 	a.relay.mu.Lock()
 	t := a.relay.trial
@@ -242,8 +259,8 @@ func (a *App) confirmRelay(ctx context.Context, caller rpcCaller) (map[string]an
 		pe = &phoneError{outcomeNotSent, "relay_no_trial", "No relay is being tried."}
 	case t.state != relayStateReady:
 		pe = &phoneError{outcomeNotSent, "relay_not_ready", "The new relay is not ready yet."}
-	case baseURLFromContext(ctx) != "https://"+t.host:
-		pe = &phoneError{outcomeNotSent, "relay_not_through", "This call did not come through the new relay."}
+	case !t.reached:
+		pe = &phoneError{outcomeNotSent, "relay_not_through", "No call has come through the new relay yet."}
 	}
 	if pe != nil {
 		a.relay.mu.Unlock()

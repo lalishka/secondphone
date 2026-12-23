@@ -424,7 +424,10 @@ final class RpcDispatcher {
         String by = AgentOverlay.sanitizeOwner(ctx, caller);
         // Names nobody checked: each on a line of its own, never in the title.
         List<String> lines = new ArrayList<>();
-        lines.add(ctx.getString(R.string.connection_line_client, name));
+        boolean phone = "phone_added".equals(kind) || "phone_removed".equals(kind);
+        boolean hub = "hub_joined".equals(kind) || "hub_left".equals(kind);
+        lines.add(ctx.getString(phone ? R.string.connection_line_phone : hub ? R.string.connection_line_hub
+                : R.string.connection_line_client, name));
         int title;
         switch (kind) {
             case "approved":
@@ -432,6 +435,20 @@ final class RpcDispatcher {
                 lines.add(ctx.getString(R.string.connection_line_by, by));
                 // One window lets one AI in: the owner's code goes with it.
                 Prefs.closePairing(ctx);
+                ControlClient.pollControl(ctx);
+                break;
+            case "phone_added":
+            case "phone_removed":
+                title = "phone_added".equals(kind) ? R.string.hub_phone_added_title : R.string.hub_phone_removed_title;
+                lines.add(ctx.getString(R.string.connection_line_by, by));
+                break;
+            case "hub_joined":
+                title = R.string.hub_joined_title;
+                lines.add(ctx.getString(R.string.connection_line_by, by));
+                ControlClient.pollControl(ctx);
+                break;
+            case "hub_left":
+                title = R.string.hub_left_title;
                 ControlClient.pollControl(ctx);
                 break;
             case "ended_with":
@@ -455,8 +472,8 @@ final class RpcDispatcher {
     }
 
     /**
-     * A script switch is already changed in tsfunnel and only shown here. The update mode and the relay
-     * are the app's: a Pause that came meanwhile stops those. One notice for each change.
+     * A script switch is already changed in tsfunnel and only shown here. The update mode, the relay and the
+     * switches are the app's: a Pause that came meanwhile stops those. One notice for each change.
      */
     private JSONObject applySetting(JSONObject p, String caller) throws Exception {
         String value = p.optString("value", "");
@@ -478,9 +495,21 @@ final class RpcDispatcher {
                 break;
             case "relay":
                 if (Prefs.isPaused(ctx)) return new JSONObject().put("ok", false).put("error_code", "paused");
+                // tsfunnel checks this too: an AI only goes where the owner has been.
+                if (!Prefs.relayKnown(ctx, RelayAddress.normalize(value))) return new JSONObject().put("ok", false);
                 // The answer still has to get out over the connection that ends.
                 if (!BridgeService.setRelayAddress(ctx, value, RELAY_RESTART_DELAY_MS)) return new JSONObject().put("ok", false);
                 notice = ctx.getString(R.string.setting_relay_by, by);
+                break;
+            case "switch":
+                if (Prefs.isPaused(ctx)) return new JSONObject().put("ok", false).put("error_code", "paused");
+                String key = p.optString("name", "");
+                boolean on = "on".equals(value);
+                if (!on && !"off".equals(value) || !AgentSwitches.allowed(key, on)) return new JSONObject().put("ok", false);
+                if (AgentSwitches.isOn(ctx, key) == on) return new JSONObject().put("ok", true).put("changed", false);
+                if (!AgentSwitches.set(ctx, key, on)) return new JSONObject().put("ok", false);
+                notice = ctx.getString(on ? R.string.setting_switch_on_by : R.string.setting_switch_off_by, by,
+                        ctx.getString(AgentSwitches.label(key)));
                 break;
             default:
                 return new JSONObject().put("ok", false);
@@ -498,6 +527,11 @@ final class RpcDispatcher {
         // Only tsfunnel's consent handler asks for this; it is not an MCP tool.
         if ("pairing_code".equals(action)) {
             return new JSONObject().put("code", Prefs.getPairingCode(ctx));
+        }
+
+        // What phone_settings get shows.
+        if ("read_settings".equals(action)) {
+            return new JSONObject().put("updates", Prefs.updateMode(ctx)).put("switches", AgentSwitches.read(ctx));
         }
 
         PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
