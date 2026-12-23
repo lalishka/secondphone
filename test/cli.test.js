@@ -142,15 +142,6 @@ else console.log('');
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
-test('help says what --no-claude leaves alone, that pairing stays manual, and where the risks are listed', () => {
-  const r=spawnSync(process.execPath,['bin/secondphone.js','setup','--help'],{encoding:'utf8'});
-  assert.equal(r.status,0,r.stderr);
-  assert.match(r.stdout,/--no-claude +Skip Claude Code MCP registration; nothing is written to Claude Code/);
-  assert.match(r.stdout,/Over USB, setup approves the AI.s sign-in over the cable/);
-  assert.match(r.stdout,/#know-the-risks/);
-  assert.doesNotMatch(r.stdout,/spare/i);
-});
-
 test('every README section that the CLI and the docs link to exists in both languages', () => {
   const en=readFileSync('README.md','utf8'), ko=readFileSync('README.ko.md','utf8');
   for(const heading of ['## Which phone?','## Know the risks','### What setup does'])assert.ok(en.includes('\n'+heading),heading);

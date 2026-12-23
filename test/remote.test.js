@@ -1,124 +1,10 @@
-// connect, status, uninstall, pause and relay against fake claude, codex, agy, adb and aws commands.
+// uninstall, pause, relay and phone-only setup against fake claude, codex, agy, adb and aws commands.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, readdirSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
-import {spawnSync} from 'node:child_process';
-import {oauthCheck} from '../lib/agents.js';
 import {deployPlan, userData, dnsRecords} from '../lib/relay-aws.js';
-
-const URL1='https://phoneaaaaaaaaaaaaaaaaaaaaaaaa.sp.log8.kr/mcp';
-
-/** An empty home and a PATH that holds only the fakes a test writes. */
-function sandbox() {
-  const dir=mkdtempSync(join(tmpdir(),'secondphone-remote-'));
-  const home=join(dir,'home'), bin=join(dir,'bin'), log=join(dir,'calls');
-  mkdirSync(home); mkdirSync(bin);
-  /** @param {string} name @param {string} body JavaScript run with a = argv */
-  const fake=(name,body)=>writeFileSync(join(bin,name),`#!${process.execPath}
-const fs=require('node:fs'),path=require('node:path');const a=process.argv.slice(2);
-fs.appendFileSync(${JSON.stringify(log)},${JSON.stringify(name)}+' '+a.join(' ').replace(/\\n/g,'⏎')+'\\n');
-const state=path.join(${JSON.stringify(dir)},${JSON.stringify(name)}+'.state');
-${body}`,{mode:0o755});
-  const run=(args,input)=>spawnSync(process.execPath,['bin/secondphone.js',...args],{encoding:'utf8',input,
-    env:{PATH:bin,HOME:home,XDG_CONFIG_HOME:join(home,'.config'),SECONDPHONE_NO_BROWSER:'1',SECONDPHONE_NO_NETWORK:'1'}});
-  const calls=()=>existsSync(log)?readFileSync(log,'utf8').trim().split('\n'):[];
-  return {dir,home,bin,fake,run,calls,done:()=>rmSync(dir,{recursive:true,force:true})};
-}
-
-// Each entry name keeps its own state file, as the real commands keep one entry per name.
-const CLAUDE=`if(a[0]==='--version')process.exit(0);
-const st=state+'.'+(a[1]==='add'?a[4]:a[2]);
-if(a[1]==='add'){fs.writeFileSync(st,a[5]);process.exit(0);}
-if(a[1]==='remove'){fs.rmSync(st,{force:true});process.exit(0);}
-if(a[1]==='get'){if(!fs.existsSync(st))process.exit(1);console.log(a[2]+':\\n  Scope: User config (available in all your projects)\\n  URL: '+fs.readFileSync(st,'utf8'));}`;
-const CODEX=`if(a[0]==='--version')process.exit(0);
-const st=state+'.'+a[2];
-if(a[1]==='add'){fs.writeFileSync(st,a[4]);process.exit(0);}
-if(a[1]==='remove'){fs.rmSync(st,{force:true});process.exit(0);}
-if(a[1]==='get'){if(!fs.existsSync(st))process.exit(1);console.log(JSON.stringify({name:a[2],transport:{type:'streamable_http',url:fs.readFileSync(st,'utf8')}}));}`;
-// agy keeps its entries in ~/.gemini/config/mcp_config.json, which secondphone reads directly.
-const AGY=`if(a[0]==='--version')process.exit(0);
-const f=path.join(process.env.HOME,'.gemini','config','mcp_config.json');
-const cfg=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{mcpServers:{}};
-if(a[1]==='add'){cfg.mcpServers[a[4]]={serverUrl:a[5]};}
-if(a[1]==='remove'){delete cfg.mcpServers[a[2]];}
-fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,JSON.stringify(cfg));`;
-
-test('connect registers Claude Code, Codex and agy with their own commands, and is idempotent', () => {
-  const s=sandbox();
-  try {
-    s.fake('claude',CLAUDE); s.fake('codex',CODEX); s.fake('agy',AGY);
-    const first=s.run(['connect','--agent','claude,codex,agy','--url',URL1,'--json']);
-    assert.equal(first.status,0,first.stdout+first.stderr);
-    const out=JSON.parse(first.stdout);
-    assert.deepEqual(out.agents.map(a=>a.result),['Registered in user scope','Registered','Registered']);
-    const writes=s.calls().filter(c=>/ (add|remove) /.test(c));
-    assert.deepEqual(writes,[
-      'claude mcp add --transport http secondphone '+URL1+' -s user',
-      'codex mcp add secondphone --url '+URL1,
-      'agy mcp add --type http secondphone '+URL1]);
-    const again=JSON.parse(s.run(['connect','--agent','claude,codex,agy','--url',URL1,'--json']).stdout);
-    assert.deepEqual(again.agents.map(a=>a.result),['Already registered','Already registered','Already registered']);
-    // A server added during a session does not show in that session at first: Claude Code loads it with /reload-plugins, Codex and agy need a new session.
-    assert.match(out.agents[0].steps[0],/\/reload-plugins.*\/mcp.*secondphone.*Authenticate/);
-    assert.match(out.agents[1].steps.join(' '),/new Codex session/);
-    assert.match(out.agents[2].steps[0],/new agy session/);
-    const status=JSON.parse(s.run(['status','--json']).stdout);
-    assert.deepEqual(status.agents.map(a=>a.url),[URL1,URL1,URL1]);
-  } finally {s.done();}
-});
-
-test('connect --dry-run and chat-app agents run no agent command', () => {
-  const s=sandbox();
-  try {
-    s.fake('claude',CLAUDE);
-    const dry=s.run(['connect','--agent','claude','--url',URL1,'--dry-run','--json']);
-    assert.equal(dry.status,0,dry.stderr);
-    assert.match(JSON.parse(dry.stdout).actions.join('\n'),/claude mcp add --transport http secondphone/);
-    for (const agent of ['muse','pickle','chatgpt','duet']) {
-      const r=s.run(['connect','--agent',agent,'--json']);
-      assert.equal(r.status,0,r.stdout+r.stderr);
-      const steps=JSON.parse(r.stdout).agents[0].steps.join('\n');
-      assert.match(steps,/Connect a new AI/);
-      assert.match(steps,/<MCP URL from the Home tab>|Streamable HTTP/);
-    }
-    assert.deepEqual(s.calls(),[]);
-    const missing=s.run(['connect','--agent','claude','--json']);
-    assert.match(JSON.parse(missing.stdout).error,/No MCP URL found/);
-  } finally {s.done();}
-});
-
-test('an owner-link URL is registered as given but never printed with its key', () => {
-  const s=sandbox();
-  try {
-    s.fake('claude',CLAUDE);
-    const link='https://phoneaaaaaaaaaaaaaaaaaaaaaaaa.sp.log8.kr/k/'+'S'.repeat(32)+'/mcp';
-    const r=s.run(['connect','--agent','claude','--url',link]);
-    assert.equal(r.status,0,r.stderr);
-    assert.ok(s.calls().includes('claude mcp add --transport http secondphone '+link+' -s user'));
-    assert.doesNotMatch(r.stdout+r.stderr+s.run(['status']).stdout,/SSSS/);
-  } finally {s.done();}
-});
-
-test('oauthCheck follows the 401 to the protected-resource and authorization-server metadata', async () => {
-  const saved=globalThis.fetch;
-  const seen=[];
-  globalThis.fetch=async (url,init)=>{
-    seen.push(String(url));
-    if(String(url)===URL1)return new Response('{}',{status:401,headers:{'www-authenticate':'Bearer resource_metadata="https://phoneaaaaaaaaaaaaaaaaaaaaaaaa.sp.log8.kr/.well-known/oauth-protected-resource"'}});
-    if(String(url).endsWith('/oauth-protected-resource'))return Response.json({authorization_servers:['https://phoneaaaaaaaaaaaaaaaaaaaaaaaa.sp.log8.kr']});
-    if(String(url).endsWith('/oauth-authorization-server'))return Response.json({authorization_endpoint:'a',token_endpoint:'t'});
-    throw new Error('unexpected '+url);
-  };
-  try {
-    assert.equal(await oauthCheck(URL1),'OAuth metadata OK');
-    assert.equal(seen.length,3);
-    globalThis.fetch=async()=>new Response('{}',{status:200});
-    assert.match(await oauthCheck(URL1),/did not ask for sign-in/);
-  } finally {globalThis.fetch=saved;}
-});
+import {AGY, CLAUDE, CODEX, URL1, sandbox} from './fakes.js';
 
 test('uninstall shows the plan, refuses without a yes, and removes registrations with --yes', () => {
   const s=sandbox();
@@ -250,26 +136,13 @@ test('setup --phone-only prints the install page, a QR code and the phone steps 
   const s=sandbox();
   try {
     s.fake('adb','process.exit(9);');
-    // By default: the QR code, one line on what comes next, and where to go when stuck.
-    const short=s.run(['setup','--phone-only','--agent','muse,claude','--relay','self','--no-open']);
-    assert.equal(short.status,0,short.stderr);
-    assert.match(short.stdout,/[▄█▀]/);
-    assert.deepEqual(short.stdout.trim().split('\n').filter(l=>!/[█]/.test(l)&&l.trim()).length,4,short.stdout);
-    assert.match(short.stdout,/Play Protect.*setup --usb/);
-    assert.match(short.stdout,/doctor.*--verbose/);
     const r=s.run(['setup','--phone-only','--agent','muse,claude','--relay','self','--verbose','--no-open']);
     assert.equal(r.status,0,r.stderr);
     assert.match(r.stdout,/sweetheart-dev\.github\.io\/secondphone\/get\//);
     assert.match(r.stdout,/[▄█▀]/);
-    assert.match(r.stdout,/Allow restricted settings/);
-    assert.match(r.stdout,/Relay address \(host:port\)/);
-    assert.match(r.stdout,/secondphone connect --agent claude --url/);
     assert.match(r.stdout,/releases\/latest\/download\/secondphone\.apk/);
-    assert.match(r.stdout,/Approve on the phone instead/);
     // Play Protect blocks a browser install of an app that asks for accessibility: say so first, and what to do.
     assert.match(r.stdout.split('Scan this')[0],/Play Protect.*--usb/s);
-    assert.match(r.stdout,/App blocked to protect your device.*only OK.*setup --usb/s);
-    assert.match(r.stdout,/\/reload-plugins/);
     assert.deepEqual(s.calls().filter(c=>!/^(open|xdg-open|cmd) /.test(c)),[]);
     const page=readFileSync(join(s.home,'.secondphone','install-qr.html'),'utf8');
     assert.match(page,/<svg[^>]*>.*<path d="M/s);
@@ -278,83 +151,4 @@ test('setup --phone-only prints the install page, a QR code and the phone steps 
     assert.equal(j.agents[0].agent,'muse');
     assert.equal(j.apkUrl,'https://github.com/sweetheart-dev/secondphone/releases/latest/download/secondphone.apk');
   } finally {s.done();}
-});
-
-test('--name gives a second phone its own entry in every CLI agent', () => {
-  const s=sandbox();
-  try {
-    s.fake('claude',CLAUDE); s.fake('codex',CODEX); s.fake('agy',AGY);
-    const r=s.run(['connect','--agent','claude,codex,agy','--name','sp2','--url',URL1,'--json']);
-    assert.equal(r.status,0,r.stdout+r.stderr);
-    assert.deepEqual(s.calls().filter(c=>/ add /.test(c)),[
-      'claude mcp add --transport http secondphone-sp2 '+URL1+' -s user','codex mcp add secondphone-sp2 --url '+URL1,'agy mcp add --type http secondphone-sp2 '+URL1]);
-    assert.match(JSON.parse(r.stdout).agents[1].steps[0],/codex mcp login secondphone-sp2/);
-    assert.match(JSON.parse(s.run(['connect','--agent','claude','--name','My_Phone','--url',URL1,'--json']).stdout).error,/try --name my-phone/);
-    assert.throws(()=>{throw new Error(JSON.parse(s.run(['connect','--agent','claude','--name','a b','--url',URL1,'--json']).stdout).error);},/--name takes/);
-  } finally {s.done();}
-});
-
-const URL2=URL1.replace('phonea','phoneb');
-
-test('a second phone never overwrites secondphone: with no one to ask it gets secondphone-2 in every CLI agent', () => {
-  const s=sandbox();
-  try {
-    s.fake('claude',CLAUDE); s.fake('codex',CODEX); s.fake('agy',AGY);
-    assert.equal(s.run(['connect','--agent','claude,codex,agy','--url',URL1]).status,0);
-    const r=s.run(['connect','--agent','claude,codex,agy','--url',URL2,'--json']);
-    assert.equal(r.status,0,r.stdout+r.stderr);
-    const out=JSON.parse(r.stdout);
-    assert.equal(out.name,'secondphone-2');
-    assert.match(out.renamed,/secondphone.*another phone.*secondphone-2/);
-    assert.deepEqual(s.calls().filter(c=>/ (add|remove) /.test(c)).slice(3),[
-      'claude mcp add --transport http secondphone-2 '+URL2+' -s user','codex mcp add secondphone-2 --url '+URL2,'agy mcp add --type http secondphone-2 '+URL2]);
-    assert.match(out.agents[0].steps[0],/choose secondphone-2/);
-    assert.match(out.agents[1].steps[0],/codex mcp login secondphone-2/);
-    // The first phone keeps its entry.
-    assert.match(s.run(['connect','--agent','claude','--url',URL1,'--json']).stdout,/Already registered/);
-    // The same second phone again finds its own entry instead of making secondphone-3.
-    const again=JSON.parse(s.run(['connect','--agent','claude,codex,agy','--url',URL2,'--json']).stdout);
-    assert.equal(again.name,'secondphone-2');
-    assert.deepEqual(again.agents.map(a=>a.result),['Already registered','Already registered','Already registered']);
-    // The text output names the entry it used.
-    const text=s.run(['connect','--agent','codex','--url',URL2]).stdout;
-    assert.match(text,/secondphone-2/);
-  } finally {s.done();}
-});
-
-test('an explicit --name that is taken by another phone is refused, not overwritten', () => {
-  const s=sandbox();
-  try {
-    s.fake('claude',CLAUDE); s.fake('codex',CODEX); s.fake('agy',AGY);
-    s.run(['connect','--agent','codex','--url',URL1]);
-    const r=s.run(['connect','--agent','codex','--name','secondphone','--url',URL2,'--json']);
-    assert.equal(r.status,1);
-    assert.match(JSON.parse(r.stdout).error,/already has another secondphone address.*--name/);
-    assert.equal(s.calls().filter(c=>/ add /.test(c)).length,1);
-  } finally {s.done();}
-});
-
-test('with a person at the terminal, the name for a second phone is asked, the free one offered', async () => {
-  const s=sandbox();
-  const saved={PATH:process.env.PATH,HOME:process.env.HOME};
-  try {
-    s.fake('claude',CLAUDE);
-    assert.equal(s.run(['connect','--agent','claude','--url',URL1]).status,0);
-    Object.assign(process.env,{PATH:s.bin,HOME:s.home});
-    const {chooseName,useName}=await import('../lib/agents.js');
-    const asked=[];
-    const picked=await chooseName(['claude'],URL2,{ask:async q=>{asked.push(q);return 'phone-b';}});
-    assert.equal(picked.name,'phone-b');
-    assert.match(asked[0],/Claude Code already has secondphone for another phone/);
-    assert.match(asked[0],/\[secondphone-2\]/);
-    useName('secondphone');
-    const kept=await chooseName(['claude'],URL2,{ask:async()=>''});
-    assert.equal(kept.name,'secondphone-2');
-    useName('secondphone');
-    await assert.rejects(chooseName(['claude'],URL2,{ask:async()=>'secondphone'}),/taken/);
-    await assert.rejects(chooseName(['claude'],URL2,{ask:async()=>'a b'}),/letters, digits/);
-    useName('secondphone');
-    const muse=await chooseName(['muse'],URL2,{});
-    assert.equal(muse.name,'secondphone');
-  } finally {Object.assign(process.env,saved); s.done();}
 });

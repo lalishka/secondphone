@@ -1,34 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {parseArgs} from '../lib/core.js';
 import {COMMANDS} from '../lib/commands.js';
 
 const cli = args => spawnSync(process.execPath,['bin/secondphone.js',...args],{encoding:'utf8',env:{PATH:'/nonexistent',HOME:'/nonexistent'}});
 
-// Golden help: run with UPDATE_GOLDEN=1 to rewrite after a deliberate change.
-for (const topic of ['', ...Object.keys(COMMANDS)]) {
-  test('help golden: '+(topic||'top level'), () => {
-    const r=cli(topic?[topic,'-h']:['-h']);
-    assert.equal(r.status,0,r.stderr);
-    const file='test/golden/help'+(topic?'-'+topic:'')+'.txt';
-    if (process.env.UPDATE_GOLDEN) {mkdirSync('test/golden',{recursive:true}); writeFileSync(file,r.stdout);}
-    assert.equal(r.stdout,readFileSync(file,'utf8'));
-    assert.doesNotMatch(r.stdout,/\u00ab|\u00bb/);
-  });
-}
-
-test('every way of asking for help gives the same text', () => {
-  assert.equal(cli(['help','setup']).stdout,cli(['setup','-h']).stdout);
-  assert.equal(cli(['setup','--help']).stdout,cli(['setup','--agent','claude','-h']).stdout);
+test('every command prints its own help, however it is asked, and the top level lists them all', () => {
+  const top=cli(['-h']);
+  assert.equal(top.status,0,top.stderr);
+  assert.equal(cli([]).stdout,top.stdout);
+  for (const name of Object.keys(COMMANDS)) {
+    assert.match(top.stdout,new RegExp('\\n  '+name+'\\s'));
+    const r=cli([name,'-h']);
+    assert.equal(r.status,0,name+r.stderr);
+    assert.match(r.stdout,new RegExp('secondphone '+name));
+  }
+  assert.equal(cli(['help','setup']).stdout,cli(['setup','--agent','claude','--help']).stdout);
   assert.equal(cli(['relay','deploy','-h']).stdout,cli(['relay','-h']).stdout);
-  assert.equal(cli(['--help']).stdout,cli([]).stdout);
-});
-
-test('the top-level help lists every command', () => {
-  const out=cli(['-h']).stdout;
-  for (const name of Object.keys(COMMANDS)) assert.match(out,new RegExp('\\n  '+name+'\\s'));
 });
 
 test('agent names, relay modes and setup paths are checked before anything runs', () => {

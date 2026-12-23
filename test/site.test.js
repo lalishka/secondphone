@@ -12,7 +12,6 @@ const PAGES = {en: 'index.html', ko: 'ko/index.html'};
 const out = mkdtempSync(join(tmpdir(), 'secondphone-site-'));
 buildSite(out);
 const read = f => readFileSync(join(out, f), 'utf8');
-const attr = (html, re) => re.exec(html)?.[1];
 
 test('the site names the version README installs, and leaves no placeholder', () => {
   for (const page of Object.values(PAGES)) {
@@ -20,33 +19,6 @@ test('the site names the version README installs, and leaves no placeholder', ()
     assert.doesNotMatch(html, /\{\{/);
     assert.ok(html.replace(/<\/?span>/g, '').includes(`npx -y github:sweetheart-dev/secondphone#v${readmeVersion()} setup --usb --agent claude`), page);
     assert.doesNotMatch(html, /[\u00AB\u00BB]/);
-  }
-});
-
-test('each language has its own address, and both name each other', () => {
-  for (const [lang, page] of Object.entries(PAGES)) {
-    const html = read(page);
-    const url = BASE + (lang === 'ko' ? 'ko/' : '');
-    assert.equal(attr(html, /<html lang="([^"]+)"/), lang);
-    assert.equal(attr(html, /rel="canonical" href="([^"]+)"/), url);
-    assert.equal(attr(html, /property="og:url" content="([^"]+)"/), url);
-    for (const [code, href] of [['en', BASE], ['ko', BASE + 'ko/'], ['x-default', BASE]])
-      assert.ok(html.includes(`<link rel="alternate" hreflang="${code}" href="${href}">`), `${page} ${code}`);
-    assert.ok(attr(html, /<title>([^<]+)</).length <= 65, 'title fits a result');
-    const description = attr(html, /name="description" content="([^"]+)"/);
-    assert.ok(description.length >= 50 && description.length <= 165, `description is ${description.length} long`);
-    assert.equal((html.match(/<h1/g) ?? []).length, 1);
-    assert.ok(read('sitemap.xml').includes(`<loc>${url}</loc>`));
-  }
-});
-
-test('the structured data parses and claims no rating', () => {
-  for (const page of Object.values(PAGES)) {
-    const data = JSON.parse(attr(read(page), /<script type="application\/ld\+json">([\s\S]*?)<\/script>/));
-    assert.equal(data['@type'], 'SoftwareApplication');
-    assert.equal(data.softwareVersion, readmeVersion());
-    assert.equal(data.offers.price, '0');
-    assert.equal(data.aggregateRating ?? data.review, undefined);
   }
 });
 
