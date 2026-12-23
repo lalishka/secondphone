@@ -2,6 +2,8 @@ package dev.sweetheart.secondphone;
 
 import android.app.Application;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.util.Log;
 import java.util.Arrays;
 
@@ -14,7 +16,38 @@ public final class DroidPodApplication extends Application {
     public void onCreate() {
         super.onCreate();
         // Run before any service, even when Android starts us without an activity.
-        initializePreferences(getSharedPreferences(Prefs.PREFS, MODE_PRIVATE));
+        SharedPreferences prefs = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
+        // First: it has to see whether anything was saved before this version ran.
+        initializeConnections(prefs, neverUpdated());
+        initializePreferences(prefs);
+    }
+
+    /** Whether this very install is the first one: Android keeps both times, and an update moves only the second. */
+    private boolean neverUpdated() {
+        try {
+            PackageInfo own = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return own.firstInstallTime == own.lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    /**
+     * AIs connect other AIs (Prefs.KEY_AGENT_CONNECTIONS), decided once: on for a new install, whose first
+     * approval and setup say so. A phone that updated from a version without it stays off, and its owner is
+     * asked on Home. New means both: nothing saved yet, and never updated. In doubt it is an update.
+     */
+    static void initializeConnections(SharedPreferences prefs, boolean neverUpdated) {
+        String marker = "agent_connections_default_v1";
+        if (prefs.getBoolean(marker, false)) return;
+        SharedPreferences.Editor editor = prefs.edit().putBoolean(marker, true);
+        // A value that is there was set by the owner, over the cable or on Home.
+        if (!prefs.contains(Prefs.KEY_AGENT_CONNECTIONS)) {
+            if (neverUpdated && prefs.getAll().isEmpty()) editor.putBoolean(Prefs.KEY_AGENT_CONNECTIONS, true);
+            else editor.putBoolean(Prefs.KEY_CONNECTIONS_OFFER, true);
+        }
+        // Not saved: it stays off, and the next start decides again.
+        if (!editor.commit()) Log.w("SecondPhone", "Could not persist the connections default");
     }
 
     static void initializePreferences(SharedPreferences prefs) {

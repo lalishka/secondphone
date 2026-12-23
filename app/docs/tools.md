@@ -426,7 +426,7 @@ the answer of a `phone_update` whose access ended while it asked GitHub.
 
 ## Connecting another AI
 
-`phone_connections` works only while the owner's switch is on (off by default; else `connections_off`). It needs
+`phone_connections` works only while the owner's switch is on (else `connections_off`): on for a new install, off on a phone that updated until its owner turns it on. It needs
 `phone:control`. No tool turns the switch on: the owner does, under **Home → AIs connect other AIs** or with
 `secondphone approve --by-ai on` over the cable. The reasons are in
 [security.md](../../docs/security.md#approval-by-a-connected-ai).

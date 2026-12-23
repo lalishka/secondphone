@@ -163,7 +163,7 @@ func (a *App) handleVerify(w http.ResponseWriter, r *http.Request) {
 	for k, g := range a.devices {
 		if g.userCode == user && !g.approved && !g.denied {
 			key = k
-			d = consentData{ClientID: g.clientID, ClientName: a.state.Clients[g.clientID].ClientName, Scope: g.scope, UserCode: g.userCode}
+			d = consentData{ClientID: g.clientID, ClientName: a.state.Clients[g.clientID].ClientName, Scope: g.scope, UserCode: g.userCode, AIsApprove: a.agentConn.Load()}
 			break
 		}
 	}

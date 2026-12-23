@@ -65,5 +65,6 @@
   "phone_wait_digits_label": "Number to tap on the phone",
   "phone_wait_hint": "This page continues by itself. Wrong app name or no match on the phone? Tap Decline.",
   "btn_phone_check": "Check now",
-  "more_options": "More options"
+  "more_options": "More options",
+  "ais_approve_notice": "A connected AI can also approve other AIs · turn off on the phone: Home → Protection & activity → AIs connect other AIs"
 }

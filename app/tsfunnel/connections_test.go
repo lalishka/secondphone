@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -482,5 +483,46 @@ func TestActivityByIsCleanedAndOnlyOnAccessChanges(t *testing.T) {
 	}
 	if e, _ = sanitizeActivity(activityEntry{At: 1, Kind: activityCall, Tool: "phone_click", By: "Muse"}); e.By != "" {
 		t.Errorf("a call says who did it twice: %q", e.By)
+	}
+}
+
+// The switch is on for a new install, so the page every approval starts from
+// says what an approved AI could do with it, and where it is turned off.
+func TestConsentSaysThatAConnectedAIMayApproveOthers(t *testing.T) {
+	const mark = `id="ais-approve"`
+	for _, on := range []bool{true, false} {
+		app, _, srv := newTestApp(t)
+		app.setAgentConnections(on)
+		q := askPhoneForm(registerClient(t, srv, testRedirect))
+		q.Del("ask_phone")
+		for _, scope := range []string{scopeFull, scopeRead} {
+			q.Set("scope", scope)
+			resp, err := http.Get(srv.URL + "/oauth/authorize?" + q.Encode())
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("consent page: %d", resp.StatusCode)
+			}
+			if got, want := strings.Contains(string(body), mark), on && scope == scopeFull; got != want {
+				t.Errorf("switch on=%v scope=%s: notice shown=%v, want %v", on, scope, got, want)
+			}
+		}
+	}
+	for lang, cat := range catalogs {
+		if s := cat.T("ais_approve_notice"); s == "" || s == "ais_approve_notice" {
+			t.Errorf("%s has no notice", lang)
+		}
+	}
+}
+
+// An AI that signs in with a request code (device flow) gets the same line.
+func TestDeviceConsentSaysItToo(t *testing.T) {
+	w := httptest.NewRecorder()
+	renderConsent(w, 200, catalogs["en"], consentData{UserCode: "XXXX-XXXX-XXXX", Scope: scopeFull, AIsApprove: true})
+	if !strings.Contains(w.Body.String(), `id="ais-approve"`) {
+		t.Error("the device page leaves the notice out")
 	}
 }

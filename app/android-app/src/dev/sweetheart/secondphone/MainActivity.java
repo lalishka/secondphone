@@ -191,6 +191,10 @@ public class MainActivity extends Activity {
     private Switch overlaySwitch;
     private Switch hubWindowSwitch;
     private Switch agentConnectionsSwitch;
+    /** Only on a phone that updated, until its owner answers. */
+    private LinearLayout connectionsOfferCard;
+    private Button connectionsOfferOn;
+    private Button connectionsOfferLater;
     /** The hub window row: only on a phone that a hub may call. */
     private View hubWindowRow;
     private Button legacyScreenshotButton;
@@ -480,6 +484,14 @@ public class MainActivity extends Activity {
 
     // ---- Home View (Live / Paused Dashboard) -----------------------------
 
+    private void answerConnectionsOffer(boolean on) {
+        // An AI's tap that was on its way when SecondPhone came up may end here.
+        if (RpcDispatcher.inputJustRan()) return;
+        if (on) Prefs.setAgentConnections(this, true);
+        else Prefs.closeConnectionsOffer(this);
+        updateUi();
+    }
+
     private LinearLayout buildHomeView() {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -572,6 +584,21 @@ public class MainActivity extends Activity {
         updateCard.addView(updateRow);
         updateCard.setVisibility(View.GONE);
         container.addView(updateCard, topMargin(12));
+
+        connectionsOfferCard = card();
+        connectionsOfferCard.addView(text(getString(R.string.connections_offer_title), 16, ink, true));
+        TextView offerDesc = text(getString(R.string.connections_offer_desc), 14, secondary, false);
+        offerDesc.setLineSpacing(dp(2), 1f);
+        connectionsOfferCard.addView(offerDesc, topMargin(2));
+        connectionsOfferLater = button(getString(R.string.action_not_now), false);
+        connectionsOfferLater.setFilterTouchesWhenObscured(true);
+        connectionsOfferLater.setOnClickListener(v -> answerConnectionsOffer(false));
+        connectionsOfferOn = button(getString(R.string.action_turn_on), true);
+        connectionsOfferOn.setFilterTouchesWhenObscured(true);
+        connectionsOfferOn.setOnClickListener(v -> answerConnectionsOffer(true));
+        connectionsOfferCard.addView(buttonRow(connectionsOfferLater, connectionsOfferOn), topMargin(12));
+        connectionsOfferCard.setVisibility(View.GONE);
+        container.addView(connectionsOfferCard, topMargin(12));
 
         // 3) Connect Card (Pairing Code + MCP URL)
         LinearLayout connectCard = card();
@@ -1249,6 +1276,7 @@ public class MainActivity extends Activity {
         setText(homeVersion, ui.homeVersion);
         // It can change over the cable too.
         agentConnectionsSwitch.setChecked(Prefs.agentConnectionsEnabled(this));
+        connectionsOfferCard.setVisibility(Prefs.connectionsOffered(this) ? View.VISIBLE : View.GONE);
         // A hub has nothing to limit on itself; the switch belongs to the phones behind it.
         hubWindowRow.setVisibility(BridgeState.get().hubPinCount > 0 || Prefs.hubWindowEnabled(this) ? View.VISIBLE : View.GONE);
         updateStatus.setTextColor(textOf(ui.updateStatusTone));
@@ -2206,6 +2234,9 @@ public class MainActivity extends Activity {
                 ? R.string.phone_approval_scope_control : R.string.phone_approval_scope_read));
         approvalField(box, R.string.phone_approval_name_label, name);
         box.addView(text(getString(R.string.phone_approval_hint), 15, ink, false), topMargin(14));
+        if (p.scope.contains("phone:control") && Prefs.agentConnectionsEnabled(this)) {
+            box.addView(text(getString(R.string.agent_connections_notice), 13, secondary, false), topMargin(8));
+        }
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         final AlertDialog[] holder = new AlertDialog[1];

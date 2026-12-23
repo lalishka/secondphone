@@ -1,5 +1,6 @@
 package dev.sweetheart.secondphone;
 
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -220,10 +221,15 @@ final class Prefs {
     }
 
     public static final String KEY_AGENT_CONNECTIONS = "agent_connections";
+    /** A phone that updated: Home asks whether to turn it on, until the owner answers. */
+    static final String KEY_CONNECTIONS_OFFER = "agent_connections_offer";
+    /** The one notification about it was shown. */
+    static final String KEY_CONNECTIONS_OFFER_NOTIFIED = "agent_connections_offer_notified";
 
     /**
-     * A connected AI may approve, decline and revoke connections (phone_connections). Off by default. Only the
-     * owner's switch on the Home tab and the adb shell (UsbApprovalProvider, by_ai) change it.
+     * A connected AI may approve, decline and revoke connections (phone_connections). On for a new install, off on
+     * a phone that updated (DroidPodApplication.initializeConnections). After that only the owner on the Home tab
+     * and the adb shell (UsbApprovalProvider, by_ai) change it. Unset reads as off.
      */
     static boolean agentConnectionsEnabled(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_CONNECTIONS, false);
@@ -232,7 +238,19 @@ final class Prefs {
     static void setAgentConnections(Context ctx, boolean enabled) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AGENT_CONNECTIONS, enabled).commit();
         Log.i(TAG, "agent_connections=" + enabled);
+        closeConnectionsOffer(ctx);
         ControlClient.pollControl(ctx);
+    }
+
+    static boolean connectionsOffered(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CONNECTIONS_OFFER, false);
+    }
+
+    /** The owner answered, here, with the switch or over the cable: nobody asks again. */
+    static void closeConnectionsOffer(Context ctx) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(KEY_CONNECTIONS_OFFER).remove(KEY_CONNECTIONS_OFFER_NOTIFIED).commit();
+        ctx.getSystemService(NotificationManager.class).cancel(BridgeService.CONNECTIONS_OFFER_NOTIFICATION_ID);
     }
 
     /** Hub calls only for an hour after the owner taps SecondPhone. Off by default. */

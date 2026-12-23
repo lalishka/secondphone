@@ -293,6 +293,7 @@ type consentData struct {
 	CodeChallengeMethod string
 	Scope               string
 	ReadOnly            bool
+	AIsApprove          bool // the owner's switch for phone_connections is on
 	Error               string
 	Fatal               bool
 }
@@ -439,6 +440,10 @@ func renderConsent(w http.ResponseWriter, status int, cat *catalog, d consentDat
 			b.WriteString(`<label class="opt"><input type="radio" name="grant_scope" value="` + scopeFull + `"` + fullChecked + `><span><span class="opt-t">` + esc(cat.T("scope_full_title")) + `<code>` + scopeFull + `</code></span><span class="opt-d">` + esc(cat.T("scope_full_desc")) + `</span></span></label>`)
 			b.WriteString(`<label class="opt"><input type="radio" name="grant_scope" value="` + scopeRead + `"` + readChecked + `><span><span class="opt-t">` + esc(cat.T("scope_read_title")) + `<code>` + scopeRead + `</code></span><span class="opt-d">` + esc(cat.T("scope_read_desc")) + `</span></span></label>`)
 			b.WriteString(`</fieldset>` + "\n")
+			// Never on unseen: whoever approves an AI reads that it could let others in.
+			if d.AIsApprove {
+				b.WriteString(`<p class="hint" id="ais-approve">` + esc(cat.T("ais_approve_notice")) + "</p>\n")
+			}
 		}
 		b.WriteString(pairingField(cat, d.Error, d.Error != ""))
 		// Rarely needed, so folded away: remembering this browser for script approvals.
@@ -597,6 +602,7 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallenge:       r.Form.Get("code_challenge"),
 		CodeChallengeMethod: r.Form.Get("code_challenge_method"),
 		Scope:               r.Form.Get("scope"),
+		AIsApprove:          a.agentConn.Load(),
 	}
 	// What is shown, approved and stored is the scope DroidPod enforces, not
 	// the raw request.

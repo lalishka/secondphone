@@ -47,6 +47,7 @@ public class BridgeService extends Service {
     private static final int PAIRING_NOTIFICATION_ID = 4;
     private static final int RESUME_NOTIFICATION_ID = 5;
     static final int CONNECTION_NOTIFICATION_ID = 6;
+    static final int CONNECTIONS_OFFER_NOTIFICATION_ID = 7;
     static final int LOCAL_RPC_PORT = 19787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
     static final int LOCAL_CONTROL_PORT = 19788;
@@ -282,6 +283,28 @@ public class BridgeService extends Service {
         }
     }
 
+    /**
+     * Once, on a phone that updated: AIs can connect other AIs now, if the owner wants. It only opens the app.
+     * An AI can read and tap notifications, so a button here would let it turn the switch on by itself.
+     */
+    static void offerConnections(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
+        if (!Prefs.connectionsOffered(ctx) || sp.getBoolean(Prefs.KEY_CONNECTIONS_OFFER_NOTIFIED, false)) return;
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        // Not allowed yet: Home asks meanwhile, and the next start tries again.
+        if (!nm.areNotificationsEnabled()) return;
+        String body = ctx.getString(R.string.connections_offer_desc);
+        nm.notify(CONNECTIONS_OFFER_NOTIFICATION_ID, new Notification.Builder(ctx, ALERT_CHANNEL_ID)
+                .setContentTitle(ctx.getString(R.string.connections_offer_title))
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setSmallIcon(R.drawable.ic_stat_secondphone)
+                .setContentIntent(launchMainIntent(ctx))
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setAutoCancel(true).build());
+        sp.edit().putBoolean(Prefs.KEY_CONNECTIONS_OFFER_NOTIFIED, true).commit();
+    }
+
     /** Whole days remaining before the Tailscale node key expires, or -1 if expiry is disabled. */
     public static int daysUntilKeyExpiry() {
         return Alerts.daysUntilKeyExpiry(BridgeState.get().tsKeyExpiryAt, System.currentTimeMillis() / 1000L);
@@ -340,6 +363,7 @@ public class BridgeService extends Service {
         startLocalRpcServer();
         supervisor.startTsFunnelSupervisor();
         Updater.onServiceStart(this);
+        offerConnections(this);
         // Periodically sync Tailscale health & battery/data restrictions in the
         // background so alerts surface even when the user hasn't opened the app.
         monitorScheduler.scheduleWithFixedDelay(() -> {

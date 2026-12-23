@@ -513,4 +513,9 @@
     <string name="connection_revoke_not_saved_by">%1$s이(가) %2$s 연결을 끊었지만 저장하지 못했어요. 저장 공간을 비우고 다시 해제하세요.</string>
     <string name="activity_by">%1$s이(가) 처리</string>
     <string name="activity_tool_connections">AI 연결 관리</string>
+    <string name="agent_connections_notice">연결된 AI 가 다른 AI 도 승인할 수 있어요 · 끄기: 홈 → 보호 및 활동 → AI 가 다른 AI 연결하기</string>
+    <string name="connections_offer_title">AI 가 다른 AI 를 연결하게 할까요?</string>
+    <string name="connections_offer_desc">켜면 연결된 AI 가 케이블이나 폰 조작 없이 새 AI 를 승인하고 해제해요. 할 때마다 알려 드려요. 지금은 꺼져 있어요.</string>
+    <string name="action_turn_on">켜기</string>
+    <string name="action_not_now">나중에</string>
 </resources>

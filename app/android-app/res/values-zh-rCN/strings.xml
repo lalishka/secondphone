@@ -480,4 +480,9 @@
     <string name="connection_revoke_not_saved_by">%1$s 已切断 %2$s，但手机未能保存。请清理存储空间后再次撤销。</string>
     <string name="activity_by">由 %1$s 操作</string>
     <string name="activity_tool_connections">管理 AI 连接</string>
+    <string name="agent_connections_notice">已连接的 AI 也可以批准其他 AI · 关闭方法：主页 → 访问与保护 → 允许 AI 连接其他 AI</string>
+    <string name="connections_offer_title">允许 AI 连接其他 AI？</string>
+    <string name="connections_offer_desc">开启后，已连接的 AI 无需数据线或在此点按，即可批准和撤销其他 AI。每次都会通知你。目前已关闭。</string>
+    <string name="action_turn_on">开启</string>
+    <string name="action_not_now">以后再说</string>
 </resources>

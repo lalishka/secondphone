@@ -17,8 +17,9 @@ import (
 // and this needs none of it. The rules, and why each is there, are in
 // docs/security.md ("Approval by a connected AI"):
 //
-//   - One switch per phone, off by default. Only the owner turns it on, on the
-//     phone or over the USB cable; no tool, script or hub can.
+//   - One switch per phone: on for a new install, off on a phone that updated.
+//     Only the owner changes it, on the phone or over the USB cable; no tool,
+//     script or hub can.
 //   - The caller holds phone:control. Through a hub, the phone it is about
 //     decides with its own switch.
 //   - A request is taken only in a window: the owner's, or the one "open"
@@ -67,7 +68,7 @@ func init() {
 
 var connectionsTool = map[string]any{
 	"name": "phone_connections",
-	"description": "See, approve or revoke the AIs connected to this phone, without touching it. Works only where the owner allowed it (off by default). " +
+	"description": "See, approve or revoke the AIs connected to this phone, without touching it. Works only while the owner's switch on that phone is on. " +
 		"To let a new AI in: 1) open: requests are taken for 10 minutes. 2) On the new AI's consent page in a browser, press Approve on the phone instead; the page then shows a two-digit number. " +
 		"3) list: the request under waiting. 4) approve with that request and the number shown on the consent page (this tool never tells it). The page goes on by itself. " +
 		"Approve only what the user asked for: names are chosen by the client and not verified. revoke ends an AI's access at once and deletes the scripts it saved; a hub can only be added again over USB.",
