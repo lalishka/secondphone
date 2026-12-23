@@ -108,7 +108,8 @@ Each phone gets a certificate for its own name from Let's Encrypt. Let's Encrypt
 A new phone that meets the limit goes to a second authority, [Google Trust Services](https://pki.goog/), if its relay offers one. Otherwise, or if that fails too, it shows when it tries again and does so by itself.
 
 - A reinstall that deletes the app's data makes a new name, and so uses one more. An update keeps the name and the certificate.
-- Expecting more than about 40 new phones a week? Ask for a higher limit with the form linked from that page, a few weeks ahead.
+- The project's own relay, `relay.sp.log8.kr`, has a higher limit: Let's Encrypt raised `log8.kr` to at least 300 every 7 days in December 2026. A relay on your own domain starts at 50.
+- Expecting more than about 40 new phones a week on your own domain? Ask for a higher limit with the form linked from that page, a few weeks ahead.
 - A certificate is renewed where it came from. Only when that has not worked and fewer than 7 days are left does the phone ask the other authority.
 
 **Offering the second authority.** Google gives an account only to someone who holds a one-time secret from a Google Cloud project. The relay opens one account of its own and orders for its phones. A phone sends a certificate request signed with its device key; the relay orders that phone's own name and refuses a request with any other. Google's check goes through the phone's tunnel and the phone answers it. The certificate's key stays on the phone, and the relay's account never reaches one. It is off unless you turn it on:
