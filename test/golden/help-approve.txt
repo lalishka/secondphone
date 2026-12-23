@@ -1,10 +1,11 @@
 Approve an AI's sign-in over the USB cable.
 
 USAGE
-  secondphone approve [--off] [--serial SERIAL] [--url URL] [--timeout SECONDS] [--json]
+  secondphone approve [--off | --by-ai on|off] [--serial SERIAL] [--url URL] [--timeout SECONDS] [--json]
 
 FLAGS
   --off               Stop approving over USB now, and close the pairing window (it stops by itself after 30 minutes, or after one approval)
+  --by-ai on|off      Whether an AI that is already connected may approve new AIs and revoke them (off by default)
   --serial SERIAL     Phone to use when several are connected
   --url URL           The MCP URL from the app's Home tab, when it cannot be read from the phone
   --timeout SECONDS   How long to wait for the request, 1 to 1800 (default 1800)
@@ -15,12 +16,14 @@ EXAMPLES
   $ secondphone approve
   $ secondphone approve --serial SERIAL --timeout 120
   $ secondphone approve --off
+  $ secondphone approve --by-ai on --serial SERIAL
 
 NOTES
   setup --usb starts this for you. Run it again if the 30 minutes ran out.
   It arms the phone over adb for this computer's browser only: it opens a page in that browser, which hands it a one-time ticket. Then it waits for the request that the consent page's Approve on the phone instead parks from that same browser, and approves that one request. A request from anywhere else is never approved this way.
   Any approval ends it, also one by the 6-digit code or a tap on the phone. approve --off ends it early.
-  Only the adb shell can do this; a remote AI cannot. If it fails, tap the number the page shows on the phone, or type the 6-digit code.
+  --by-ai is a switch, not an approval: run it once for each phone (0.4.12 or newer) and it stays until you change it, here or on the phone's Home tab. While it is on, a connected AI uses the tool phone_connections to approve, decline and revoke, and the phone only shows a notice. No AI can turn it on.
+  Only the adb shell can approve over USB; a remote AI cannot. If it fails, tap the number the page shows on the phone, or type the 6-digit code.
 
 LEARN MORE
   Know the risks, and how to pause, revoke or uninstall: https://github.com/sweetheart-dev/secondphone#know-the-risks

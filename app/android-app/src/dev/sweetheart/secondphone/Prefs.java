@@ -219,6 +219,22 @@ final class Prefs {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_REMOTE_RESUME, enabled).apply();
     }
 
+    public static final String KEY_AGENT_CONNECTIONS = "agent_connections";
+
+    /**
+     * A connected AI may approve, decline and revoke connections (phone_connections). Off by default. Only the
+     * owner's switch on the Home tab and the adb shell (UsbApprovalProvider, by_ai) change it.
+     */
+    static boolean agentConnectionsEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_CONNECTIONS, false);
+    }
+
+    static void setAgentConnections(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AGENT_CONNECTIONS, enabled).commit();
+        Log.i(TAG, "agent_connections=" + enabled);
+        ControlClient.pollControl(ctx);
+    }
+
     /** Hub calls only for an hour after the owner taps SecondPhone. Off by default. */
     public static boolean hubWindowEnabled(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HUB_WINDOW, false);

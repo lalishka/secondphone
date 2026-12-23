@@ -446,6 +446,11 @@ ScrollView
 +               Text "Resume by an AI" color=#FF162235 size=16
 +               Text "Off: a pause ends only here or over the USB cable" color=#FF506076 size=14 top=2
 +             Switch "" color=#FF000000 size=14 off desc="Resume by an AI"
++           LinearLayout top=10
++             LinearLayout
++               Text "AIs connect other AIs" color=#FF162235 size=16
++               Text "On: a connected AI can approve a new AI and revoke one, without asking here. You get a notice each time" color=#FF506076 size=14 top=2
++             Switch "" color=#FF000000 size=14 off desc="AIs connect other AIs"
   ...
             View bg=#FFE7EBF1 top=14
 -           Text "Updates" color=#FF162235 size=16 top=14

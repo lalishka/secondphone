@@ -107,6 +107,16 @@ final class RpcDispatcher {
                 ? null : ax.screenHold;
         // Capture before checking pause so a quick pause/resume also invalidates this request.
         long ticket = hold == null ? 0 : hold.generation();
+        // tsfunnel tells what an AI did through phone_connections. Not an MCP tool, and it
+        // reads nothing, so a Pause that came right after does not hide it from the owner.
+        if ("connection_notice".equals(action)) {
+            try {
+                return connectionNotice(p, callerName(callerName, callerId));
+            } catch (Exception e) {
+                Log.w(TAG, "connection notice: " + e.getClass().getSimpleName());
+                return BridgeException.failed("internal_error", "The notice was not shown.").toJson(false);
+            }
+        }
         // Go answers paused status without reading the phone. Keep that data
         // sealed even when this preference changes before Go sees the pause.
         if (Prefs.isPaused(ctx) && !"pairing_code".equals(action) && !"resume".equals(action)) {
@@ -391,6 +401,32 @@ final class RpcDispatcher {
             default:
                 return action;
         }
+    }
+
+    /** The name of the AI that did it comes with the envelope, like every caller's. */
+    private JSONObject connectionNotice(JSONObject p, String caller) throws Exception {
+        String kind = p.optString("kind", "");
+        String clientId = p.optString("client_id", "");
+        String name = DisplayText.name(p.optString("client_name", ""));
+        if (name.isEmpty()) name = clientId;
+        String by = AgentOverlay.sanitizeOwner(ctx, caller);
+        int text;
+        switch (kind) {
+            case "approved":
+                text = R.string.connection_approved_by;
+                ControlClient.pollControl(ctx);
+                break;
+            case "revoked":
+            case "revoke_not_saved":
+                boolean saved = "revoked".equals(kind);
+                text = saved ? R.string.connection_revoked_by : R.string.connection_revoke_not_saved_by;
+                ControlClient.revokedByAgent(ctx, clientId, !clientId.isEmpty() && screenCaller.equals(clientId), saved);
+                break;
+            default:
+                throw BridgeException.failed("invalid_args", "Unknown connection notice.");
+        }
+        BridgeService.noticeConnection(ctx, ctx.getString(text, by, name));
+        return new JSONObject().put("ok", true);
     }
 
     private JSONObject dispatchInner(String action, JSONObject p, long deadline) throws Exception {

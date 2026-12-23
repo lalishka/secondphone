@@ -46,6 +46,7 @@ public class BridgeService extends Service {
     private static final int ALERT_NOTIFICATION_ID = 2;
     private static final int PAIRING_NOTIFICATION_ID = 4;
     private static final int RESUME_NOTIFICATION_ID = 5;
+    static final int CONNECTION_NOTIFICATION_ID = 6;
     static final int LOCAL_RPC_PORT = 19787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
     static final int LOCAL_CONTROL_PORT = 19788;
@@ -261,6 +262,23 @@ public class BridgeService extends Service {
             ctx.getSystemService(NotificationManager.class).notify(RESUME_NOTIFICATION_ID, notice);
         } catch (SecurityException e) {
             Log.w(TAG, "Resume notification permission unavailable");
+        }
+    }
+
+    /** One line on the phone for each connection an AI approved or revoked; the activity log has it too. */
+    static void noticeConnection(Context ctx, String text) {
+        try {
+            Notification notice = new Notification.Builder(ctx, ALERT_CHANNEL_ID)
+                    .setContentTitle(ctx.getString(R.string.app_name))
+                    .setContentText(text)
+                    .setSmallIcon(R.drawable.ic_stat_secondphone)
+                    .setContentIntent(launchMainIntent(ctx))
+                    .setVisibility(Notification.VISIBILITY_PRIVATE)
+                    .setAutoCancel(true).build();
+            // A tag for each text: a second approval does not hide the first.
+            ctx.getSystemService(NotificationManager.class).notify(text, CONNECTION_NOTIFICATION_ID, notice);
+        } catch (SecurityException e) {
+            Log.w(TAG, "Connection notification permission unavailable");
         }
     }
 

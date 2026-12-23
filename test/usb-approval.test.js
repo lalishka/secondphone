@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {armUsbApproval, approveOverUsb, disarmUsbApproval, parseProviderReply, USB_URI} from '../lib/usb-approval.js';
+import {armUsbApproval, approveOverUsb, disarmUsbApproval, setApprovalByAi, parseProviderReply, USB_URI} from '../lib/usb-approval.js';
 import {setup} from '../lib/device.js';
 import {parseArgs} from '../lib/commands.js';
 import {phoneOnlySteps} from '../lib/guide.js';
@@ -57,6 +57,27 @@ test('USB approval PASS: waits for the bound request, then approves that ref alo
   const approve=calls.find(c=>c.includes('--method approve'));
   assert.ok(approve.includes('--arg {"ref":"ref-7"}'),approve);
   assert.ok(calls.every(c=>!c.includes('input tap')),'never taps the screen');
+});
+
+test('approve --by-ai sets the switch on the phone and believes only its answer', () => {
+  const calls=[];
+  const on=setApprovalByAi(phone({by_ai:[{ok:true,by_ai:true}]},calls),'on');
+  assert.equal(on.ok,true);
+  assert.ok(calls.some(c=>c.endsWith('--method by_ai --arg on')),calls.join('\n'));
+  assert.equal(calls.length,1,'one command, no screen, no tap');
+  assert.equal(setApprovalByAi(phone({by_ai:[{ok:true,by_ai:false}]}),'off').ok,true);
+  assert.equal(setApprovalByAi(phone({by_ai:[{ok:true,by_ai:false}]}),'on').ok,false,'the phone kept it off');
+  assert.equal(setApprovalByAi(phone({}),'on').ok,false,'an older app');
+  assert.equal(setApprovalByAi(phone({by_ai:[new Error('adb')]}),'on').ok,false);
+});
+
+test('--by-ai takes on or off, and nothing that belongs to an approval', () => {
+  assert.equal(parseArgs(['approve','--by-ai','on','--serial','abc']).options.byAi,'on');
+  assert.throws(()=>parseArgs(['approve','--by-ai']),/requires a value/);
+  assert.throws(()=>parseArgs(['approve','--by-ai','yes']),/on or off/);
+  for(const extra of [['--off'],['--timeout','5'],['--url','https://a.sp.log8.kr/mcp']])
+    assert.throws(()=>parseArgs(['approve','--by-ai','on',...extra]),/only sets the switch/);
+  assert.throws(()=>parseArgs(['setup','--by-ai','on']),/only supported by approve/);
 });
 
 // F1: a stranger's request (not from the browser this computer armed) is never approved.

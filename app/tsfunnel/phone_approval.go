@@ -21,7 +21,8 @@ import (
 // and why each is there, are in docs/security.md ("One-tap approval"):
 //
 //   - A request is taken only while the owner's pairing window is open (the
-//     owner tapped Connect a new AI, which shows the code for 10 minutes),
+//     owner tapped Connect a new AI, which shows the code for 10 minutes), or
+//     the one a connected AI opened, if the owner lets it (connections.go),
 //     and the window must still be open when the owner answers.
 //   - One request waits at a time. A second one while one waits means
 //     someone else may be racing the owner, so both are dropped and only the
@@ -57,6 +58,10 @@ type phoneApproval struct {
 	status  string
 	// bound: parked from the browser that claimed the USB arm (usb_approval.go).
 	bound bool
+	// by is the connected AI that approved it (connections.go), empty for the
+	// owner; wrong counts the wrong numbers AIs gave for it.
+	by    rpcCaller
+	wrong int
 }
 
 // newPhoneApprovalDigits picks the browser's two digits and three distinct
@@ -107,7 +112,7 @@ func (a *App) phoneWindowOpenLately() bool {
 	a.window.mu.Lock()
 	defer a.window.mu.Unlock()
 	if age := a.now().Sub(a.window.at); a.window.at.IsZero() || age < 0 || age >= windowCacheTTL {
-		a.window.open = a.phoneWindowOpen()
+		a.window.open = a.connectWindowOpen()
 		a.window.at = a.now()
 	}
 	return a.window.open
@@ -124,7 +129,7 @@ func (a *App) livePhoneApprovalLocked() *phoneApproval {
 }
 
 func (a *App) startPhoneApproval(w http.ResponseWriter, r *http.Request, cat *catalog, gen uint64, d consentData, granted string) {
-	open := a.phoneWindowOpen()
+	open := a.connectWindowOpen()
 	now := a.now()
 	a.mu.Lock()
 	// The browser the computer on the cable armed for is known: the arm is
@@ -214,9 +219,15 @@ func (a *App) handlePhoneWait(w http.ResponseWriter, r *http.Request) {
 		renderConsent(w, http.StatusForbidden, cat, consentData{Fatal: true, Error: cat.T("err_phone_declined")})
 		return
 	}
-	// Approved: hand out one authorization code, once.
+	// Approved: hand out one authorization code, once. An AI that lost its
+	// access since lets nobody in any more.
 	a.phoneApproval = nil
+	gone := p.by.ClientID != "" && a.clientGoneLocked(p.by)
 	a.mu.Unlock()
+	if gone {
+		renderConsent(w, http.StatusNotFound, cat, consentData{Fatal: true, Error: cat.T("err_phone_gone")})
+		return
+	}
 	d := p.d
 	u, err := url.Parse(d.RedirectURI)
 	if err != nil {
@@ -234,10 +245,17 @@ func (a *App) handlePhoneWait(w http.ResponseWriter, r *http.Request) {
 			ExpiresAt:     a.now().Add(authCodeTTL).UnixMilli(),
 		}
 		a.mu.Unlock()
-		a.recordPaired(d.ClientID, d.ClientName, p.granted)
+		if p.by.ClientID == "" {
+			a.recordPaired(d.ClientID, d.ClientName, p.granted)
+		} else {
+			a.logPaired(d.ClientID, d.ClientName, p.granted, p.by.displayName())
+		}
 	}) {
 		renderConsent(w, http.StatusBadRequest, cat, consentData{Fatal: true, Error: cat.T("err_client_unregistered")})
 		return
+	}
+	if p.by.ClientID != "" {
+		a.noticeConnection("approved", d.ClientID, d.ClientName, p.by)
 	}
 	q := u.Query()
 	q.Set("code", code)
@@ -263,6 +281,16 @@ func renderPhoneWait(w http.ResponseWriter, status int, cat *catalog, p *phoneAp
 	b.WriteString(`<form method="GET" action="/oauth/phone-wait"><input type="hidden" name="id" value="` + esc(p.waitID) + `"><button class="secondary">` + esc(cat.T("btn_phone_check")) + `</button></form>`)
 	b.WriteString(`<style>.digits{font:800 4rem/1.1 ui-monospace,monospace;letter-spacing:.12em;text-align:center;color:var(--ink);margin:24px 0}</style>`)
 	writeConsentPage(w, status, cat, b.String(), false)
+}
+
+// approveWaitingLocked marks p approved and closes the ways in that were
+// open for it: one of them lets one AI in. The caller holds a.mu.
+func (a *App) approveWaitingLocked(p *phoneApproval, now time.Time) {
+	p.status = phoneApprovalApproved
+	// The browser reloads every few seconds; give it time to collect.
+	p.expires = now.Add(time.Minute)
+	a.endUsbArmLocked()
+	a.agentWindowUntil = time.Time{}
 }
 
 func itoa(n int) string { return big.NewInt(int64(n)).String() }
@@ -305,7 +333,7 @@ func (a *App) controlPhoneApprovalDecide(w http.ResponseWriter, r *http.Request)
 		writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "ref is required"})
 		return
 	}
-	open := a.phoneWindowOpen()
+	open := a.connectWindowOpen()
 	now := a.now()
 	a.mu.Lock()
 	p := a.livePhoneApprovalLocked()
@@ -323,10 +351,7 @@ func (a *App) controlPhoneApprovalDecide(w http.ResponseWriter, r *http.Request)
 	var counted string
 	approved := body.Pick != "" && subtle.ConstantTimeCompare([]byte(body.Pick), []byte(p.digits)) == 1
 	if approved {
-		p.status = phoneApprovalApproved
-		// The browser reloads every few seconds; give it time to collect.
-		p.expires = now.Add(time.Minute)
-		a.endUsbArmLocked()
+		a.approveWaitingLocked(p, now)
 	} else {
 		p.status = phoneApprovalDeclined
 		if body.Pick != "" {

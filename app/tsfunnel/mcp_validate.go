@@ -43,13 +43,14 @@ var (
 	}
 
 	localToolAllowedKeys = map[string]map[string]bool{
-		"phone_recipes":    keySet(),
-		"phone_list":       keySet(),
-		"phone_recipe_run": keySet("name", "args"),
-		"kakao_share_send": keySet("to", "text"),
-		"phone_script":     keySet("code", "args", "timeout_ms"),
-		"phone_run_script": keySet("name", "args", "timeout_ms"),
-		"phone_scripts":    keySet("action", "name", "description", "code"),
+		"phone_recipes":     keySet(),
+		"phone_list":        keySet(),
+		"phone_recipe_run":  keySet("name", "args"),
+		"kakao_share_send":  keySet("to", "text"),
+		"phone_script":      keySet("code", "args", "timeout_ms"),
+		"phone_run_script":  keySet("name", "args", "timeout_ms"),
+		"phone_scripts":     keySet("action", "name", "description", "code"),
+		"phone_connections": keySet("action", "request", "number", "client_id"),
 	}
 
 	stillKeys          = keySet("timeout_ms", "quiet_ms", "region", "tolerance")
@@ -340,6 +341,8 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 		if _, _, msg := checkInt(args, "timeout_ms"); msg != "" {
 			return msg
 		}
+	case "phone_connections":
+		return checkConnectionArgs(args)
 	case "phone_scripts":
 		action, ok, msg := checkEnum(args, "action", "list", "get", "save", "delete")
 		if msg != "" {

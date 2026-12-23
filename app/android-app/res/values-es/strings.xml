@@ -480,4 +480,11 @@
     <string name="hub_window_desc">Desactivado: siempre que el hub llame. Activado: abre SecondPhone y toca su pantalla para empezar la hora</string>
     <string name="remote_resume_title">Reanudar desde una IA</string>
     <string name="remote_resume_desc">Desactivado: la pausa solo termina aquí o por el cable USB</string>
+    <string name="agent_connections_title">Las IA conectan otras IA</string>
+    <string name="agent_connections_desc">Activado: una IA conectada puede aprobar y revocar otras sin preguntar aquí. Recibes un aviso cada vez</string>
+    <string name="connection_approved_by">%1$s aprobó una conexión nueva: %2$s</string>
+    <string name="connection_revoked_by">%1$s revocó la conexión de %2$s</string>
+    <string name="connection_revoke_not_saved_by">%1$s cortó el acceso de %2$s, pero el teléfono no pudo guardarlo. Libera espacio y revócalo otra vez.</string>
+    <string name="activity_by">por %1$s</string>
+    <string name="activity_tool_connections">Gestionó conexiones de IA</string>
 </resources>

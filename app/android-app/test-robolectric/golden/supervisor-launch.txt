@@ -10,6 +10,7 @@
   given: TS_AUTHKEY=tskey-auth-example
   given: TS_MODE=funnel
   given: SECONDPHONE_PAUSED is not set
+  given: SECONDPHONE_AGENT_CONNECTIONS is not set
   given: LOCAL_RPC_URL=http://127.0.0.1:19787/rpc
   given: LOCAL_CONTROL_ADDR=127.0.0.1:19788
   given: LOCAL_SECRET is the secret of this app start: true
@@ -39,6 +40,7 @@
   given: TS_AUTHKEY is not set
   given: TS_MODE=tailnet
   given: SECONDPHONE_PAUSED=1
+  given: SECONDPHONE_AGENT_CONNECTIONS is not set
   given: LOCAL_RPC_URL=http://127.0.0.1:19787/rpc
   given: LOCAL_CONTROL_ADDR=127.0.0.1:19788
   given: LOCAL_SECRET is the secret of this app start: true

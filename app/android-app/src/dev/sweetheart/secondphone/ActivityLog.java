@@ -24,6 +24,8 @@ final class ActivityLog {
         final String result;
         final String errorCode;
         final String detail;
+        /** The AI that approved or revoked the client, or "" for the owner. */
+        final String by;
         /** Unix milliseconds; for a repeated call, the last time. */
         final long lastAt;
         final int count;
@@ -38,6 +40,7 @@ final class ActivityLog {
             result = o.optString("result", "");
             errorCode = o.optString("error_code", "");
             detail = o.optString("detail", "");
+            by = DisplayText.name(o.optString("by", ""));
             lastAt = o.optLong("last_at", 0L);
             count = o.optInt("count", 1);
         }
@@ -80,6 +83,7 @@ final class ActivityLog {
         if (!e.clientName.isEmpty()) out.append(e.clientName).append(" · ");
         if (!e.clientId.isEmpty()) out.append(e.clientId).append("… · ");
         out.append(when);
+        if (!e.by.isEmpty()) out.append(" · ").append(ctx.getString(R.string.activity_by, e.by));
         String result = resultText(ctx, e.result);
         if (!result.isEmpty()) out.append(" · ").append(result);
         if (e.steps > 0) {
@@ -130,6 +134,8 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_tool_reply_notification);
             case "phone_read_list":
                 return ctx.getString(R.string.activity_tool_read_list);
+            case "phone_connections":
+                return ctx.getString(R.string.activity_tool_connections);
             case "phone_update":
                 return ctx.getString(R.string.activity_tool_update);
             case "phone_script":

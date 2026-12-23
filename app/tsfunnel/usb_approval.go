@@ -211,9 +211,7 @@ func (a *App) usbApprove(w http.ResponseWriter, ref string) {
 		writeControlJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "revoked"})
 		return
 	}
-	p.status = phoneApprovalApproved
-	p.expires = now.Add(time.Minute)
-	a.endUsbArmLocked()
+	a.approveWaitingLocked(p, now)
 	a.mu.Unlock()
 	log.Printf("[Control] phone approval answered over USB")
 	writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "approved": true})

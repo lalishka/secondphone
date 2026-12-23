@@ -190,6 +190,7 @@ public class MainActivity extends Activity {
     private TextView guardAppsText;
     private Switch overlaySwitch;
     private Switch hubWindowSwitch;
+    private Switch agentConnectionsSwitch;
     /** The hub window row: only on a phone that a hub may call. */
     private View hubWindowRow;
     private Button legacyScreenshotButton;
@@ -715,6 +716,15 @@ public class MainActivity extends Activity {
         accessCard.addView(settingRow(getString(R.string.remote_resume_title),
                 text(getString(R.string.remote_resume_desc), 14, secondary, false), remoteResumeSwitch), topMargin(10));
 
+        agentConnectionsSwitch = labeledSwitch(getString(R.string.agent_connections_title));
+        agentConnectionsSwitch.setChecked(Prefs.agentConnectionsEnabled(this));
+        agentConnectionsSwitch.setOnCheckedChangeListener((v, on) -> {
+            // Also called when refresh follows a change made over the cable.
+            if (Prefs.agentConnectionsEnabled(this) != on) Prefs.setAgentConnections(this, on);
+        });
+        accessCard.addView(settingRow(getString(R.string.agent_connections_title),
+                text(getString(R.string.agent_connections_desc), 14, secondary, false), agentConnectionsSwitch), topMargin(10));
+
         if (LegacyScreenCapture.isLegacy()) {
             // Android 10 and older: screenshots need MediaProjection consent,
             // granted here by the user — never triggered remotely.
@@ -1237,6 +1247,8 @@ public class MainActivity extends Activity {
 
         setText(updateStatus, ui.updateStatus);
         setText(homeVersion, ui.homeVersion);
+        // It can change over the cable too.
+        agentConnectionsSwitch.setChecked(Prefs.agentConnectionsEnabled(this));
         // A hub has nothing to limit on itself; the switch belongs to the phones behind it.
         hubWindowRow.setVisibility(BridgeState.get().hubPinCount > 0 || Prefs.hubWindowEnabled(this) ? View.VISIBLE : View.GONE);
         updateStatus.setTextColor(textOf(ui.updateStatusTone));

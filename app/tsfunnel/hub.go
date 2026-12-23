@@ -419,6 +419,11 @@ func (a *App) hubPinnedLocked(id string) bool {
 // unpinHub removes the hub pinned under id (Revoke on its Connected clients
 // row) and stops its calls in flight.
 func (a *App) unpinHub(id string) (found bool, name string, err error) {
+	return a.unpinHubBy(id, "")
+}
+
+// unpinHubBy is unpinHub with the name of the AI that asked for it, or "".
+func (a *App) unpinHubBy(id, by string) (found bool, name string, err error) {
 	a.mu.Lock()
 	if u, ok := a.unsaved.clients[id]; ok {
 		found, name = true, strings.TrimSuffix(u.ClientName, " (hub)")
@@ -426,7 +431,7 @@ func (a *App) unpinHub(id string) (found bool, name string, err error) {
 	a.state.HubPins = slices.DeleteFunc(a.state.HubPins, func(p hubPin) bool {
 		if hubKeyID(p.Key) == id {
 			found, name = true, p.Name
-			a.beginRevokeLocked(controlClient{ClientID: id, ClientName: p.Name + " (hub)", CreatedAt: p.PinnedAt})
+			a.beginRevokeLocked(controlClient{ClientID: id, ClientName: p.Name + " (hub)", CreatedAt: p.PinnedAt, by: by})
 			return true
 		}
 		return false
@@ -1007,7 +1012,7 @@ func addDeviceProp(tools []map[string]any) {
 }
 
 func init() {
-	mcpTools = append(mcpTools, phoneListTool)
+	mcpTools = append(mcpTools, connectionsTool, phoneListTool)
 	addDeviceProp(mcpTools)
 	addDeviceProp(kakaoTools)
 }

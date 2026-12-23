@@ -9,7 +9,7 @@ import android.os.Bundle;
 import org.json.JSONObject;
 
 /**
- * Approval over the USB cable: three adb shell commands, nothing else.
+ * Approval over the USB cable, for the adb shell and nothing else.
  *
  * Plugging the phone into a computer and tapping "Allow USB debugging" on it
  * is what makes the caller the owner, so only the adb shell (uid 2000) gets
@@ -29,6 +29,9 @@ import org.json.JSONObject;
  *                                --extra for content call; an older CLI's
  *                                client_name is accepted and dropped)
  *   disarm                       end the arm early
+ *   by_ai [--arg on|off]         whether a connected AI may approve and revoke
+ *                                connections (tsfunnel/connections.go); with
+ *                                no argument it only says
  *
  * Several phones, the first one the hub (tsfunnel/hub.go), also over the cable:
  *
@@ -70,6 +73,7 @@ public final class UsbApprovalProvider extends ContentProvider {
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
         if (Binder.getCallingUid() != SHELL_UID) throw new SecurityException("adb shell only");
+        if ("by_ai".equals(method)) return byAi(arg, extras);
         JSONObject body = new JSONObject();
         try {
             if ("arm".equals(method)) {
@@ -149,6 +153,22 @@ public final class UsbApprovalProvider extends ContentProvider {
         } catch (Exception e) {
             Bundle result = new Bundle();
             result.putString("json", "{\"ok\":false,\"error\":\"unreachable\"}");
+            return result;
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
+    }
+
+    /** The owner's switch. The app keeps it, so it also works while paused or while tsfunnel starts. */
+    private Bundle byAi(String arg, Bundle extras) {
+        if ((arg != null && !"on".equals(arg) && !"off".equals(arg)) || (extras != null && !extras.isEmpty())) {
+            throw new IllegalArgumentException("by_ai is on or off");
+        }
+        long identity = Binder.clearCallingIdentity();
+        try {
+            if (arg != null) Prefs.setAgentConnections(getContext(), "on".equals(arg));
+            Bundle result = new Bundle();
+            result.putString("json", "{\"ok\":true,\"by_ai\":" + Prefs.agentConnectionsEnabled(getContext()) + "}");
             return result;
         } finally {
             Binder.restoreCallingIdentity(identity);

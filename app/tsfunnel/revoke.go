@@ -212,7 +212,7 @@ func (a *App) settleRevokes() error {
 		return nil
 	}
 	for id, c := range done.clients {
-		a.recordEvent(activityClientRevoked, id, c.ClientName, "", "")
+		a.activity.add(activityEntry{Kind: activityClientRevoked, ClientID: id, ClientName: c.ClientName, By: c.by})
 	}
 	return nil
 }

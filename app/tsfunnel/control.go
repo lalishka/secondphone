@@ -27,6 +27,8 @@ type controlClient struct {
 	ClientID   string `json:"client_id"`
 	ClientName string `json:"client_name"`
 	CreatedAt  int64  `json:"created_at"`
+	// by is the AI that revoked it, "" for the owner (unsavedRevokes).
+	by string
 }
 
 type controlStatus struct {
@@ -38,6 +40,8 @@ type controlStatus struct {
 	Clients         []controlClient `json:"clients"`
 	Paused          bool            `json:"paused"`
 	HubUpdates      bool            `json:"hub_updates"`
+	// AgentConnections is the owner's switch for phone_connections (connections.go).
+	AgentConnections bool `json:"agent_connections"`
 	// HubPins is how many hubs may call this phone (the app shows the hub window switch only then).
 	HubPins int `json:"hub_pins"`
 	// Webhook is the outcome of recent webhook deliveries, for the app's
@@ -80,6 +84,10 @@ func (a *App) setPaused(paused bool) bool {
 	if paused {
 		a.mu.Lock()
 		a.endUsbArmLocked()
+		a.agentWindowUntil = time.Time{}
+		if p := a.phoneApproval; p != nil && p.by.ClientID != "" {
+			a.phoneApproval = nil // an AI's approval nobody has collected yet
+		}
 		a.mu.Unlock()
 	} else {
 		a.kickHubScripts()
@@ -119,14 +127,15 @@ func (a *App) controlStatus() controlStatus {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	st := controlStatus{
-		TokenCount:      len(a.state.Tokens),
-		RegisteredCount: len(a.state.Clients),
-		Clients:         []controlClient{},
-		Paused:          a.isPaused(),
-		HubUpdates:      a.hubUpdates.Load(),
-		HubPins:         len(a.state.HubPins),
-		Webhook:         a.webhooks.snapshot(),
-		Activity:        activity,
+		TokenCount:       len(a.state.Tokens),
+		RegisteredCount:  len(a.state.Clients),
+		Clients:          []controlClient{},
+		Paused:           a.isPaused(),
+		HubUpdates:       a.hubUpdates.Load(),
+		AgentConnections: a.agentConn.Load(),
+		HubPins:          len(a.state.HubPins),
+		Webhook:          a.webhooks.snapshot(),
+		Activity:         activity,
 	}
 	if wd := a.watchdog.Load(); wd != nil {
 		st.Tailscale = wd.snapshot()
@@ -137,21 +146,30 @@ func (a *App) controlStatus() controlStatus {
 	if a.scripts != nil {
 		st.Scripts = append(a.recipeSummaries(), a.scripts.list()...)
 	}
-	for id := range a.connectedLocked() {
-		st.Clients = append(st.Clients, a.clientRowLocked(id))
-	}
-	st.Clients = append(st.Clients, a.hubClientsLocked()...)
-	for _, c := range a.unsaved.clients {
-		st.Clients = append(st.Clients, c)
-	}
-	sort.Slice(st.Clients, func(i, j int) bool {
-		if st.Clients[i].CreatedAt != st.Clients[j].CreatedAt {
-			return st.Clients[i].CreatedAt < st.Clients[j].CreatedAt
-		}
-		return st.Clients[i].ClientID < st.Clients[j].ClientID
-	})
+	st.Clients = append(st.Clients, a.clientRowsLocked()...)
 	st.ClientCount = len(st.Clients)
 	return st
+}
+
+// clientRowsLocked lists everyone with access: the clients with a token, the
+// hubs pinned here, and those whose revoke is not saved yet. The caller holds
+// a.mu.
+func (a *App) clientRowsLocked() []controlClient {
+	var rows []controlClient
+	for id := range a.connectedLocked() {
+		rows = append(rows, a.clientRowLocked(id))
+	}
+	rows = append(rows, a.hubClientsLocked()...)
+	for _, c := range a.unsaved.clients {
+		rows = append(rows, c)
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].CreatedAt != rows[j].CreatedAt {
+			return rows[i].CreatedAt < rows[j].CreatedAt
+		}
+		return rows[i].ClientID < rows[j].ClientID
+	})
+	return rows
 }
 
 // revokeAll drops every client registration, access and refresh token,
@@ -186,6 +204,7 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	a.state.HubPins = nil
 	a.phoneApproval = nil
 	a.endUsbArmLocked()
+	a.agentWindowUntil = time.Time{}
 	a.beginRevokeLocked(rows...)
 	a.unsaved.all = true
 	a.unsaved.sessions += sessions
@@ -212,12 +231,19 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 // disturbing other clients. With an err it is cut off but not saved: it stays
 // listed, and found, until it is (settleRevokes).
 func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) {
+	return a.revokeClientBy(clientID, "")
+}
+
+// revokeClientBy is revokeClient with the name of the AI that asked for it
+// (connections.go), or "" for the owner.
+func (a *App) revokeClientBy(clientID, by string) (found bool, tokens int, err error) {
 	if strings.HasPrefix(clientID, "hub-") {
-		found, _, err := a.unpinHub(clientID)
+		found, _, err := a.unpinHubBy(clientID, by)
 		return found, 0, err
 	}
 	a.mu.Lock()
 	row := a.clientRowLocked(clientID)
+	row.by = by
 	_, hadClient := a.state.Clients[clientID]
 	delete(a.state.Clients, clientID)
 	for tok, rec := range a.state.Tokens {
@@ -358,6 +384,7 @@ func (a *App) controlHandler() http.Handler {
 	mux.HandleFunc("/control/usb-approval", a.controlUsbApproval)
 	mux.HandleFunc("/control/hub-window", a.controlHubWindow)
 	mux.HandleFunc("/control/remote-resume", a.controlRemoteResume)
+	mux.HandleFunc("/control/agent-connections", a.controlAgentConnections)
 	mux.HandleFunc("/control/update", a.controlUpdate)
 	mux.HandleFunc("/control/webhook", a.handleControlWebhook)
 	mux.HandleFunc("/control/script-update", a.controlScriptUpdate)

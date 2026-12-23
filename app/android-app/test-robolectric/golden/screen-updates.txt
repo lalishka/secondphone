@@ -55,6 +55,11 @@ ScrollView
               Text "Resume by an AI" color=#FF162235 size=16
               Text "Off: a pause ends only here or over the USB cable" color=#FF506076 size=14 top=2
             Switch "" color=#FF000000 size=14 off desc="Resume by an AI"
+          LinearLayout top=10
+            LinearLayout
+              Text "AIs connect other AIs" color=#FF162235 size=16
+              Text "On: a connected AI can approve a new AI and revoke one, without asking here. You get a notice each time" color=#FF506076 size=14 top=2
+            Switch "" color=#FF000000 size=14 off desc="AIs connect other AIs"
           View bg=#FFE7EBF1 top=14
           LinearLayout top=14
             LinearLayout
@@ -209,6 +214,11 @@ ScrollView
 -               Text "Resume by an AI" color=#FF162235 size=16
 -               Text "Off: a pause ends only here or over the USB cable" color=#FF506076 size=14 top=2
 -             Switch "" color=#FF000000 size=14 off desc="Resume by an AI"
+-           LinearLayout top=10
+-             LinearLayout
+-               Text "AIs connect other AIs" color=#FF162235 size=16
+-               Text "On: a connected AI can approve a new AI and revoke one, without asking here. You get a notice each time" color=#FF506076 size=14 top=2
+-             Switch "" color=#FF000000 size=14 off desc="AIs connect other AIs"
 +               Text "SecondPhone version" color=#FF162235 size=16
 +               Text "SecondPhone 99.0.0 is available\nThe downloaded file is not a genuine newer SecondPhone, so it was not installed." color=#FF8B4705 size=14 top=2
 +             Button "Try again" color=#FF162235 size=14 plain bg=#FFEDF1F7 pad=12,10,12,10 top=8 tappable

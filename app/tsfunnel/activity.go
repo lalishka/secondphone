@@ -75,7 +75,7 @@ const activityTempFull = "temp_full"
 // activityDetails lists the kinds of entries and, for each, the details it
 // may carry.
 var activityDetails = map[string][]string{
-	activityCall:            {"list", "get", "save", "delete"}, // the phone_scripts action
+	activityCall:            {"list", "get", "save", "delete", "open", "approve", "decline", "revoke"}, // the phone_scripts or phone_connections action
 	activityPaired:          {"read", "control"},
 	activityPairingFailed:   nil,
 	activityPairingLocked:   nil,
@@ -138,7 +138,8 @@ var activityCodes = func() map[string]bool {
 		"screen_off", "screenshot_consent", "screenshot_failed", "screenshot_timeout", "script_changed", "script_delete_failed",
 		"script_disabled", "script_not_found",
 		"script_save_failed", "set_text_failed", "stale_node", "stale_screenshot", "unknown_action", "unknown_tool",
-		"unsupported", "update_agents_off", "update_cancelled", "update_check_failed", "update_not_official",
+		"unsupported", "client_not_found", "connections_off", "not_waiting", "own_connection", "revoke_not_saved",
+		"too_many_tries", "wrong_number", "update_agents_off", "update_cancelled", "update_check_failed", "update_not_official",
 		"update_permission_missing", "update_running", "wait_timeout", "wake_failed", activityOtherCode,
 	} {
 		m[c] = true
@@ -174,6 +175,9 @@ type activityEntry struct {
 	Detail     string `json:"detail,omitempty"`
 	// Device is the other phone a hub sent the call to (hub.go).
 	Device string `json:"device,omitempty"`
+	// By is the AI that approved or revoked the client, through
+	// phone_connections; "" when the owner did.
+	By string `json:"by,omitempty"`
 }
 
 // quiet reports whether the entry stands for something that changed nothing
@@ -197,7 +201,7 @@ func (e activityEntry) quiet() bool {
 func (e activityEntry) same(o activityEntry) bool {
 	return e.Kind == o.Kind && e.ClientID == o.ClientID && e.ClientName == o.ClientName &&
 		e.Tool == o.Tool && e.Script == o.Script && e.Steps == o.Steps &&
-		e.Result == o.Result && e.ErrorCode == o.ErrorCode && e.Detail == o.Detail && e.Device == o.Device
+		e.Result == o.Result && e.ErrorCode == o.ErrorCode && e.Detail == o.Detail && e.Device == o.Device && e.By == o.By
 }
 
 // activityLink finds what reads as a link, a host or a package name.
@@ -253,6 +257,15 @@ func sanitizeActivity(e activityEntry) (activityEntry, bool) {
 	}
 	e.ClientID = strings.Clone(activityClientID(e.ClientID))
 	e.ClientName = strings.Clone(activityName(e.ClientName))
+	if e.Kind != activityPaired && e.Kind != activityClientRevoked {
+		e.By = ""
+	}
+	if e.By != "" {
+		// Empty would say the owner did it.
+		if e.By = strings.Clone(activityName(e.By)); e.By == "" {
+			e.By = "an AI"
+		}
+	}
 	if !scriptNamePattern.MatchString(e.Script) {
 		e.Script = ""
 	}
@@ -596,11 +609,16 @@ func (a *App) recordEvent(kind, clientID, clientName, script, detail string) {
 func (a *App) recordPaired(clientID, clientName, scope string) {
 	// Fixed tagged event only. Client-supplied names and credentials stay off the pipe.
 	emit("CLIENT_APPROVED")
+	a.logPaired(clientID, clientName, scope, "")
+}
+
+// logPaired writes the approval down; by is the AI that gave it, or "".
+func (a *App) logPaired(clientID, clientName, scope, by string) {
 	detail := "read"
 	if scopeAllowsControl(scope) {
 		detail = "control"
 	}
-	a.recordEvent(activityPaired, clientID, clientName, "", detail)
+	a.activity.add(activityEntry{Kind: activityPaired, ClientID: clientID, ClientName: clientName, Detail: detail, By: by})
 }
 
 // callNote collects, while a tools/call runs, what its answer does not say
@@ -644,7 +662,7 @@ func noteScreenError(ctx context.Context, res json.RawMessage) {
 
 // startCall notes a tools/call and returns the context to run it in and the
 // function that records it, with its answer, once it has ended. Nothing is
-// taken from args but the phone_scripts action.
+// taken from args but the action of phone_scripts and phone_connections.
 func (a *App) startCall(ctx context.Context, name string, args map[string]any) (context.Context, func(answer map[string]any)) {
 	note := &callNote{}
 	caller, _ := callerFromContext(ctx)
@@ -666,7 +684,7 @@ func (a *App) startCall(ctx context.Context, name string, args map[string]any) (
 		if _, known := toolActions[name]; !known {
 			e.ErrorCode = "unknown_tool"
 		}
-		if name == "phone_scripts" {
+		if name == "phone_scripts" || name == "phone_connections" {
 			e.Detail = optString(args, "action")
 		}
 		a.activity.add(e)

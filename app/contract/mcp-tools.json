@@ -1295,6 +1295,51 @@
       },
       {
         "annotations": {
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        },
+        "description": "See, approve or revoke the AIs connected to this phone, without touching it. Works only where the owner allowed it (off by default). To let a new AI in: 1) open: requests are taken for 10 minutes. 2) On the new AI's consent page in a browser, press Approve on the phone instead; the page then shows a two-digit number. 3) list: the request under waiting. 4) approve with that request and the number shown on the consent page (this tool never tells it). The page goes on by itself. Approve only what the user asked for: names are chosen by the client and not verified. revoke ends an AI's access at once and deletes the scripts it saved; a hub can only be added again over USB.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "list",
+                "open",
+                "approve",
+                "decline",
+                "revoke"
+              ],
+              "type": "string"
+            },
+            "client_id": {
+              "description": "For revoke: client_id from connected in list.",
+              "type": "string"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
+            "number": {
+              "description": "For approve: the two digits the new AI's consent page shows.",
+              "type": "string"
+            },
+            "request": {
+              "description": "For approve and decline: request from waiting in list.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        "name": "phone_connections"
+      },
+      {
+        "annotations": {
           "openWorldHint": false,
           "readOnlyHint": true
         },

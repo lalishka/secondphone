@@ -49,6 +49,9 @@ var toolActions = map[string]toolSpec{
 	"phone_script":     {"", false, screenControl, true},
 	"phone_run_script": {"", false, screenControl, true},
 	"phone_scripts":    {"", false, screenNone, true},
+	// Who may use the phone, answered here (connections.go). Read-only tokens
+	// do not get it.
+	"phone_connections": {"", true, screenNone, true},
 	// Answered by the hub itself (hub.go).
 	"phone_list": {"", false, screenNone, true},
 }

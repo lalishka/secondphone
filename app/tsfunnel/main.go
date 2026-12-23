@@ -106,6 +106,13 @@ type App struct {
 	paused atomic.Bool
 	// hubUpdates: the hub may start this phone's update (the app's setting, update_gate.go).
 	hubUpdates atomic.Bool
+	// agentConn: a connected AI may approve and revoke connections (the app's
+	// setting, connections.go). Off unless the app says otherwise.
+	agentConn atomic.Bool
+	// agentWindowUntil ends the window an AI opened for a new connection, and
+	// agentTries are its wrong numbers of the last hour. Guarded by mu.
+	agentWindowUntil time.Time
+	agentTries       []agentTry
 
 	webhooks *webhookSender
 	lease    *screenLease
@@ -379,6 +386,10 @@ func classifyStartError(err error) string {
 	return "start_failed"
 }
 
+// agentConnAtLaunch: the owner's switch for phone_connections, so it holds from
+// the first call after a restart.
+func agentConnAtLaunch() bool { return os.Getenv("SECONDPHONE_AGENT_CONNECTIONS") == "1" }
+
 func pausedAtLaunch() bool {
 	return os.Getenv("SECONDPHONE_PAUSED") == "1" || os.Getenv("DROIDPOD_PAUSED") == "1"
 }
@@ -415,6 +426,7 @@ func main() {
 	// The app passes the persisted kill-switch state, so a restart of this
 	// process never silently resumes a paused server.
 	app.setPaused(pausedAtLaunch())
+	app.setAgentConnections(agentConnAtLaunch())
 
 	// Started before the tailnet login, which can block for hours: the app
 	// must be able to pause and revoke whatever state this process is in.

@@ -29,6 +29,7 @@ line per node.
 | `phone_notifications` | Notifications captured in real time, screen on or off; replyable ones carry a `reply_key` |
 | `phone_reply_notification` | Answer through a notification's inline reply without opening the app; `operation_id`, `allow_duplicate` |
 | `phone_read_list` | Collect the rows of a scrolling list in one call: read, scroll, merge, repeat. See [Reading a list](#reading-a-list) |
+| `phone_connections` | See, approve, decline or revoke the AIs connected to this phone. Works only where the owner allowed it. See [connecting another AI](#connecting-another-ai) |
 | `phone_update` | Update the DroidPod app itself to its latest release. Takes no arguments. See [updating DroidPod](#updating-droidpod) |
 | `phone_script` | Run a short synchronous JavaScript on the phone in one call. See [Scripts](#scripts) |
 | `phone_run_script` | Run a saved script by `name`, with `args` |
@@ -422,6 +423,34 @@ DroidPod then restarts, so the connection drops for about a minute. Read `phone_
 
 The codes from `update_download_failed` on appear in `phone_status.update.error_code`. `update_cancelled` is also
 the answer of a `phone_update` whose access ended while it asked GitHub.
+
+## Connecting another AI
+
+`phone_connections` works only while the owner's switch is on (off by default; else `connections_off`). It needs
+`phone:control`. No tool turns the switch on: the owner does, under **Home → AIs connect other AIs** or with
+`secondphone approve --by-ai on` over the cable. The reasons are in
+[security.md](../../docs/security.md#approval-by-a-connected-ai).
+
+| `action` | Takes | Does |
+| --- | --- | --- |
+| `list` | | `waiting[]` (`request`, `client_name`, `returns_to`, `scope`, `expires_in_ms`) and `connected[]` (`client_id`, `client_name`, `connected_at`, `this_connection`) |
+| `open` | | Takes requests from new AIs for 10 minutes, or until one is approved |
+| `approve` | `request`, `number` | Lets the new AI in |
+| `decline` | `request` | Turns it away |
+| `revoke` | `client_id` | Ends that AI's access at once and deletes the scripts it saved |
+
+To let a new AI in: call `open`; on the new AI's consent page in a browser press **Approve on the phone instead**;
+call `list`; call `approve` with the `request` and the two-digit number. **The number is shown on the consent page**
+and nowhere in this tool's answers. The page goes on by itself within a few seconds.
+
+| Code | Meaning |
+| --- | --- |
+| `connections_off` | The owner has not allowed it on this phone |
+| `not_waiting` | The request ran out (3 minutes), was answered, or was dropped because a second one came |
+| `wrong_number` | Not the number on the consent page; `tries_left` says how many are left (3 for a request) |
+| `too_many_tries` | 6 wrong numbers from this AI, or 12 from all, in an hour. Wait `retry_after_ms` |
+| `client_not_found`, `own_connection` | No such connected AI, or the one making the call (or the hub it came through) |
+| `revoke_not_saved` | The access ended, but the phone could not write that down; a restart could bring it back until it does |
 
 ## Safety behaviors
 

@@ -39,3 +39,4 @@ phone_recipes | - | no | none
 phone_recipe_run | - | yes | control
 kakao_share_send | - | yes | control
 phone_list | - | no | none
+phone_connections | - | yes | none

@@ -52,6 +52,10 @@ final class ControlClient {
             if (st.optBoolean("hub_updates", true) != hub) {
                 control("POST", "/control/update", new JSONObject().put("action", "policy").put("hub_updates", hub));
             }
+            boolean byAi = Prefs.agentConnectionsEnabled(ctx);
+            if (st.optBoolean("agent_connections", false) != byAi) {
+                control("POST", "/control/agent-connections", new JSONObject().put("allow", byAi));
+            }
             StringBuilder names = new StringBuilder();
             List<BridgeState.ConnectedClient> list = new ArrayList<>();
             JSONArray clients = st.optJSONArray("clients");
@@ -194,6 +198,15 @@ final class ControlClient {
 
     private static boolean notSaved(JSONObject res) {
         return res.optInt("http_status", 0) == 500 && "persist_failed".equals(res.optString("error"));
+    }
+
+    /** A client an AI revoked through phone_connections: tsfunnel is done with it, this ends what the app holds. */
+    static void revokedByAgent(Context ctx, String clientId, boolean onScreen, boolean saved) {
+        Updater.cancelAgentUpdate(clientId);
+        if (saved) dropCachedClient(clientId);
+        // Someone else's control goes on.
+        if (onScreen) endControlOnScreen(ctx);
+        pollControl(ctx);
     }
 
     private static void endControlOnScreen(Context ctx) {

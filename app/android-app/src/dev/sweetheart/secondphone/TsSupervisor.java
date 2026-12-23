@@ -103,6 +103,8 @@ final class TsSupervisor {
                     env.remove("DROIDPOD_PAUSED");
                     if (Prefs.isPaused(svc)) env.put("SECONDPHONE_PAUSED", "1");
                     else env.remove("SECONDPHONE_PAUSED");
+                    if (Prefs.agentConnectionsEnabled(svc)) env.put("SECONDPHONE_AGENT_CONNECTIONS", "1");
+                    else env.remove("SECONDPHONE_AGENT_CONNECTIONS");
                     env.put("HOME", svc.getFilesDir().getAbsolutePath());
                     env.put("TMPDIR", svc.getCacheDir().getAbsolutePath());
                     NetworkSnapshot netSnap = snapshotActiveNetwork(svc);

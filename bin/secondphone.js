@@ -11,7 +11,7 @@ import {phoneOnlySteps,relayStep,APK_URL} from '../lib/guide.js';
 import {bigQr,showQrPage} from '../lib/qr.js';
 import * as relayAws from '../lib/relay-aws.js';
 import {agentSteps,manualSteps} from '../lib/uninstall.js';
-import {approveOverUsb,disarmUsbApproval} from '../lib/usb-approval.js';
+import {approveOverUsb,disarmUsbApproval,setApprovalByAi} from '../lib/usb-approval.js';
 import {addToHub,removeFromHub,hubInfo,renamePhone} from '../lib/hub.js';
 import {setUpdates,updatePhone} from '../lib/update.js';
 import {setupSummary,connectSummary,phoneOnlySummary,DOCTOR} from '../lib/summary.js';
@@ -186,6 +186,11 @@ async function main(){
   }
   if(command==='approve'){
     if(!adb.path)throw new Error('adb was not found. Approval over USB needs the cable and adb; otherwise tap the number the consent page shows on the phone.');
+    if(options.byAi){
+      const r=setApprovalByAi(connectDevice(options.serial),options.byAi);
+      if(!r.ok)process.exitCode=1;
+      return print(r,r.message);
+    }
     if(options.off){
       const r=disarmUsbApproval(connectDevice(options.serial));
       if(!r.ok)process.exitCode=1;

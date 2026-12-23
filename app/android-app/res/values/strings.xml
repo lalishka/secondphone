@@ -518,4 +518,11 @@
     <string name="hub_window_desc">Off: whenever the hub calls. On: open SecondPhone and tap its screen to start the hour</string>
     <string name="remote_resume_title">Resume by an AI</string>
     <string name="remote_resume_desc">Off: a pause ends only here or over the USB cable</string>
+    <string name="agent_connections_title">AIs connect other AIs</string>
+    <string name="agent_connections_desc">On: a connected AI can approve a new AI and revoke one, without asking here. You get a notice each time</string>
+    <string name="connection_approved_by">%1$s approved a new connection: %2$s</string>
+    <string name="connection_revoked_by">%1$s revoked the connection of %2$s</string>
+    <string name="connection_revoke_not_saved_by">%1$s cut off %2$s, but the phone could not save that. Free up storage and revoke it again.</string>
+    <string name="activity_by">by %1$s</string>
+    <string name="activity_tool_connections">Managed AI connections</string>
 </resources>
