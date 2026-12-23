@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, existsSync} from 'node:fs';
 import {join, dirname, resolve, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {overdue, packageVersion, pins, previousPackageVersion, previousRelease, versionProblems} from '../scripts/docs-version.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 
 /** @param {string} dir @returns {string[]} */
 const walk = dir => readdirSync(dir, {withFileTypes: true}).flatMap(e =>
@@ -39,10 +39,29 @@ function anchors(file) {
   return out;
 }
 
-test('every pinned command in the docs uses the package version', () => {
-  const stale = DOCS.flatMap(f => [...readFileSync(f, 'utf8').matchAll(/secondphone#v(\d+\.\d+\.\d+)|secondphone@(\d+\.\d+\.\d+)/g)]
-    .filter(m => (m[1] ?? m[2]) !== VERSION).map(m => `${relative(ROOT, f)}: ${m[0]}`));
-  assert.deepEqual(stale, [], `expected v${VERSION}`);
+test('every pinned command in the docs installs this version, or all of them the release before it', () => {
+  const found = DOCS.flatMap(f => pins(readFileSync(f, 'utf8')).map(version => ({file: relative(ROOT, f), version})));
+  assert.deepEqual(versionProblems(found, packageVersion(), previousPackageVersion()), []);
+});
+
+test('the docs may lag by one release, together, and by nothing else', () => {
+  const at = (...versions) => versions.map((version, i) => ({file: `f${i}`, version}));
+  const previous = previousRelease('0.4.10', ['v0.4.8.md', 'v0.4.10.md', 'v0.4.9.md', 'v0.5.0.md', 'README.md']);
+  assert.equal(previous, '0.4.9');
+  assert.deepEqual(versionProblems(at('0.4.10', '0.4.10'), '0.4.10', previous), []);
+  assert.deepEqual(versionProblems(at('0.4.9', '0.4.9'), '0.4.10', previous), []);
+  assert.equal(versionProblems(at('0.4.9', '0.4.10'), '0.4.10', previous).length, 1, 'mixed');
+  assert.equal(versionProblems(at('0.4.8'), '0.4.10', previous).length, 1, 'two behind');
+  assert.equal(versionProblems(at('0.5.0'), '0.4.10', previous).length, 1, 'ahead');
+  assert.equal(versionProblems([], '0.4.10', previous).length, 1, 'none');
+  assert.equal(previousRelease('0.1.0', ['v0.1.0.md']), undefined);
+});
+
+test('docs that lag are overdue once the release is approved', async () => {
+  const answer = (status, body = '') => async () => new Response(body, {status});
+  assert.equal(await overdue('0.4.10', answer(404)), '');
+  await assert.rejects(overdue('0.4.10', answer(503)), /HTTP 503/);
+  await assert.rejects(overdue('0.4.10', answer(200, 'not an approval')));
 });
 
 test('relative links and anchors in the docs resolve', () => {

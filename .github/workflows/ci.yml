@@ -25,6 +25,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # The tests let the docs name the release before this one; that ends when the owner approves this one.
+      - name: The docs install the newest approved release
+        run: node scripts/docs-version.mjs
 
   relay:
     name: Relay (Go)

@@ -6,7 +6,7 @@ How SecondPhone reaches phones, how a release is made, and how anyone can check 
 
 | Channel | Status |
 |---|---|
-| **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** | The one address to share. It redirects to `releases/latest/download/secondphone.apk`. The page is [`site/`](../site), published by [`pages.yml`](../.github/workflows/pages.yml) |
+| **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** | The one address to share. It redirects to `releases/latest/download/secondphone.apk`. The site is [`site/`](../site), built by [`build-site.mjs`](../scripts/build-site.mjs) and published by [`pages.yml`](../.github/workflows/pages.yml): English at `/`, Korean at `/ko/`, and `llms.txt` |
 | **GitHub Releases** | The source of every APK. Each release holds `secondphone-vX.Y.Z.apk` (the name installed apps and `setup` look for), the same file as `secondphone.apk`, and `SHA256SUMS.txt` |
 | **`npx … setup`** | Downloads from GitHub Releases and refuses any APK whose checksum or signer does not match (`lib/apk.js`) |
 | **npm: [`secondphone`](https://www.npmjs.com/package/secondphone)** | The same CLI as `npx github:…`: `npx -y secondphone@X.Y.Z setup`. 0.3.1 was published by hand by the maintainer; later versions are published by [`npm-publish.yml`](../.github/workflows/npm-publish.yml) with provenance after `release.yml` publishes a release. Before it can run, the maintainer adds `sweetheart-dev/secondphone` with `npm-publish.yml` and environment `npm` as a trusted publisher on npmjs.com (package Settings, Trusted Publisher) |
@@ -34,10 +34,12 @@ Three things stand in the way on a phone without a computer. **Google Play Prote
 
 Releases are made by [`release.yml`](../.github/workflows/release.yml) and nothing else. No APK built on a personal computer is ever published.
 
-1. In one commit on `main`, set the version: `python3 app/scripts/bump-version.py <patch|minor|X.Y.Z>` (Android manifest, `tsfunnel/mcp.go`, `server.json`, the MCP contract), then the root `package.json`, `package-lock.json`, `lib/core.js`, `app/tests/test_branding.py` and the `#vX.Y.Z` in `README.md`, `README.ko.md` and `SKILL.md`. Add `docs/releases/vX.Y.Z.md`; it becomes the release notes. Add a one-line `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for `en-US` and `ko-KR`.
+1. In one commit on `main`, set the version: `python3 app/scripts/bump-version.py <patch|minor|X.Y.Z>` (Android manifest, `tsfunnel/mcp.go`, `server.json`, the MCP contract), then the root `package.json`, `package-lock.json`, `lib/core.js` and `app/tests/test_branding.py`. Leave the `#vX.Y.Z` in the docs on the release before: a command that names a version without an approval fails for new users. Add `docs/releases/vX.Y.Z.md`; it becomes the release notes. Add a one-line `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for `en-US` and `ko-KR`.
 2. Wait for CI to pass on that commit.
 3. `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. When the owner approves the release (`release-approve.mjs approve`, [updates.md](updates.md)), it starts `npm-publish.yml` on the tag, which publishes the same version to npm with provenance. The job runs only on a `v*` tag (the `npm` environment accepts nothing else), checks the approval against the keys the tree pins and that `package.json` matches, and skips a version npm already has.
+   To hold npm back on purpose, do not cancel that run (a cancelled one stays in Deployments as failed). Before approving, run `gh variable set NPM_PUBLISH_HOLD --body true`: the job is skipped and makes no deployment. To publish later, `gh variable delete NPM_PUBLISH_HOLD`, then `gh workflow run npm-publish.yml --ref vX.Y.Z`. It works for tags after v0.4.12, because the workflow file comes from the tag.
+5. After the approval, change every `#vX.Y.Z` in the docs to the new version in one commit (`README.md`, `README.ko.md`, `AGENTS.md`, `SKILL.md`, `llms.txt`, `docs/`, `skills/`). The tests accept the new version or the one just before it, the same everywhere; CI (`scripts/docs-version.mjs`) fails while the docs are behind an approved release. The website takes its version from `README.md`.
 
 The workflow then:
 

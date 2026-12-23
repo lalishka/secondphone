@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readmeVersion} from '../scripts/docs-version.mjs';
 import {VERSION} from '../lib/core.js';
 import {createHash} from 'node:crypto';
 import {makeSigner, makeZip, signApk} from './helpers.js';
@@ -156,8 +157,10 @@ test('every README section that the CLI and the docs link to exists in both lang
   for(const heading of ['## 어떤 폰을 쓰나','## 위험 알아 두기','### setup이 하는 일'])assert.ok(ko.includes('\n'+heading),heading);
   const {version}=JSON.parse(readFileSync('package.json','utf8'));
   assert.equal(VERSION,version);
+  // The docs may stay on the release before until this one is approved (docs.test.js checks which versions they may name).
+  const docs=readmeVersion();
   for(const text of [en,ko,readFileSync('SKILL.md','utf8'),readFileSync('skills/secondphone-setup/SKILL.md','utf8')]){
-    assert.ok(text.includes('npx -y github:sweetheart-dev/secondphone#v'+version+' setup'));
+    assert.ok(text.includes('npx -y github:sweetheart-dev/secondphone#v'+docs+' setup'));
     assert.match(text,/phone_resume/);
     assert.match(text,/secondphone resume/);
     assert.match(text,/--no-claude/);

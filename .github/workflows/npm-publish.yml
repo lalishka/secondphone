@@ -17,7 +17,9 @@ permissions:
 jobs:
   publish:
     # Only on a release tag: a run on a branch publishes nothing.
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    # To hold npm back on purpose, set the repository variable NPM_PUBLISH_HOLD to true instead of cancelling
+    # the run: a skipped job makes no deployment, a cancelled one stays in Deployments as failed.
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && vars.NPM_PUBLISH_HOLD != 'true'
     runs-on: ubuntu-latest
     environment: npm
     permissions:
