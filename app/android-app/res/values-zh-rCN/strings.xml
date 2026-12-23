@@ -20,7 +20,6 @@
     <string name="setup_step_accessibility_initial">启用无障碍服务</string>
     <string name="setup_step_notification_access_initial">启用通知使用权</string>
     <string name="setup_step_battery_initial">关闭电池优化</string>
-    <string name="setup_step_tailscale_initial">连接 Tailscale 与 Funnel</string>
 
     <string name="setup_step_notifications_title">通知</string>
     <string name="setup_step_notifications_desc">显示连接状态。</string>
@@ -40,29 +39,10 @@
     <string name="setup_step_battery_desc">让 SecondPhone 保持运行。</string>
     <string name="setup_step_battery_action">允许后台运行</string>
 
-    <string name="setup_tailnet_switch_hint">想改用仅限 Tailnet 的私密访问，而非 Public Funnel？在设置中切换模式 →</string>
     <string name="setup_continue_without_all">暂不授予全部权限并继续 →</string>
 
-    <!-- Tailscale Step (shared by Setup and Settings System Checks) -->
-    <string name="ts_step_title_funnel">Tailscale 与 Funnel</string>
-    <string name="ts_step_title_tailnet">Tailscale（仅 Tailnet）</string>
-    <string name="ts_step_login_desc">登录以将此设备加入你的 Tailscale Tailnet。若登录失败（例如 IPv6 地址错误），请检查管理控制台或在设置中重置 Tailscale 节点。</string>
-    <string name="ts_step_login_action">打开 Tailscale 登录</string>
-    <string name="ts_step_start_error_ipv6_desc">分配 IPv6 地址时 Tailscale 登录失败。请检查此手机是否已出现在 Tailscale 管理控制台中，重试登录，或在设置中重置 Tailscale 节点。</string>
-    <string name="ts_step_start_error_timeout_desc">Tailscale 登录超时。请重试登录或在设置中重置 Tailscale 节点。</string>
-    <string name="ts_step_start_error_reset_desc">无法清除本地 Tailscale 节点状态。请在设置中重试重置 Tailscale 节点。</string>
-    <string name="ts_step_start_error_desc">Tailscale 无法启动。请重试或在设置中重置 Tailscale 节点。</string>
-    <string name="ts_step_start_error_action">打开网络设置</string>
-    <string name="ts_step_tailnet_dns_desc">在 Tailscale 管理控制台中启用 MagicDNS 和 HTTPS 证书。</string>
-    <string name="ts_step_tailnet_dns_action">打开 DNS 设置</string>
-    <string name="ts_step_https_desc">HTTPS 证书尚未启用。请在 Tailscale 管理控制台中启用 HTTPS 和 Funnel。</string>
-    <string name="ts_step_funnel_desc">此节点尚未启用 Funnel。请在 Tailscale 管理控制台中允许。</string>
-    <string name="ts_step_funnel_action">打开 Funnel 设置</string>
-    <string name="ts_step_sub_connected">Tailscale 已连接</string>
+    <!-- Connection Step (shared by Setup and Settings System Checks) -->
     <string name="ts_step_sub_cert_prefix">正在通过 Let\'s Encrypt 签发 HTTPS 证书</string>
-    <string name="ts_step_sub_opening_funnel">正在打开 Tailscale Funnel…</string>
-    <string name="ts_step_sub_starting_tailnet">正在启动仅 Tailnet 的 HTTPS 监听…</string>
-    <string name="ts_step_sub_connecting">正在连接 Tailscale…</string>
 
     <!-- Certificate wait formatting -->
     <string name="cert_wait_initial">%1$s（通常需要 20–45 秒）…</string>
@@ -74,22 +54,15 @@
     <string name="cert_error_generic">证书请求失败，正在自动重试。</string>
 
     <!-- Home Status Hero Banner -->
-    <string name="mode_public_funnel">Public Funnel</string>
-    <string name="mode_tailnet_only">仅 Tailnet</string>
     <string name="action_pause">暂停</string>
     <string name="action_resume">继续</string>
-    <string name="action_sign_in">登录</string>
-    <string name="action_configure">配置</string>
     <string name="action_checks">检查</string>
     <string name="action_open">打开</string>
-    <string name="action_reset">重置</string>
-    <string name="action_console">控制台</string>
     <string name="action_dismiss">关闭</string>
 
     <string name="banner_paused_title">已暂停</string>
     <string name="banner_paused_detail">有控制权限的 AI 可以恢复。撤销授权即可断开。</string>
     <string name="banner_reconnecting_title">离线</string>
-    <string name="banner_reconnecting_detail">Tailscale 连接已中断，正在自动重连。</string>
     <string name="banner_live_title">已连接</string>
     <string name="banner_live_detail">%1$s · %2$s · TLS 已启用</string>
     <string name="banner_clients_checking">正在检查客户端…</string>
@@ -97,26 +70,13 @@
     <plurals name="banner_clients_count">
         <item quantity="other">%1$d 个客户端</item>
     </plurals>
-    <string name="banner_key_expired_title">Tailscale 密钥已过期</string>
-    <string name="banner_key_expired_detail">请重新登录，并在 Tailscale 管理控制台中禁用密钥过期。</string>
-    <string name="banner_login_title">需要登录 Tailscale</string>
-    <string name="banner_login_detail">登录以将此设备连接到你的 Tailnet。</string>
-    <string name="banner_start_error_title">Tailscale 登录错误</string>
-    <string name="banner_https_setup_title">需要设置 HTTPS</string>
-    <string name="banner_funnel_setup_title">需要设置 Funnel</string>
     <string name="banner_cert_title">正在签发 HTTPS 证书…</string>
     <string name="banner_cert_retrying_title">正在重试签发 HTTPS 证书…</string>
-    <string name="banner_cert_detail">Tailscale 已连接 · %1$s</string>
     <string name="banner_starting_listener_title">正在启动监听…</string>
-    <string name="banner_connecting_title">正在连接 Tailscale…</string>
 
     <!-- Home Warning Banner -->
     <string name="warning_setup_incomplete">设置未完成 · 已完成 %1$d/5</string>
-    <string name="warning_key_expires_24h">Tailscale 密钥将在 24 小时内过期。请在管理控制台中禁用密钥过期。</string>
     <string name="warning_background_limited">无人使用时，Android 可能会停止 SecondPhone。请连接数据线并运行 secondphone update，或点按“打开”：将电池设为“无限制”，并关闭未使用时暂停应用的设置。</string>
-    <plurals name="warning_key_expires_days">
-        <item quantity="other">Tailscale 密钥将在 %1$d 天后过期。请在管理控制台中禁用密钥过期。</item>
-    </plurals>
 
     <!-- Home Connect Card -->
     <string name="pairing_code_label">配对码</string>
@@ -136,17 +96,13 @@
     <string name="mcp_url_label">MCP URL</string>
     <string name="mcp_url_placeholder">连接后显示</string>
     <string name="mcp_url_share_title">分享 MCP URL</string>
-    <string name="connection_names_format">"设备     %1$s\nTailnet  %2$s"</string>
 
     <string name="agent_hint_paired">将第一条提示词粘贴到已配对的智能体中，检查连接并获取使用建议。</string>
-    <string name="agent_hint_tailnet">请使用位于你的 Tailnet 中的客户端。云端智能体需要在设置中启用 Public Funnel。</string>
     <string name="agent_hint_funnel">将设置提示词粘贴到 Muse、Grok Bot 或其他智能体中。如有需要，在连接器设置中添加 MCP URL。</string>
     <string name="action_copy_first_prompt">复制第一条提示词</string>
     <string name="action_copy_setup_prompt">复制设置提示词</string>
     <string name="clipboard_agent_prompt">智能体提示词</string>
     <!-- Keep MCP tool names and OAuth protocol identifiers (RFC 8628, phone:read, phone:control, phone_status) untranslated. -->
-    <string name="prompt_setup_funnel">帮我通过 %1$s 上的 SecondPhone 连接我的 Android 手机，使用 Streamable HTTP 和 OAuth。如果你直接处理 OAuth，在对方声明支持时使用 RFC 8628 设备流程。注册 urn:ietf:params:oauth:grant-type:device_code，并请求 phone:read phone:control，不要使用 localhost 回调。向我显示请求码和验证链接，妥善保管令牌并轮询等待批准。如果你无法添加远程 MCP 服务器，请指导我完成连接器设置。我只会在 SecondPhone 授权页面输入配对码。授权完成后，调用 phone_status 并报告任何设置问题。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md）。只有在我明确同意后才能安装。</string>
-    <string name="prompt_setup_tailnet">帮我通过 %1$s 上的 SecondPhone 连接我的 Android 手机，使用 Streamable HTTP 和 OAuth。MCP 客户端必须位于我的 Tailnet 中。如果你直接处理 OAuth，在对方声明支持时使用 RFC 8628 设备流程。注册 urn:ietf:params:oauth:grant-type:device_code，并请求 phone:read phone:control，不要使用 localhost 回调。向我显示请求码和验证链接，妥善保管令牌并轮询等待批准。如果你无法添加远程 MCP 服务器，请指导我完成连接器设置。我只会在 SecondPhone 授权页面输入配对码。授权完成后，调用 phone_status 并报告任何设置问题。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md）。只有在我明确同意后才能安装。</string>
     <string name="prompt_first">调用 phone_status 检查我的 Android 手机。如果 phone_status 调用成功且你支持技能，请只询问一次我是否要安装可选的 SecondPhone 技能（https://raw.githubusercontent.com/sweetheart-dev/secondphone/main/SKILL.md）。只有在我明确同意后才能安装。根据我的目标，提出三个你可以用这台手机完成的有用任务，并提供一个计算器演示。等我选择后再继续。</string>
 
     <!-- Home Access & Protection Card -->
@@ -185,15 +141,11 @@
 
     <!-- Settings: Network -->
     <string name="settings_network_title">网络</string>
-    <string name="settings_network_mode_hint">Public Funnel：适用于 Claude、ChatGPT、Meta Muse · 仅 Tailnet：仅限你的 Tailscale 设备私密访问</string>
-    <string name="settings_hostname_label">Tailscale 主机名</string>
     <string name="action_save_and_restart">保存并重启</string>
-    <string name="settings_reset_tailscale_title">Tailscale 节点</string>
-    <string name="settings_reset_tailscale_desc">清除本地 Tailscale 登录状态和缓存证书以从登录错误中恢复。应用权限、已配对客户端、已保存的脚本和最近活动将保留。</string>
 
     <!-- Settings: Notification Webhook -->
     <string name="settings_webhook_title">通知 Webhook</string>
-    <string name="settings_webhook_desc">将每条新通知以 JSON 形式推送到公开或 Tailnet 内的端点。</string>
+    <string name="settings_webhook_desc">将每条新通知以 JSON 形式推送到公开端点。</string>
     <string name="settings_webhook_url_label">Webhook URL</string>
     <string name="settings_webhook_secret_label">签名密钥（可选）</string>
     <string name="settings_webhook_secret_hint">HMAC-SHA256</string>
@@ -253,23 +205,13 @@
     <string name="checks_battery_desc">允许不受限制的后台运行。</string>
     <string name="action_allow">允许</string>
     <string name="action_open_settings">打开设置</string>
-    <string name="settings_footer">SecondPhone v%1$s · OAuth 2.0（PKCE S256）· 独立 tsnet</string>
 
     <!-- Dialogs -->
     <string name="action_cancel">取消</string>
-    <string name="action_ignore">忽略</string>
-    <string name="action_apply">应用</string>
     <string name="dialog_revoke_client_title">撤销 %1$s？</string>
     <string name="dialog_revoke_client_message">该客户端将立即失去访问权限，它保存的脚本也会被删除；保存在此手机后面其他手机上的脚本，会在能连接到该手机时删除。如需再次连接，必须使用配对码重新批准。</string>
     <string name="dialog_revoke_all_title">撤销所有访问权限？</string>
     <string name="dialog_revoke_all_message">所有已连接的客户端将立即失去访问权限，它们保存的脚本会被删除（此手机后面的其他手机会在能连接时删除），登录脚本批准页面的所有浏览器都会被登出，正在运行的脚本会停止。如需再次连接，客户端必须使用配对码重新批准。</string>
-    <string name="dialog_reset_tailscale_title">重置 Tailscale 节点？</string>
-    <string name="dialog_reset_tailscale_message">这将清除本地 Tailscale 登录状态、已保存的授权密钥和缓存证书，并重启 Tailscale 以重新登录。\n\nAndroid 权限、已配对客户端、已保存的脚本和最近活动将保留（如需断开现有客户端，请使用「全部撤销」）。如果此设备已出现在 Tailscale 管理控制台中，请先将其移除，否则主机名可能会变更（例如 droidpod-1）。</string>
-    <string name="dialog_incoming_title">应用 Tailscale 设置？</string>
-    <string name="dialog_incoming_intro">应用外部的来源（adb 或这台手机上的其他应用）请求更改 SecondPhone 的 Tailscale 设置：</string>
-    <string name="dialog_incoming_hostname">• 主机名：%1$s</string>
-    <string name="dialog_incoming_authkey">• 一个 Tailscale 授权密钥。这台手机将加入该密钥所属的 Tailnet。</string>
-    <string name="dialog_incoming_footer">仅当这是你本人发起的操作时才应用。服务器将重启。</string>
 
     <!-- Toasts -->
     <string name="toast_code_rotated">已生成新配对码。现有客户端保持连接。</string>
@@ -288,20 +230,12 @@
     <plurals name="toast_revoked_all">
         <item quantity="other">已撤销 %1$d 个客户端。</item>
     </plurals>
-    <string name="toast_hostname_invalid">请使用字母、数字和连字符。</string>
-    <string name="toast_hostname_restarting">正在以 %1$s 重启</string>
-    <string name="toast_tailscale_resetting">正在重置 Tailscale 节点… 就绪后请重新登录。</string>
-    <string name="toast_tailscale_reset_failed">无法重置 Tailscale 节点状态，请重试。</string>
-    <string name="toast_mode_tailnet">仅 Tailnet。正在重启；公开访问已关闭。</string>
-    <string name="toast_mode_funnel">Public Funnel。正在重启；MCP URL 已重新公开。</string>
     <string name="toast_webhook_url_invalid">请输入完整的 http:// 或 https:// URL。</string>
     <string name="toast_webhook_off">Webhook 已关闭。</string>
     <string name="toast_webhook_saved">Webhook 已保存。</string>
     <string name="toast_webhook_add_url_first">请先添加 Webhook URL。</string>
     <string name="toast_copied">已复制 %1$s</string>
-    <string name="toast_not_tailscale_link">该链接不是 Tailscale 链接，因此未打开。</string>
     <string name="toast_cannot_open_screen">无法在此设备上打开该页面。</string>
-    <string name="toast_ignored_bad_authkey">已忽略不是 Tailscale 授权密钥的设置数据。</string>
 
     <!-- Foreground Service, Channels & Runtime Status -->
     <string name="channel_alerts_name">SecondPhone 提醒</string>
@@ -309,45 +243,17 @@
     <string name="status_starting">正在启动…</string>
     <string name="status_standalone_starting">SecondPhone 独立模式正在启动…</string>
     <string name="status_paused">已暂停。有控制权限的 AI 可以恢复访问。</string>
-    <string name="status_switching_tailnet">正在切换到仅 Tailnet…</string>
-    <string name="status_switching_funnel">正在切换到 Public Funnel…</string>
-    <string name="status_resetting_tailscale">正在重置 Tailscale 节点…</string>
-    <string name="status_reset_tailscale_failed">无法清除 Tailscale 节点状态，正在重试…</string>
-    <string name="status_starting_hostname">正在以「%1$s」启动 Tailscale…</string>
     <string name="status_missing_binary">缺少 libtsfunnel.so，路径为 %1$s</string>
-    <string name="status_ts_stopped">Tailscale 进程已停止（%1$d），正在重启…</string>
+    <string name="status_ts_stopped">连接进程已停止（%1$d），正在重启…</string>
     <string name="status_supervisor_error">错误：%1$s</string>
-    <string name="status_funnel_not_enabled">此 Tailnet 尚未启用 Funnel。</string>
-    <string name="status_tailnet_https_not_enabled">此 Tailnet 尚未启用 MagicDNS 和 HTTPS 证书。</string>
-    <string name="status_joined_tailnet_only">已加入 Tailnet，正在启动仅 Tailnet 的监听…</string>
-    <string name="status_joined_funnel">已加入 Tailnet，正在打开 Funnel…</string>
     <string name="status_cert_provisioning">正在获取 Let\'s Encrypt 证书…首次获取可能需要一分钟。</string>
     <string name="status_cert_retrying">证书请求失败，正在重试：%1$s</string>
-    <string name="status_serving_funnel">正在通过 Tailscale Funnel 提供 MCP 服务。</string>
-    <string name="status_serving_tailnet">仅在你的 Tailnet 上提供 MCP 服务。</string>
-    <string name="status_ts_needs_login">需要登录 Tailscale。打开 SecondPhone 以重新连接。</string>
-    <string name="status_ts_key_expired">Tailscale 密钥已过期。请重新登录以重新连接。</string>
-    <string name="status_ts_login_required">需要登录 Tailscale。</string>
-    <string name="status_ts_reconnecting">Tailscale 连接已中断，正在重新连接…</string>
-    <string name="status_ts_sign_in_bring_online">登录 Tailscale 以使这台手机上线。</string>
-    <string name="status_ts_start_error_ipv6">分配 IPv6 地址时 Tailscale 登录失败。</string>
-    <string name="status_ts_start_error_timeout">Tailscale 登录超时，正在重试…</string>
-    <string name="status_ts_start_error">Tailscale 无法启动，请打开 SecondPhone 进行恢复。</string>
     <string name="notice_bg_kill_low_memory">Android 因内存不足停止了 SecondPhone。请将电池使用设置为「不受限制」。</string>
     <string name="notice_bg_kill_generic">Android 此前在后台停止了 SecondPhone。请检查电池和自启动设置。</string>
 
     <!-- Heads-up Alert Notifications -->
-    <string name="alert_key_expired_title">Tailscale 密钥已过期</string>
-    <string name="alert_key_expired_body">请重新登录，并在 Tailscale 管理控制台中禁用密钥过期。</string>
-    <string name="alert_needs_login_title">需要登录 Tailscale</string>
-    <string name="alert_needs_login_body">打开 SecondPhone，将这台手机重新连接到你的 Tailnet。</string>
     <string name="alert_battery_title">电池优化已开启</string>
     <string name="alert_battery_body">将 SecondPhone 的电池使用设置为「不受限制」，以免 Android 停止它。</string>
-    <string name="alert_key_expiring_title">Tailscale 密钥即将过期</string>
-    <string name="alert_key_expiring_24h">将在 24 小时内过期。请在 Tailscale 管理控制台中禁用密钥过期。</string>
-    <plurals name="alert_key_expiring_days">
-        <item quantity="other">将在 %1$d 天后过期。请在 Tailscale 管理控制台中禁用密钥过期。</item>
-    </plurals>
     <string name="alert_bg_kill_title">SecondPhone 已被 Android 停止</string>
     <string name="keep_screen_on_title">操控时保持屏幕常亮</string>
     <string name="keep_screen_on_detail">每次操控操作后保持已解锁的屏幕常亮最长 30 秒。读取操作不会延长。暂停会立即释放。</string>

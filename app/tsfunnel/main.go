@@ -7,8 +7,6 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -20,9 +18,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"tailscale.com/client/local"
-	"tailscale.com/net/netmon"
 )
 
 // AuthCodeRecord has no challenge method: S256 is the only one accepted.
@@ -42,28 +37,6 @@ const (
 	// maxRegisterBody bounds a single registration for the same reason.
 	maxRegisterBody = 16 << 10
 )
-
-// Relay is the default; the legacy Tailscale transport is available only explicitly.
-const (
-	modeRelay   = "relay"
-	modeFunnel  = "funnel"  // public internet, through Tailscale Funnel
-	modeTailnet = "tailnet" // devices of the user's tailnet only
-)
-
-// parseMode reads TS_MODE. An empty value selects the relay; anything
-// unknown is an error rather than a guess, since guessing wrong could publish
-// a server its owner meant to keep private.
-func parseMode(raw string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", modeRelay:
-		return modeRelay, nil
-	case modeFunnel:
-		return modeFunnel, nil
-	case modeTailnet:
-		return modeTailnet, nil
-	}
-	return "", fmt.Errorf("TS_MODE must be %q, %q or %q, got %q", modeRelay, modeFunnel, modeTailnet, raw)
-}
 
 type App struct {
 	mu        sync.Mutex
@@ -86,14 +59,14 @@ type App struct {
 
 	// pairingCode returns the 6-digit code currently shown in the Android app.
 	// It is looked up on every approval so rotating it in the app takes effect
-	// immediately, without restarting the Funnel.
+	// immediately, without restarting this process.
 	pairingCode func() (string, error)
 	now         func() time.Time
 	window      windowCache
 
-	// Pairing attempts are limited globally, not per remote address: Funnel
-	// traffic arrives through Tailscale's ingress, and a per-IP limit would
-	// not slow a distributed guesser anyway.
+	// Pairing attempts are limited globally, not per remote address: traffic
+	// arrives through the relay, and a per-IP limit would not slow a
+	// distributed guesser anyway.
 	pairFailures    int
 	pairLastFailure time.Time
 	pairLockedUntil time.Time
@@ -142,9 +115,6 @@ type App struct {
 	// the browser that brought it (usb_approval.go).
 	usbTicket  string
 	usbBrowser string
-	// csrfKey signs the forms of the owner pages; it lives as long as the
-	// process, so a page from an earlier run cannot be posted.
-	csrfKey []byte
 	// ownerGate orders owner-page changes against Revoke All: a change holds
 	// it shared while it checks the session and applies, Revoke All holds it
 	// exclusively while it clears the sessions.
@@ -154,11 +124,10 @@ type App struct {
 	authGen atomic.Uint64
 	// runs are the in-flight MCP requests and scripts, by client, so Revoke
 	// All and Revoke stop them where they stand.
-	runsMu   sync.Mutex
-	runs     map[uint64]activeRun
-	runSeq   uint64
-	net      *networkManager
-	watchdog atomic.Pointer[tsWatchdog]
+	runsMu sync.Mutex
+	runs   map[uint64]activeRun
+	runSeq uint64
+	net    *networkManager
 	// hub is the signing key and memory of calls between phones (hub.go);
 	// hubClient sends them and hubURL, set by tests, says where.
 	hub       hubRuntime
@@ -206,12 +175,6 @@ func setupAndroidNetworkEnv() {
 		}
 	}
 
-	// Avoid netlink_route_socket SELinux denials on Android API 30+.
-	// Seed from the launch environment and let /control/network update the
-	// snapshot live when Android switches Wi-Fi/cellular interfaces.
-	updateAndroidIfaces(os.Getenv("ANDROID_IFACES"), os.Getenv("ANDROID_DEFAULT_IFACE"))
-	netmon.RegisterInterfaceGetter(currentAndroidIfaces)
-
 	// Quick sanity check on system cert pool
 	if pool, err := x509.SystemCertPool(); err != nil || pool == nil {
 		log.Printf("[WARN] SystemCertPool init: err=%v", err)
@@ -229,14 +192,12 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 		longHTTPClient: &http.Client{Timeout: longPhoneRPCTimeout},
 		now:            time.Now,
 		bodyTimeout:    publicBodyTimeout,
-		csrfKey:        make([]byte, 32),
 		runs:           make(map[uint64]activeRun),
 		// A hub call is never sent again to wherever a redirect points.
 		hubClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 	a.hub.scriptsKick = make(chan struct{}, 1)
 	a.authGen.Store(1)
-	_, _ = rand.Read(a.csrfKey)
 	a.recipes = loadRecipeCatalog()
 	a.recipeCode = shippedRecipeCode
 	a.scripts = newScriptStore(filepath.Join(stateDir, scriptsFileName), func() time.Time { return a.now() })
@@ -245,7 +206,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a.pairingCode = a.fetchPairingCode
 	a.webhooks = newWebhookSender(a.isPaused)
 	a.lease = newScreenLease(func() time.Time { return a.now() })
-	a.net = newNetworkManager(func() time.Time { return a.now() })
+	a.net = newNetworkManager(os.Getenv("ANDROID_IFACES"), os.Getenv("ANDROID_DEFAULT_IFACE"))
 	// Like the app's switch: on unless the owner turned it off (owner decision 2026-12-22).
 	a.hubUpdates.Store(true)
 	a.loadState()
@@ -382,22 +343,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found", "path": r.URL.Path})
 }
 
-// classifyStartError maps a tsnet.Up error to a fixed event code so raw
-// backend error strings never reach Android notifications or UI state.
-func classifyStartError(err error) string {
-	if err == nil {
-		return ""
-	}
-	lower := strings.ToLower(err.Error())
-	if strings.Contains(lower, "ipv6") || strings.Contains(lower, "no ip available") {
-		return "ipv6_unavailable"
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	return "start_failed"
-}
-
 // agentConnAtLaunch: the owner's switch for phone_connections, so it holds from
 // the first call after a restart.
 func agentConnAtLaunch() bool { return os.Getenv("SECONDPHONE_AGENT_CONNECTIONS") == "1" }
@@ -409,10 +354,6 @@ func pausedAtLaunch() bool {
 func main() {
 	setupAndroidNetworkEnv()
 
-	hostname := os.Getenv("TS_HOSTNAME")
-	if hostname == "" {
-		hostname = "secondphone"
-	}
 	stateDir := os.Getenv("TS_STATE_DIR")
 	if stateDir == "" {
 		stateDir = "./tsnet-state"
@@ -427,21 +368,14 @@ func main() {
 
 	setEventTag(localSecret)
 
-	// Checked before anything is brought up: see parseMode.
-	mode, err := parseMode(os.Getenv("TS_MODE"))
-	if err != nil {
-		log.Fatalf("MODE_ERROR=%v", err)
-	}
-	emit("MODE=%s", mode)
-
 	app := newApp(stateDir, localRPC, localSecret)
 	// The app passes the persisted kill-switch state, so a restart of this
 	// process never silently resumes a paused server.
 	app.setPaused(pausedAtLaunch())
 	app.setAgentConnections(agentConnAtLaunch())
 
-	// Started before the tailnet login, which can block for hours: the app
-	// must be able to pause and revoke whatever state this process is in.
+	// Started before the relay connects, which can take long: the app must be
+	// able to pause and revoke whatever state this process is in.
 	controlAddr := os.Getenv("LOCAL_CONTROL_ADDR")
 	if controlAddr == "" {
 		controlAddr = defaultControlAddr
@@ -449,36 +383,27 @@ func main() {
 	go app.serveControl(controlAddr)
 	go app.hubScriptsLoop(context.Background())
 
-	if mode == modeRelay {
-		if err := serveRelay(app, stateDir, os.Getenv("RELAY_ADDR")); err != nil {
-			emit("RELAY_OFFLINE")
-			log.Fatalf("relay server failed: %v", err)
-		}
-		return
+	if err := serveRelay(app, stateDir, os.Getenv("RELAY_ADDR")); err != nil {
+		emit("RELAY_OFFLINE")
+		log.Fatalf("relay server failed: %v", err)
 	}
-
-	serveLegacy(app, mode, hostname, stateDir)
 }
 
 const (
-	certInitialBackoff  = 15 * time.Second
-	certMaxBackoff      = 10 * time.Minute
-	certWakeMinInterval = 5 * time.Second
-	certMaxErrorLen     = 200
+	certMaxBackoff  = 10 * time.Minute
+	certMaxErrorLen = 200
 )
 
 var certURLPattern = regexp.MustCompile(`https?://[^\s"'<>]+`)
 
-// formatCertError strips redundant in-process localapi HTTP wrappers, removes
-// URL paths/queries (keeping only host), and flattens whitespace so CERT_ERROR
-// and logs stay concise without leaking URL paths or query parameters.
+// formatCertError removes URL paths/queries (keeping only host) and flattens
+// whitespace so CERT_ERROR and logs stay concise without leaking URL paths or
+// query parameters.
 func formatCertError(err error) string {
 	if err == nil {
 		return ""
 	}
 	msg := strings.Join(strings.Fields(err.Error()), " ")
-	msg = strings.TrimPrefix(msg, "500 Internal Server Error: ")
-	msg = strings.TrimPrefix(msg, "429 Too Many Requests: ")
 	msg = certURLPattern.ReplaceAllStringFunc(msg, func(raw string) string {
 		trimmed := strings.TrimRight(raw, ".,:;)]}")
 		suffix := raw[len(trimmed):]
@@ -489,127 +414,4 @@ func formatCertError(err error) string {
 		return u.Host + suffix
 	})
 	return clipText(strings.TrimSpace(msg), certMaxErrorLen)
-}
-
-func certRetryDelay(backoff, retryAfter time.Duration, rateLimited bool) time.Duration {
-	if rateLimited && retryAfter > backoff {
-		return retryAfter
-	}
-	return backoff
-}
-
-func certRateLimitWait(err error) (time.Duration, bool) {
-	if err == nil {
-		return 0, false
-	}
-	if d, ok := local.RateLimitRetryAfter(err); ok {
-		return d, true
-	}
-	lower := strings.ToLower(err.Error())
-	if strings.Contains(lower, "429") ||
-		strings.Contains(lower, "too many requests") ||
-		strings.Contains(lower, "ratelimited") ||
-		strings.Contains(lower, "rate limit") {
-		return 0, true
-	}
-	return 0, false
-}
-
-func warmCert(lc *local.Client, domain string, wake <-chan struct{}) {
-	warmCertLoop(
-		context.Background(),
-		domain,
-		func(ctx context.Context) error {
-			cctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
-			defer cancel()
-			_, _, err := lc.CertPair(cctx, domain)
-			return err
-		},
-		wake,
-		certInitialBackoff,
-		certMaxBackoff,
-		certWakeMinInterval,
-	)
-}
-
-func warmCertLoop(
-	ctx context.Context,
-	domain string,
-	fetch func(context.Context) error,
-	wake <-chan struct{},
-	initialBackoff, maxBackoff, wakeMinInterval time.Duration,
-) {
-	backoff := initialBackoff
-	for {
-		if ctx.Err() != nil {
-			return
-		}
-		// Drain any stale wake signal from before this attempt starts.
-		select {
-		case <-wake:
-		default:
-		}
-		emit("CERT_PROVISIONING=%s", domain)
-		err := fetch(ctx)
-		if err == nil {
-			emit("CERT_READY=%s", domain)
-			return
-		}
-		emit("CERT_ERROR=%s", formatCertError(err))
-
-		retryAfter, rateLimited := certRateLimitWait(err)
-		wait := certRetryDelay(backoff, retryAfter, rateLimited)
-		// Stay well under Let's Encrypt's failed-validation limits.
-		if backoff *= 2; backoff > maxBackoff {
-			backoff = maxBackoff
-		}
-
-		timer := time.NewTimer(wait)
-		var minGate <-chan time.Time
-		var minTimer *time.Timer
-		if !rateLimited && wake != nil && wakeMinInterval > 0 {
-			minTimer = time.NewTimer(wakeMinInterval)
-			minGate = minTimer.C
-		}
-
-		woke := false
-		minPassed := wakeMinInterval <= 0
-		pendingWake := false
-	waitLoop:
-		for {
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				if minTimer != nil {
-					minTimer.Stop()
-				}
-				return
-			case <-timer.C:
-				break waitLoop
-			case <-minGate:
-				minPassed = true
-				minGate = nil
-				if pendingWake {
-					woke = true
-					break waitLoop
-				}
-			case <-wake:
-				if rateLimited {
-					continue
-				}
-				if minPassed {
-					woke = true
-					break waitLoop
-				}
-				pendingWake = true
-			}
-		}
-		timer.Stop()
-		if minTimer != nil {
-			minTimer.Stop()
-		}
-		if woke {
-			backoff = initialBackoff
-		}
-	}
 }

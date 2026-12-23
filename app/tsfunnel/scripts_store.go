@@ -538,11 +538,3 @@ func (st *scriptStore) recordRunLocked(s *SavedScript) {
 	st.scripts[name] = &next
 	_ = st.saveLocked()
 }
-
-// clearAll exists for tests.
-func (st *scriptStore) clearAll() {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	st.scripts = map[string]*SavedScript{}
-	_ = st.saveLocked()
-}

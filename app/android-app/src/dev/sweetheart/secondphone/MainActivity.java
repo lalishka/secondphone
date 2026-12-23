@@ -16,7 +16,6 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
@@ -145,7 +144,6 @@ public class MainActivity extends Activity {
     private TextView setupProgressText;
     private View setupRestrictedBox;
     private SetupStep[] setupSteps;
-    private TextView tailnetSwitchHint;
     private TextView setupSkipLink;
 
     // Home views
@@ -174,7 +172,6 @@ public class MainActivity extends Activity {
     private TextView pairingLockText;
     private TextView pairingUnlockLink;
     private TextView urlText;
-    private TextView connectionNames;
     private TextView copyUrlLink;
     private TextView shareUrlLink;
     private LinearLayout agentGuide;
@@ -207,12 +204,7 @@ public class MainActivity extends Activity {
     private long legacyConsentGen;
 
     // Settings views
-    private TextView modeFunnelSeg;
-    private TextView modeTailnetSeg;
-    private EditText hostInput;
     private LinearLayout relayChoices;
-    /** The confirmation for settings that arrived by intent, while it is showing. */
-    private AlertDialog pendingSetupDialog;
     /** The activity log, or the question before it is cleared. */
     private AlertDialog activityDialog;
     /** The list of protected apps, while it is showing. */
@@ -309,7 +301,6 @@ public class MainActivity extends Activity {
         }
 
         setContentView(scroll);
-        handleIncomingIntent(getIntent());
         BridgeService.ensureStarted(this);
         updateUi();
     }
@@ -329,7 +320,6 @@ public class MainActivity extends Activity {
         // pending flag stuck (a configuration change keeps the dialog, and
         // its result, alive — only a real finish cancels).
         if (isFinishing()) LegacyScreenCapture.cancelConsent(legacyConsentGen);
-        if (pendingSetupDialog != null) pendingSetupDialog.dismiss();
         if (activityDialog != null) activityDialog.dismiss();
         if (guardAppsDialog != null) guardAppsDialog.dismiss();
         if (updatePermissionDialog != null) updatePermissionDialog.dismiss();
@@ -441,7 +431,7 @@ public class MainActivity extends Activity {
             getString(R.string.setup_step_accessibility_initial),
             getString(R.string.setup_step_notification_access_initial),
             getString(R.string.setup_step_battery_initial),
-            getString(R.string.setup_step_tailscale_initial)
+            getString(R.string.relay_step_title)
         };
         setupSteps = new SetupStep[titles.length];
         for (int i = 0; i < titles.length; i++) {
@@ -452,14 +442,6 @@ public class MainActivity extends Activity {
             });
             container.addView(setupSteps[i].view, topMargin(10));
         }
-
-        tailnetSwitchHint = text(getString(R.string.setup_tailnet_switch_hint),
-                14, accent, true);
-        tailnetSwitchHint.setPadding(dp(16), dp(12), dp(16), dp(12));
-        tailnetSwitchHint.setMinHeight(dp(48));
-        tailnetSwitchHint.setGravity(Gravity.CENTER_VERTICAL);
-        tailnetSwitchHint.setOnClickListener(v -> selectTab(TAB_SETTINGS));
-        container.addView(tailnetSwitchHint, topMargin(6));
 
         setupSkipLink = text(getString(R.string.setup_continue_without_all), 14, accent, true);
         setupSkipLink.setPadding(dp(16), dp(12), dp(16), dp(12));
@@ -691,10 +673,6 @@ public class MainActivity extends Activity {
         urlHeader.addView(shareUrlLink, wrap());
         connectCard.addView(urlHeader, topMargin(10));
 
-        connectionNames = text("", 15, ink, false);
-        connectionNames.setTypeface(Typeface.MONOSPACE);
-        connectionNames.setLineSpacing(dp(4), 1f);
-        connectCard.addView(connectionNames, topMargin(6));
 
         urlText = text("", 14, ink, false);
         urlText.setTypeface(Typeface.MONOSPACE);
@@ -843,79 +821,33 @@ public class MainActivity extends Activity {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
 
-        // 1) Network & Hostname Card
+        // 1) Network Card
         LinearLayout netCard = card();
         netCard.addView(heading(R.string.settings_network_title, 19));
 
-        if (Prefs.MODE_RELAY.equals(Prefs.networkMode(this))) {
-            netCard.addView(text(getString(R.string.relay_settings_description), 14, secondary, false), topMargin(8));
-            netCard.addView(text(getString(R.string.relay_address_label), 14, secondary, true), topMargin(14));
-            EditText relayInput = field(Prefs.relayAddress(this), "", InputType.TYPE_CLASS_TEXT
-                    | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            Button saveRelay = button(getString(R.string.action_save_and_restart), false);
-            saveRelay.setOnClickListener(v -> {
-                // It also becomes a relay that AIs may choose.
-                if (maybeAnAisTap()) return;
-                String address = RelayAddress.normalize(relayInput.getText().toString());
-                if (address.isEmpty() || !BridgeService.setRelayAddress(this, address)) {
-                    Toast.makeText(this, R.string.relay_invalid_address, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                relayInput.setText(address);
-                relayInput.clearFocus();
-                updateUi();
-            });
-            netCard.addView(relayInput, fieldParams());
-            netCard.addView(saveRelay, topMargin(12));
-            relayChoices = new LinearLayout(this);
-            relayChoices.setOrientation(LinearLayout.VERTICAL);
-            netCard.addView(relayChoices);
-            showRelayChoices();
-        } else {
-        LinearLayout modeRow = new LinearLayout(this);
-        modeRow.setOrientation(LinearLayout.HORIZONTAL);
-        modeRow.setPadding(dp(3), dp(3), dp(3), dp(3));
-        GradientDrawable mbg = new GradientDrawable();
-        mbg.setCornerRadius(dp(10));
-        mbg.setColor(ground);
-        mbg.setStroke(dp(1), dividerColor);
-        modeRow.setBackground(mbg);
-
-        modeFunnelSeg = modeSegment(getString(R.string.mode_public_funnel));
-        modeFunnelSeg.setOnClickListener(v -> switchMode(Prefs.MODE_FUNNEL));
-        modeTailnetSeg = modeSegment(getString(R.string.mode_tailnet_only));
-        modeTailnetSeg.setOnClickListener(v -> switchMode(Prefs.MODE_TAILNET));
-        modeRow.addView(modeFunnelSeg, weighted());
-        LinearLayout.LayoutParams mlp = weighted();
-        mlp.leftMargin = dp(4);
-        modeRow.addView(modeTailnetSeg, mlp);
-        netCard.addView(modeRow, topMargin(12));
-
-        TextView modeHint = text(getString(R.string.settings_network_mode_hint), 14, secondary, false);
-        modeHint.setLineSpacing(dp(2), 1f);
-        netCard.addView(modeHint, topMargin(8));
-
-        addDivider(netCard, 16);
-        netCard.addView(text(getString(R.string.settings_hostname_label), 14, secondary, true), topMargin(14));
-
-        SharedPreferences sp = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
-        hostInput = field(sp.getString(Prefs.KEY_HOSTNAME, Prefs.DEFAULT_HOSTNAME), "",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
-                        | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        Button saveHost = button(getString(R.string.action_save_and_restart), false);
-        saveHost.setOnClickListener(v -> saveHostname());
-
-        netCard.addView(hostInput, fieldParams());
-        netCard.addView(saveHost, topMargin(12));
-
-        addDivider(netCard, 16);
-        TextView resetDesc = text(getString(R.string.settings_reset_tailscale_desc), 14, secondary, false);
-        resetDesc.setLineSpacing(dp(2), 1f);
-        Button resetTailscale = dangerButton(getString(R.string.action_reset));
-        resetTailscale.setOnClickListener(v -> confirmResetTailscale());
-        netCard.addView(settingRow(getString(R.string.settings_reset_tailscale_title), resetDesc, resetTailscale),
-                topMargin(14));
-        }
+        netCard.addView(text(getString(R.string.relay_settings_description), 14, secondary, false), topMargin(8));
+        netCard.addView(text(getString(R.string.relay_address_label), 14, secondary, true), topMargin(14));
+        EditText relayInput = field(Prefs.relayAddress(this), "", InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        Button saveRelay = button(getString(R.string.action_save_and_restart), false);
+        saveRelay.setOnClickListener(v -> {
+            // It also becomes a relay that AIs may choose.
+            if (maybeAnAisTap()) return;
+            String address = RelayAddress.normalize(relayInput.getText().toString());
+            if (address.isEmpty() || !BridgeService.setRelayAddress(this, address)) {
+                Toast.makeText(this, R.string.relay_invalid_address, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            relayInput.setText(address);
+            relayInput.clearFocus();
+            updateUi();
+        });
+        netCard.addView(relayInput, fieldParams());
+        netCard.addView(saveRelay, topMargin(12));
+        relayChoices = new LinearLayout(this);
+        relayChoices.setOrientation(LinearLayout.VERTICAL);
+        netCard.addView(relayChoices);
+        showRelayChoices();
         container.addView(netCard);
 
         LinearLayout displayCard = card();
@@ -1005,7 +937,7 @@ public class MainActivity extends Activity {
             getString(R.string.setup_step_accessibility_title),
             getString(R.string.setup_step_notification_access_title),
             getString(R.string.setup_step_battery_title),
-            getString(R.string.ts_step_title_funnel)
+            getString(R.string.relay_step_title)
         };
         settingsSteps = new SetupStep[titles.length];
         for (int i = 0; i < titles.length; i++) {
@@ -1018,8 +950,7 @@ public class MainActivity extends Activity {
         container.addView(checksCard, topMargin(14));
 
         // 4) Version & security footer
-        TextView footer = text(getString(Prefs.MODE_RELAY.equals(Prefs.networkMode(this))
-                ? R.string.relay_settings_footer : R.string.settings_footer, appVersionName()),
+        TextView footer = text(getString(R.string.relay_settings_footer, appVersionName()),
                 14, hintColor, false);
         footer.setGravity(Gravity.CENTER_HORIZONTAL);
         container.addView(footer, topMargin(20));
@@ -1177,8 +1108,6 @@ public class MainActivity extends Activity {
         MainUi.Inputs in = new MainUi.Inputs();
         // One snapshot for the whole pass, so the screen never mixes two states.
         in.st = BridgeState.get();
-        in.tailnetOnly = Prefs.MODE_TAILNET.equals(Prefs.networkMode(this));
-        in.relayMode = Prefs.MODE_RELAY.equals(Prefs.networkMode(this));
         in.paused = Prefs.isPaused(this);
 
         in.notifOk = notificationsAllowed();
@@ -1198,7 +1127,6 @@ public class MainActivity extends Activity {
         in.sdk = Build.VERSION.SDK_INT;
         in.elapsedNow = SystemClock.elapsedRealtime();
         in.wallNow = System.currentTimeMillis();
-        in.nowSeconds = System.currentTimeMillis() / 1000L;
         in.pairingCode = Prefs.getPairingCode(this);
         in.guardOn = Prefs.sensitiveGuardEnabled(this);
         in.overlayOn = Prefs.showOverlayEnabled(this);
@@ -1233,7 +1161,6 @@ public class MainActivity extends Activity {
         settingsHeader.setVisibility(ui.activeTab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
 
         // ---- First-Run Setup
-        Runnable tsRun = runner(ui.tsRun);
         setText(setupProgressText, getString(R.string.setup_progress, ui.done));
         setupRestrictedBox.setVisibility(
                 ui.needRestricted && (ui.activeSetupIdx == 1 || ui.activeSetupIdx == 2) ? View.VISIBLE : View.GONE);
@@ -1259,8 +1186,7 @@ public class MainActivity extends Activity {
                 getString(R.string.setup_step_battery_desc),
                 getString(R.string.setup_step_battery_action), true, this::requestBatteryExemption, null, null);
         bindStep(setupSteps[4], ui.tsState, ui.activeSetupIdx == 4,
-                ui.tsTitle, ui.tsDesc, ui.tsAction, ui.tsPrimary, tsRun, ui.tsSubDone, ui.tsSubProgress);
-        tailnetSwitchHint.setVisibility(!ui.relayMode && !ui.live && !ui.tailnetOnly ? View.VISIBLE : View.GONE);
+                ui.tsTitle, null, null, false, null, ui.tsSubDone, ui.tsSubProgress);
         setupSkipLink.setVisibility(ui.canSkipSetup ? View.VISIBLE : View.GONE);
 
         // ---- Home Hero Banner
@@ -1272,8 +1198,7 @@ public class MainActivity extends Activity {
         Runnable statusRun = runner(ui.statusRun);
         statusActionBtn.setOnClickListener(v -> statusRun.run());
 
-        // Home warning banner when a permission drops, Tailscale key expiry is
-        // close, or Android killed the app.
+        // Home warning banner when a permission drops, or Android killed the app.
         if (ui.warningVisible) {
             warningBanner.setVisibility(View.VISIBLE);
             setText(warningText, ui.warningText);
@@ -1309,8 +1234,6 @@ public class MainActivity extends Activity {
             pairingLockBox.setVisibility(View.GONE);
         }
 
-        connectionNames.setVisibility(ui.connectionNames == null ? View.GONE : View.VISIBLE);
-        if (ui.connectionNames != null) setText(connectionNames, ui.connectionNames);
         setText(urlText, ui.urlText);
         urlText.setTextColor(ui.hasUrl ? ink : secondary);
         setEnabled(copyUrlLink, ui.hasUrl);
@@ -1350,8 +1273,6 @@ public class MainActivity extends Activity {
         }
 
         // ---- Settings views
-        if (modeFunnelSeg != null) styleModeSegment(modeFunnelSeg, !ui.tailnetOnly);
-        if (modeTailnetSeg != null) styleModeSegment(modeTailnetSeg, ui.tailnetOnly);
 
         setText(webhookBadge, ui.webhookBadge);
         webhookBadge.setTextColor(textOf(ui.webhookBadgeTone));
@@ -1411,7 +1332,7 @@ public class MainActivity extends Activity {
                 getString(R.string.checks_battery_desc),
                 getString(R.string.action_allow), false, this::requestBatteryExemption, null, null);
         bindStep(settingsSteps[4], ui.tsState, !ui.live,
-                ui.tsTitle, ui.tsDesc, ui.tsAction, ui.tsPrimary, tsRun, ui.tsSubDone, ui.tsSubProgress);
+                ui.tsTitle, null, null, false, null, ui.tsSubDone, ui.tsSubProgress);
         renderScripts(ui.st);
     }
 
@@ -1430,18 +1351,8 @@ public class MainActivity extends Activity {
         switch (action.act) {
             case TOGGLE_PAUSE:
                 return this::togglePause;
-            case OPEN_TAILSCALE:
-                return () -> openTailscale(url);
             case OPEN_WEB:
                 return () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)), null);
-            case OPEN_SETTINGS:
-                return () -> {
-                    if (activeTab == TAB_SETTINGS) {
-                        scroll.scrollTo(0, 0);
-                    } else {
-                        selectTab(TAB_SETTINGS);
-                    }
-                };
             case SHOW_CHECKS:
                 return () -> {
                     checksExpanded = true;
@@ -1622,20 +1533,6 @@ public class MainActivity extends Activity {
             if (run != null) run.run();
         });
         return row;
-    }
-
-    private void confirmResetTailscale() {
-        askDanger(new AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_reset_tailscale_title)
-                .setMessage(R.string.dialog_reset_tailscale_message)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.action_reset, (dialog, which) -> {
-                    boolean started = BridgeService.resetTailscaleNode(this);
-                    updateUi();
-                    Toast.makeText(this, started
-                            ? R.string.toast_tailscale_resetting
-                            : R.string.toast_tailscale_reset_failed, Toast.LENGTH_LONG).show();
-                }));
     }
 
     private void renderClientsList(List<BridgeState.ConnectedClient> clients) {
@@ -2460,30 +2357,6 @@ public class MainActivity extends Activity {
         }, "droidpod-revoke").start();
     }
 
-    private void saveHostname() {
-        String host = SetupExtras.cleanHostname(hostInput.getText().toString());
-        if (host.isEmpty()) {
-            Toast.makeText(this, R.string.toast_hostname_invalid, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        hostInput.setText(host);
-        hostInput.clearFocus();
-        Intent svc = new Intent(this, BridgeService.class);
-        svc.putExtra(Prefs.KEY_HOSTNAME, host);
-        svc.putExtra(BridgeService.EXTRA_FORCE_RESTART, true);
-        startForegroundService(svc);
-        Toast.makeText(this, getString(R.string.toast_hostname_restarting, host), Toast.LENGTH_SHORT).show();
-    }
-
-    private void switchMode(String mode) {
-        if (mode.equals(Prefs.networkMode(this))) return;
-        BridgeService.setNetworkMode(this, mode);
-        updateUi();
-        Toast.makeText(this, Prefs.MODE_TAILNET.equals(mode)
-                ? R.string.toast_mode_tailnet
-                : R.string.toast_mode_funnel, Toast.LENGTH_SHORT).show();
-    }
-
     /** Stores what the webhook fields hold. Returns false, with a toast, when the URL cannot be used. */
     private boolean saveWebhook(boolean announce) {
         String url = webhookUrlInput.getText().toString().trim();
@@ -2546,15 +2419,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Opens a sign-in or help link, and only one that is on tailscale.com over https. */
-    private void openTailscale(String url) {
-        if (!SafeUrls.isTailscale(url)) {
-            Toast.makeText(this, R.string.toast_not_tailscale_link, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)), null);
-    }
-
     private void open(Intent intent, Intent fallback) {
         try {
             startActivity(intent);
@@ -2569,71 +2433,6 @@ public class MainActivity extends Activity {
 
     private Uri packageUri() {
         return Uri.parse("package:" + getPackageName());
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        handleIncomingIntent(intent);
-    }
-
-    /**
-     * Tailscale settings can arrive as extras on the intent that opens the
-     * app, which is how adb provisions a device. This is the launcher
-     * activity, so any other app on the phone can send the same intent: the
-     * settings are only offered here, and applied when the user confirms.
-     */
-    private void handleIncomingIntent(Intent intent) {
-        if (intent == null) return;
-        String rawHost = intent.getStringExtra(Prefs.KEY_HOSTNAME);
-        String rawKey = intent.getStringExtra(Prefs.KEY_AUTHKEY);
-        if (rawHost == null && rawKey == null) return;
-        // Offer them once: not again when the activity is rebuilt.
-        intent.removeExtra(Prefs.KEY_HOSTNAME);
-        intent.removeExtra(Prefs.KEY_AUTHKEY);
-        if (Prefs.MODE_RELAY.equals(Prefs.networkMode(this))) return;
-
-        String host = SetupExtras.cleanHostname(rawHost);
-        String key = rawKey == null ? "" : rawKey.trim();
-        if (!key.isEmpty() && !SetupExtras.isAuthKey(key)) {
-            Toast.makeText(this, R.string.toast_ignored_bad_authkey, Toast.LENGTH_LONG).show();
-            key = "";
-        }
-        SharedPreferences sp = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
-        boolean newHost = !host.isEmpty()
-                && !host.equals(sp.getString(Prefs.KEY_HOSTNAME, Prefs.DEFAULT_HOSTNAME));
-        if (!newHost && key.isEmpty()) return;
-        if (pendingSetupDialog != null) pendingSetupDialog.dismiss();
-
-        StringBuilder message = new StringBuilder(getString(R.string.dialog_incoming_intro)).append("\n");
-        if (newHost) message.append("\n").append(getString(R.string.dialog_incoming_hostname, host));
-        if (!key.isEmpty()) {
-            message.append("\n").append(getString(R.string.dialog_incoming_authkey));
-        }
-        message.append("\n\n").append(getString(R.string.dialog_incoming_footer));
-        final String applyHost = newHost ? host : null;
-        final String applyKey = key.isEmpty() ? null : key;
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_incoming_title)
-                .setMessage(message.toString())
-                .setCancelable(false)
-                .setNegativeButton(R.string.action_ignore, null)
-                .setPositiveButton(R.string.action_apply, (d, which) -> {
-                    if (applyHost != null && hostInput != null) hostInput.setText(applyHost);
-                    BridgeService.start(this, applyHost, applyKey);
-                })
-                .create();
-        dialog.setOnDismissListener(d -> {
-            if (pendingSetupDialog == d) pendingSetupDialog = null;
-        });
-        dialog.show();
-        // A window drawn over the dialog must not be able to pass a tap on to it.
-        if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setFilterTouchesWhenObscured(true);
-        for (int which : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
-            Button b = dialog.getButton(which);
-            if (b != null) b.setFilterTouchesWhenObscured(true);
-        }
-        pendingSetupDialog = dialog;
     }
 
     private void requestLegacyScreenshotConsent() {
@@ -2912,26 +2711,6 @@ public class MainActivity extends Activity {
             statusSymbol.setImageResource(mark);
             statusSymbol.setColorFilter(color);
         }
-    }
-
-    private TextView modeSegment(String label) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextSize(14);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(48));
-        t.setPadding(dp(10), dp(10), dp(10), dp(10));
-        return t;
-    }
-
-    private void styleModeSegment(TextView seg, boolean active) {
-        Object cur = seg.getTag();
-        if (cur != null && (Boolean) cur == active) return;
-        seg.setTag(active);
-        seg.setBackground(ripple(active ? primaryFill : Color.TRANSPARENT, 12));
-        seg.setSelected(active);
-        seg.setTextColor(active ? Color.WHITE : secondary);
     }
 
     private TextView fieldAction(int subject, int action, boolean trailing) {

@@ -14,7 +14,7 @@ Text "Keeps the unlocked screen on for up to 30 seconds after each action. Readi
 Switch on desc="Keep screen on while controlling"
 Text "Notification webhook"
 Text "Off"
-Text "Pushes each new notification as JSON to a public or tailnet endpoint."
+Text "Pushes each new notification as JSON to a public endpoint."
 Text "Webhook URL"
 Field "" hint="https://example.org"
 Text "Signing secret (optional)"

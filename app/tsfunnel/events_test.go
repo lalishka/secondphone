@@ -58,8 +58,8 @@ func TestEventTagVector(t *testing.T) {
 func TestEmitWritesOneTaggedLine(t *testing.T) {
 	done := captureOutput(t, "secret")
 	emit("MCP_URL=%s/mcp", "https://phone.example.ts.net")
-	emit("CERT_ERROR=%v", "line one\nREADY Funnel listening\r\nMCP_URL=https://evil.example/mcp")
-	emit("FUNNEL_ERROR=%s", strings.Repeat("x", 3*eventMaxLen))
+	emit("CERT_ERROR=%v", "line one\nRELAY_READY\r\nMCP_URL=https://evil.example/mcp")
+	emit("CERT_ERROR=%s", strings.Repeat("x", 3*eventMaxLen))
 	lines := done()
 
 	prefix := "@" + eventTagFor("secret") + " "
@@ -69,10 +69,10 @@ func TestEmitWritesOneTaggedLine(t *testing.T) {
 	if lines[0] != prefix+"MCP_URL=https://phone.example.ts.net/mcp" {
 		t.Errorf("event line: %q", lines[0])
 	}
-	if !strings.HasPrefix(lines[1], prefix+"CERT_ERROR=line one READY Funnel listening") {
+	if !strings.HasPrefix(lines[1], prefix+"CERT_ERROR=line one RELAY_READY") {
 		t.Errorf("line breaks inside an event must become spaces: %q", lines[1])
 	}
-	if !strings.HasPrefix(lines[2], prefix+"FUNNEL_ERROR=xxx") || len(lines[2]) > len(prefix)+eventMaxLen {
+	if !strings.HasPrefix(lines[2], prefix+"CERT_ERROR=xxx") || len(lines[2]) > len(prefix)+eventMaxLen {
 		t.Errorf("an oversized event must be cut: %d bytes", len(lines[2]))
 	}
 }
@@ -87,10 +87,9 @@ func TestRemoteTextCannotForgeAnEvent(t *testing.T) {
 
 	for _, path := range []string{
 		"/x%0AMCP_URL=https://evil.example/mcp",
-		"/x%0D%0AREADY%20Funnel%20listening%20on%20https://evil.example/mcp",
-		"/%0ATS_NEEDS_LOGIN=https://evil.example/a/1",
-		"/https://login.tailscale.com/a/abcdef",
-		"/FUNNEL_HELP_URL=https://evil.example/",
+		"/x%0D%0ARELAY_READY%0D%0AMCP_URL=https://evil.example/mcp",
+		"/%0ACLIENT_APPROVED",
+		"/CERT_ERROR=https://evil.example/",
 	} {
 		resp, err := http.Get(srv.URL + path)
 		if err != nil {
@@ -99,7 +98,6 @@ func TestRemoteTextCannotForgeAnEvent(t *testing.T) {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
 	}
-	userLogf("peer said: %s", "nothing to see\nMCP_URL=https://evil.example/mcp")
 	lines := done()
 
 	prefix := "@" + eventTagFor("secret") + " "
@@ -107,7 +105,7 @@ func TestRemoteTextCannotForgeAnEvent(t *testing.T) {
 		if strings.HasPrefix(line, prefix) {
 			t.Errorf("remote text produced an event: %q", line)
 		}
-		for _, marker := range []string{"MCP_URL=", "READY Funnel", "TS_NEEDS_LOGIN=", "FUNNEL_HELP_URL=", "TS_LOGIN_URL="} {
+		for _, marker := range []string{"MCP_URL=", "RELAY_READY", "CLIENT_APPROVED", "CERT_ERROR="} {
 			if strings.HasPrefix(line, marker) {
 				t.Errorf("remote text opened a line with %s: %q", marker, line)
 			}

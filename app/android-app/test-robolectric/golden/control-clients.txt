@@ -58,8 +58,6 @@
   throws: IOException: control /control/revoke_all answered 500
   sent to tsfunnel: POST /control/revoke_all {}
 == unlocking pairing
-> time left on the lock
-  returns: 60000
 > tsfunnel answers 200 but not ok
   throws: IOException: pairing_unlock failed: store_failed
   sent to tsfunnel: POST /control/pairing_unlock {}
@@ -68,5 +66,3 @@
   state pairingLockedUntilElapsed: now+60000ms -> 0
   state pairingFailures: 5 -> 0
   sent to tsfunnel: POST /control/pairing_unlock {}
-> time left on the lock
-  returns: 0

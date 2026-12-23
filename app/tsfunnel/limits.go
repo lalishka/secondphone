@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Limits for the listener that faces the internet (or the tailnet). Everything
+// Limits for the listener that faces the internet. Everything
 // here can be reached without a token, so each request is bounded in size and
 // in how long it may take to arrive.
 const (

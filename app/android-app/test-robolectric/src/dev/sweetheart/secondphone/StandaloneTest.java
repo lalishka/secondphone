@@ -63,11 +63,11 @@ public class StandaloneTest {
         for (String term : new String[]{"USB", "충전", "잠금"}) {
             assertTrue("missing " + term, detail.getText().toString().contains(term));
         }
-        s.state("relay lost", e -> TsEvents.apply(e, "RELAY_OFFLINE", false, true, 0L, AndroidStrings.of(s.activity)));
+        s.state("relay lost", e -> TsEvents.apply(e, "RELAY_OFFLINE", 0L, AndroidStrings.of(s.activity)));
         assertFalse(detail.getText().toString().contains("USB"));
-        s.state("transport only", e -> TsEvents.apply(e, "RELAY_ONLINE", false, true, 0L, AndroidStrings.of(s.activity)));
+        s.state("transport only", e -> TsEvents.apply(e, "RELAY_ONLINE", 0L, AndroidStrings.of(s.activity)));
         assertFalse(detail.getText().toString().contains("USB"));
-        s.state("listener back", e -> TsEvents.apply(e, "RELAY_READY", false, true, 0L, AndroidStrings.of(s.activity)));
+        s.state("listener back", e -> TsEvents.apply(e, "RELAY_READY", 0L, AndroidStrings.of(s.activity)));
         assertTrue(detail.getText().toString().contains("USB"));
         TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
         ReflectionHelpers.callInstanceMethod(s.activity, "updateUi");

@@ -1,160 +1,25 @@
 package main
 
 import (
-	"context"
 	"log"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
-	"time"
-
-	"tailscale.com/net/netmon"
 )
 
-const (
-	localRebindPath = "droidpod-rebind"
-	rebindCooldown  = 2 * time.Second
-)
-
-// androidIfaces holds the interface snapshot reported by Android's
-// ConnectivityManager so netmon.RegisterInterfaceGetter sees real interface
-// transitions without needing netlink_route_socket.
-var androidIfaces struct {
-	mu           sync.RWMutex
-	raw          string
-	defaultIface string
-	list         []netmon.Interface
-}
-
-func fallbackAndroidIfaces() []netmon.Interface {
-	_, ipNet, _ := net.ParseCIDR("192.0.2.2/24")
-	ipNet.IP = net.ParseIP("192.0.2.2")
-	return []netmon.Interface{{
-		Interface: &net.Interface{
-			Index: 1,
-			MTU:   1500,
-			Name:  "wlan0",
-			Flags: net.FlagUp | net.FlagRunning | net.FlagMulticast,
-		},
-		AltAddrs: []net.Addr{ipNet},
-	}}
-}
-
-// parseAndroidIfaces parses "wlan0=192.168.1.10/24;rmnet0=10.0.0.2/32" into
-// netmon interfaces. Multiple addresses on the same interface name are grouped
-// under one netmon.Interface.
-func parseAndroidIfaces(raw string) ([]netmon.Interface, string) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil, ""
-	}
-	var order []string
-	byName := make(map[string][]net.Addr)
-	for _, part := range strings.Split(raw, ";") {
-		kv := strings.SplitN(strings.TrimSpace(part), "=", 2)
-		if len(kv) != 2 {
-			continue
-		}
-		name := strings.TrimSpace(kv[0])
-		cidr := strings.TrimSpace(kv[1])
-		if name == "" || cidr == "" {
-			continue
-		}
-		ip, ipNet, err := net.ParseCIDR(cidr)
-		if err != nil || ip.IsLoopback() || ip.IsUnspecified() {
-			continue
-		}
-		ipNet.IP = ip
-		if _, exists := byName[name]; !exists {
-			order = append(order, name)
-		}
-		byName[name] = append(byName[name], ipNet)
-	}
-	if len(order) == 0 {
-		return nil, ""
-	}
-	out := make([]netmon.Interface, 0, len(order))
-	for i, name := range order {
-		out = append(out, netmon.Interface{
-			Interface: &net.Interface{
-				Index: i + 1,
-				MTU:   1500,
-				Name:  name,
-				Flags: net.FlagUp | net.FlagRunning | net.FlagMulticast,
-			},
-			AltAddrs: byName[name],
-		})
-	}
-	return out, order[0]
-}
-
-// updateAndroidIfaces replaces the cached interface list and default route
-// interface. It reports whether the snapshot changed.
-func updateAndroidIfaces(raw, defaultIface string) bool {
-	parsed, first := parseAndroidIfaces(raw)
-	defaultIface = strings.TrimSpace(defaultIface)
-	if defaultIface == "" {
-		if first != "" {
-			defaultIface = first
-		} else {
-			defaultIface = "wlan0"
-		}
-	}
-	if len(parsed) == 0 {
-		parsed = fallbackAndroidIfaces()
-	}
-
-	androidIfaces.mu.Lock()
-	changed := androidIfaces.raw != raw || androidIfaces.defaultIface != defaultIface || len(androidIfaces.list) == 0
-	androidIfaces.raw = raw
-	androidIfaces.defaultIface = defaultIface
-	androidIfaces.list = parsed
-	androidIfaces.mu.Unlock()
-
-	setDefaultRouteInterface(defaultIface)
-	return changed
-}
-
-func currentAndroidIfaces() ([]netmon.Interface, error) {
-	androidIfaces.mu.RLock()
-	list := androidIfaces.list
-	androidIfaces.mu.RUnlock()
-	if len(list) == 0 {
-		return fallbackAndroidIfaces(), nil
-	}
-	// Return a shallow copy of the slice so callers cannot mutate shared storage.
-	out := make([]netmon.Interface, len(list))
-	copy(out, list)
-	return out, nil
-}
-
-// networkManager tracks the host network state reported by Android and
-// coordinates rate-limited Tailscale rebinds.
+// networkManager follows the network Android reports, so connections and
+// certificate requests do not wait on the one the phone has left.
 type networkManager struct {
-	mu         sync.Mutex
-	online     atomic.Bool
-	rebindFn   func(context.Context) error
-	now        func() time.Time
-	cooldown   time.Duration
-	lastRebind time.Time
-	certWake   chan struct{}
+	mu           sync.Mutex
+	online       bool
+	ifaces       string
+	defaultIface string
+	certWake     chan struct{}
 }
 
-func newNetworkManager(now func() time.Time) *networkManager {
-	if now == nil {
-		now = time.Now
-	}
-	m := &networkManager{
-		now:      now,
-		cooldown: rebindCooldown,
-		certWake: make(chan struct{}, 1),
-	}
-	// Assume online until Android explicitly reports offline, so the watchdog
-	// still works if running outside Android or before the first callback.
-	m.online.Store(true)
-	return m
+func newNetworkManager(ifaces, defaultIface string) *networkManager {
+	// Online until Android says otherwise.
+	return &networkManager{online: true, ifaces: ifaces, defaultIface: strings.TrimSpace(defaultIface), certWake: make(chan struct{}, 1)}
 }
 
 // certWakeCh returns a channel signaled whenever the host network comes back
@@ -170,48 +35,17 @@ func (m *networkManager) signalCertWake() {
 	}
 }
 
-func (m *networkManager) setRebind(fn func(context.Context) error) {
+// applyUpdate records Android's network snapshot. On a change, idle
+// connections of the old network are closed and a waiting certificate request
+// is woken.
+func (m *networkManager) applyUpdate(ifaces, defaultIface, dns string, online bool, reason string) {
+	defaultIface = strings.TrimSpace(defaultIface)
 	m.mu.Lock()
-	m.rebindFn = fn
-	m.mu.Unlock()
-}
-
-func (m *networkManager) isOnline() bool {
-	return m.online.Load()
-}
-
-// rebind triggers a Tailscale link-change/rebind if one has not already run
-// within the cooldown window. Returns (true, err) when rebindFn ran.
-func (m *networkManager) rebind(ctx context.Context, reason string) (bool, error) {
-	m.mu.Lock()
-	fn := m.rebindFn
-	if fn == nil {
-		m.mu.Unlock()
-		return false, nil
-	}
-	now := m.now()
-	if !m.lastRebind.IsZero() && now.Sub(m.lastRebind) < m.cooldown {
-		m.mu.Unlock()
-		return false, nil
-	}
-	m.lastRebind = now
+	wasOnline := m.online
+	ifacesChanged := m.ifaces != ifaces || m.defaultIface != defaultIface
+	m.online, m.ifaces, m.defaultIface = online, ifaces, defaultIface
 	m.mu.Unlock()
 
-	log.Printf("[Network] Triggering Tailscale rebind (reason=%s)", reason)
-	if err := fn(ctx); err != nil {
-		log.Printf("[Network] Tailscale rebind failed: %v", err)
-		return true, err
-	}
-	return true, nil
-}
-
-// applyUpdate records Android's network snapshot and, while the device is
-// online, rebinds on every update: Android also reports changes that leave the
-// interface list as it was (a Wi-Fi roam, a NAT table reset). rebind holds
-// the cooldown that keeps a burst of updates from rebinding over and over.
-func (m *networkManager) applyUpdate(ctx context.Context, ifaces, defaultIface, dns string, online bool, reason string) (bool, error) {
-	wasOnline := m.online.Swap(online)
-	ifacesChanged := updateAndroidIfaces(ifaces, defaultIface)
 	resetDNS := ifacesChanged || wasOnline != online
 	dnsChanged := androidDNS.update(dns, resetDNS)
 	if resetDNS || dnsChanged {
@@ -227,7 +61,7 @@ func (m *networkManager) applyUpdate(ctx context.Context, ifaces, defaultIface, 
 		if wasOnline {
 			log.Printf("[Network] Host network offline (%s)", reason)
 		}
-		return false, nil
+		return
 	}
 	if !wasOnline {
 		log.Printf("[Network] Host network back online (%s, default=%s)", reason, defaultIface)
@@ -235,5 +69,4 @@ func (m *networkManager) applyUpdate(ctx context.Context, ifaces, defaultIface, 
 	if !wasOnline || ifacesChanged || dnsChanged {
 		m.signalCertWake()
 	}
-	return m.rebind(ctx, reason)
 }

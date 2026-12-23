@@ -1,7 +1,6 @@
 package dev.sweetheart.secondphone;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
@@ -13,7 +12,6 @@ import java.io.File;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -55,41 +53,15 @@ final class TsSupervisor {
                         continue;
                     }
                     File stateDir = new File(svc.getFilesDir(), "tsnet-state");
-                    if (Prefs.isPendingTsReset(svc)) {
-                        boolean authCleared = svc.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE)
-                                .edit().remove(Prefs.KEY_AUTHKEY).commit();
-                        boolean stateCleared = clearTailscaleState(stateDir);
-                        boolean flagCleared = authCleared && stateCleared && Prefs.setPendingTsReset(svc, false);
-                        Log.i(TAG, "Cleared Tailscale node state (authCleared=" + authCleared
-                                + " stateCleared=" + stateCleared + " flagCleared=" + flagCleared + ")");
-                        if (!flagCleared) {
-                            BridgeState.update(bs -> {
-                                bs.funnelReady = false;
-                                bs.tsOnline = false;
-                                bs.authUrl = "";
-                                bs.tsStartError = TsEvents.ERR_RESET_FAILED;
-                            });
-                            svc.updateStatus(svc.getString(R.string.status_reset_tailscale_failed));
-                            BridgeService.sleepMs(5000);
-                            continue;
-                        }
-                    }
                     if (!stateDir.exists()) stateDir.mkdirs();
-
-                    SharedPreferences sp = svc.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE);
-                    String hostname = sp.getString(Prefs.KEY_HOSTNAME, Prefs.DEFAULT_HOSTNAME);
-                    String authKey = sp.getString(Prefs.KEY_AUTHKEY, "");
-                    String mode = Prefs.networkMode(svc);
 
                     ProcessBuilder pb = new ProcessBuilder(bin.getAbsolutePath());
                     pb.redirectErrorStream(true);
                     Map<String, String> env = pb.environment();
-                    env.put("TS_HOSTNAME", hostname);
                     env.put("TS_STATE_DIR", stateDir.getAbsolutePath());
                     env.put("LOCAL_RPC_URL", "http://127.0.0.1:" + BridgeService.LOCAL_RPC_PORT + "/rpc");
                     env.put("LOCAL_SECRET", BridgeService.localSecret);
                     env.put("LOCAL_CONTROL_ADDR", "127.0.0.1:" + BridgeService.LOCAL_CONTROL_PORT);
-                    env.put("TS_MODE", mode);
                     env.put("RELAY_ADDR", Prefs.relayAddress(svc));
                     env.put("RELAY_OWNER", Prefs.ownerRelays(svc));
                     // Every fresh install is a new name. Test installs must not use up the
@@ -118,33 +90,17 @@ final class TsSupervisor {
                     synchronized (networkPushLock) {
                         lastPushedNetworkKey = netSnap.key();
                     }
-                    if (!Prefs.MODE_RELAY.equals(mode) && authKey != null && !authKey.isEmpty()) {
-                        env.put("TS_AUTHKEY", authKey);
-                    }
-
                     BridgeState.update(bs -> {
-                        bs.authUrl = "";
-                        bs.setupError = "";
-                        bs.funnelHelpUrl = "";
                         bs.certProvisioning = false;
                         bs.certProvisioningSince = 0L;
                         bs.certError = "";
                     });
-                    svc.updateStatus(Prefs.MODE_RELAY.equals(mode) ? svc.getString(R.string.relay_connecting)
-                            : svc.getString(R.string.status_starting_hostname, hostname));
-                    Log.i(TAG, "Launching " + bin.getAbsolutePath() + " hostname=" + hostname + " mode=" + mode);
+                    svc.updateStatus(svc.getString(R.string.relay_connecting));
+                    Log.i(TAG, "Launching " + bin.getAbsolutePath());
                     Prefs.closePairing(svc);
                     Process proc = pb.start();
-                    boolean abortForReset;
                     synchronized (tsProcessLock) {
                         tsProcess = proc;
-                        abortForReset = Prefs.isPendingTsReset(svc);
-                        if (abortForReset) {
-                            try {
-                                proc.destroy();
-                            } catch (Exception ignored) {
-                            }
-                        }
                     }
 
                     try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
@@ -171,66 +127,17 @@ final class TsSupervisor {
                         bs.certProvisioningSince = 0L;
                         bs.certError = "";
                     });
-                    if (abortForReset || Prefs.isPendingTsReset(svc)) {
-                        continue;
-                    }
                     svc.updateStatus(svc.getString(R.string.status_ts_stopped, code));
                 } catch (Exception e) {
                     BridgeState.update(bs -> bs.funnelReady = false);
                     Log.e(TAG, "tsfunnel supervisor error", e);
                     svc.updateStatus(svc.getString(R.string.status_supervisor_error, e.getMessage()));
                 }
-                if (!Prefs.isPendingTsReset(svc)) {
-                    BridgeService.sleepMs(3000);
-                }
+                BridgeService.sleepMs(3000);
             }
         });
         t.setDaemon(true);
         t.start();
-    }
-
-    void resetTsStateAndRestart() {
-        restartTsProcess();
-    }
-
-    /**
-     * Deletes tsnet's own node state (machine keys, cached TLS certs, etc.)
-     * inside {@code stateDir} while preserving SecondPhone's OAuth client/token
-     * and pairing-lockout store ({@code mcp-state.json} and its backups).
-     */
-    static boolean clearTailscaleState(File stateDir) {
-        if (stateDir == null || !stateDir.exists() || !stateDir.isDirectory()) return true;
-        File[] children = stateDir.listFiles();
-        if (children == null) return false;
-        boolean ok = true;
-        for (File child : children) {
-            if (isOwnStateFile(child.getName())) continue;
-            if (!deleteRecursively(child)) ok = false;
-        }
-        return ok;
-    }
-
-    /** What tsfunnel itself keeps next to the Tailscale node's files: a node reset is not meant for these. */
-    private static final String[] OWN_STATE_FILES = {"mcp-state.json", "scripts.json", "mcp-activity.jsonl", "relay-device.key", "relay-certs-staging", "relay-certs-production"};
-
-    /** Whether name is one of them, or a copy tsfunnel put aside or was writing. */
-    static boolean isOwnStateFile(String name) {
-        for (String own : OWN_STATE_FILES) {
-            if (name.equals(own) || name.startsWith(own + ".")) return true;
-        }
-        return false;
-    }
-
-    private static boolean deleteRecursively(File f) {
-        if (f.isDirectory() && !Files.isSymbolicLink(f.toPath())) {
-            File[] children = f.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    if (!deleteRecursively(child)) return false;
-                }
-            }
-        }
-        return f.delete() || !f.exists();
     }
 
     void restartTsProcess() {

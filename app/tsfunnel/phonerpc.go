@@ -188,7 +188,7 @@ func (a *App) isSelfHostURL(raw string) bool {
 	return strings.EqualFold(host, self) || trial != "" && strings.EqualFold(host, trial)
 }
 
-// hostOnly is the host of a base URL such as https://phone.tailnet.ts.net.
+// hostOnly is the host of a base URL such as https://ab12cd.sp.log8.kr.
 func hostOnly(base string) string {
 	u, err := url.Parse(base)
 	if err != nil {

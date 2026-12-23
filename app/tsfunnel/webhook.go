@@ -20,16 +20,11 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
-
-	"tailscale.com/ipn/ipnstate"
 )
 
 // Outbound notification webhooks. The Android app decides what may leave the
 // phone (pause, Sensitive App Guard, package filter) and hands each delivery
-// to POST /control/webhook; this process only sends it. It sends from here,
-// and not from the app, because this is where the tailnet lives: a webhook
-// can point at a public URL or at another device of the user's tailnet, and
-// only the embedded tsnet node can reach the latter.
+// to POST /control/webhook; this process only sends it.
 
 const (
 	webhookTimeout     = 8 * time.Second
@@ -50,8 +45,8 @@ var (
 )
 
 var (
-	errWebhookTarget   = errors.New("loopback and unspecified addresses are not allowed")
-	errTailnetNotReady = errors.New("Tailscale is not connected yet")
+	errWebhookTarget  = errors.New("loopback and unspecified addresses are not allowed")
+	errWebhookTailnet = errors.New("Tailscale addresses are not supported")
 )
 
 // webhookNotification is the notification half of a delivery, as the app
@@ -117,11 +112,8 @@ type webhookSender struct {
 	resolve    func(ctx context.Context, host string) ([]netip.Addr, error)
 	directDial func(ctx context.Context, network, addr string) (net.Conn, error)
 
-	mu sync.Mutex
-	// Set once the tsnet node is up; nil until then.
-	tailnetDial   func(ctx context.Context, network, addr string) (net.Conn, error)
-	tailnetLookup func(ctx context.Context, host string) []netip.Addr
-	status        webhookStatus
+	mu     sync.Mutex
+	status webhookStatus
 }
 
 func newWebhookSender(paused func() bool) *webhookSender {
@@ -151,17 +143,6 @@ func newWebhookSender(paused func() bool) *webhookSender {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	return s
-}
-
-// setTailnet wires in the tsnet node once it is up.
-func (s *webhookSender) setTailnet(
-	dial func(ctx context.Context, network, addr string) (net.Conn, error),
-	lookup func(ctx context.Context, host string) []netip.Addr,
-) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.tailnetDial = dial
-	s.tailnetLookup = lookup
 }
 
 func isTailnetIP(ip netip.Addr) bool {
@@ -221,28 +202,12 @@ func (s *webhookSender) resolveTarget(ctx context.Context, host string) ([]netip
 		return []netip.Addr{ip.Unmap()}, nil
 	}
 
-	var addrs []netip.Addr
-	// MagicDNS names are answered by the tailnet itself: public DNS does not
-	// know the devices of a tailnet, and the phone has no MagicDNS resolver.
-	bare := !strings.Contains(host, ".")
-	if bare || strings.HasSuffix(host, ".ts.net") {
-		s.mu.Lock()
-		lookup := s.tailnetLookup
-		s.mu.Unlock()
-		if lookup != nil {
-			addrs = lookup(ctx, host)
-		} else if bare {
-			return nil, errTailnetNotReady
-		}
-		if len(addrs) == 0 && bare {
-			return nil, errors.New("no device named " + host + " in this tailnet")
-		}
+	if !strings.Contains(host, ".") {
+		return nil, errors.New("the webhook host is not a public name")
 	}
-	if len(addrs) == 0 {
-		var err error
-		if addrs, err = s.resolve(ctx, host); err != nil {
-			return nil, err
-		}
+	addrs, err := s.resolve(ctx, host)
+	if err != nil {
+		return nil, err
 	}
 	if len(addrs) == 0 {
 		return nil, errors.New("the webhook host did not resolve to any address")
@@ -274,16 +239,10 @@ func (s *webhookSender) dialContext(ctx context.Context, network, addr string) (
 	var firstErr error
 	for _, ip := range addrs {
 		target := net.JoinHostPort(ip.String(), port)
-		dial := s.directDial
 		if isTailnetIP(ip) {
-			s.mu.Lock()
-			dial = s.tailnetDial
-			s.mu.Unlock()
-			if dial == nil {
-				return nil, errTailnetNotReady
-			}
+			return nil, errWebhookTailnet
 		}
-		conn, err := dial(ctx, "tcp", target)
+		conn, err := s.directDial(ctx, "tcp", target)
 		if err == nil {
 			return conn, nil
 		}
@@ -292,32 +251,6 @@ func (s *webhookSender) dialContext(ctx context.Context, network, addr string) (
 		}
 	}
 	return nil, firstErr
-}
-
-// tailnetPeerAddrs finds host among the devices of the tailnet, by full
-// MagicDNS name or, for a bare name, by its first label.
-func tailnetPeerAddrs(st *ipnstate.Status, host string) []netip.Addr {
-	if st == nil {
-		return nil
-	}
-	host = normalizeHost(host)
-	bare := !strings.Contains(host, ".")
-	for _, p := range st.Peer {
-		if p == nil {
-			continue
-		}
-		name := normalizeHost(p.DNSName)
-		if name == "" {
-			continue
-		}
-		if bare {
-			name, _, _ = strings.Cut(name, ".")
-		}
-		if name == host {
-			return p.TailscaleIPs
-		}
-	}
-	return nil
 }
 
 func signWebhook(secret string, body []byte) string {

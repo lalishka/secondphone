@@ -1,14 +1,10 @@
 package main
 
 import (
-	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
-	"errors"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -21,12 +17,10 @@ func codeHash(code string) string {
 // ---------------------------------------------------------------- owner sessions
 
 const (
-	ownerCookieName       = "secondphone_owner"
-	legacyOwnerCookieName = "droidpod_owner"
-	ownerSessionTTL       = 30 * 24 * time.Hour
-	maxOwnerSessions      = 10
-	ownerCSRFTTL          = 2 * time.Hour
-	ownerSessionPrefix    = "os_"
+	ownerCookieName    = "secondphone_owner"
+	ownerSessionTTL    = 30 * 24 * time.Hour
+	maxOwnerSessions   = 10
+	ownerSessionPrefix = "os_"
 )
 
 // OwnerSessionRecord is one browser the owner signed in with: by entering
@@ -67,7 +61,7 @@ func (a *App) purgeOwnerSessionsLocked(now time.Time) {
 }
 
 // requestIsHTTPS reports whether the browser reached us over HTTPS, so the
-// cookie can be marked Secure. The public listener (Funnel or tailnet) only
+// cookie can be marked Secure. The public listener only
 // ever serves HTTPS, so its public base decides; limitListener hides the
 // *tls.Conn from net/http (r.TLS stays nil), which is why the connection is
 // also marked in its context (connIsTLS). Only a plain-HTTP test server with
@@ -126,89 +120,6 @@ func (a *App) issueOwnerSession(w http.ResponseWriter, r *http.Request, label st
 	})
 }
 
-// ownerSession returns the hash of the owner session the request carries,
-// or "" when it has none that is valid. Only a POST notes the session's last
-// use (in memory, between saves; it is only shown, never checked): a GET
-// changes nothing.
-func (a *App) ownerSession(r *http.Request) string {
-	c, err := r.Cookie(ownerCookieName)
-	if err == http.ErrNoCookie {
-		// Only previously issued, unexpired sessions can match this cookie.
-		c, err = r.Cookie(legacyOwnerCookieName)
-	}
-	if err != nil || !strings.HasPrefix(c.Value, ownerSessionPrefix) || len(c.Value) > 128 {
-		return ""
-	}
-	key := tokenHash(c.Value)
-	now := a.now()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	s, ok := a.state.OwnerSessions[key]
-	if !ok || now.UnixMilli() >= s.ExpiresAt {
-		return ""
-	}
-	if r.Method == http.MethodPost {
-		s.LastUsedAt = now.UnixMilli()
-		a.state.OwnerSessions[key] = s
-	}
-	return key
-}
-
-// ownerSessionValidLocked reports whether the session key is still signed
-// in. The caller holds a.mu.
-func (a *App) ownerSessionValidLocked(key string) bool {
-	if key == "" {
-		return false
-	}
-	s, ok := a.state.OwnerSessions[key]
-	return ok && a.now().UnixMilli() < s.ExpiresAt
-}
-
-// errOwnerSignedOut refuses an owner form whose session ended (sign-out,
-// Revoke All, expiry) while the form was on its way.
-var errOwnerSignedOut = errors.New("the owner session has ended")
-
-// asOwner runs fn, a change an owner page asked for, only while session is
-// still signed in. The check and the change happen under ownerGate, which
-// Revoke All takes exclusively, so a form whose body was still arriving when
-// the owner tapped Revoke All changes nothing.
-func (a *App) asOwner(session string, fn func() error) error {
-	a.ownerGate.RLock()
-	defer a.ownerGate.RUnlock()
-	a.mu.Lock()
-	ok := a.ownerSessionValidLocked(session)
-	a.mu.Unlock()
-	if !ok {
-		return errOwnerSignedOut
-	}
-	return fn()
-}
-
-func (a *App) clearOwnerCookie(w http.ResponseWriter, r *http.Request) {
-	for _, name := range []string{ownerCookieName, legacyOwnerCookieName} {
-		http.SetCookie(w, &http.Cookie{
-			Name: name, Value: "", Path: "/", MaxAge: -1,
-			HttpOnly: true, Secure: a.requestIsHTTPS(r), SameSite: http.SameSiteStrictMode,
-		})
-	}
-}
-
-// endOwnerSessions signs out one session (key) or, with key "", all of them.
-func (a *App) endOwnerSessions(key string) int {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	n := 0
-	if key == "" {
-		n = len(a.state.OwnerSessions)
-		a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
-	} else if _, ok := a.state.OwnerSessions[key]; ok {
-		delete(a.state.OwnerSessions, key)
-		n = 1
-	}
-	_ = a.saveStateLocked()
-	return n
-}
-
 // ownerSessionCount counts the sessions still signed in. It changes nothing.
 func (a *App) ownerSessionCount() int {
 	a.mu.Lock()
@@ -225,40 +136,4 @@ func (a *App) ownerSessionCountLocked() int {
 		}
 	}
 	return n
-}
-
-// csrfToken is a per-page token bound to one owner session: a timestamp, a
-// nonce and an HMAC over both and the session, under a key that lives as
-// long as this process. A form from another session, an old page or another
-// run of tsfunnel is refused.
-func (a *App) csrfToken(session string) string {
-	ts := strconv.FormatInt(a.now().Unix(), 10)
-	nonce := randomB64(12)
-	return ts + "." + nonce + "." + a.csrfMAC(session, ts, nonce)
-}
-
-func (a *App) csrfMAC(session, ts, nonce string) string {
-	m := hmac.New(sha256.New, a.csrfKey)
-	m.Write([]byte(session + "|" + ts + "|" + nonce))
-	return hex.EncodeToString(m.Sum(nil))
-}
-
-func (a *App) checkCSRF(session, token string) bool {
-	if session == "" {
-		return false
-	}
-	parts := strings.Split(token, ".")
-	if len(parts) != 3 {
-		return false
-	}
-	ts, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		return false
-	}
-	age := a.now().Sub(time.Unix(ts, 0))
-	if age < -time.Minute || age > ownerCSRFTTL {
-		return false
-	}
-	want := a.csrfMAC(session, parts[0], parts[1])
-	return subtle.ConstantTimeCompare([]byte(want), []byte(parts[2])) == 1
 }

@@ -54,13 +54,6 @@ final class StateDump {
             long delta = at - SystemClock.elapsedRealtime();
             return delta == 0 ? "now" : delta > 0 ? "now+" + delta + "ms" : "now" + delta + "ms";
         }
-        // The key's expiry is a point on the wall clock, which does not stand still: to the nearest minute.
-        if (name.equals("tsKeyExpiryAt")) {
-            long at = (Long) value;
-            if (at == 0L) return "0";
-            long minutes = Math.round((at - System.currentTimeMillis() / 1000.0) / 60.0);
-            return minutes == 0 ? "now" : minutes > 0 ? "now+" + minutes + "min" : "now" + minutes + "min";
-        }
         // A waiting approval has no stable text of its own (an identity hash): its fields are written.
         if (value instanceof BridgeState.PhoneApproval) {
             BridgeState.PhoneApproval p = (BridgeState.PhoneApproval) value;

@@ -553,18 +553,9 @@ final class RpcDispatcher {
             BridgeState st = BridgeState.get();
             JSONObject out = new JSONObject();
             out.put("standalone_on_phone", true);
-            String mode = Prefs.networkMode(ctx);
-            if (Prefs.MODE_RELAY.equals(mode)) {
-                out.put("relay_ready", st.funnelReady);
-                out.put("relay_online", st.tsOnline);
-            } else {
-                out.put("funnel_ready", st.funnelReady);
-                out.put("tailscale_online", st.tsOnline);
-                out.put("tailscale_key_expired", st.tsKeyExpired);
-                if (st.tsKeyExpiryAt > 0L) out.put("tailscale_key_expiry_at", st.tsKeyExpiryAt);
-                if (st.tsKeyExpiringSoon) out.put("tailscale_key_expiring_soon", true);
-            }
-            out.put("network_mode", mode);
+            out.put("relay_ready", st.funnelReady);
+            out.put("relay_online", st.tsOnline);
+            out.put("network_mode", "relay");
             out.put("mcp_url", st.mcpUrl);
             out.put("accessibility_enabled", accessibilityEnabled);
             // What phone_restore_access could do, before it is needed.
@@ -1041,7 +1032,7 @@ final class RpcDispatcher {
         JSONArray issues = new JSONArray();
         for (StatusIssues.Issue issue : StatusIssues.collect(BridgeState.get(), accessibilityEnabled,
                 notifListenerEnabled, notifListenerGranted, batteryOptIgnored, postNotifsGranted,
-                System.currentTimeMillis() / 1000L, restoreBlocker)) {
+                restoreBlocker)) {
             issues.put(new JSONObject().put("code", issue.code).put("user_action", issue.userAction));
         }
         return issues;

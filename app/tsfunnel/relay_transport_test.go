@@ -58,10 +58,7 @@ func TestRelayAddressAndHostValidation(t *testing.T) {
 	}
 }
 
-func TestRelayDefaultAndCertificateCacheIsolation(t *testing.T) {
-	if mode, err := parseMode(""); err != nil || mode != modeRelay {
-		t.Fatalf("default = %s, %v", mode, err)
-	}
+func TestRelayCertificateCacheIsolation(t *testing.T) {
 	if relayCertDirectory("state", "") == relayCertDirectory("state", stagingACMEURL) {
 		t.Fatal("staging and production cache must differ")
 	}

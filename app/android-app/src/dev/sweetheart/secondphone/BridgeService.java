@@ -23,7 +23,6 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
-import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -43,8 +42,6 @@ public class BridgeService extends Service {
     private static final String TAG = "SecondPhone";
     public static final String PACKAGE = "dev.sweetheart.secondphone";
     private static final String ACTION_PAUSE = "dev.sweetheart.secondphone.PAUSE";
-    /** Restart tsfunnel even when hostname and auth key are unchanged (the UI's explicit restart). */
-    public static final String EXTRA_FORCE_RESTART = "force_restart";
     public static final String CHANNEL_ID = "droidpod_channel";
     public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
     private static final int ALERT_NOTIFICATION_ID = 2;
@@ -92,13 +89,7 @@ public class BridgeService extends Service {
 
     /** Starts the service if needed. Safe to call repeatedly; a running bridge is left untouched. */
     public static void ensureStarted(Context ctx) {
-        start(ctx, null, null);
-    }
-
-    public static void start(Context ctx, String hostname, String authKey) {
         Intent svc = new Intent(ctx, BridgeService.class);
-        if (hostname != null && !hostname.isEmpty()) svc.putExtra(Prefs.KEY_HOSTNAME, hostname);
-        if (authKey != null && !authKey.isEmpty()) svc.putExtra(Prefs.KEY_AUTHKEY, authKey);
         try {
             if (Build.VERSION.SDK_INT >= 26) {
                 ctx.startForegroundService(svc);
@@ -108,28 +99,6 @@ public class BridgeService extends Service {
         } catch (RuntimeException e) {
             // Background-start restrictions; the next foreground entry point retries.
             Log.w(TAG, "Could not start BridgeService: " + e);
-        }
-    }
-
-    /**
-     * Switches between Public Funnel and Tailnet Only. The preference is read
-     * on every launch of tsfunnel, so the restart is what applies it.
-     */
-    public static void setNetworkMode(Context ctx, String mode) {
-        Context app = ctx.getApplicationContext();
-        String want = Prefs.MODE_TAILNET.equals(mode) ? Prefs.MODE_TAILNET : Prefs.MODE_FUNNEL;
-        if (want.equals(Prefs.networkMode(app))) return;
-        app.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit().putString(Prefs.KEY_NETWORK_MODE, want).commit();
-        Log.i(TAG, "network_mode=" + want);
-        BridgeService svc = instance;
-        if (svc != null) {
-            BridgeState.update(bs -> bs.funnelReady = false);
-            svc.updateStatus(svc.getString(Prefs.MODE_TAILNET.equals(want)
-                    ? R.string.status_switching_tailnet
-                    : R.string.status_switching_funnel));
-            svc.supervisor.restartTsProcess();
-        } else {
-            ensureStarted(app);
         }
     }
 
@@ -166,9 +135,6 @@ public class BridgeService extends Service {
             bs.funnelReady = false;
             bs.tsOnline = false;
             bs.mcpUrl = "";
-            bs.authUrl = "";
-            bs.setupError = "";
-            bs.tsStartError = "";
             bs.certProvisioning = false;
         });
         BridgeService svc = instance;
@@ -176,77 +142,6 @@ public class BridgeService extends Service {
             svc.updateStatus(svc.getString(R.string.relay_connecting));
             svc.supervisor.restartTsProcess();
         } else ensureStarted(app);
-    }
-
-    /**
-     * Clears local Tailscale node state (machine keys, cached TLS certs, saved
-     * auth key) while preserving Android permissions and OAuth client state
-     * ({@code mcp-state.json}), then restarts tsfunnel for a clean sign-in.
-     *
-     * <p>The pending reset flag is persisted before terminating tsfunnel so a
-     * concurrent launch or service restart cannot skip cleanup and reconnect
-     * with stale node state.
-     */
-    public static boolean resetTailscaleNode(Context ctx) {
-        Context app = ctx.getApplicationContext();
-        boolean committed = app.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit()
-                .remove(Prefs.KEY_AUTHKEY)
-                .putBoolean(Prefs.KEY_PENDING_TS_RESET, true)
-                .commit();
-        Log.i(TAG, "tailscale_node_reset committed=" + committed);
-        if (!committed) {
-            String failedStatus = app.getString(R.string.status_reset_tailscale_failed);
-            BridgeState.update(bs -> {
-                bs.funnelReady = false;
-                bs.tsOnline = false;
-                bs.authUrl = "";
-                bs.tsStartError = TsEvents.ERR_RESET_FAILED;
-                bs.lastStatus = failedStatus;
-            });
-            BridgeService svc = instance;
-            if (svc != null) svc.postStatus();
-            refreshAlertNotification(app);
-            return false;
-        }
-        String resettingStatus = app.getString(R.string.status_resetting_tailscale);
-        BridgeState.update(bs -> {
-            bs.funnelReady = false;
-            bs.mcpUrl = "";
-            bs.authUrl = "";
-            bs.lastStatus = resettingStatus;
-            bs.setupError = "";
-            bs.funnelHelpUrl = "";
-            bs.tsStartError = "";
-            bs.certProvisioning = false;
-            bs.certProvisioningSince = 0L;
-            bs.certError = "";
-            bs.tsOnline = true;
-            bs.tsBackendState = "";
-            bs.tsKeyExpired = false;
-            bs.tsKeyExpiryAt = 0L;
-            bs.tsKeyExpiringSoon = false;
-        });
-        BridgeService svc = instance;
-        if (svc != null) {
-            svc.postStatus();
-            svc.supervisor.resetTsStateAndRestart();
-            refreshAlertNotification(app);
-            return true;
-        }
-        boolean cleared = TsSupervisor.clearTailscaleState(new File(app.getFilesDir(), "tsnet-state"));
-        if (cleared && Prefs.setPendingTsReset(app, false)) {
-            ensureStarted(app);
-            refreshAlertNotification(app);
-            return true;
-        }
-        String failedStatus = app.getString(R.string.status_reset_tailscale_failed);
-        BridgeState.update(bs -> {
-            bs.tsOnline = false;
-            bs.tsStartError = TsEvents.ERR_RESET_FAILED;
-            bs.lastStatus = failedStatus;
-        });
-        refreshAlertNotification(app);
-        return false;
     }
 
     /**
@@ -336,11 +231,6 @@ public class BridgeService extends Service {
         sp.edit().putBoolean(Prefs.KEY_CONNECTIONS_OFFER_NOTIFIED, true).commit();
     }
 
-    /** Whole days remaining before the Tailscale node key expires, or -1 if expiry is disabled. */
-    public static int daysUntilKeyExpiry() {
-        return Alerts.daysUntilKeyExpiry(BridgeState.get().tsKeyExpiryAt, System.currentTimeMillis() / 1000L);
-    }
-
     /** Clears the background-kill notice after the user acknowledges it in the UI. */
     public static void dismissBackgroundKillNotice(Context ctx) {
         BridgeState.update(bs -> bs.recentBackgroundKillNotice = "");
@@ -395,7 +285,7 @@ public class BridgeService extends Service {
         supervisor.startTsFunnelSupervisor();
         Updater.onServiceStart(this);
         offerConnections(this);
-        // Periodically sync Tailscale health & battery/data restrictions in the
+        // Periodically sync the server's state & battery/data restrictions in the
         // background so alerts surface even when the user hasn't opened the app.
         monitorScheduler.scheduleWithFixedDelay(() -> {
             if (!running) return;
@@ -474,32 +364,10 @@ public class BridgeService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         // The notification targets this non-exported service. A stale tap can
-        // only pause, never resume or apply setup extras.
+        // only pause, never resume.
         if (intent != null && ACTION_PAUSE.equals(intent.getAction())) {
             if (!Prefs.isPaused(this)) setPaused(this, true);
             return START_STICKY;
-        }
-        if (intent != null) {
-            SharedPreferences sp = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
-            boolean changed = intent.getBooleanExtra(EXTRA_FORCE_RESTART, false);
-            if (intent.hasExtra(Prefs.KEY_HOSTNAME)) {
-                String h = intent.getStringExtra(Prefs.KEY_HOSTNAME);
-                if (h != null && !h.trim().isEmpty() && !h.trim().equals(sp.getString(Prefs.KEY_HOSTNAME, Prefs.DEFAULT_HOSTNAME))) {
-                    sp.edit().putString(Prefs.KEY_HOSTNAME, h.trim()).apply();
-                    changed = true;
-                }
-            }
-            if (intent.hasExtra(Prefs.KEY_AUTHKEY)) {
-                String k = intent.getStringExtra(Prefs.KEY_AUTHKEY);
-                if (k != null && !k.trim().isEmpty() && !k.trim().equals(sp.getString(Prefs.KEY_AUTHKEY, ""))) {
-                    sp.edit().putString(Prefs.KEY_AUTHKEY, k.trim()).apply();
-                    changed = true;
-                }
-            }
-            if (changed) {
-                BridgeState.update(bs -> bs.mcpUrl = "");
-                supervisor.restartTsProcess();
-            }
         }
         return START_STICKY;
     }
@@ -606,11 +474,10 @@ public class BridgeService extends Service {
             }
             return;
         }
-        boolean tailnetOnly = Prefs.MODE_TAILNET.equals(Prefs.networkMode(this));
         long elapsedNow = SystemClock.elapsedRealtime();
         TsEvents.Outcome[] out = new TsEvents.Outcome[1];
         UiStrings strings = AndroidStrings.of(this);
-        BridgeState.update(bs -> out[0] = TsEvents.apply(bs, event, tailnetOnly, Prefs.MODE_RELAY.equals(Prefs.networkMode(this)), elapsedNow, strings));
+        BridgeState.update(bs -> out[0] = TsEvents.apply(bs, event, elapsedNow, strings));
         if (out[0].status != null) updateStatus(out[0].status);
         if (out[0].refreshAlert) refreshAlertNotification(this);
     }
@@ -684,8 +551,7 @@ public class BridgeService extends Service {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             boolean batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
 
-            Alerts.Alert alert = Alerts.pick(BridgeState.get(), setupDone, batteryOk,
-                    System.currentTimeMillis() / 1000L, AndroidStrings.of(ctx));
+            Alerts.Alert alert = Alerts.pick(BridgeState.get(), setupDone, batteryOk, AndroidStrings.of(ctx));
             if (alert == null) {
                 if (!lastAlertKey.isEmpty()) {
                     lastAlertKey = "";

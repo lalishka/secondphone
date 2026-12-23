@@ -11,22 +11,21 @@ final class RelayTest {
         BridgeState.update(bs -> {
             bs.funnelReady = true;
             bs.tsOnline = true;
-            TsEvents.apply(bs, "RELAY_OFFLINE", false, true, 100L, UiStrings.english());
+            TsEvents.apply(bs, "RELAY_OFFLINE", 100L, UiStrings.english());
         });
         Check.that(!BridgeState.get().funnelReady && !BridgeState.get().tsOnline, "offline clears ready");
         BridgeState.update(bs -> {
-            TsEvents.apply(bs, "RELAY_ONLINE", false, true, 200L, UiStrings.english());
+            TsEvents.apply(bs, "RELAY_ONLINE", 200L, UiStrings.english());
         });
         Check.that(BridgeState.get().tsOnline && !BridgeState.get().funnelReady, "tunnel online before certificate ready");
         BridgeState.update(bs -> {
-            TsEvents.apply(bs, "MCP_URL=https://device.sp.log8.kr/mcp", false, true, 200L, UiStrings.english());
-            TsEvents.apply(bs, "RELAY_READY", false, true, 200L, UiStrings.english());
+            TsEvents.apply(bs, "MCP_URL=https://device.sp.log8.kr/mcp", 200L, UiStrings.english());
+            TsEvents.apply(bs, "RELAY_READY", 200L, UiStrings.english());
         });
         Check.that(BridgeState.get().funnelReady, "relay ready after certificate");
 
         MainUi.Inputs in = new MainUi.Inputs();
         in.st = BridgeState.get();
-        in.relayMode = true;
         in.pairingCode = "123456";
         in.appVersion = "0.2.0";
         MainUi ui = MainUi.of(in);

@@ -101,8 +101,6 @@ final class ControlClient {
                         last.optString("error", ""), webhookLastAt);
             }
             JSONObject activity = st.optJSONObject("activity");
-            JSONObject ts = st.optJSONObject("tailscale");
-            String runtimeAuthUrl = ts == null ? "" : SafeUrls.tailscaleOrEmpty(ts.optString("auth_url", "").trim());
             final String line = hookLine;
             final boolean ok = hookOk;
             // One answer, one change: a reader never sees the clients of this
@@ -124,20 +122,6 @@ final class ControlClient {
                 if (line != null) {
                     bs.webhookLastOk = ok;
                     bs.webhookLast = line;
-                }
-                if (ts != null) {
-                    bs.tsBackendState = ts.optString("backend_state", "");
-                    bs.tsOnline = ts.optBoolean("online", true);
-                    bs.tsKeyExpired = ts.optBoolean("key_expired", false);
-                    bs.tsKeyExpiryAt = ts.optLong("key_expiry_at", 0L);
-                    bs.tsKeyExpiringSoon = ts.optBoolean("key_expiring_soon", false);
-                    if (!runtimeAuthUrl.isEmpty()) {
-                        bs.authUrl = runtimeAuthUrl;
-                        bs.funnelReady = false;
-                    } else if (bs.tsOnline && !bs.tsKeyExpired && "Running".equals(bs.tsBackendState)
-                            && !bs.mcpUrl.isEmpty()) {
-                        bs.authUrl = "";
-                    }
                 }
             });
         } catch (Exception e) {
@@ -233,13 +217,6 @@ final class ControlClient {
             bs.clientNames = names.toString();
             bs.clientCount = next.size();
         });
-    }
-
-    /** Milliseconds until pairing opens again, or 0 if it is not locked. */
-    public static long pairingLockRemainingMs() {
-        long until = BridgeState.get().pairingLockedUntilElapsed;
-        if (until <= 0L) return 0L;
-        return Math.max(0L, until - SystemClock.elapsedRealtime());
     }
 
     /**

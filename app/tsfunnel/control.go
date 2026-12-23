@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -16,7 +15,7 @@ import (
 // connected clients, revokes them, pauses the server and hands over webhook
 // deliveries. It listens on loopback only and accepts nothing but requests
 // sealed with the per-launch LOCAL_SECRET (see locallink.go), so nothing
-// reachable through the Funnel or the tailnet can call it, and neither can
+// reachable through the relay can call it, and neither can
 // another app on the phone.
 
 const defaultControlAddr = "127.0.0.1:19788"
@@ -55,9 +54,6 @@ type controlStatus struct {
 	// anyone who can reach the consent page can keep it locked; the app shows
 	// the lock and lets the owner lift it.
 	Pairing controlPairing `json:"pairing"`
-	// Tailscale is the live node health (online state, key expiry, runtime
-	// auth URL) once tsnet.Up has finished.
-	Tailscale *tailscaleHealth `json:"tailscale,omitempty"`
 	// The built-in recipes and the saved scripts, without their code.
 	Scripts []scriptSummary `json:"scripts"`
 	// OwnerSessionCount is the number of browsers signed in as the owner
@@ -144,9 +140,6 @@ func (a *App) controlStatus() controlStatus {
 		HubPins:          len(a.state.HubPins),
 		Webhook:          a.webhooks.snapshot(),
 		Activity:         activity,
-	}
-	if wd := a.watchdog.Load(); wd != nil {
-		st.Tailscale = wd.snapshot()
 	}
 	st.Pairing = a.pairingStatusLocked()
 	st.PhoneApproval = a.phoneApprovalStatusLocked()
@@ -405,25 +398,8 @@ func (a *App) controlHandler() http.Handler {
 		if body.Online != nil {
 			online = *body.Online
 		}
-		rctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		rebound, err := a.net.applyUpdate(rctx, body.Ifaces, body.DefaultIface, body.DNS, online, strings.TrimSpace(body.Reason))
-		cancel()
-		if rebound {
-			if wd := a.watchdog.Load(); wd != nil {
-				wd.recheckSoon()
-			}
-		}
-		resp := map[string]any{
-			"ok":      err == nil,
-			"online":  online,
-			"rebound": rebound,
-		}
-		if err != nil {
-			resp["error"] = err.Error()
-			writeControlJSON(w, http.StatusBadGateway, resp)
-			return
-		}
-		writeControlJSON(w, http.StatusOK, resp)
+		a.net.applyUpdate(body.Ifaces, body.DefaultIface, body.DNS, online, strings.TrimSpace(body.Reason))
+		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "online": online})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeControlJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})

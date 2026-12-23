@@ -22,17 +22,15 @@ final class StatusIssues {
         }
     }
 
-    /** @param nowSeconds the wall clock, in seconds since the epoch */
     static List<Issue> collect(
             BridgeState st,
             boolean accessibilityEnabled,
             boolean notifListenerEnabled,
             boolean notifListenerGranted,
             boolean batteryOptIgnored,
-            boolean postNotifsGranted,
-            long nowSeconds) {
+            boolean postNotifsGranted) {
         return collect(st, accessibilityEnabled, notifListenerEnabled, notifListenerGranted, batteryOptIgnored,
-                postNotifsGranted, nowSeconds, null);
+                postNotifsGranted, null);
     }
 
     /** @param restoreBlocker the code phone_restore_access would be refused with, "" when it would work, null when not asked */
@@ -43,7 +41,6 @@ final class StatusIssues {
             boolean notifListenerGranted,
             boolean batteryOptIgnored,
             boolean postNotifsGranted,
-            long nowSeconds,
             String restoreBlocker) {
         List<Issue> issues = new ArrayList<>();
         if (!accessibilityEnabled) {
@@ -65,24 +62,12 @@ final class StatusIssues {
             issues.add(new Issue("battery_optimization_active",
                     "Set SecondPhone battery usage to Unrestricted under Settings > Apps > SecondPhone > Battery so Android does not stop it in the background."));
         }
-        if (st.tsKeyExpired) {
-            issues.add(new Issue("tailscale_key_expired",
-                    "The Tailscale node key expired. Open SecondPhone to sign in again and disable key expiry in the Tailscale admin console."));
-        } else if (st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
-            int days = Alerts.daysUntilKeyExpiry(st.tsKeyExpiryAt, nowSeconds);
-            issues.add(new Issue("tailscale_key_expiring_soon",
-                    "Tailscale node key expires in " + days + " day(s). Disable key expiry for this device in the Tailscale admin console."));
-        }
         if (!st.recentBackgroundKillNotice.isEmpty()) {
             issues.add(new Issue("background_kill_detected", st.recentBackgroundKillNotice));
         }
         if (!postNotifsGranted) {
             issues.add(new Issue("post_notifications_denied",
                     "Allow notifications for SecondPhone under Settings > Apps > SecondPhone > Notifications so the foreground service status stays visible."));
-        }
-        if (!st.setupError.isEmpty()) {
-            issues.add(new Issue("tailscale_setup_incomplete",
-                    "Finish Tailscale setup in the SecondPhone app: " + st.setupError));
         }
         return issues;
     }

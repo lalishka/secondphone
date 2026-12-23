@@ -23,7 +23,7 @@ final class Prefs {
     private static final String TAG = "SecondPhone";
 
     public static final String PREFS = "droidpod_prefs";
-    public static final String KEY_HOSTNAME = "ts_hostname";
+    /** Only a version from before the relay saved one; it is still never handed out (ClipboardActivity). */
     public static final String KEY_AUTHKEY = "ts_authkey";
     public static final String KEY_PAIRING_CODE = "pairing_code";
     /** Persistent pause. A control grant can resume, never change protection or restore a grant. */
@@ -35,26 +35,19 @@ final class Prefs {
     /** On-screen edge glow, status label and agent cursor while an agent controls the phone, on by default. */
     public static final String KEY_SHOW_OVERLAY = "show_overlay";
     private static final String KEY_KEEP_SCREEN_ON = "keep_screen_on";
-    /** How the MCP endpoint is served: {@link #MODE_FUNNEL} (default) or {@link #MODE_TAILNET}. */
-    public static final String KEY_NETWORK_MODE = "network_mode";
-    public static final String MODE_RELAY = "relay";
-    public static final String MODE_FUNNEL = "funnel";
+    /** Set by a version from before the relay; such a phone starts paused (DroidPodApplication). */
     static final String KEY_LEGACY_NETWORK = "legacy_network_enabled";
     static final String KEY_RELAY_ADDR = "relay_addr";
     private static final String KEY_OWNER_RELAYS = "owner_relays";
     private static final int MAX_OWNER_RELAYS = 8;
-    public static final String MODE_TAILNET = "tailnet";
     /** Where new notifications are pushed. Empty means the webhook is off. */
     public static final String KEY_WEBHOOK_URL = "webhook_url";
     /** Optional HMAC-SHA256 signing secret for webhook bodies. */
     public static final String KEY_WEBHOOK_SECRET = "webhook_secret";
     /** Optional comma-separated package filter; empty pushes every app the guard allows. */
     public static final String KEY_WEBHOOK_PACKAGES = "webhook_packages";
-    public static final String DEFAULT_HOSTNAME = "secondphone";
     /** Set by MainActivity once the initial 5-step setup has completed at least once. */
     public static final String KEY_SETUP_COMPLETED = "setup_completed_once";
-    /** Set when the user requests a Tailscale node reset; cleared only after tsnet state is deleted. */
-    static final String KEY_PENDING_TS_RESET = "pending_ts_reset";
     static final String KEY_LAST_EXIT_TS = "last_seen_exit_ts";
     /** Whether the app asks GitHub once a day for a newer release, on by default. */
     static final String KEY_UPDATE_CHECKS = "update_checks";
@@ -158,13 +151,6 @@ final class Prefs {
         return redactPairingCode(s);
     }
 
-    public static String networkMode(Context ctx) {
-        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        if (!sp.getBoolean(KEY_LEGACY_NETWORK, false)) return MODE_RELAY;
-        String mode = sp.getString(KEY_NETWORK_MODE, MODE_FUNNEL);
-        return MODE_TAILNET.equals(mode) ? MODE_TAILNET : MODE_FUNNEL;
-    }
-
     static String relayAddress(Context ctx) {
         String saved = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RELAY_ADDR, RelayAddress.DEFAULT);
         String checked = RelayAddress.normalize(saved);
@@ -215,17 +201,6 @@ final class Prefs {
 
     public static boolean isPaused(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAUSED, false);
-    }
-
-    static boolean isPendingTsReset(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PENDING_TS_RESET, false);
-    }
-
-    static boolean setPendingTsReset(Context ctx, boolean pending) {
-        SharedPreferences.Editor ed = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
-        if (pending) ed.putBoolean(KEY_PENDING_TS_RESET, true);
-        else ed.remove(KEY_PENDING_TS_RESET);
-        return ed.commit();
     }
 
     public static boolean sensitiveGuardEnabled(Context ctx) {

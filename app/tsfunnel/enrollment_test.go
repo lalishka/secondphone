@@ -84,32 +84,6 @@ func TestDeviceGlobalCapacityDoesNotEvictPendingGrants(t *testing.T) {
 	deviceRequest(t, s, url.Values{"client_id": {c.ClientID}}, 200)
 }
 
-func TestOwnerCookieTransitionKeepsAnExistingSession(t *testing.T) {
-	app, _, _ := newTestApp(t)
-	w := httptest.NewRecorder()
-	app.issueOwnerSession(w, httptest.NewRequest("POST", "https://example.org/approve", nil), "test")
-	c := ownerCookie(w.Result())
-	if c == nil || c.Name != "secondphone_owner" {
-		t.Fatal("new sessions need the SecondPhone cookie")
-	}
-	c.Name = "droidpod_owner"
-	req := httptest.NewRequest("GET", "https://example.org/approve", nil)
-	req.AddCookie(c)
-	app.pairingCode = func() (string, error) { return "", nil }
-	if app.ownerSession(req) == "" {
-		t.Fatal("old session lost with window closed")
-	}
-	app.revokeAll()
-	if app.ownerSession(req) != "" {
-		t.Fatal("old session bypassed revocation")
-	}
-	w = httptest.NewRecorder()
-	app.clearOwnerCookie(w, req)
-	if len(w.Result().Cookies()) != 2 {
-		t.Fatal("both cookie names must be cleared")
-	}
-}
-
 func TestPairingRequiresOwnerResetAcrossRestarts(t *testing.T) {
 	dir := t.TempDir()
 	a := newApp(dir, "http://127.0.0.1:1/rpc", "secret")

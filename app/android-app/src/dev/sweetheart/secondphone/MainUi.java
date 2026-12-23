@@ -3,8 +3,6 @@ package dev.sweetheart.secondphone;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * What the main screen shows for one state of the app, worked out without
@@ -19,11 +17,6 @@ final class MainUi {
     static final int TAB_HOME = 0;
     static final int TAB_SETTINGS = 1;
 
-    /** Where MagicDNS and HTTPS certificates are switched on; also the fallback when control gave no Funnel link. */
-    static final String DNS_SETTINGS_URL = "https://login.tailscale.com/admin/dns";
-    /** Where node key expiry can be disabled in the Tailscale admin console. */
-    static final String MACHINES_SETTINGS_URL = "https://login.tailscale.com/admin/machines";
-
     /** A colour by its role. MainActivity owns the palette. */
     enum Tone { ACCENT, AMBER, PLAIN, DIM }
     enum Status { CONNECTED, PAUSED, OFFLINE, WAITING, ATTENTION, RETRYING }
@@ -32,12 +25,8 @@ final class MainUi {
     enum Act {
         /** Pause or resume. */
         TOGGLE_PAUSE,
-        /** Open {@link Action#url}, a link that came from tsfunnel, after the check every such link gets. */
-        OPEN_TAILSCALE,
         /** Open {@link Action#url}, a link written into the app. */
         OPEN_WEB,
-        /** Switch to the Settings tab (for Tailscale node reset / network config). */
-        OPEN_SETTINGS,
         /** Go to Settings with the system checks unfolded. */
         SHOW_CHECKS,
         /** Ask Android for the POST_NOTIFICATIONS permission or open notification settings. */
@@ -93,8 +82,6 @@ final class MainUi {
     static final class Inputs {
         /** One snapshot for the whole pass, so the screen never mixes two states. */
         BridgeState st;
-        boolean tailnetOnly;
-        boolean relayMode;
         boolean paused;
         boolean notifOk;
         boolean accessOk;
@@ -113,8 +100,6 @@ final class MainUi {
         long elapsedNow;
         /** The time of day, in milliseconds since 1970: a used-up certificate limit ends at one. */
         long wallNow;
-        /** System.currentTimeMillis() / 1000 at the start of the pass. */
-        long nowSeconds;
         String pairingCode;
         boolean guardOn;
         boolean overlayOn;
@@ -142,10 +127,8 @@ final class MainUi {
 
     int activeTab;
     boolean showFirstRunSetup;
-    /** True when Tailscale is already live during first-run setup, offering an opt-in escape hatch to Home. */
+    /** True when the phone is already live during first-run setup, offering an opt-in escape hatch to Home. */
     boolean canSkipSetup;
-    boolean tailnetOnly;
-    boolean relayMode;
     boolean live;
     boolean paused;
     boolean notifOk;
@@ -157,14 +140,10 @@ final class MainUi {
     int activeSetupIdx;
     boolean needRestricted;
 
-    // ---- The Tailscale step, shown by the first-run setup and by the system checks
+    // ---- The connection step, shown by the first-run setup and by the system checks
 
     String tsTitle;
     int tsState;
-    String tsDesc;
-    String tsAction;
-    boolean tsPrimary;
-    Action tsRun;
     String tsSubDone;
     String tsSubProgress;
 
@@ -192,11 +171,6 @@ final class MainUi {
     /** Null while pairing is not locked. */
     String pairingLockText;
     String urlText;
-    // Match only addresses the desktop helper can reproduce exactly.
-    private static final String LABEL = "([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)";
-    private static final Pattern MCP_ADDRESS = Pattern.compile(
-            "https://" + LABEL + "\\." + LABEL + "\\.ts\\.net/mcp");
-    String connectionNames;
     boolean hasUrl;
     String agentHint;
     String setupPrompt;
@@ -246,15 +220,7 @@ final class MainUi {
         MainUi ui = new MainUi();
         UiStrings s = in.strings != null ? in.strings : UiStrings.english();
         BridgeState st = in.st;
-        String authUrl = st.authUrl;
-        String setupError = st.setupError;
-        String tsStartError = st.tsStartError;
-        boolean tailnetOnly = in.tailnetOnly;
         boolean live = st.funnelReady;
-        boolean relayMode = in.relayMode;
-        boolean needsLogin = !relayMode && !live && !authUrl.isEmpty();
-        boolean needsFunnel = !relayMode && !live && !needsLogin && !setupError.isEmpty();
-        boolean hasStartError = !live && !needsLogin && !needsFunnel && !tsStartError.isEmpty();
         boolean paused = in.paused;
 
         boolean notifOk = in.notifOk;
@@ -283,8 +249,6 @@ final class MainUi {
         ui.activeTab = in.activeTab;
         ui.showFirstRunSetup = in.activeTab == TAB_HOME && !setupCompletedOnce && done < 5;
         ui.canSkipSetup = ui.showFirstRunSetup && live;
-        ui.tailnetOnly = tailnetOnly;
-        ui.relayMode = relayMode;
         ui.live = live;
         ui.paused = paused;
         ui.notifOk = notifOk;
@@ -294,11 +258,11 @@ final class MainUi {
         ui.batteryOk = batteryOk;
         ui.done = done;
 
-        // ---- The Tailscale step (used by both First-Run Setup and Settings System Checks)
-        ui.tsTitle = s.get(relayMode ? UiStrings.Key.RELAY_STEP_TITLE : tailnetOnly ? UiStrings.Key.TS_STEP_TITLE_TAILNET : UiStrings.Key.TS_STEP_TITLE_FUNNEL);
+        // ---- The connection step (used by both First-Run Setup and Settings System Checks)
+        ui.tsTitle = s.get(UiStrings.Key.RELAY_STEP_TITLE);
         if (live) {
             ui.tsState = DONE;
-        } else if (relayMode) {
+        } else {
             ui.tsState = WAITING;
             ui.tsSubProgress = s.get(st.tsOnline ? UiStrings.Key.RELAY_CONNECTED : UiStrings.Key.RELAY_CONNECTING);
             if (st.certProvisioning) {
@@ -306,52 +270,6 @@ final class MainUi {
                 ui.tsSubProgress = st.certError.isEmpty()
                         ? certWait(s.get(UiStrings.Key.TS_STEP_SUB_CERT_PREFIX), st.certProvisioningSince, in.elapsedNow, s)
                         : certErrorDetail(st.certError, in.wallNow, s);
-            }
-        } else if (needsLogin) {
-            ui.tsState = TODO;
-            ui.tsDesc = s.get(UiStrings.Key.TS_STEP_LOGIN_DESC);
-            ui.tsAction = s.get(UiStrings.Key.TS_STEP_LOGIN_ACTION);
-            ui.tsPrimary = true;
-            ui.tsRun = new Action(Act.OPEN_TAILSCALE, authUrl);
-        } else if (needsFunnel && tailnetOnly) {
-            ui.tsState = TODO;
-            ui.tsDesc = s.get(UiStrings.Key.TS_STEP_TAILNET_DNS_DESC);
-            ui.tsAction = s.get(UiStrings.Key.TS_STEP_TAILNET_DNS_ACTION);
-            ui.tsPrimary = true;
-            ui.tsRun = new Action(Act.OPEN_WEB, DNS_SETTINGS_URL);
-        } else if (needsFunnel) {
-            String helpUrl = st.funnelHelpUrl;
-            String target = helpUrl.isEmpty() ? DNS_SETTINGS_URL : helpUrl;
-            ui.tsState = TODO;
-            ui.tsDesc = s.get(setupError.contains("HTTPS")
-                    ? UiStrings.Key.TS_STEP_HTTPS_DESC
-                    : UiStrings.Key.TS_STEP_FUNNEL_DESC);
-            ui.tsAction = s.get(UiStrings.Key.TS_STEP_FUNNEL_ACTION);
-            ui.tsPrimary = true;
-            ui.tsRun = new Action(Act.OPEN_TAILSCALE, target);
-        } else if (hasStartError) {
-            ui.tsState = TODO;
-            ui.tsDesc = startErrorDesc(tsStartError, s);
-            ui.tsAction = s.get(UiStrings.Key.TS_STEP_START_ERROR_ACTION);
-            ui.tsPrimary = true;
-            ui.tsRun = new Action(Act.OPEN_SETTINGS);
-        } else {
-            ui.tsState = WAITING;
-            if (st.certProvisioning) {
-                ui.tsSubDone = s.get(UiStrings.Key.TS_STEP_SUB_CONNECTED);
-                if (!st.certError.isEmpty()) {
-                    ui.tsSubProgress = certErrorDetail(st.certError, in.wallNow, s);
-                } else {
-                    ui.tsSubProgress = certWait(s.get(UiStrings.Key.TS_STEP_SUB_CERT_PREFIX),
-                            st.certProvisioningSince, in.elapsedNow, s);
-                }
-            } else if (!st.mcpUrl.isEmpty()) {
-                ui.tsSubDone = s.get(UiStrings.Key.TS_STEP_SUB_CONNECTED);
-                ui.tsSubProgress = s.get(tailnetOnly
-                        ? UiStrings.Key.TS_STEP_SUB_STARTING_TAILNET
-                        : UiStrings.Key.TS_STEP_SUB_OPENING_FUNNEL);
-            } else {
-                ui.tsSubProgress = s.get(UiStrings.Key.TS_STEP_SUB_CONNECTING);
             }
         }
 
@@ -363,19 +281,18 @@ final class MainUi {
         // ---- Home Hero Banner
         int clients = st.clientCount;
         String names = st.clientNames;
-        String modeLabel = s.get(relayMode ? UiStrings.Key.RELAY_MODE : tailnetOnly ? UiStrings.Key.MODE_TAILNET_ONLY : UiStrings.Key.MODE_PUBLIC_FUNNEL);
         String lastStatus = "Starting…".equals(st.lastStatus) ? s.get(UiStrings.Key.STATUS_STARTING) : st.lastStatus;
-        if (paused && !needsLogin && !needsFunnel && !hasStartError) {
+        if (paused) {
             ui.status = Status.PAUSED;
             ui.statusTitle = s.get(UiStrings.Key.BANNER_PAUSED_TITLE);
             ui.statusDetail = s.get(UiStrings.Key.BANNER_PAUSED_DETAIL);
             ui.statusButton(s.get(UiStrings.Key.ACTION_RESUME), true, new Action(Act.TOGGLE_PAUSE));
-        } else if ((live || relayMode) && !st.tsOnline) {
+        } else if (!st.tsOnline) {
             // A dropped relay clears funnelReady but keeps the public address.
             // The cached address does not mean the listener can be reached.
             ui.status = Status.OFFLINE;
             ui.statusTitle = s.get(UiStrings.Key.BANNER_RECONNECTING_TITLE);
-            ui.statusDetail = s.get(relayMode ? UiStrings.Key.RELAY_OFFLINE : UiStrings.Key.BANNER_RECONNECTING_DETAIL);
+            ui.statusDetail = s.get(UiStrings.Key.RELAY_OFFLINE);
             ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
         } else if (live) {
             ui.status = Status.CONNECTED;
@@ -383,34 +300,11 @@ final class MainUi {
             String clientSummary = clients < 0 ? s.get(UiStrings.Key.BANNER_CLIENTS_CHECKING)
                     : (clients == 0 ? s.get(UiStrings.Key.BANNER_CLIENTS_NONE)
                             : s.plural(UiStrings.PluralKey.BANNER_CLIENTS_COUNT, clients, clients));
-            ui.statusDetail = s.get(UiStrings.Key.BANNER_LIVE_DETAIL, modeLabel, clientSummary);
-            if (relayMode && done == flags.length) {
+            ui.statusDetail = s.get(UiStrings.Key.BANNER_LIVE_DETAIL, s.get(UiStrings.Key.RELAY_MODE), clientSummary);
+            if (done == flags.length) {
                 ui.statusDetail += "\n" + s.get(UiStrings.Key.STANDALONE_READY);
             }
             ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
-        } else if (needsLogin) {
-            ui.status = Status.ATTENTION;
-            ui.statusTitle = s.get(st.tsKeyExpired
-                    ? UiStrings.Key.BANNER_KEY_EXPIRED_TITLE
-                    : UiStrings.Key.BANNER_LOGIN_TITLE);
-            ui.statusDetail = s.get(st.tsKeyExpired
-                    ? UiStrings.Key.BANNER_KEY_EXPIRED_DETAIL
-                    : UiStrings.Key.BANNER_LOGIN_DETAIL);
-            ui.statusButton(s.get(UiStrings.Key.ACTION_SIGN_IN), true, new Action(Act.OPEN_TAILSCALE, authUrl));
-        } else if (needsFunnel) {
-            String helpUrl = st.funnelHelpUrl;
-            String target = helpUrl.isEmpty() ? DNS_SETTINGS_URL : helpUrl;
-            ui.status = Status.ATTENTION;
-            ui.statusTitle = s.get(tailnetOnly
-                    ? UiStrings.Key.BANNER_HTTPS_SETUP_TITLE
-                    : UiStrings.Key.BANNER_FUNNEL_SETUP_TITLE);
-            ui.statusDetail = lastStatus;
-            ui.statusButton(s.get(UiStrings.Key.ACTION_CONFIGURE), true, new Action(Act.OPEN_TAILSCALE, target));
-        } else if (hasStartError) {
-            ui.status = Status.ATTENTION;
-            ui.statusTitle = s.get(UiStrings.Key.BANNER_START_ERROR_TITLE);
-            ui.statusDetail = startErrorDesc(tsStartError, s);
-            ui.statusButton(s.get(UiStrings.Key.TAB_SETTINGS), true, new Action(Act.OPEN_SETTINGS));
         } else if (st.certProvisioning) {
             if (!st.certError.isEmpty()) {
                 ui.status = Status.RETRYING;
@@ -419,23 +313,20 @@ final class MainUi {
             } else {
                 ui.status = Status.WAITING;
                 ui.statusTitle = s.get(UiStrings.Key.BANNER_CERT_TITLE);
-                String progress = certWait("Let's Encrypt", st.certProvisioningSince, in.elapsedNow, s);
-                ui.statusDetail = relayMode ? progress : s.get(UiStrings.Key.BANNER_CERT_DETAIL, progress);
+                ui.statusDetail = certWait("Let's Encrypt", st.certProvisioningSince, in.elapsedNow, s);
             }
-            ui.statusButton(s.get(paused ? UiStrings.Key.ACTION_RESUME : UiStrings.Key.ACTION_PAUSE),
-                    paused, new Action(Act.TOGGLE_PAUSE));
+            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
         } else {
             ui.status = Status.WAITING;
             ui.statusTitle = s.get(!st.mcpUrl.isEmpty()
                     ? UiStrings.Key.BANNER_STARTING_LISTENER_TITLE
-                    : relayMode ? UiStrings.Key.RELAY_CONNECTING : UiStrings.Key.BANNER_CONNECTING_TITLE);
+                    : UiStrings.Key.RELAY_CONNECTING);
             ui.statusDetail = lastStatus;
-            ui.statusButton(s.get(paused ? UiStrings.Key.ACTION_RESUME : UiStrings.Key.ACTION_PAUSE),
-                    paused, new Action(Act.TOGGLE_PAUSE));
+            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
         }
 
-        // Home warning banner when one or more permissions drop, Tailscale key
-        // expiry is close, or Android killed the app.
+        // Home warning banner when one or more permissions drop, or Android
+        // killed the app.
         List<MissingCheck> missing = new ArrayList<>();
         if (!accessOk) {
             missing.add(new MissingCheck("accessibility",
@@ -469,14 +360,6 @@ final class MainUi {
             ui.warningAction = s.get(UiStrings.Key.ACTION_CHECKS);
             ui.warningRun = new Action(Act.SHOW_CHECKS);
             ui.missingChecks = Collections.unmodifiableList(missing);
-        } else if (!relayMode && !st.tsKeyExpired && st.tsKeyExpiringSoon && st.tsKeyExpiryAt > 0L) {
-            int days = Alerts.daysUntilKeyExpiry(st.tsKeyExpiryAt, in.nowSeconds);
-            ui.warningVisible = true;
-            ui.warningText = days <= 1
-                    ? s.get(UiStrings.Key.WARNING_KEY_EXPIRES_24H)
-                    : s.plural(UiStrings.PluralKey.WARNING_KEY_EXPIRES_DAYS, days, days);
-            ui.warningAction = s.get(UiStrings.Key.ACTION_CONSOLE);
-            ui.warningRun = new Action(Act.OPEN_WEB, MACHINES_SETTINGS_URL);
         } else if (!st.recentBackgroundKillNotice.isEmpty()) {
             ui.warningVisible = true;
             ui.warningText = UiStrings.bgKillNotice(st.recentBackgroundKillNotice, s);
@@ -510,21 +393,11 @@ final class MainUi {
         ui.urlText = ui.hasUrl ? url : s.get(UiStrings.Key.MCP_URL_PLACEHOLDER);
 
         if (live && st.tsOnline && !paused && ui.hasUrl) {
-            Matcher address = MCP_ADDRESS.matcher(url);
-            if (!relayMode && address.matches()) {
-                ui.connectionNames = s.get(UiStrings.Key.CONNECTION_NAMES_FORMAT, address.group(1), address.group(2));
-            }
-            if (lockMs == 0) {
-                ui.setupPrompt = s.get(relayMode ? UiStrings.Key.RELAY_SETUP_PROMPT : tailnetOnly
-                        ? UiStrings.Key.PROMPT_SETUP_TAILNET
-                        : UiStrings.Key.PROMPT_SETUP_FUNNEL, url);
-            }
+            if (lockMs == 0) ui.setupPrompt = s.get(UiStrings.Key.RELAY_SETUP_PROMPT, url);
             if (clients > 0) {
                 ui.firstPrompt = s.get(UiStrings.Key.PROMPT_FIRST);
             }
-            ui.agentHint = s.get(clients > 0 ? UiStrings.Key.AGENT_HINT_PAIRED
-                    : tailnetOnly ? UiStrings.Key.AGENT_HINT_TAILNET
-                    : UiStrings.Key.AGENT_HINT_FUNNEL);
+            ui.agentHint = s.get(clients > 0 ? UiStrings.Key.AGENT_HINT_PAIRED : UiStrings.Key.AGENT_HINT_FUNNEL);
         }
 
         List<BridgeState.ConnectedClient> clientList = st.connectedClients;
@@ -664,20 +537,6 @@ final class MainUi {
             webhookLineTone = lastOk ? Tone.ACCENT : Tone.AMBER;
         }
         webhookTestEnabled = !testing;
-    }
-
-    private static String startErrorDesc(String err, UiStrings s) {
-        String code = TsEvents.normalizeStartError(err);
-        if (TsEvents.ERR_IPV6_UNAVAILABLE.equals(code)) {
-            return s.get(UiStrings.Key.TS_STEP_START_ERROR_IPV6_DESC);
-        }
-        if (TsEvents.ERR_TIMEOUT.equals(code)) {
-            return s.get(UiStrings.Key.TS_STEP_START_ERROR_TIMEOUT_DESC);
-        }
-        if (TsEvents.ERR_RESET_FAILED.equals(code)) {
-            return s.get(UiStrings.Key.TS_STEP_START_ERROR_RESET_DESC);
-        }
-        return s.get(UiStrings.Key.TS_STEP_START_ERROR_DESC);
     }
 
     /** How long the certificate has been on its way, for a line that starts with prefix. */

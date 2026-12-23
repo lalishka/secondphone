@@ -24,7 +24,7 @@ type singleCookieJar struct{ c *http.Cookie }
 func (j *singleCookieJar) SetCookies(*url.URL, []*http.Cookie) {}
 func (j *singleCookieJar) Cookies(*url.URL) []*http.Cookie     { return []*http.Cookie{j.c} }
 
-// Behind the real Funnel/tailnet listener the public base is https, which
+// Behind the relay the public base is https, which
 // alone marks the cookie Secure whatever the request looks like.
 func TestOwnerCookieSecureWithHTTPSPublicBase(t *testing.T) {
 	app, _, _ := newTestApp(t)
@@ -33,11 +33,6 @@ func TestOwnerCookieSecureWithHTTPSPublicBase(t *testing.T) {
 	app.issueOwnerSession(w, httptest.NewRequest(http.MethodPost, "/approve/ap_test1234", nil), "test")
 	if c := ownerCookie(w.Result()); c == nil || !c.Secure {
 		t.Errorf("cookie with an https public base = %+v", c)
-	}
-	w = httptest.NewRecorder()
-	app.clearOwnerCookie(w, httptest.NewRequest(http.MethodPost, "/approve/ap_test1234", nil))
-	if c := ownerCookie(w.Result()); c == nil || !c.Secure {
-		t.Errorf("clearing cookie with an https public base = %+v", c)
 	}
 }
 

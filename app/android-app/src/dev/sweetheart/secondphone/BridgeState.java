@@ -4,8 +4,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * What the app knows about its own server right now: the link, Tailscale's
- * health, the paired clients, the host's restrictions.
+ * What the app knows about its own server right now: the link to the relay,
+ * the paired clients, the host's restrictions.
  *
  * <p>The service writes it from several threads (tsfunnel's event reader, the
  * control poller, the main thread) and the activity and the accessibility
@@ -75,14 +75,7 @@ final class BridgeState {
 
     final boolean funnelReady;
     final String mcpUrl;
-    final String authUrl;
     final String lastStatus;
-    /** Non-empty while tsnet reports that Funnel, MagicDNS or HTTPS is not enabled for this tailnet. */
-    final String setupError;
-    /** Tailscale admin link that enables Funnel for this node, when control offers one. */
-    final String funnelHelpUrl;
-    /** Non-empty when tsnet.Up fails before joining the tailnet (e.g. IPv6 allocation error). */
-    final String tsStartError;
     final boolean certProvisioning;
     /** SystemClock.elapsedRealtime() when the current ACME certificate request started, or 0. */
     final long certProvisioningSince;
@@ -90,13 +83,8 @@ final class BridgeState {
     final String certError;
     /** True while a BridgeService instance is alive in this process. */
     final boolean serviceRunning;
-    /** Live Tailscale health reported by tsfunnel's watchdog. */
+    /** Whether the relay has this phone online. */
     final boolean tsOnline;
-    final String tsBackendState;
-    final boolean tsKeyExpired;
-    /** Unix seconds when the Tailscale node key expires, or 0 if expiry is disabled. */
-    final long tsKeyExpiryAt;
-    final boolean tsKeyExpiringSoon;
     /** Host power / background data restrictions that can break always-on connectivity. */
     final boolean powerSaveMode;
     final boolean backgroundDataRestricted;
@@ -150,20 +138,12 @@ final class BridgeState {
     private BridgeState(Editor e) {
         funnelReady = e.funnelReady;
         mcpUrl = e.mcpUrl;
-        authUrl = e.authUrl;
         lastStatus = e.lastStatus;
-        setupError = e.setupError;
-        funnelHelpUrl = e.funnelHelpUrl;
-        tsStartError = e.tsStartError;
         certProvisioning = e.certProvisioning;
         certProvisioningSince = e.certProvisioningSince;
         certError = e.certError;
         serviceRunning = e.serviceRunning;
         tsOnline = e.tsOnline;
-        tsBackendState = e.tsBackendState;
-        tsKeyExpired = e.tsKeyExpired;
-        tsKeyExpiryAt = e.tsKeyExpiryAt;
-        tsKeyExpiringSoon = e.tsKeyExpiringSoon;
         powerSaveMode = e.powerSaveMode;
         backgroundDataRestricted = e.backgroundDataRestricted;
         recentBackgroundKillNotice = e.recentBackgroundKillNotice;
@@ -196,20 +176,12 @@ final class BridgeState {
     static final class Editor {
         boolean funnelReady = false;
         String mcpUrl = "";
-        String authUrl = "";
         String lastStatus = "Starting…";
-        String setupError = "";
-        String funnelHelpUrl = "";
-        String tsStartError = "";
         boolean certProvisioning = false;
         long certProvisioningSince = 0L;
         String certError = "";
         boolean serviceRunning = false;
         boolean tsOnline = true;
-        String tsBackendState = "";
-        boolean tsKeyExpired = false;
-        long tsKeyExpiryAt = 0L;
-        boolean tsKeyExpiringSoon = false;
         boolean powerSaveMode = false;
         boolean backgroundDataRestricted = false;
         String recentBackgroundKillNotice = "";
@@ -243,20 +215,12 @@ final class BridgeState {
         private Editor(BridgeState s) {
             funnelReady = s.funnelReady;
             mcpUrl = s.mcpUrl;
-            authUrl = s.authUrl;
             lastStatus = s.lastStatus;
-            setupError = s.setupError;
-            funnelHelpUrl = s.funnelHelpUrl;
-            tsStartError = s.tsStartError;
             certProvisioning = s.certProvisioning;
             certProvisioningSince = s.certProvisioningSince;
             certError = s.certError;
             serviceRunning = s.serviceRunning;
             tsOnline = s.tsOnline;
-            tsBackendState = s.tsBackendState;
-            tsKeyExpired = s.tsKeyExpired;
-            tsKeyExpiryAt = s.tsKeyExpiryAt;
-            tsKeyExpiringSoon = s.tsKeyExpiringSoon;
             powerSaveMode = s.powerSaveMode;
             backgroundDataRestricted = s.backgroundDataRestricted;
             recentBackgroundKillNotice = s.recentBackgroundKillNotice;

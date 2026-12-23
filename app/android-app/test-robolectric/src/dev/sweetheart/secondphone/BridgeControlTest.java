@@ -221,7 +221,6 @@ public class BridgeControlTest {
             call(log, "tsfunnel fails", () -> ControlClient.revokeAll(TestApp.app()));
 
             log.title("unlocking pairing");
-            call(log, "time left on the lock", () -> ControlClient.pairingLockRemainingMs());
             tsfunnel.answer("/control/pairing_unlock", 200, "{\"ok\":false,\"error\":\"store_failed\"}");
             call(log, "tsfunnel answers 200 but not ok", () -> {
                 ControlClient.unlockPairing();
@@ -232,7 +231,6 @@ public class BridgeControlTest {
                 ControlClient.unlockPairing();
                 return "nothing";
             });
-            call(log, "time left on the lock", () -> ControlClient.pairingLockRemainingMs());
             Golden.check("control-clients", log.text());
         }
     }

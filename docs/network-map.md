@@ -32,7 +32,7 @@ TLS from the MCP client ends at C, on the phone. The relay sees the server name 
 
 | Code | Role |
 | --- | --- |
-| `tsfunnel/main.go`, `parseMode()` | `TS_MODE` empty or `relay` selects the relay. The Tailscale modes remain in the code but the app does not offer them |
+| `tsfunnel/main.go` | Reads the environment the app sets, opens the state directory and the control API, and calls `serveRelay()` |
 | `tsfunnel/relay_transport.go`, `serveRelay()` | Loads or creates `relay-device.key` exactly once, connects, checks that the relay assigned the hostname derived from that key, sets the public base URL, and serves HTTPS on the tunnel listener. Reports ready only when the tunnel is online and a certificate exists |
 | `tsfunnel/limits.go` | Limits public connections (256), headers and request sizes |
 | `tsfunnel/routes.go` | `/health`, OAuth metadata, registration and authorization. Issuer and endpoints come from the assigned public origin. `GET /mcp` answers 405 (`Allow: POST, DELETE`): the phone pushes nothing, so it offers no event stream, as [the MCP transport allows](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#listening-for-messages-from-the-server) |

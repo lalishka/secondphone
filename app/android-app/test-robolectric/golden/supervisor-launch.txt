@@ -1,12 +1,9 @@
 == the service starts and the tsfunnel binary is not there
   state lastStatus: "Starting…" -> "Missing libtsfunnel.so at /tmp/droidpod-test-native/libtsfunnel.so"
-  pref ts_hostname: null -> pixel
   status notification: "Missing libtsfunnel.so at /tmp/droidpod-test-native/libtsfunnel.so"
 == the binary is there: the next try, 5 seconds after the last, launches it
   state lastStatus: "Missing libtsfunnel.so at /tmp/droidpod-test-native/libtsfunnel.so" -> "Connecting to relay…"
   status notification: "Connecting to relay…"
-  given: TS_HOSTNAME=pixel
-  given: TS_MODE=relay
   given: RELAY_ADDR=relay.sp.log8.kr:443
   given: SECONDPHONE_PAUSED is not set
   given: SECONDPHONE_AGENT_CONNECTIONS is not set
@@ -26,16 +23,13 @@
   status notification: "Serving MCP through the relay."
 == the process ends with code 7
   state funnelReady: true -> false
-  state lastStatus: "Serving MCP through the relay." -> "Tailscale process stopped (7). Restarting…"
-  status notification: "Tailscale process stopped (7). Restarting…"
+  state lastStatus: "Serving MCP through the relay." -> "Connection process stopped (7). Restarting…"
+  status notification: "Connection process stopped (7). Restarting…"
 == 3 seconds later it is launched again, with what the settings say by then
-  state lastStatus: "Tailscale process stopped (7). Restarting…" -> "Connecting to relay…"
+  state lastStatus: "Connection process stopped (7). Restarting…" -> "Connecting to relay…"
   pref paused: null -> true
   pref relay_addr: null -> relay.example.net:8443
-  pref ts_hostname: pixel -> pixel-two
   status notification: "Paused. Remote access can resume from a connected AI with control."
-  given: TS_HOSTNAME=pixel-two
-  given: TS_MODE=relay
   given: RELAY_ADDR=relay.example.net:8443
   given: SECONDPHONE_PAUSED=1
   given: SECONDPHONE_AGENT_CONNECTIONS is not set
@@ -49,5 +43,5 @@
   given: ANDROID_DEFAULT_IFACE is not set
   given: ANDROID_DNS is not set
 == the service stops: the loop ends after the process does
-  state lastStatus: "Connecting to relay…" -> "Tailscale process stopped (7). Restarting…"
+  state lastStatus: "Connecting to relay…" -> "Connection process stopped (7). Restarting…"
   launches: 2

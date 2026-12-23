@@ -570,13 +570,10 @@ func TestAndroidDNSConcurrentLookupsAndUpdates(t *testing.T) {
 
 func TestFormatCertError(t *testing.T) {
 	got := formatCertError(errors.New(
-		"500 Internal Server Error: acme.GetReg:\n\tGet \"https://acme-v02.api.letsencrypt.org/acme/acct/secret?token=1\": dial tcp: lookup acme-v02.api.letsencrypt.org: i/o timeout",
+		"acme.GetReg:\n\tGet \"https://acme-v02.api.letsencrypt.org/acme/acct/secret?token=1\": dial tcp: lookup acme-v02.api.letsencrypt.org: i/o timeout",
 	))
 	if strings.Contains(got, "/acme/acct") || strings.Contains(got, "token=1") {
 		t.Fatalf("formatCertError leaked URL path/query: %q", got)
-	}
-	if strings.HasPrefix(got, "500 Internal Server Error:") {
-		t.Fatalf("formatCertError kept redundant 500 prefix: %q", got)
 	}
 	if !strings.Contains(got, "acme-v02.api.letsencrypt.org") || !strings.Contains(got, "i/o timeout") {
 		t.Fatalf("formatCertError dropped host or cause: %q", got)

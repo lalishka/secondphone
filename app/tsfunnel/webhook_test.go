@@ -38,8 +38,7 @@ type hookRig struct {
 
 	mu      sync.Mutex
 	calls   []hookCall
-	direct  []string // addresses dialed over the open internet
-	tailnet []string // addresses dialed through the tailnet node
+	direct  []string // addresses dialed
 	got     chan hookCall
 	respond func(w http.ResponseWriter, r *http.Request)
 }
@@ -74,8 +73,6 @@ func newHookRig(t *testing.T) *hookRig {
 			return []netip.Addr{netip.MustParseAddr("203.0.113.10"), netip.MustParseAddr("::1")}, nil
 		case "mapped.example":
 			return []netip.Addr{netip.MustParseAddr("::ffff:127.0.0.1")}, nil
-		case "other.tail9999.ts.net":
-			return []netip.Addr{netip.MustParseAddr("198.51.100.20")}, nil
 		}
 		return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 	}
@@ -95,19 +92,6 @@ func (r *hookRig) dialer(seen *[]string) func(context.Context, string, string) (
 	}
 }
 
-// useTailnet brings the stand-in tailnet node up, with one device on it.
-func (r *hookRig) useTailnet() {
-	r.app.webhooks.setTailnet(
-		r.dialer(&r.tailnet),
-		func(_ context.Context, host string) []netip.Addr {
-			if host == "my-mac.tail1234.ts.net" || host == "my-mac" {
-				return []netip.Addr{netip.MustParseAddr("100.64.0.7")}
-			}
-			return nil
-		},
-	)
-}
-
 func (r *hookRig) post(t *testing.T, body map[string]any) (int, map[string]any) {
 	t.Helper()
 	raw, _ := json.Marshal(body)
@@ -125,10 +109,10 @@ func (r *hookRig) wait(t *testing.T) hookCall {
 	}
 }
 
-func (r *hookRig) counts() (calls int, direct, tailnet []string) {
+func (r *hookRig) counts() (calls int, direct []string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return len(r.calls), append([]string(nil), r.direct...), append([]string(nil), r.tailnet...)
+	return len(r.calls), append([]string(nil), r.direct...)
 }
 
 func wantSignature(secret string, body []byte) string {
@@ -186,8 +170,8 @@ func TestWebhookTestEventIsSignedAndDelivered(t *testing.T) {
 	if serverVersion == "" {
 		t.Errorf("serverVersion is empty")
 	}
-	if _, direct, tailnet := rig.counts(); len(direct) != 1 || direct[0] != "203.0.113.10:80" || len(tailnet) != 0 {
-		t.Errorf("dialed direct=%v tailnet=%v, want the resolved public address", direct, tailnet)
+	if _, direct := rig.counts(); len(direct) != 1 || direct[0] != "203.0.113.10:80" {
+		t.Errorf("dialed %v, want the resolved public address", direct)
 	}
 
 	_, st := control(t, rig.ctl, "secret", "GET", "/control/status", "")
@@ -260,7 +244,7 @@ func TestWebhookRejectsBadRequests(t *testing.T) {
 	if status, _ := control(t, rig.ctl, "secret", "GET", "/control/webhook", ""); status != http.StatusMethodNotAllowed {
 		t.Errorf("GET: status %d, want 405", status)
 	}
-	if calls, direct, _ := rig.counts(); calls != 0 || len(direct) != 0 {
+	if calls, direct := rig.counts(); calls != 0 || len(direct) != 0 {
 		t.Errorf("a rejected request still went out: calls=%d dials=%v", calls, direct)
 	}
 }
@@ -269,7 +253,6 @@ func TestWebhookRejectsBadRequests(t *testing.T) {
 // (127.0.0.1:19788) must be out of reach however the address is spelled.
 func TestWebhookBlocksLoopbackAndNonHTTPSchemes(t *testing.T) {
 	rig := newHookRig(t)
-	rig.useTailnet()
 	for _, target := range []string{
 		"",
 		"hooks.example/no-scheme",
@@ -322,8 +305,8 @@ func TestWebhookBlocksLoopbackAndNonHTTPSchemes(t *testing.T) {
 		}
 	}
 
-	if calls, direct, tailnet := rig.counts(); calls != 0 || len(direct) != 0 || len(tailnet) != 0 {
-		t.Errorf("a blocked target was dialed: calls=%d direct=%v tailnet=%v", calls, direct, tailnet)
+	if calls, direct := rig.counts(); calls != 0 || len(direct) != 0 {
+		t.Errorf("a blocked target was dialed: calls=%d direct=%v", calls, direct)
 	}
 }
 
@@ -473,7 +456,7 @@ func TestWebhookHoldsNotificationsWhilePaused(t *testing.T) {
 	if st := rig.app.webhooks.snapshot(); st.Dropped != 2 || st.Sent != 0 || st.Failed != 0 {
 		t.Fatalf("status while paused = %+v, want 2 dropped and nothing sent", st)
 	}
-	if calls, direct, _ := rig.counts(); calls != 0 || len(direct) != 0 {
+	if calls, direct := rig.counts(); calls != 0 || len(direct) != 0 {
 		t.Fatalf("a notification left the phone while paused: calls=%d dials=%v", calls, direct)
 	}
 
@@ -523,30 +506,6 @@ func TestWebhookQueueIsBounded(t *testing.T) {
 	}
 	for i := 0; i < accepted; i++ {
 		rig.wait(t)
-	}
-}
-
-func TestParseMode(t *testing.T) {
-	for raw, want := range map[string]string{
-		"":          modeRelay,
-		"relay":     modeRelay,
-		"funnel":    modeFunnel,
-		"Funnel":    modeFunnel,
-		" funnel\n": modeFunnel,
-		"tailnet":   modeTailnet,
-		"TAILNET":   modeTailnet,
-		" tailnet ": modeTailnet,
-	} {
-		if got, err := parseMode(raw); err != nil || got != want {
-			t.Errorf("parseMode(%q) = %q, %v; want %q", raw, got, err, want)
-		}
-	}
-	for _, raw := range []string{"public", "private", "tailnet-only", "funnel,tailnet", "1", "true", "off"} {
-		if got, err := parseMode(raw); err == nil {
-			t.Errorf("parseMode(%q) = %q, want an error", raw, got)
-		} else if !strings.Contains(err.Error(), "TS_MODE") {
-			t.Errorf("parseMode(%q) error %q should name TS_MODE", raw, err)
-		}
 	}
 }
 

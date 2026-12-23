@@ -83,14 +83,10 @@ public class ContractTest {
     /** Whether the service changes its state or its status on this event, from a fresh or a troubled state. */
     private static boolean changes(BridgeService service, String event, boolean troubled) {
         TestApp.reset();
-        // The Tailscale events only count in the mode a legacy build of tsfunnel runs in.
-        if (!event.startsWith("RELAY_")) TestApp.prefs().edit().putBoolean(Prefs.KEY_LEGACY_NETWORK, true).commit();
         if (troubled) {
             BridgeState.update(e -> {
                 e.tsOnline = false;
-                e.mcpUrl = "https://old.tail1234.ts.net/mcp";
-                e.setupError = "an earlier error";
-                e.funnelHelpUrl = "https://login.tailscale.com/f/earlier";
+                e.mcpUrl = "https://old.sp.log8.kr/mcp";
                 e.certProvisioning = true;
                 e.certProvisioningSince = 1L;
                 e.certError = "an earlier cert error";

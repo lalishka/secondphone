@@ -41,7 +41,6 @@ class BrandingTest(unittest.TestCase):
     def test_updater_defaults_off_and_our_release_origin(self) -> None:
         prefs = ANDROID / "src/dev/sweetheart/secondphone/Prefs.java"
         text = prefs.read_text()
-        self.assertIn("DEFAULT_HOSTNAME = \"secondphone\"", text)
         self.assertIn("getBoolean(KEY_UPDATE_CHECKS, false)", text)
         # Agents may update unless the owner turns it off (owner decision 2026-12-22).
         self.assertIn("getBoolean(KEY_AGENT_UPDATES, true)", text)

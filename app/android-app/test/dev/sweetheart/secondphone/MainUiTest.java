@@ -2,8 +2,6 @@ package dev.sweetheart.secondphone;
 
 /** What the main screen shows for a given state, worked out without a view. */
 final class MainUiTest {
-    private static final long NOW = 1_765_500_000L;
-
     static void run() {
         relayStates();
         certificate();
@@ -18,7 +16,6 @@ final class MainUiTest {
         bs.funnelReady = false;
         bs.mcpUrl = "";
         bs.lastStatus = "Starting…";
-        bs.setupError = "";
         bs.certProvisioning = false;
         bs.certProvisioningSince = 0L;
         bs.certError = "";
@@ -46,7 +43,6 @@ final class MainUiTest {
             reset(bs);
             setup.apply(bs);
         });
-        in.relayMode = true;
         in.notifOk = true;
         in.accessOk = true;
         in.listenerOk = true;
@@ -56,7 +52,6 @@ final class MainUiTest {
         in.manualSetupStep = -1;
         in.sdk = 36;
         in.elapsedNow = 100_000L;
-        in.nowSeconds = NOW;
         in.pairingCode = "123456";
         in.appVersion = "0.7.19";
         in.updateBlocker = "";
@@ -69,7 +64,7 @@ final class MainUiTest {
             bs.mcpUrl = "https://example.org/mcp";
             bs.clientCount = 1;
             bs.funnelReady = true;
-            TsEvents.apply(bs, "RELAY_OFFLINE", false, true, 0, UiStrings.english());
+            TsEvents.apply(bs, "RELAY_OFFLINE", 0, UiStrings.english());
         });
         MainUi ui = MainUi.of(in);
         Check.eq("Offline", ui.statusTitle, "a dropped relay is offline even when an address remains");
@@ -80,9 +75,9 @@ final class MainUiTest {
         Check.eq("Paused", ui.statusTitle, "pause has priority");
         Check.that(ui.statusPrimary && ui.statusRun.act == MainUi.Act.TOGGLE_PAUSE, "and puts Resume forward");
         in.paused = false;
-        in.st = BridgeState.update(bs -> TsEvents.apply(bs, "RELAY_ONLINE", false, true, 0, UiStrings.english()));
+        in.st = BridgeState.update(bs -> TsEvents.apply(bs, "RELAY_ONLINE", 0, UiStrings.english()));
         Check.that(!MainUi.of(in).live, "wait for the certificate before showing connected");
-        in.st = BridgeState.update(bs -> TsEvents.apply(bs, "RELAY_READY", false, true, 0, UiStrings.english()));
+        in.st = BridgeState.update(bs -> TsEvents.apply(bs, "RELAY_READY", 0, UiStrings.english()));
         Check.eq("Connected", MainUi.of(in).statusTitle, "relay and TLS ready");
     }
 
@@ -241,7 +236,7 @@ final class MainUiTest {
         Check.eq("메모리 부족으로 Android가 세컨폰을 중지했습니다. 배터리 사용을 제한 없음으로 유지하세요.",
                 ui.warningText, "the stop notice is translated on the screen");
         Check.eq(BridgeState.BG_KILL_LOW_MEMORY,
-                StatusIssues.collect(in.st, true, true, true, true, true, NOW).get(0).userAction,
+                StatusIssues.collect(in.st, true, true, true, true, true).get(0).userAction,
                 "and stays English for phone_status");
     }
 }

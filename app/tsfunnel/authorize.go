@@ -508,12 +508,6 @@ func writeConsentPage(w http.ResponseWriter, status int, cat *catalog, page stri
 	_, _ = io.WriteString(w, page+tail)
 }
 
-// formatWait rounds a lockout up to whole seconds, or whole minutes from one
-// minute on, so the page never tells the user to come back too early.
-func formatWait(d time.Duration) string {
-	return formatWaitWith(defaultCatalog, d)
-}
-
 func formatWaitWith(cat *catalog, d time.Duration) string {
 	if cat == nil {
 		cat = defaultCatalog

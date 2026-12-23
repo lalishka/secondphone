@@ -7,13 +7,12 @@ import (
 	"io"
 	"log"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 )
 
 // The Android app follows this process through marker lines: MCP_URL=,
-// READY Funnel listening, TS_NEEDS_LOGIN= and so on. They travel on the same
+// RELAY_READY, CERT_ERROR= and so on. They travel on the same
 // pipe as the ordinary log, and the log repeats things a remote caller
 // chooses (a request path, a client name, whatever a library decides to
 // print), newlines included. So a marker counts only on a line that starts
@@ -81,20 +80,6 @@ func emit(format string, args ...any) {
 		return
 	}
 	_, _ = processOut.Write([]byte(eventPrefix + msg + "\n"))
-}
-
-// loginURLPattern is the sign-in link tsnet prints while the node is logged
-// out. Only this exact shape is passed on to the app as something to open.
-var loginURLPattern = regexp.MustCompile(`https://login\.tailscale\.com/a/[0-9A-Za-z]+`)
-
-// userLogf is tsnet's UserLogf: it logs the line and hands a sign-in link in
-// it to the app as an event.
-func userLogf(format string, args ...any) {
-	line := fmt.Sprintf(format, args...)
-	log.Print("[tsnet] " + oneLine(line, eventMaxLen))
-	if u := loginURLPattern.FindString(line); u != "" {
-		emit("TS_LOGIN_URL=%s", u)
-	}
 }
 
 // routeLabel names a request path for the log without repeating it: the path

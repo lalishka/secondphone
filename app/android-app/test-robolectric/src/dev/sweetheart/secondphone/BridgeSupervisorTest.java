@@ -55,9 +55,6 @@ public class BridgeSupervisorTest {
         Transcript log = new Transcript();
         Bridge b = new Bridge(log);
         b.service.getApplicationInfo().nativeLibraryDir = LIB.getPath();
-        TestApp.prefs().edit()
-                .putString(Prefs.KEY_HOSTNAME, "pixel")
-                .commit();
         Set<Thread> before = Thread.getAllStackTraces().keySet();
 
         log.title("the service starts and the tsfunnel binary is not there");
@@ -80,12 +77,11 @@ public class BridgeSupervisorTest {
         log.title("the process ends with code 7");
         new File(RUN, "exit.1").createNewFile();
         await("the status to say it stopped",
-                () -> BridgeState.get().lastStatus.startsWith("Tailscale process stopped"));
+                () -> BridgeState.get().lastStatus.startsWith("Connection process stopped"));
         log.effects();
 
         log.title("3 seconds later it is launched again, with what the settings say by then");
         TestApp.prefs().edit()
-                .putString(Prefs.KEY_HOSTNAME, "pixel-two")
                 .putString(Prefs.KEY_RELAY_ADDR, "relay.example.net:8443")
                 .putBoolean(Prefs.KEY_PAUSED, true)
                 .commit();
@@ -231,7 +227,7 @@ public class BridgeSupervisorTest {
                 + "n=$(cat " + run + "/count 2>/dev/null || echo 0)\n"
                 + "n=$((n+1))\n"
                 + "echo $n > " + run + "/count\n"
-                + "for v in TS_HOSTNAME TS_MODE RELAY_ADDR SECONDPHONE_PAUSED SECONDPHONE_AGENT_CONNECTIONS LOCAL_RPC_URL LOCAL_CONTROL_ADDR LOCAL_SECRET"
+                + "for v in RELAY_ADDR SECONDPHONE_PAUSED SECONDPHONE_AGENT_CONNECTIONS LOCAL_RPC_URL LOCAL_CONTROL_ADDR LOCAL_SECRET"
                 + " TS_STATE_DIR HOME TMPDIR ANDROID_IFACES ANDROID_DEFAULT_IFACE ANDROID_DNS; do\n"
                 + "  if eval \"[ -n \\\"\\${$v+x}\\\" ]\"; then eval \"echo $v=\\$$v\"; else echo \"$v is not set\"; fi\n"
                 + "done > " + run + "/env.$n\n"
