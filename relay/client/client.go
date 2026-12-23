@@ -55,13 +55,24 @@ func Host(key ed25519.PublicKey, domain string) string {
 
 // Listen starts the tunnel loop in the background.
 func Listen(opts Options) (*Listener, error) {
+	opts, err := opts.withDefaults()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	l := &Listener{opts: opts, conns: make(chan net.Conn), ctx: ctx, cancel: cancel, up: make(chan struct{})}
+	go l.loop()
+	return l, nil
+}
+
+func (opts Options) withDefaults() (Options, error) {
 	if len(opts.Key) != ed25519.PrivateKeySize {
-		return nil, errors.New("client: ed25519 private key required")
+		return opts, errors.New("client: ed25519 private key required")
 	}
 	if opts.ControlHost == "" {
 		h, _, err := net.SplitHostPort(opts.RelayAddr)
 		if err != nil {
-			return nil, err
+			return opts, err
 		}
 		opts.ControlHost = h
 	}
@@ -72,10 +83,35 @@ func Listen(opts Options) (*Listener, error) {
 		d := &net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}
 		opts.Dial = d.DialContext
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	l := &Listener{opts: opts, conns: make(chan net.Conn), ctx: ctx, cancel: cancel, up: make(chan struct{})}
-	go l.loop()
-	return l, nil
+	return opts, nil
+}
+
+// dialControl opens a TLS connection to the relay's control host that speaks alpn.
+func (opts Options) dialControl(ctx context.Context, alpn string) (*tls.Conn, error) {
+	dial, cancel := context.WithTimeout(ctx, 20*time.Second)
+	raw, err := opts.Dial(dial, "tcp", opts.RelayAddr)
+	cancel()
+	if err != nil {
+		return nil, err
+	}
+	tcfg := &tls.Config{}
+	if opts.TLS != nil {
+		tcfg = opts.TLS.Clone()
+	}
+	tcfg.ServerName = opts.ControlHost
+	tcfg.NextProtos = []string{alpn}
+	tcfg.MinVersion = tls.VersionTLS12
+	tc := tls.Client(raw, tcfg)
+	_ = tc.SetDeadline(time.Now().Add(20 * time.Second))
+	if err := tc.Handshake(); err != nil {
+		tc.Close()
+		return nil, err
+	}
+	if tc.ConnectionState().NegotiatedProtocol != alpn {
+		tc.Close()
+		return nil, errors.New("relay does not speak " + alpn)
+	}
+	return tc, nil
 }
 
 // WaitOnline blocks until the first tunnel is up and returns the public host.
@@ -154,28 +190,9 @@ func retryDelay(backoff, lived time.Duration) (wait, next time.Duration) {
 }
 
 func (l *Listener) session(online func(host string)) error {
-	ctx, cancel := context.WithTimeout(l.ctx, 20*time.Second)
-	raw, err := l.opts.Dial(ctx, "tcp", l.opts.RelayAddr)
-	cancel()
+	tc, err := l.opts.dialControl(l.ctx, proto.TunnelALPN)
 	if err != nil {
 		return err
-	}
-	tcfg := &tls.Config{}
-	if l.opts.TLS != nil {
-		tcfg = l.opts.TLS.Clone()
-	}
-	tcfg.ServerName = l.opts.ControlHost
-	tcfg.NextProtos = []string{proto.TunnelALPN}
-	tcfg.MinVersion = tls.VersionTLS12
-	tc := tls.Client(raw, tcfg)
-	_ = tc.SetDeadline(time.Now().Add(20 * time.Second))
-	if err := tc.Handshake(); err != nil {
-		tc.Close()
-		return err
-	}
-	if tc.ConnectionState().NegotiatedProtocol != proto.TunnelALPN {
-		tc.Close()
-		return errors.New("relay does not speak " + proto.TunnelALPN)
 	}
 	host, err := handshake(tc, l.opts.Key, l.opts.ControlHost)
 	if err != nil {
@@ -215,17 +232,11 @@ func (l *Listener) session(online func(host string)) error {
 
 func handshake(c net.Conn, key ed25519.PrivateKey, controlHost string) (string, error) {
 	pub := key.Public().(ed25519.PublicKey)
-	if err := proto.WriteMsg(c, proto.Hello{V: proto.Version, Pub: pub}); err != nil {
+	nonce, err := hello(c, pub)
+	if err != nil {
 		return "", err
 	}
-	var ch proto.Challenge
-	if err := proto.ReadMsg(c, &ch); err != nil {
-		return "", fmt.Errorf("challenge: %w", err)
-	}
-	if len(ch.Nonce) < 16 {
-		return "", errors.New("short nonce")
-	}
-	sig := ed25519.Sign(key, proto.SignedMessage(ch.Nonce, controlHost))
+	sig := ed25519.Sign(key, proto.SignedMessage(nonce, controlHost))
 	if err := proto.WriteMsg(c, proto.Proof{Sig: sig}); err != nil {
 		return "", err
 	}
@@ -240,6 +251,21 @@ func handshake(c net.Conn, key ed25519.PrivateKey, controlHost string) (string, 
 		return "", errors.New("relay assigned a host for a different key")
 	}
 	return w.Host, nil
+}
+
+// hello says which key this phone has and returns the nonce to sign.
+func hello(c net.Conn, pub ed25519.PublicKey) ([]byte, error) {
+	if err := proto.WriteMsg(c, proto.Hello{V: proto.Version, Pub: pub}); err != nil {
+		return nil, err
+	}
+	var ch proto.Challenge
+	if err := proto.ReadMsg(c, &ch); err != nil {
+		return nil, fmt.Errorf("challenge: %w", err)
+	}
+	if len(ch.Nonce) < 16 {
+		return nil, errors.New("short nonce")
+	}
+	return ch.Nonce, nil
 }
 
 type relayAddr string

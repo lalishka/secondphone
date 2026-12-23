@@ -89,6 +89,8 @@ type Config struct {
 	// Contacts shown on the info pages and in security.txt.
 	AbuseEmail    string
 	SecurityEmail string
+	// SecondCA offers phones a second certificate authority; nil: never.
+	SecondCA *SecondCA
 }
 
 type Server struct {
@@ -111,6 +113,7 @@ type Server struct {
 	newKeys       registrations        // new keys in the last hour, relay-wide
 	conns         map[*activity]struct{}
 	limits        limitLog
+	bind          *bindDesk // nil without Config.SecondCA
 }
 
 // activity records the last byte in each direction on a forwarded connection.
@@ -219,15 +222,22 @@ func New(cfg Config) *Server {
 		t := cfg.TLS.Clone()
 		// The info page is served over HTTP/1.1 only; drop h2 so clients don't pick it.
 		protos := []string{proto.TunnelALPN}
+		if cfg.SecondCA != nil {
+			protos = append(protos, proto.BindALPN)
+		}
 		for _, p := range t.NextProtos {
-			if p != "h2" && p != proto.TunnelALPN {
+			if p != "h2" && p != proto.TunnelALPN && p != proto.BindALPN {
 				protos = append(protos, p)
 			}
 		}
 		t.NextProtos = protos
 		cfg.TLS = t
 	}
-	return &Server{cfg: cfg, limits: limitLog{logf: cfg.Logf, every: limitLogEvery}, phones: map[string]*phone{}, started: time.Now(),
+	var desk *bindDesk
+	if cfg.SecondCA != nil {
+		desk = &bindDesk{cfg: cfg.SecondCA.withDefaults(), byIP: map[netip.Addr][]time.Time{}, recent: map[string]givenBinding{}}
+	}
+	return &Server{cfg: cfg, bind: desk, limits: limitLog{logf: cfg.Logf, every: limitLogEvery}, phones: map[string]*phone{}, started: time.Now(),
 		onlineCh: make(chan struct{}), offline: map[string]time.Time{}, seen: map[string]time.Time{}, conns: map[*activity]struct{}{}}
 }
 
@@ -526,6 +536,10 @@ func (s *Server) handleControl(c net.Conn, ip netip.Addr, tunnels bool) {
 		tc.Close()
 		return
 	}
+	if tunnels && s.bind != nil && tc.ConnectionState().NegotiatedProtocol == proto.BindALPN {
+		s.serveBind(tc, ip)
+		return
+	}
 	if !tunnels || tc.ConnectionState().NegotiatedProtocol != proto.TunnelALPN {
 		_ = tc.SetDeadline(time.Time{})
 		serveInfoPage(tc, s.page())
@@ -582,28 +596,34 @@ func tunnelConfig() *yamux.Config {
 }
 
 func (s *Server) authenticate(c net.Conn) (string, error) {
-	var h proto.Hello
-	if err := proto.ReadMsg(c, &h); err != nil {
-		return "", errors.New("bad hello")
-	}
-	if h.V != proto.Version || len(h.Pub) != ed25519.PublicKeySize {
-		return "", errors.New("unsupported version or key")
-	}
-	nonce := make([]byte, 32)
-	if _, err := rand.Read(nonce); err != nil {
-		return "", err
-	}
-	if err := proto.WriteMsg(c, proto.Challenge{Nonce: nonce}); err != nil {
+	pub, nonce, err := challenge(c)
+	if err != nil {
 		return "", err
 	}
 	var pr proto.Proof
 	if err := proto.ReadMsg(c, &pr); err != nil {
 		return "", errors.New("bad proof")
 	}
-	if !ed25519.Verify(ed25519.PublicKey(h.Pub), proto.SignedMessage(nonce, s.cfg.ControlHost), pr.Sig) {
+	if !ed25519.Verify(pub, proto.SignedMessage(nonce, s.cfg.ControlHost), pr.Sig) {
 		return "", errors.New("signature check failed")
 	}
-	return proto.DeviceID(ed25519.PublicKey(h.Pub)), nil
+	return proto.DeviceID(pub), nil
+}
+
+// challenge reads which key a phone says it has and sends the nonce to sign.
+func challenge(c net.Conn) (pub ed25519.PublicKey, nonce []byte, err error) {
+	var h proto.Hello
+	if err := proto.ReadMsg(c, &h); err != nil {
+		return nil, nil, errors.New("bad hello")
+	}
+	if h.V != proto.Version || len(h.Pub) != ed25519.PublicKeySize {
+		return nil, nil, errors.New("unsupported version or key")
+	}
+	nonce = make([]byte, 32)
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, nil, err
+	}
+	return h.Pub, nonce, proto.WriteMsg(c, proto.Challenge{Nonce: nonce})
 }
 
 const (

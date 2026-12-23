@@ -17,6 +17,10 @@ const (
 	limitPhones        = "-max-phones"
 	limitRegistrations = "-registrations-per-ip-hour"
 	limitNewKeys       = "new keys per hour, relay-wide"
+	limitBindPhone     = "second CA accounts per phone"
+	limitBindIP        = "second CA accounts per IP and hour"
+	limitBindHour      = "second CA accounts per hour, relay-wide"
+	limitBindDay       = "second CA accounts per day, relay-wide"
 )
 
 // limitLog says which limit turned something away, without flooding the log:
