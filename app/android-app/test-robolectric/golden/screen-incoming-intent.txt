@@ -57,7 +57,6 @@ ScrollView
           LinearLayout
             Text "Scripts" color=#FF162235 size=19
           Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
-          Text "No saved scripts." color=#FF59697D size=14 top=12
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           Text "Updates" color=#FF162235 size=19
           LinearLayout top=14

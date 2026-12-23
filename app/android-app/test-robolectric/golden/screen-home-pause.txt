@@ -75,6 +75,7 @@ ScrollView
         Text "SecondPhone <version>" color=#FF506076 size=13 top=14
 > tap "Pause"
   state ownerSessionCount: -1 -> 0
+  state scriptsKnown: false -> true
   pref paused: null -> true
   toast: "Paused. Remote access is off."
   sent to tsfunnel: GET /control/status

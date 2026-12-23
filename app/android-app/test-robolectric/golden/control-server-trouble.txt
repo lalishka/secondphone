@@ -7,7 +7,6 @@
   state clientCount: 1 -> -1
   state clientNames: "Claude" -> ""
   state connectedClients: [c1|Claude|1765500000] -> []
-  state scriptsKnown: true -> false
 == the control port answers, but not with a status
   state clientCount: -1 -> 1
   state clientNames: "" -> "Claude"

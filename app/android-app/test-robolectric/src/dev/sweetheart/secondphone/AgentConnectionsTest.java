@@ -27,8 +27,6 @@ import org.robolectric.util.ReflectionHelpers;
 @RunWith(RobolectricTestRunner.class)
 public class AgentConnectionsTest {
     private final Uri USB = Uri.parse("content://dev.sweetheart.secondphone.usbapproval");
-    private final boolean scriptsKnown = BridgeState.get().scriptsKnown;
-    private final List<BridgeState.SavedScript> savedScripts = BridgeState.get().savedScripts;
 
     @Before public void reset() {
         TestApp.reset();
@@ -40,10 +38,6 @@ public class AgentConnectionsTest {
     @After public void forget() {
         ShadowBinder.setCallingUid(Process.myUid());
         TestApp.settle();
-        BridgeState.update(e -> {
-            e.scriptsKnown = scriptsKnown;
-            e.savedScripts = savedScripts;
-        });
     }
 
     private static NotificationManager notices() {

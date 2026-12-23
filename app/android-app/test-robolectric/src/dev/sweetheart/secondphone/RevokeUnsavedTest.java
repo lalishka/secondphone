@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -31,17 +30,6 @@ public class RevokeUnsavedTest {
             e.connectedClients = Collections.unmodifiableList(Arrays.asList(new BridgeState.ConnectedClient("c1", "Claude", 1L)));
         });
     }
-
-    /** What the status answer filled in and TestApp.reset does not know of. */
-    @After public void forget() {
-        BridgeState.update(e -> {
-            e.scriptsKnown = scriptsKnown;
-            e.savedScripts = savedScripts;
-        });
-    }
-
-    private final boolean scriptsKnown = BridgeState.get().scriptsKnown;
-    private final java.util.List<BridgeState.SavedScript> savedScripts = BridgeState.get().savedScripts;
 
     private void revoke(String path, String button) throws Exception {
         try (FakeTsfunnel tsfunnel = new FakeTsfunnel()) {

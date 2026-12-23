@@ -3,6 +3,7 @@
   state tsBackendState: "" -> "Running"
   state clientCount: -1 -> 0
   state ownerSessionCount: -1 -> 0
+  state scriptsKnown: false -> true
   sent to tsfunnel: GET /control/status
 > tsfunnel reports a node that is starting
   state tsOnline: true -> false

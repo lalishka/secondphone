@@ -27,10 +27,6 @@ public class UpdateScreenTest {
             e.funnelReady = true;
             e.mcpUrl = "https://droidpod.tail1234.ts.net/mcp";
             e.clientCount = 0;
-            // Another test's scripts and activity do not belong on this screen.
-            e.scriptsKnown = false;
-            e.savedScripts = null;
-            e.activityLastAt = 0L;
         });
         ReflectionHelpers.setStaticField(Updater.class, "net", github);
         packages = shadowOf(TestApp.app().getPackageManager());

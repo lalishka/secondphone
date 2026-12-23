@@ -7,7 +7,6 @@
   state clientCount: 1 -> -1
   state clientNames: "Claude" -> ""
   state connectedClients: [c1|Claude|1765500000] -> []
-  state scriptsKnown: true -> false
   toast: "Could not reach the server. Nothing was revoked; try again in a moment."
 > state: the client is still listed
   state clientCount: -1 -> 1

@@ -188,11 +188,6 @@ ScrollView
           LinearLayout
             Text "Scripts" color=#FF162235 size=19
           Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
-          LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
-            LinearLayout desc="kakao_share_send. Built-in recipe · Disabled · Runs: 3" pad=12,10,12,10 tappable
-              Text "kakao_share_send" color=#FF506076 size=14
-              Text "Shares one message" color=#FF506076 size=14 top=2
-              Text "Built-in recipe · Disabled · Runs: 3" color=#FF506076 size=12 top=2
         LinearLayout bg=#FFFFFFFF pad=16,16,16,16 top=14
           Text "Updates" color=#FF162235 size=19
           LinearLayout top=14
@@ -358,11 +353,6 @@ ScrollView
             LinearLayout
 -             Text "Scripts" color=#FF162235 size=19
 -           Text "Agents can run JavaScript on the phone in one call and save scripts to run again. Built-in recipes come with the app. Switch any of them off here." color=#FF506076 size=14 top=4
--           LinearLayout bg=#FFF3F6FA stroke=#FFE7EBF1/1 top=12
--             LinearLayout desc="kakao_share_send. Built-in recipe · Disabled · Runs: 3" pad=12,10,12,10 tappable
--               Text "kakao_share_send" color=#FF506076 size=14
--               Text "Shares one message" color=#FF506076 size=14 top=2
--               Text "Built-in recipe · Disabled · Runs: 3" color=#FF506076 size=12 top=2
 +             LinearLayout
 +               Text "Paired AI" color=#FF162235 size=19
 +               Text "Checking…" color=#FF506076 size=14 top=2

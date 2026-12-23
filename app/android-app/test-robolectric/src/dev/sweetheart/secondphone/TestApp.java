@@ -10,6 +10,8 @@ import android.os.Looper;
 import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.os.PowerManager;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Locale;
@@ -61,44 +63,7 @@ final class TestApp {
         org.robolectric.util.ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", 0L);
         prefs().edit().clear()
                 .putBoolean(Prefs.KEY_LEGACY_NETWORK, true).commit();
-        BridgeState.update(e -> {
-            e.funnelReady = false;
-            e.mcpUrl = "";
-            e.authUrl = "";
-            e.lastStatus = "Starting…";
-            e.setupError = "";
-            e.funnelHelpUrl = "";
-            e.tsStartError = "";
-            e.certProvisioning = false;
-            e.certProvisioningSince = 0L;
-            e.certError = "";
-            e.serviceRunning = false;
-            e.tsOnline = true;
-            e.tsBackendState = "";
-            e.tsKeyExpired = false;
-            e.tsKeyExpiryAt = 0L;
-            e.tsKeyExpiringSoon = false;
-            e.powerSaveMode = false;
-            e.backgroundDataRestricted = false;
-            e.recentBackgroundKillNotice = "";
-            e.clientCount = -1;
-            e.ownerSessionCount = -1;
-            e.clientNames = "";
-            e.connectedClients = Collections.<BridgeState.ConnectedClient>emptyList();
-            e.pairingLockedUntilElapsed = 0L;
-            e.pairingFailures = 0;
-            e.webhookLast = "";
-            e.webhookLastOk = true;
-            e.updateLatest = "";
-            e.updateCheckedAt = 0L;
-            e.updateChecking = false;
-            e.updateCheckFailed = false;
-            e.updatePhase = UpdateRules.IDLE;
-            e.updatePercent = 0;
-            e.updateError = "";
-            e.legacyScreenshotReady = false;
-            e.legacyConsentPending = false;
-        });
+        BridgeState.update(TestApp::asAtFirstStart);
         ReflectionHelpers.setStaticField(Updater.class, "job", null);
         ReflectionHelpers.setStaticField(Updater.class, "lastTryElapsed", -1L);
         // No test may reach GitHub.
@@ -118,6 +83,24 @@ final class TestApp {
         }
         PhoneAccessibilityService.lastPackage = "";
         allow(false, false, false, false);
+    }
+
+    /**
+     * Every field of BridgeState as it is when the app's process starts. Taken
+     * from a new Editor rather than listed here, so that a field added later
+     * cannot carry what one test left over into the next one's screen.
+     */
+    private static void asAtFirstStart(BridgeState.Editor e) {
+        BridgeState.Editor fresh = ReflectionHelpers.callConstructor(BridgeState.Editor.class);
+        try {
+            for (Field f : BridgeState.Editor.class.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) || f.isSynthetic()) continue;
+                f.setAccessible(true);
+                f.set(e, f.get(fresh));
+            }
+        } catch (IllegalAccessException ex) {
+            throw new RuntimeException(ex);
+        }
     }
 
     /** What the setup screen checks: notifications, the accessibility service, notification access, battery. */

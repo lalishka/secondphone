@@ -119,6 +119,7 @@ ScrollView
   state clientNames: "Claude, Cursor" -> "Cursor"
   state ownerSessionCount: -1 -> 0
   state connectedClients: [client-claude-0123456789|Claude|1765500000, c2|Cursor|0] -> [c2|Cursor|0]
+  state scriptsKnown: false -> true
   toast: "Revoked Claude."
   sent to tsfunnel: GET /control/status
 == Claude is gone (changes)
