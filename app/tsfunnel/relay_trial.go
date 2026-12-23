@@ -340,7 +340,7 @@ func servedBase(ctx context.Context) string {
 // relayTrialServer is how a trial reaches the world; tests replace parts.
 type relayTrialServer struct {
 	listen func(addr string, onState func(string)) (*client.Listener, error)
-	tls    func(host string) *tls.Config
+	tls    func(addr, host string) *tls.Config
 	check  func(ctx context.Context, host string) error
 	retry  time.Duration
 }
@@ -361,7 +361,7 @@ func (a *App) relayTrialOpener(pub ed25519.PublicKey, s relayTrialServer) relayO
 		if err := onHost(host); err != nil {
 			return err
 		}
-		cfg := s.tls(host)
+		cfg := s.tls(addr, host)
 		cfg.NextProtos = []string{"http/1.1", acme.ALPNProto}
 		public := limitListener(tls.NewListener(l, cfg), maxPublicConns)
 		srv := newPublicServer(a)

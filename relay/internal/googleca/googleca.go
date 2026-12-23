@@ -29,10 +29,7 @@ import (
 
 const scope = "https://www.googleapis.com/auth/cloud-platform"
 
-var apiEndpoints = map[string]string{
-	proto.GoogleCA:        "https://publicca.googleapis.com",
-	proto.GoogleStagingCA: "https://preprod-publicca.googleapis.com",
-}
+const apiEndpoint = "https://publicca.googleapis.com"
 
 // Source signs in with a service account that has the role
 // roles/publicca.externalAccountKeyCreator and nothing else.
@@ -41,7 +38,8 @@ type Source struct {
 	// and never kept, so a new key needs no restart.
 	KeyFile string
 
-	endpoints map[string]string // tests
+	// Endpoint replaces the API's address in tests.
+	Endpoint string
 }
 
 type serviceAccount struct {
@@ -56,11 +54,11 @@ type serviceAccount struct {
 // NewEAB returns a fresh account secret, good for one ACME account within 7
 // days. Errors name the step and the HTTP status only: they are logged.
 func (s *Source) NewEAB(ctx context.Context, ca string) (acme.EAB, error) {
-	endpoints := s.endpoints
-	if endpoints == nil {
-		endpoints = apiEndpoints
+	endpoint := s.Endpoint
+	if endpoint == "" {
+		endpoint = apiEndpoint
 	}
-	if endpoints[ca] == "" {
+	if ca != proto.GoogleCA {
 		return acme.EAB{}, errors.New("unknown authority")
 	}
 	sa, err := s.account()
@@ -73,7 +71,7 @@ func (s *Source) NewEAB(ctx context.Context, ca string) (acme.EAB, error) {
 	}
 	const step = "Google account key"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		endpoints[ca]+"/v1/projects/"+url.PathEscape(sa.ProjectID)+"/locations/global/externalAccountKeys", strings.NewReader("{}"))
+		endpoint+"/v1/projects/"+url.PathEscape(sa.ProjectID)+"/locations/global/externalAccountKeys", strings.NewReader("{}"))
 	if err != nil {
 		return acme.EAB{}, errors.New(step + ": bad address")
 	}

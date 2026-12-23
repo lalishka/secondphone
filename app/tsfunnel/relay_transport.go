@@ -27,6 +27,22 @@ const stagingACMEURL = "https://acme-staging-v02.api.letsencrypt.org/directory"
 // Production uses Let's Encrypt's default directory. The cache is separate, but both builds share one identity.
 var relayACMEDirectory string
 
+// Set to "1" at link time to leave the first certificate authority out, to try
+// the second one on a phone of your own.
+var relaySecondCAOnly string
+
+// secondCA is who gives a certificate when the first authority's limit is
+// reached. The relay at addr vouches for the phone there. With test
+// certificates (directory is set) there is none.
+func secondCA(addr string, key ed25519.PrivateKey, directory string) *client.SecondAuthority {
+	if directory != "" {
+		return nil
+	}
+	second := client.Google(client.Options{RelayAddr: addr, Key: key})
+	second.Only = relaySecondCAOnly == "1"
+	return second
+}
+
 func validDNSName(host string) bool {
 	if len(host) > 253 || net.ParseIP(host) != nil || !strings.Contains(host, ".") {
 		return false
@@ -245,7 +261,9 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 		listen: func(addr string, onState func(string)) (*client.Listener, error) {
 			return client.Listen(client.Options{RelayAddr: addr, Key: key, OnState: onState})
 		},
-		tls: func(h string) *tls.Config { return client.CertManager(h, cacheDir, "", directory) },
+		tls: func(addr, h string) *tls.Config {
+			return client.CertManager(client.CertOptions{Host: h, CacheDir: cacheDir, Directory: directory, Second: secondCA(addr, key, directory)})
+		},
 		check: func(ctx context.Context, h string) error {
 			if directory == stagingACMEURL {
 				return probeStagingHealth(ctx, h)
@@ -254,7 +272,7 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 		},
 		retry: relayRetryEvery,
 	}))
-	tlsCfg := client.CertManager(host, cacheDir, "", directory)
+	tlsCfg := client.CertManager(client.CertOptions{Host: host, CacheDir: cacheDir, Directory: directory, Second: secondCA(address, key, directory)})
 	// The connection limiter wraps TLS connections, so net/http does not
 	// negotiate HTTP/2 automatically. Keep HTTP/1.1 and the ACME challenge.
 	tlsCfg.NextProtos = []string{"http/1.1", acme.ALPNProto}

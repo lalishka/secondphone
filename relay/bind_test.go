@@ -189,7 +189,7 @@ func TestBindingIsRefused(t *testing.T) {
 		b := startBindRelay(t, server.SecondCA{})
 		key := newKey(t)
 		b.startPhone(t, key, "ok")
-		for _, off := range []string{"", "# google\n", proto.GoogleStagingCA + "\n"} {
+		for _, off := range []string{"", "# google\n", " \n"} {
 			b.enable(t, off)
 			_, err := b.bind(key, accountKey(t))
 			if r := refusal(t, err); r.Code != proto.BindOff {
@@ -238,9 +238,16 @@ func TestBindingIsRefused(t *testing.T) {
 			t.Fatal(r)
 		}
 	})
-	if n := len(proto.SecondCADirectories); n != 2 {
-		t.Fatalf("%d authorities", n)
-	}
+	t.Run("for an authority this relay does not know", func(t *testing.T) {
+		b := startBindRelay(t, server.SecondCA{})
+		path := filepath.Join(t.TempDir(), "on")
+		if err := os.WriteFile(path, []byte("another\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.srv.LoadSecondCAFile(path); err == nil {
+			t.Fatal("unknown authority accepted")
+		}
+	})
 }
 
 func TestBindingLimits(t *testing.T) {

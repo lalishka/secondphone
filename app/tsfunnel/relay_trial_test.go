@@ -396,7 +396,7 @@ func TestATrialServesBothRelaysAtOnce(t *testing.T) {
 		listen: func(addr string, onState func(string)) (*client.Listener, error) {
 			return client.Listen(client.Options{RelayAddr: addr, Key: key, OnState: onState, Dial: dial, TLS: &tls.Config{RootCAs: pool}})
 		},
-		tls: func(host string) *tls.Config {
+		tls: func(_, host string) *tls.Config {
 			c := leaf(host)
 			return &tls.Config{GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return &c, nil }}
 		},
@@ -420,7 +420,7 @@ func TestATrialServesBothRelaysAtOnce(t *testing.T) {
 	if _, err := l.WaitOnline(online); err != nil {
 		t.Fatal(err)
 	}
-	go func() { _ = newPublicServer(f.app).Serve(tls.NewListener(l, parts.tls(oldHost))) }()
+	go func() { _ = newPublicServer(f.app).Serve(tls.NewListener(l, parts.tls("", oldHost))) }()
 	f.app.setRelay(first.control+":443", second.control+":443,relay.three.test:443", f.app.relayTrialOpener(pub, parts))
 
 	settings := func(host string, args map[string]any) map[string]any {

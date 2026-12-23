@@ -45,7 +45,7 @@ type SecondCA struct {
 	// NewEAB gets one fresh account secret from the named authority. Its error
 	// is logged, so it must hold nothing secret.
 	NewEAB func(ctx context.Context, ca string) (acme.EAB, error)
-	// Directories are the ACME directories by name; default proto.SecondCADirectories.
+	// Directories are the ACME directories by name; default Google's alone. Tests replace it.
 	Directories map[string]string
 	// StateFile keeps how many accounts were given, across restarts.
 	StateFile string
@@ -56,7 +56,7 @@ type SecondCA struct {
 func (c *SecondCA) withDefaults() *SecondCA {
 	d := *c
 	if d.Directories == nil {
-		d.Directories = proto.SecondCADirectories
+		d.Directories = map[string]string{proto.GoogleCA: proto.GoogleDirectory}
 	}
 	for _, l := range []struct {
 		v   *int
@@ -119,7 +119,7 @@ func (s *Server) LoadSecondCAFile(path string) error {
 			if line == "" || strings.HasPrefix(line, "#") {
 				continue
 			}
-			if proto.SecondCADirectories[line] == "" {
+			if s.bind.cfg.Directories[line] == "" {
 				return fmt.Errorf("second CA file line %d: unknown authority", i+1)
 			}
 			on[line] = true

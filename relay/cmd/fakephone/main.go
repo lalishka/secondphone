@@ -7,6 +7,8 @@
 // Certificates come from Let's Encrypt's staging directory, which clients do not
 // trust. -production asks for a real one: each new state directory then uses up
 // one of the 50 certificates a week that the whole registered domain gets.
+// -second (with -production) asks only the second authority, which the relay has
+// to vouch at.
 package main
 
 import (
@@ -33,18 +35,24 @@ func main() {
 	state := flag.String("state", "fakephone-state", "directory for the device key and certificates")
 	flag.Bool("staging", true, "use the Let's Encrypt staging directory (the default; kept for older scripts)")
 	production := flag.Bool("production", false, "get a real certificate, which counts toward the domain's weekly limit")
+	second := flag.Bool("second", false, "get the certificate from the second authority, Google, instead")
 	flag.Parse()
 	if err := os.MkdirAll(*state, 0o700); err != nil {
 		log.Fatal(err)
 	}
 	key := loadKey(filepath.Join(*state, "device.key"))
 	host := client.Host(key.Public().(ed25519.PublicKey), *domain)
-	tlsCfg := client.CertManager(host, filepath.Join(*state, "certs"), "", directory(*production))
-	l, err := client.Listen(client.Options{
-		RelayAddr: *relay,
-		Key:       key,
-		OnState:   func(s string) { log.Print("relay: ", s) },
-	})
+	opts := client.Options{RelayAddr: *relay, Key: key, OnState: func(s string) { log.Print("relay: ", s) }}
+	certs := client.CertOptions{Host: host, CacheDir: filepath.Join(*state, "certs"), Directory: directory(*production)}
+	if *second {
+		if !*production {
+			log.Fatal("-second gets a real certificate: add -production")
+		}
+		certs.Second = client.Google(opts)
+		certs.Second.Only = true
+	}
+	tlsCfg := client.CertManager(certs)
+	l, err := client.Listen(opts)
 	if err != nil {
 		log.Fatal(err)
 	}

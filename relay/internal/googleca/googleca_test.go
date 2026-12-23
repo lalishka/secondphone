@@ -72,7 +72,7 @@ func startGoogle(t *testing.T) *google {
 }
 
 func (g *google) source() *Source {
-	return &Source{KeyFile: g.keyFile, endpoints: map[string]string{proto.GoogleCA: g.URL}}
+	return &Source{KeyFile: g.keyFile, Endpoint: g.URL}
 }
 
 func TestNewEAB(t *testing.T) {

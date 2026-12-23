@@ -48,7 +48,7 @@ func main() {
 	securityEmail := flag.String("security-email", "", "security contact for security.txt")
 	drain := flag.Duration("drain", 10*time.Second, "on SIGTERM, wait up to this long for calls in flight")
 	phoneWait := flag.Duration("phone-wait", server.DefaultPhoneWait, "hold a call this long for a phone that is reconnecting (negative: refuse at once)")
-	secondCA := flag.String("second-ca-file", "", "file naming the second certificate authorities phones may use when Let's Encrypt's limit is reached (google, google-staging), one per line; none or no file: off. Reloaded on SIGHUP and every 30s")
+	secondCA := flag.String("second-ca-file", "", "file that names the second certificate authority phones may use when Let's Encrypt's limit is reached: a line \"google\". Empty or no file: off. Reloaded on SIGHUP and every 30s")
 	googleKey := flag.String("google-key-file", os.Getenv("SECONDPHONE_GOOGLE_KEY_FILE"), "key file of the Google Cloud service account that makes account secrets for the second authority (default $SECONDPHONE_GOOGLE_KEY_FILE)")
 	flag.Parse()
 	if *domain == "" {

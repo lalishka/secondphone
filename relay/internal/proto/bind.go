@@ -24,18 +24,13 @@ import (
 // does not know it ends the TLS handshake.
 const BindALPN = "secondphone-eab/1"
 
-// Second certificate authorities by the name used on the wire.
+// GoogleCA is Google Trust Services, by the name used on the wire, and
+// GoogleDirectory its ACME directory. Both sides take the address from here,
+// never from each other. Its test servers are named in tests only.
 const (
 	GoogleCA        = "google"
-	GoogleStagingCA = "google-staging"
+	GoogleDirectory = "https://dv.acme-v02.api.pki.goog/directory"
 )
-
-// SecondCADirectories are the ACME directories of the second authorities. Both
-// sides take the address from here, never from each other.
-var SecondCADirectories = map[string]string{
-	GoogleCA:        "https://dv.acme-v02.api.pki.goog/directory",
-	GoogleStagingCA: "https://dv.acme-v02.test-api.pki.goog/directory",
-}
 
 // Reasons in BindAnswer.Error.
 const (
