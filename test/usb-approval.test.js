@@ -194,7 +194,8 @@ test('setup --wifi keeps the one tap on the number: nothing is armed', async () 
   const {result,watched}=await runSetup(phone({arm:[{ok:true}]},calls),{wifi:true});
   assert.deepEqual(watched,[]);
   assert.equal(result.usbApproval,undefined);
-  assert.ok(!calls.some(c=>c.includes(USB_URI)));
+  // Setup only reads the switch AIs connect other AIs there.
+  assert.ok(!calls.some(c=>c.includes(USB_URI)&&!c.endsWith('--method by_ai')));
 });
 
 test('approval over USB waits up to 30 minutes by default', async () => {

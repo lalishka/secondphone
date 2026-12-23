@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {setupSummary,connectSummary,nextLine} from '../lib/summary.js';
+import {byAiLine,setupSummary,connectSummary,nextLine} from '../lib/summary.js';
 
 const URL='https://k7x2m.sp.log8.kr/mcp';
 
@@ -27,4 +27,14 @@ test('connect prints three lines', () => {
   const out=connectSummary([{agent:'claude',label:'Claude Code',result:'Registered in user scope'}],'secondphone',URL).split('\n');
   assert.equal(out.length,3);
   assert.match(out[0],/^✓ Claude Code: Registered in user scope$/);
+});
+
+test('setup says in one more line that a connected AI may approve others, only while that is on', () => {
+  const r={serial:'abc',mcpUrl:URL,name:'secondphone'};
+  const out=setupSummary({...r,byAi:true},['claude'],'en-US').split('\n');
+  assert.equal(out.length,4);
+  assert.match(out[2],/^A connected AI can also approve other AIs · turn off: .*--by-ai off$/);
+  assert.match(setupSummary({...r,byAi:true},['claude'],'ko-KR').split('\n')[2],/^연결된 AI 가 다른 AI 도 승인할 수 있음 · 끄기: .*--by-ai off$/);
+  for(const byAi of [false,undefined])assert.equal(setupSummary({...r,byAi},['claude']).split('\n').length,3);
+  assert.notEqual(byAiLine('en'),byAiLine('ko'));
 });

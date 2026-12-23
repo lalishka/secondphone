@@ -43,7 +43,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.11 setup --usb --agent <agent>
 
 - **No phone found** although the phone charges: the cable may charge only. Ask for the cable that came with the phone or another data cable, plugged straight into the computer (not a hub), and in the phone's USB notification pick **File transfer**. The command prints these steps too.
 - **The phone says unauthorized**: the box in step 4 was missed. Unplug and plug in again; if no box comes, Developer options → **Revoke USB debugging authorizations**, then plug in again.
-- The command prints three lines: what is ready, the next step, and where to go when stuck. Relay the next step, one at a time. `--verbose` prints every step, the prompts and the saved scripts.
+- The command prints what is ready, the next step, and where to go when stuck. While a connected AI may approve other AIs (on for a new install) it says so in one more line: tell the user that too. Relay the next step, one at a time. `--verbose` prints every step, the prompts and the saved scripts.
 
 **No cable at all.** Only then, offer Wi-Fi: `setup --wifi --agent <agent>` (Android 11 or newer, phone and computer on the same Wi-Fi; Developer options → **Wireless debugging** → **Pair device with QR code**). It also installs with adb, but whether Play Protect lets that install through has not been checked on a phone yet (확인 필요): if the phone shows the same block, a cable is the way.
 
@@ -51,7 +51,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.11 setup --usb --agent <agent>
 
 ## 4. Finish the connection yourself when the AI is you
 
-Every AI is approved on the phone once.
+Every AI is approved once.
 
 - **Approval over the cable is automatic.** `setup --usb` arms approval over the cable for 30 minutes. A short page opens in this computer's browser; on the consent page, in the same browser, the user presses **Approve on the phone instead**, and the command approves that one request over adb: no code and no tap on the phone. Keep the cable in until the AI is approved. If the 30 minutes run out, run `npx -y github:sweetheart-dev/secondphone#v0.4.11 approve` and press the button again. If the command says approval over USB is not available, or the page keeps waiting, fall back to the next item.
 - **Wi-Fi, or as a fallback**: the consent page offers two ways: type the 6-digit code from **Connect a new AI** on the phone, or press **Approve on the phone instead** and tap the number the page shows. Tell the user to tap **Connect a new AI** on the phone's Home tab first.

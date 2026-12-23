@@ -19,7 +19,7 @@ That one command:
 - opens the app if needed, waits until the phone is live on the relay, and prints its MCP address
 - registers the phone with the AI you named (`--agent`; Claude Code by default) as `secondphone`
 - arms approval over the cable for 30 minutes
-- prints three lines: what is ready, the next step, and where to go when stuck (`--verbose` prints every step and the setup prompt for a chat agent)
+- prints what is ready, the next step, and where to go when stuck, plus one line while a connected AI may approve other AIs (on for a new install; [turn it off](control.md)) (`--verbose` prints every step and the setup prompt for a chat agent)
 
 When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay charged and connected to the internet. After the phone restarts, unlock it once: Android starts apps such as SecondPhone again only after the first unlock following a reboot. How long it then takes to come back has not been measured yet.
 

@@ -215,3 +215,24 @@ test('a second phone is tied to the hub by default, and gets no new AI entry', a
     assert.equal(separate.hub,undefined);
   }finally{globalThis.fetch=saved;}
 });
+
+test('setup reads whether AIs may approve others, says so when on, and never sets it', async () => {
+  const byAi=(calls,answer)=>{const p=readyPhone(calls);const shell=p.shell;
+    p.shell=a=>{if(!a.includes('by_ai'))return shell(a);calls.push(a.join(' '));return answer;};return p;};
+  for(const [answer,want] of [['Result: Bundle[{json={"ok":true,"by_ai":true}}]',true],['Result: Bundle[{json={"ok":true,"by_ai":false}}]',false],['',undefined]]){
+    const calls=[],saved=[globalThis.fetch,process.env.XDG_CONFIG_HOME],dir=mkdtempSync(join(tmpdir(),'secondphone-byai-'));
+    try{
+      globalThis.fetch=fakeFetch([]);process.env.XDG_CONFIG_HOME=dir;
+      const r=await setup(byAi(calls,answer),{noClaude:true,url:URL_MCP},()=>{},{otherPhones:()=>[]});
+      assert.equal(r.byAi,want);
+      assert.equal(r.actions.some(a=>/--by-ai off/.test(a)),want===true);
+      const asked=calls.filter(c=>c.includes('by_ai'));
+      assert.equal(asked.length,1);
+      assert.doesNotMatch(asked[0],/--arg/);
+    }finally{
+      globalThis.fetch=saved[0];
+      if(saved[1]===undefined)delete process.env.XDG_CONFIG_HOME;else process.env.XDG_CONFIG_HOME=saved[1];
+      rmSync(dir,{recursive:true,force:true});
+    }
+  }
+});

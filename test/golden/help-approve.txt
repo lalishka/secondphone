@@ -5,7 +5,7 @@ USAGE
 
 FLAGS
   --off               Stop approving over USB now, and close the pairing window (it stops by itself after 30 minutes, or after one approval)
-  --by-ai on|off      Whether an AI that is already connected may approve new AIs and revoke them (off by default)
+  --by-ai on|off      Whether an AI that is already connected may approve new AIs and revoke them (on for a new install, off on a phone that updated to 0.4.12)
   --serial SERIAL     Phone to use when several are connected
   --url URL           The MCP URL from the app's Home tab, when it cannot be read from the phone
   --timeout SECONDS   How long to wait for the request, 1 to 1800 (default 1800)
@@ -22,7 +22,7 @@ NOTES
   setup --usb starts this for you. Run it again if the 30 minutes ran out.
   It arms the phone over adb for this computer's browser only: it opens a page in that browser, which hands it a one-time ticket. Then it waits for the request that the consent page's Approve on the phone instead parks from that same browser, and approves that one request. A request from anywhere else is never approved this way.
   Any approval ends it, also one by the 6-digit code or a tap on the phone. approve --off ends it early.
-  --by-ai is a switch, not an approval: run it once for each phone (0.4.12 or newer) and it stays until you change it, here or on the phone's Home tab. While it is on, a connected AI uses the tool phone_connections to approve, decline and revoke, and the phone only shows a notice. No AI can turn it on.
+  --by-ai is a switch, not an approval: it stays until you change it, here or on the phone's Home tab (0.4.12 or newer). On for a new install; a phone that updated from an older version stays off until you turn it on. While it is on, a connected AI uses the tool phone_connections to approve, decline and revoke, and the phone only shows a notice. No AI can turn it on.
   Only the adb shell can approve over USB; a remote AI cannot. If it fails, tap the number the page shows on the phone, or type the 6-digit code.
 
 LEARN MORE

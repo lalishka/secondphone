@@ -8,7 +8,7 @@ Everything here is on the phone, in the SecondPhone app.
 |---|---|
 | Pause control and webhooks | Tap **Pause** on Home or press and hold the control indicator at the top of the screen. A single tap on the indicator does nothing |
 | Disconnect one assistant | Home → **Connected clients** → **Revoke** next to it |
-| Let a connected AI approve new AIs and revoke them | Home → **Protection & activity** → **AIs connect other AIs** (off by default), or `secondphone approve --by-ai on` over the cable. The phone shows a notice each time ([details](security.md#approval-by-a-connected-ai)) |
+| Let a connected AI approve new AIs and revoke them | Home → **Protection & activity** → **AIs connect other AIs** (on for a new install; off on a phone that updated, until you turn it on), or `secondphone approve --by-ai on\|off` over the cable. The phone shows a notice each time ([details](security.md#approval-by-a-connected-ai)) |
 | Disconnect everything | Home → **Connected clients** → **Revoke All** |
 | Keep the AI out of an app | Home → **Protection & activity** → **Protected apps** → **Change** and pick the apps. **Protect sensitive apps** above it must stay on (it is by default) |
 | See what an assistant did | Home → **Protection & activity** → **Recent activity** → **View** |
