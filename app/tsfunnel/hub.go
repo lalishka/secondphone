@@ -129,6 +129,8 @@ type hubRemote struct {
 	// NextHost is where the phone answers once it has moved to another relay,
 	// noted before relay_confirm is sent there (hub_relay.go).
 	NextHost string `json:"next_host,omitempty"`
+	// ByAI: an AI added it (hub_join.go), not the owner over the cable.
+	ByAI bool `json:"by_ai,omitempty"`
 }
 
 // hubPin is kept on a target: a hub whose calls it accepts.
@@ -454,6 +456,7 @@ func (a *App) unpinHubBy(id, by string) (found bool, name string, err error) {
 			return false
 		}
 		found, name = true, p.Name
+		a.pinGoneLocked(p)
 		row := hubClientRow(p)
 		row.by = by
 		rows = append(rows, row)
@@ -818,16 +821,19 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 			scope = scopeRead
 		}
 		a.mu.Lock()
-		before, hubBefore, dropsBefore := slices.Clone(a.state.HubPins), a.state.Hub, a.state.ScriptDrops
+		before, hubBefore, dropsBefore, readBefore := slices.Clone(a.state.HubPins), a.state.Hub, a.state.ScriptDrops, a.state.ReadOnlyHubs
 		var replaced []string
 		a.state.HubPins = slices.DeleteFunc(a.state.HubPins, func(p hubPin) bool {
 			if p.Key == body.Key || p.Name == name {
 				replaced = append(replaced, hubKeyID(p.Key))
+				a.pinGoneLocked(p)
 				return true
 			}
 			return false
 		})
 		a.state.HubPins = append(a.state.HubPins, hubPin{Name: name, Key: body.Key, Host: host, Scope: scope, PinnedAt: a.now().Unix()})
+		// The owner decides anew what this hub may do.
+		a.state.ReadOnlyHubs = slices.DeleteFunc(slices.Clone(a.state.ReadOnlyHubs), func(k string) bool { return k == body.Key })
 		if self != "" && (a.state.Hub == nil || a.state.Hub.Name == "") {
 			next := hubState{Name: self}
 			if a.state.Hub != nil {
@@ -846,7 +852,7 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 		err = a.saveStateLocked()
 		if err != nil {
 			// Not kept on disk: not kept at all.
-			a.state.HubPins, a.state.Hub, a.state.ScriptDrops = before, hubBefore, dropsBefore
+			a.state.HubPins, a.state.Hub, a.state.ScriptDrops, a.state.ReadOnlyHubs = before, hubBefore, dropsBefore, readBefore
 		} else {
 			for _, id := range old {
 				a.dropScriptsLocked(id)
@@ -998,7 +1004,8 @@ func (a *App) controlHub(w http.ResponseWriter, action string, raw json.RawMessa
 }
 
 // addRemote adds a phone this hub reaches, and says the hub's own name or why
-// not. An entry with the name or the address is replaced only with replace.
+// not. replace is for the owner at the cable: it replaces an entry with the name
+// or the address. Without it the entry is noted as made by an AI.
 func (a *App) addRemote(name, host, self string, replace bool) (selfName, code string) {
 	a.mu.Lock()
 	var prev *hubState
@@ -1027,7 +1034,7 @@ func (a *App) addRemote(name, host, self string, replace bool) (selfName, code s
 		}
 		return selfName, "name_taken"
 	}
-	next.Remotes = append(next.Remotes, hubRemote{Name: name, Host: host, AddedAt: a.now().Unix()})
+	next.Remotes = append(next.Remotes, hubRemote{Name: name, Host: host, AddedAt: a.now().Unix(), ByAI: !replace})
 	a.state.Hub = &next
 	err := a.saveStateLocked()
 	if err != nil {

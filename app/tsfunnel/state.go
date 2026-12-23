@@ -30,6 +30,9 @@ type PersistedState struct {
 	// HubPins are the hubs whose calls this phone accepts (hub.go).
 	Hub     *hubState `json:"hub,omitempty"`
 	HubPins []hubPin  `json:"hub_pins,omitempty"`
+	// ReadOnlyHubs are the keys of hubs that were taken off while they could
+	// only read. An AI that ties one again gives it no more; the cable does.
+	ReadOnlyHubs []string `json:"read_only_hubs,omitempty"`
 	// HubWindow is the owner's choice to take hub calls only for an hour
 	// after tapping SecondPhone on this phone (hub.go). Off when absent.
 	HubWindow hubWindow `json:"hub_window,omitempty"`
@@ -174,6 +177,22 @@ func (a *App) pruneUnlinkedLocked(keep string) int {
 			continue
 		}
 		linked[rec.ClientID] = true
+	}
+	// What an AI let in ends with it, so it stays known as long as that has
+	// access, also when its own sign-in has run out.
+	var approvers []string
+	for _, p := range a.state.HubPins {
+		if p.AddedBy != nil {
+			approvers = append(approvers, p.AddedBy.ClientID)
+		}
+	}
+	for id, c := range a.state.Clients {
+		if linked[id] && c.ApprovedBy != nil {
+			approvers = append(approvers, c.ApprovedBy.ClientID)
+		}
+	}
+	for _, id := range approvers {
+		linked[id] = true
 	}
 	var unlinked []OAuthClient
 	for id, c := range a.state.Clients {

@@ -138,30 +138,36 @@ func (a *App) trialRowLocked(t *relayTrial) map[string]any {
 	return row
 }
 
-func (a *App) tryRelay(raw string, caller rpcCaller) (map[string]any, *phoneError) {
+func (a *App) tryRelay(raw string, caller rpcCaller) (map[string]any, time.Duration, *phoneError) {
 	addr, err := normalizeRelayAddr(raw)
 	if err != nil {
-		return nil, &phoneError{outcomeNotSent, "invalid_args", "relay must be a DNS name and a port."}
+		return nil, 0, &phoneError{outcomeNotSent, "invalid_args", "relay must be a DNS name and a port."}
 	}
 	name, _, _ := net.SplitHostPort(addr)
 	_, domain, _ := strings.Cut(a.ownHost(), ".")
+	a.mu.Lock() // for spendChangeLocked
+	defer a.mu.Unlock()
 	a.relay.mu.Lock()
 	defer a.relay.mu.Unlock()
 	r := &a.relay
 	if r.open == nil || domain == "" {
-		return nil, &phoneError{outcomeNotSent, "relay_unavailable", "This phone has no relay connection to compare with."}
+		return nil, 0, &phoneError{outcomeNotSent, "relay_unavailable", "This phone has no relay connection to compare with."}
 	}
 	// A second tunnel to the relay it is on would push the first one out.
 	if addr == r.addr || name == domain || strings.HasSuffix(name, "."+domain) {
-		return nil, &phoneError{outcomeNotSent, "relay_same_address", "The phone is already on that relay."}
+		return nil, 0, &phoneError{outcomeNotSent, "relay_same_address", "The phone is already on that relay."}
 	}
 	// The whole normalized name and port must be equal: a relay can read what
 	// passes, so which ones there are is the owner's choice.
 	if !slices.Contains(r.allowed, addr) {
-		return nil, &phoneError{outcomeNotSent, "relay_not_allowed", "The owner has not used that relay on this phone."}
+		return nil, 0, &phoneError{outcomeNotSent, "relay_not_allowed", "The owner has not used that relay on this phone."}
 	}
 	if r.trial.live() {
-		return nil, &phoneError{outcomeNotSent, "relay_trial_running", "Another relay is being tried."}
+		return nil, 0, &phoneError{outcomeNotSent, "relay_trial_running", "Another relay is being tried."}
+	}
+	// Each move cuts the other AIs off, so it counts like revoking one.
+	if wait := a.spendChangeLocked(caller); wait > 0 {
+		return nil, wait, nil
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	t := &relayTrial{addr: addr, state: relayStateConnecting, endsAt: a.now().Add(r.readyLimit), by: caller, stop: stop}
@@ -197,7 +203,7 @@ func (a *App) tryRelay(raw string, caller rpcCaller) (map[string]any, *phoneErro
 	}()
 	log.Printf("[Settings] an AI tries another relay")
 	return map[string]any{"relay": a.trialRowLocked(t),
-		"next": "The old address goes on working. Call get until relay.trial.state is ready (up to a few minutes), then call get through relay.trial.mcp_url once, and relay_confirm."}, nil
+		"next": "The old address goes on working. Call get until relay.trial.state is ready (up to a few minutes), then call get through relay.trial.mcp_url once, and relay_confirm."}, 0, nil
 }
 
 // endTrial closes the connection to the relay that was tried. Without a code
@@ -232,6 +238,18 @@ func (a *App) dropRelayTrial() bool {
 	t.stop()
 	a.relay.trial = nil
 	return live
+}
+
+// dropRelayTrialOf ends the trial that client, or an AI behind the hub client,
+// started: its access is gone, so the phone does not stay on a relay it chose.
+func (a *App) dropRelayTrialOf(client string) {
+	a.relay.mu.Lock()
+	t := a.relay.trial
+	theirs := t != nil && client != "" && (t.by.ClientID == client || t.by.HubID == client)
+	a.relay.mu.Unlock()
+	if theirs {
+		a.dropRelayTrial()
+	}
 }
 
 func (a *App) cancelRelay() (map[string]any, *phoneError) {

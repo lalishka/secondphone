@@ -120,7 +120,7 @@ func init() {
 		"not_waiting":        "Nothing was approved. The request ran out (3 minutes), was answered, or was dropped because a second one came. Call action \"open\", press Approve on the phone instead on the consent page again, then \"list\".",
 		"wrong_number":       "Not approved. " + numberIsOnThePage + " Read it there; do not guess. At tries_left 0 the request is dropped.",
 		"too_many_tries":     "Not approved, whatever the number. Wait for retry_after_ms, or let the owner approve on the phone. " + numberIsOnThePage,
-		"too_many_changes":   "Nothing was done. An AI may approve and revoke only a few connections an hour. Wait for retry_after_ms, or let the owner do it on the phone.",
+		"too_many_changes":   "Nothing was done. An AI may change connections, ties to a hub and the relay only a few times an hour. Wait for retry_after_ms, or let the owner do it on the phone.",
 		"approved_by_ai":     "Nothing was done. An AI let this connection in, so it only reads here (list, get, info). The user can ask an AI they approved themselves, or approve this one on the phone.",
 		"approval_not_noted": "Nothing was approved. The phone you are connected to could not write the approval down (storage full?), so it could not take it back later.",
 		"hub_ai_approved":    "Nothing was done. That phone takes such a connection only while its own switch AIs connect other AIs is on. The user can turn that on there, or approve this AI on the hub themselves (Connect a new AI).",
@@ -141,7 +141,7 @@ var connectionsTool = map[string]any{
 	"description": "See, approve or revoke the AIs connected to this phone, without touching it. Works only while the owner's switch on that phone is on. " +
 		"To let a new AI in: 1) open: requests are taken for 10 minutes. 2) On the new AI's consent page in a browser, press Approve on the phone instead; the page then shows a two-digit number. " +
 		"3) list: the request under waiting. 4) approve with that request and the number shown on the consent page (this tool never tells it). The page goes on by itself. " +
-		"Approve only what the user asked for: names are chosen by the client and not verified. An AI you let in can only list here. revoke ends an AI's access at once, with that of every AI it let in, and deletes the scripts they saved; a hub can only be added again over USB.",
+		"Approve only what the user asked for: names are chosen by the client and not verified. An AI you let in can only list here. revoke ends an AI's access at once, with that of every AI it let in, and deletes the scripts they saved; a hub is added again over USB or with phone_hub.",
 	"inputSchema": func() map[string]any {
 		s := schema([]string{"action"}, map[string]any{
 			"action":    enumProp("", "list", "open", "approve", "decline", "revoke"),
@@ -391,7 +391,7 @@ func connectionFailure(id any, code, msg string, more map[string]any) map[string
 }
 
 func tooManyChanges(id any, wait time.Duration) map[string]any {
-	return connectionFailure(id, "too_many_changes", "Too many approvals and revokes by AIs in the last hour.", map[string]any{"retry_after_ms": wait.Milliseconds()})
+	return connectionFailure(id, "too_many_changes", "Too many changes to connections by AIs in the last hour.", map[string]any{"retry_after_ms": wait.Milliseconds()})
 }
 
 func (a *App) approveByAgent(id any, ref, number string, caller rpcCaller) map[string]any {

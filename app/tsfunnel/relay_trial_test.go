@@ -571,3 +571,46 @@ func TestAnAIApprovedSignInProvesTheRelayButDoesNotMoveThePhone(t *testing.T) {
 		t.Fatalf("confirm = %v", out)
 	}
 }
+
+// ---- Limits (security review of 2026-12-23)
+
+func TestATrialEndsWithTheAIThatStartedIt(t *testing.T) {
+	f, r := newTrialFixture(t)
+	f.app.state.Clients[fullCaller.ClientID] = OAuthClient{ClientID: fullCaller.ClientID, CreatedAt: 1}
+	f.must(t, asCaller(fullCaller), map[string]any{"action": "relay_try", "relay": "relay.new.example:443"})
+	f.app.state.Clients["client_other"] = OAuthClient{ClientID: "client_other", CreatedAt: 1}
+	_, _, _ = f.app.revokeClient("client_other")
+	if f.app.relay.trial == nil {
+		t.Fatal("it ended with another AI")
+	}
+	_, _, _ = f.app.revokeClient(fullCaller.ClientID)
+	if f.app.relay.trial != nil {
+		t.Fatal("the phone stays on a relay that a revoked AI chose")
+	}
+	select {
+	case <-r.ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("still connected there")
+	}
+}
+
+func TestRelayTriesCountAgainstTheHourlyLimit(t *testing.T) {
+	f, _ := newTrialFixture(t)
+	f.app.setRelay("relay.old.example:443", "relay.new.example:443", func(context.Context, string, func(string) error, func()) error { return errRelayUnreachable })
+	try := func(relay string) map[string]any {
+		text, _ := callTool(t, f.app, asCaller(fullCaller), "phone_settings", map[string]any{"action": "relay_try", "relay": relay})
+		return decode(t, text)
+	}
+	for range agentChangesPerCaller {
+		if out := try("relay.none.example:443"); out["error_code"] != "relay_not_allowed" {
+			t.Fatalf("a refused try = %v", out)
+		}
+	}
+	for range agentChangesPerCaller {
+		if out := try("relay.new.example:443"); out["outcome"] != outcomeSent {
+			t.Fatalf("try = %v", out)
+		}
+		waitTrial(t, f, relayStateFailed)
+	}
+	wantCode(t, "one too many", try("relay.new.example:443"), "too_many_changes")
+}

@@ -13,7 +13,9 @@ import (
 // the call that proves it: it asks the phone, over the address it knows, for
 // the new one, sends relay_confirm there, and from then on uses that one. The
 // new address must be of the same phone: its first label comes from the phone's
-// key, whatever the relay.
+// key, whatever the relay. Anyone can put that label before a domain of their
+// own, so before the hub notes the address, whatever answers there has to sign
+// a one-time request with that key.
 
 // relayHosts reads the phone's address and the one being tried from an answer
 // to phone_settings get.
@@ -44,6 +46,23 @@ func samePhoneHost(a, b string) bool {
 	return x != "" && x == y
 }
 
+// proveRemoteAt checks that the phone r is what answers at host.
+func (a *App) proveRemoteAt(ctx context.Context, r hubRemote, host string) *phoneError {
+	a.mu.Lock()
+	self := a.hubSelfNameLocked()
+	a.mu.Unlock()
+	pe := a.askPhone(ctx, "here", r.Name, self, host)
+	switch {
+	case pe == nil:
+		return nil
+	case pe.Code == "device_unreachable":
+		return &phoneError{outcomeNotSent, pe.Code, r.Name + " did not answer at its new address."}
+	case pe.Code == "device_error" || pe.Code == "hub_unavailable":
+		return pe
+	}
+	return &phoneError{outcomeNotSent, "device_error", "What answers at the new address did not prove to be " + r.Name + ", so this hub does not use it."}
+}
+
 func (a *App) confirmRemoteRelay(ctx context.Context, args map[string]any, caller rpcCaller, r hubRemote) (map[string]any, *phoneError) {
 	get := map[string]any{"action": "get"}
 	next := r.NextHost
@@ -59,12 +78,17 @@ func (a *App) confirmRemoteRelay(ctx context.Context, args map[string]any, calle
 			return nil, &phoneError{outcomeNotSent, "device_error", r.Name + " gave an address that is not its own."}
 		}
 		next = trial
+	case next == "":
+		return nil, pe
+	}
+	if no := a.proveRemoteAt(ctx, r, next); no != nil {
+		return nil, no
+	}
+	if pe == nil {
 		// Before the call: if its answer is lost, this is how it is found again.
 		if err := a.setRemoteHost(r, func(h *hubRemote) { h.NextHost = next }); err != nil {
 			return nil, &phoneError{outcomeNotSent, "setting_not_saved", "this phone could not write down the new address of " + r.Name}
 		}
-	case next == "":
-		return nil, pe
 	}
 	there := r
 	there.Host, there.NextHost = next, ""

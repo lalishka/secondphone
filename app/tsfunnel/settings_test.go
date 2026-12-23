@@ -265,3 +265,16 @@ func TestAnAIThatAnAILetInChangesNoSetting(t *testing.T) {
 		}
 	}
 }
+
+// The app knows whether the owner lets AIs update it; its answer is passed on.
+func TestUpdatesTheOwnerKeptFromAIs(t *testing.T) {
+	f := newSettingFixture(t)
+	f.refuse = map[string]any{"ok": false, "error_code": "owner_only"}
+	out, isErr := f.call(t, asCaller(fullCaller), map[string]any{"action": "updates", "mode": "auto"})
+	if !isErr || out["error_code"] != "owner_only" || out["outcome"] != outcomeNotSent || out["hint"] == nil {
+		t.Fatalf("updates = %v", out)
+	}
+	if e := logged(f.app, activityUpdateMode); len(e) != 0 {
+		t.Fatalf("the log says it changed: %+v", e)
+	}
+}

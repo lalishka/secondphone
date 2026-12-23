@@ -137,6 +137,7 @@ func (a *App) dropApprovedLocked(gone controlClient) {
 		a.phoneApproval = nil
 	}
 	a.dropHubsAddedByLocked(gone)
+	a.dropRelayTrialOf(gone.ClientID)
 	for id, c := range a.state.Clients {
 		if c.ApprovedBy == nil || c.ApprovedBy.ClientID != gone.ClientID && c.ApprovedBy.HubID != gone.ClientID {
 			continue

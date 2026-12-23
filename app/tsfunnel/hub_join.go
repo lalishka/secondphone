@@ -35,6 +35,11 @@ import (
 // Pinning a hub lets its AIs use the phone, so the phone needs its owner's
 // switch AIs connect other AIs, like phone_connections. The pin remembers the
 // AI that allowed it and ends with that AI's access.
+//
+// remove takes apart what an AI tied. A tie the owner made over the cable goes
+// that way only while the switch is on, on each phone for its own side: while
+// it is off, only a cable could tie them again. A hub the owner let only read
+// comes back read-only (pinGoneLocked).
 
 const (
 	hubJoinPath      = "/hub/join"
@@ -51,8 +56,8 @@ type hubInvite struct {
 	until time.Time
 }
 
-// hubJoinClaims is what the hub signs. Act is join, or leave: the hub gives
-// its access to Aud up.
+// hubJoinClaims is what the hub signs. Act is join, leave: the hub gives its
+// access to Aud up, or here: is the phone at Aud (hub_relay.go).
 type hubJoinClaims struct {
 	V     int    `json:"v"`
 	Act   string `json:"act"`
@@ -124,6 +129,7 @@ func init() {
 		"hub_not_allowed":   "Nothing was changed. That phone does not expect this hub. Over your own connection to that phone call allow with this hub's address from info here, then add again within 10 minutes. Check that both addresses were copied exactly.",
 		"hub_join_failed":   "The hub has not added the phone. Whatever answered did not prove to be the phone at that address. Compare the address with info on that phone and try again.",
 		"hub_unavailable":   "Nothing was changed. This phone has no relay address yet; check phone_status.",
+		"hub_tied_by_owner": "Nothing was changed. The owner tied these phones over the cable, and while AIs connect other AIs is off there only a cable could tie them again. Ask the owner: SecondPhone > Home > AIs connect other AIs on that phone, or secondphone hub remove over the cable.",
 		"hub_phone_unknown": "Nothing was changed. The hub has no phone with that name; see phones in action \"info\".",
 	} {
 		if errorHints[code] == "" {
@@ -142,7 +148,7 @@ var hubTool = map[string]any{
 	"description": "Tie another phone to a hub without a cable, when the user asks for it, so that one connection reaches both. You need your own connection to each phone (two MCP servers); device is not taken. " +
 		"1) info on both phones gives each one's address. 2) On the other phone: allow with the hub's address (10 minutes; its owner's switch AIs connect other AIs must be on). " +
 		"3) On the hub: add with the other phone's address and a name such as sp2. Each phone checks the other's key against the address you gave, so copy both from info and from nowhere else. " +
-		"remove on the hub undoes it. On the other phone, phone_connections revoke ends the hub's access.",
+		"remove on the hub undoes it; a tie the owner made over the cable only while that switch is on, on both phones. On the other phone, phone_connections revoke ends the hub's access.",
 	"inputSchema": func() map[string]any {
 		s := schema([]string{"action"}, map[string]any{
 			"action":  enumProp("", hubActions...),
@@ -240,7 +246,10 @@ func (a *App) handleHubTool(ctx context.Context, id any, args map[string]any, ca
 			return tooManyChanges(id, wait)
 		}
 	case "remove":
-		out, pe = a.removePhone(ctx, optString(args, "name"), caller)
+		var wait time.Duration
+		if out, wait, pe = a.removePhone(ctx, optString(args, "name"), caller); wait > 0 {
+			return tooManyChanges(id, wait)
+		}
 	}
 	if pe != nil {
 		return errorResult(id, true, pe)
@@ -259,7 +268,11 @@ func (a *App) hubInfo() map[string]any {
 		}
 	}
 	for _, p := range a.state.HubPins {
-		hubs = append(hubs, map[string]any{"name": p.Name, "address": p.Host, "client_id": hubKeyID(p.Key)})
+		row := map[string]any{"name": p.Name, "address": p.Host, "client_id": hubKeyID(p.Key)}
+		if !scopeAllowsControl(p.Scope) {
+			row["read_only"] = true // only the cable changes that
+		}
+		hubs = append(hubs, row)
 	}
 	out := map[string]any{"name": a.hubSelfNameLocked(), "address": a.ownHost(), "phones": phones, "hubs": hubs,
 		"may_allow": a.agentConn.Load()}
@@ -344,7 +357,8 @@ func (a *App) addPhone(ctx context.Context, name, host string, caller rpcCaller)
 }
 
 // removePhone takes the phone off this hub, and asks it to forget the hub.
-func (a *App) removePhone(ctx context.Context, name string, caller rpcCaller) (map[string]any, *phoneError) {
+// Either side may refuse for a tie the owner made; then both keep it.
+func (a *App) removePhone(ctx context.Context, name string, caller rpcCaller) (map[string]any, time.Duration, *phoneError) {
 	var r *hubRemote
 	a.mu.Lock()
 	self := a.hubSelfNameLocked()
@@ -354,15 +368,29 @@ func (a *App) removePhone(ctx context.Context, name string, caller rpcCaller) (m
 			r = &cp
 		}
 	}
+	may := r != nil && (r.ByAI || a.agentConn.Load())
+	var wait time.Duration
+	if may {
+		wait = a.spendChangeLocked(caller)
+	}
 	a.mu.Unlock()
-	if r == nil {
-		return nil, &phoneError{outcomeNotSent, "hub_phone_unknown", "This hub has no phone with that name."}
+	switch {
+	case r == nil:
+		return nil, 0, &phoneError{outcomeNotSent, "hub_phone_unknown", "This hub has no phone with that name."}
+	case !may:
+		return nil, 0, &phoneError{outcomeNotSent, "hub_tied_by_owner", "The owner added " + name + " over the cable, and does not let AIs connect others on this hub."}
+	case wait > 0:
+		return nil, wait, nil
 	}
 	// What AIs saved there is taken back while the hub can still reach it.
-	left := a.askPhone(ctx, "leave", name, self, r.Host) == nil
+	no := a.askPhone(ctx, "leave", name, self, r.Host)
+	if no != nil && no.Code == "hub_tied_by_owner" {
+		return nil, 0, no
+	}
+	left := no == nil
 	removed, err := a.removeRemote(name)
 	if err != nil {
-		return nil, &phoneError{outcomeUnknown, "setting_not_saved", "This hub could not write that down."}
+		return nil, 0, &phoneError{outcomeUnknown, "setting_not_saved", "This hub could not write that down."}
 	}
 	if removed {
 		a.activity.add(activityEntry{Kind: activityPhoneRemoved, ClientName: name, By: caller.displayName()})
@@ -372,7 +400,7 @@ func (a *App) removePhone(ctx context.Context, name string, caller rpcCaller) (m
 	if !left {
 		out["next"] = "The phone could not be reached, so it still accepts this hub. End that over your connection to it: phone_connections revoke with the hub's client_id from its phone_hub info."
 	}
-	return out, nil
+	return out, 0, nil
 }
 
 func (a *App) askToLeave(name, self, host string) {
@@ -415,6 +443,9 @@ func (a *App) askPhone(ctx context.Context, act, name, self, host string) *phone
 		if no.Error == "hub_clock" {
 			return &phoneError{outcomeNotSent, "device_error", "The clocks of the two phones differ by more than " + strconv.Itoa(int(hubClockSkew.Minutes())) + " minutes. Set both to automatic time."}
 		}
+		if no.Error == "hub_tied_by_owner" {
+			return &phoneError{outcomeNotSent, "hub_tied_by_owner", "The owner tied " + name + " to this hub over the cable, and does not let AIs connect others on " + name + "."}
+		}
 		if res.StatusCode == http.StatusNotFound {
 			return &phoneError{outcomeNotSent, "device_error", "That phone needs SecondPhone 0.4.12 or newer."}
 		}
@@ -429,7 +460,8 @@ func (a *App) askPhone(ctx context.Context, act, name, self, host string) *phone
 }
 
 // handleHubJoin answers a hub on the phone it wants to reach. Anyone can post
-// here, so every refusal but a wrong clock reads the same.
+// here, so every refusal but a wrong clock reads the same, except to a hub
+// that has proved to be one of the phone's own.
 func (a *App) handleHubJoin(w http.ResponseWriter, r *http.Request) {
 	refuse := func(code string) { writeJSON(w, http.StatusForbidden, map[string]any{"error": code}) }
 	if r.Method != http.MethodPost {
@@ -481,12 +513,16 @@ func (a *App) handleHubJoin(w http.ResponseWriter, r *http.Request) {
 			refuse("hub_not_allowed")
 			return
 		}
+	case "here":
+		// The signed answer is all it wants.
 	case "leave":
 		a.mu.Lock()
-		if a.hubInvite != nil && a.hubInvite.host == c.Host {
-			a.hubInvite = nil
-		}
+		byOwner := slices.ContainsFunc(a.state.HubPins, func(p hubPin) bool { return p.Key == c.Key && p.AddedBy == nil })
 		a.mu.Unlock()
+		if byOwner && !a.agentConn.Load() {
+			refuse("hub_tied_by_owner")
+			return
+		}
 		if _, name, err := a.unpinHubBy(hubKeyID(c.Key), c.Name+" (hub)"); err != nil {
 			refuse("hub_not_allowed")
 			return
@@ -529,7 +565,11 @@ func (a *App) pinInvited(c hubJoinClaims) bool {
 		tail := "-" + strconv.Itoa(n)
 		name = c.Name[:min(len(c.Name), 16-len(tail))] + tail
 	}
-	pin := hubPin{Name: name, Key: c.Key, Host: c.Host, Scope: scopeFull, PinnedAt: a.now().Unix(), AddedBy: &approver{ClientID: by.ClientID, Name: by.displayName()}}
+	scope := scopeFull
+	if slices.Contains(a.state.ReadOnlyHubs, c.Key) {
+		scope = scopeRead
+	}
+	pin := hubPin{Name: name, Key: c.Key, Host: c.Host, Scope: scope, PinnedAt: a.now().Unix(), AddedBy: &approver{ClientID: by.ClientID, Name: by.displayName()}}
 	a.state.HubPins = append(slices.Clone(pins), pin)
 	if hub == nil || hub.Name == "" {
 		next := hubState{Name: c.Self}
@@ -552,6 +592,20 @@ func (a *App) pinInvited(c hubJoinClaims) bool {
 	return true
 }
 
+// pinGoneLocked settles what a pin leaves behind when it is taken off, by
+// whomever: an open invite would let the hub straight back in, and a hub that
+// could only read must not come back with more. The hub may have been invited
+// at another relay than it was pinned at, so the label counts. The caller
+// holds a.mu and saves.
+func (a *App) pinGoneLocked(p hubPin) {
+	if v := a.hubInvite; v != nil && samePhoneHost(v.host, p.Host) {
+		a.hubInvite = nil
+	}
+	if !scopeAllowsControl(p.Scope) && !slices.Contains(a.state.ReadOnlyHubs, p.Key) {
+		a.state.ReadOnlyHubs = append(slices.Clone(a.state.ReadOnlyHubs), p.Key)
+	}
+}
+
 // dropHubsAddedByLocked ends the access of the hubs that gone let in. The
 // caller holds a.mu and saves.
 func (a *App) dropHubsAddedByLocked(gone controlClient) {
@@ -563,6 +617,7 @@ func (a *App) dropHubsAddedByLocked(gone controlClient) {
 		if p.AddedBy == nil || p.AddedBy.ClientID != gone.ClientID {
 			return false
 		}
+		a.pinGoneLocked(p)
 		row := hubClientRow(p)
 		row.by, row.with = gone.by, p.AddedBy
 		rows = append(rows, row)

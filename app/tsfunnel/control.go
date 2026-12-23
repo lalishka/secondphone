@@ -209,6 +209,9 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	// before it works remotely.
 	a.state.OwnerSessions = make(map[string]OwnerSessionRecord)
 	// And every hub pinned here.
+	for _, p := range a.state.HubPins {
+		a.pinGoneLocked(p)
+	}
 	a.state.HubPins = nil
 	a.phoneApproval = nil
 	a.endUsbArmLocked()

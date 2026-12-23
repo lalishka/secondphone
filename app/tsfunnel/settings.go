@@ -21,6 +21,7 @@ import (
 //     they stay the owner's.
 //   - A switch that says what AIs may do goes only the way that allows less.
 //     The other way is the owner's, so an AI cannot undo what it did either.
+//     While AIs may not update the app, the update mode goes only that way too.
 //   - Every change is in the activity log with the AI that made it, and the
 //     phone shows one notice for it.
 //   - Through a hub, the update setting changes only where the phone takes
@@ -30,7 +31,7 @@ const settingBudget = 4 * time.Second
 
 func init() {
 	for code, hint := range map[string]string{
-		"owner_only":           "Nothing was changed. An AI can only make this switch stricter; the user loosens it on the phone. Do not look for another way.",
+		"owner_only":           "Nothing was changed. An AI can only make this stricter; the user loosens it on the phone. Do not look for another way.",
 		"setting_not_saved":    "Nothing was changed: the phone did not save it. Try again later; if it stays, storage may be full.",
 		"relay_unavailable":    "Nothing was changed. This phone is not connected through a relay yet; check phone_status.",
 		"relay_same_address":   "Nothing was changed. That relay serves the address the phone already has.",
@@ -76,7 +77,7 @@ var updateModes = []string{"off", "notify", "auto"}
 var settingsTool = map[string]any{
 	"name": "phone_settings",
 	"description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. " +
-		"script: switch a saved script or built-in recipe on or off. updates: off, notify or auto. " +
+		"script: switch a saved script or built-in recipe on or off. updates: off, notify or auto; while ai_updates is off, only stricter. " +
 		"switch: keep_screen_on and control_indicator either way; ai_connections, ai_updates, ai_resume and hub_updates only off, hub_calls_limited only on, and only the user changes them back. " +
 		"To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. " +
 		"3) Connect to relay.trial.mcp_url and call get over that connection, then relay_confirm there or here (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. " +
@@ -180,7 +181,10 @@ func (a *App) handleSettings(ctx context.Context, id any, args map[string]any, c
 	case "updates":
 		out, pe = a.setUpdateMode(ctx, optString(args, "mode"), caller)
 	case "relay_try":
-		out, pe = a.tryRelay(optString(args, "relay"), caller)
+		var wait time.Duration
+		if out, wait, pe = a.tryRelay(optString(args, "relay"), caller); wait > 0 {
+			return tooManyChanges(id, wait)
+		}
 	case "relay_confirm":
 		out, pe = a.confirmRelay(ctx, caller)
 	case "relay_cancel":
@@ -323,6 +327,9 @@ func (a *App) applySetting(setting, value, name string, by rpcCaller) (changed b
 	_ = json.Unmarshal(raw, &answer)
 	if answer.ErrorCode == "paused" {
 		return false, &phoneError{outcomeNotSent, "paused", pausedMessage}
+	}
+	if answer.ErrorCode == "owner_only" {
+		return false, &phoneError{outcomeNotSent, "owner_only", "The owner does not let AIs update SecondPhone, so an AI does not make it update more."}
 	}
 	if !answer.OK {
 		return false, &phoneError{outcomeNotSent, "setting_not_saved", "the app did not take the setting"}
