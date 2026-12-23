@@ -104,7 +104,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.11 doctor
 | The approval ran out (30 minutes) | Run the same command with `approve` instead of `doctor` |
 | Claude Code is not installed | Name your AI with `--agent`, or add `--no-claude` |
 | Paused | Tap **Resume** on the phone, or run `secondphone resume` with the cable in. An AI can call `phone_resume` only if you allowed it on the phone |
-| The phone restarted | Unlock it once |
+| The phone restarted | Unlock it once. On a spare phone only the AI uses, [no screen lock](docs/install.md#restarts-without-your-hands) saves you that |
 | No cable | [Set up over Wi-Fi](docs/install.md#advanced-wi-fi-instead-of-a-cable) |
 
 Still stuck? Ask in [Discussions](https://github.com/sweetheart-dev/secondphone/discussions).

@@ -21,7 +21,21 @@ That one command:
 - arms approval over the cable for 30 minutes
 - prints what is ready, the next step, and where to go when stuck, plus one line while a connected AI may approve other AIs (on for a new install; [turn it off](control.md)) (`--verbose` prints every step and the setup prompt for a chat agent)
 
-When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay charged and connected to the internet. After the phone restarts, unlock it once: Android starts apps such as SecondPhone again only after the first unlock following a reboot. How long it then takes to come back has not been measured yet.
+When it finishes, unplug the phone. Setup needed the cable only to install the app and switch on its permissions; from then on your AI reaches the phone through the relay, so the phone just has to stay charged and connected to the internet. After the phone restarts, unlock it once: with a PIN, pattern or password, Android starts apps such as SecondPhone again only after the first unlock following a reboot.
+
+### Restarts without your hands
+
+**A spare phone that only the AI uses** can go without a screen lock: Settings → Lock screen → Screen lock type → **None** or **Swipe**. SecondPhone then comes back by itself after a restart. On an Android 15 emulator it answered again 21 to 46 seconds after the restart began, with nobody touching it. With a PIN it did not come back until the PIN was entered, and then took about 4 seconds. A real phone starts up more slowly.
+
+**Know the cost: whoever picks up the phone can open everything on it**, every signed-in account included. Do this only on a phone that stays at home and holds no main account, bank or payment app. Never do it on your main phone. SecondPhone never asks for your PIN and never stores it.
+
+**If you keep the lock**, let the phone restart less often. On a Galaxy:
+
+- Settings → Device care → Auto optimization → **Auto restart**: turn off both switches.
+- One UI 8 and newer: Settings → Security and privacy → More security settings → **Inactivity restart** restarts a phone that stayed locked for 72 hours. It protects a lost phone. Turning it off is your choice, and we don't recommend it on a phone you carry.
+- Settings → Battery → Background usage limits → **Never sleeping apps**: add SecondPhone.
+
+Menu names differ by model and version. System updates still restart the phone.
 
 [What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx -y github:sweetheart-dev/secondphone#v0.4.11 doctor` at any time to see what is working. It only reads; it changes nothing.
 
@@ -88,7 +102,7 @@ If it is not, `setup` downloads the official [Android Platform-Tools](https://de
 | `adb` | An `adb` on your `PATH` is used as it is. If there is none, the official Android Platform-Tools are downloaded from `dl.google.com` into `~/.secondphone/` after a size and SHA-1 check. See [About adb](#about-adb) | Install `adb` yourself. Delete `~/.secondphone` |
 | The app | Setup asks GitHub for the release of its own version (or the latest with `--latest`), downloads the APK and `SHA256SUMS.txt`, and installs only if the SHA-256 matches **and** the APK is signed with the SecondPhone release certificate (SHA-256 `e87b2d11…2290c923`, in full in [docs/security.md](security.md)). An installed copy of the same or a newer version is kept | `--apk FILE` for a file you downloaded. Uninstall the app |
 | Reading the phone | Android version, CPU type, the app's package state, the accessibility and notification settings, the process list, the notification list (only SecondPhone's own entry is used) and SecondPhone's own log lines. Apart from the MCP address (below), none of it is stored or sent | — |
-| Permissions, over `adb` | Only the missing ones are switched on: the notification permission and **Allow restricted settings** (Android 13+), SecondPhone as an accessibility service (services already enabled are kept), notification access, and the battery-optimization exemption. Each is read back to confirm | Switch them off in Android settings, or uninstall the app |
+| Permissions, over `adb` | Only the missing ones are switched on: the notification permission and **Allow restricted settings** (Android 13+), SecondPhone as an accessibility service (services already enabled are kept), notification access, and the battery-optimization exemption. A **Restricted** battery setting is lifted, and on Android 12+ **Pause app activity if unused** is switched off for SecondPhone. Each is read back to confirm | Switch them off in Android settings, or uninstall the app |
 | Starting the app | If the phone is not live yet, setup opens SecondPhone, waits for the relay, and requests `/health` at the phone's own address | — |
 | A file on the computer | The phone's MCP address is saved in `~/.config/secondphone/devices/`. It holds no token or code | Delete the file |
 | Claude Code | Setup runs `claude mcp add --transport http secondphone <MCP URL> -s user`, which adds one entry to your Claude Code user settings. An identical entry is left as it is. An entry that holds another phone is never overwritten: setup asks for another name, or uses `secondphone-2` (then `-3`, …) when no one is at the terminal, and prints the name. `--name` picks it yourself | `--no-claude`. To undo: `claude mcp remove <name> -s user` |

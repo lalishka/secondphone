@@ -104,7 +104,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.11 doctor
 | 승인 시간(30분)이 지남 | 위 명령에서 `doctor`를 `approve`로 바꿔 실행합니다 |
 | Claude Code가 안 깔려 있음 | `--agent`로 쓰는 AI를 적거나 `--no-claude`를 붙입니다 |
 | 일시정지 상태 | 폰에서 **재개**를 누르거나, 케이블을 꽂고 `secondphone resume`을 실행합니다. AI는 폰에서 허용해 둔 때만 `phone_resume`으로 풀 수 있습니다 |
-| 폰이 재부팅됨 | 잠금을 한 번 풀어 줍니다 |
+| 폰이 재부팅됨 | 잠금을 한 번 풀어 줍니다. AI만 쓰는 남는 폰이면 [화면 잠금을 없애](docs/install.ko.md#손-없이-재부팅-넘기기) 이 일을 덜 수 있습니다 |
 | 케이블이 없음 | [Wi-Fi로 설치](docs/install.ko.md#고급-케이블-대신-wi-fi)합니다 |
 
 그래도 안 되면 [Discussions](https://github.com/sweetheart-dev/secondphone/discussions)에 물어보세요.
