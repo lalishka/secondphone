@@ -19,7 +19,9 @@ jobs:
     # Only on a release tag: a run on a branch publishes nothing.
     # To hold npm back on purpose, set the repository variable NPM_PUBLISH_HOLD to true instead of cancelling
     # the run: a skipped job makes no deployment, a cancelled one stays in Deployments as failed.
-    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && vars.NPM_PUBLISH_HOLD != 'true'
+    # From a release tag, or from main once the tag is out: main then carries the install commands that point
+    # at the new version (they move only after approval), while its code must match the tag byte for byte.
+    if: ((github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) || github.ref_name == 'main') && vars.NPM_PUBLISH_HOLD != 'true'
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -29,12 +31,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Pick the release tag
+        id: tag
+        run: |
+          v="v$(node -p 'require("./package.json").version')"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "$v" ] || { echo "package.json is $v, the tag is $GITHUB_REF_NAME"; exit 1; }
+          else
+            git rev-parse -q --verify "refs/tags/$v" >/dev/null || { echo "No tag $v yet"; exit 1; }
+            git diff --quiet "$v" HEAD -- bin lib recipes package.json package-lock.json LICENSE || { echo "main's code differs from $v; publish from the tag"; exit 1; }
+          fi
+          echo "name=$v" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
       - name: Key 2 approved this release, and package.json says it
-        run: node app/scripts/check-npm-approval.mjs "$GITHUB_REF_NAME"
+        run: node app/scripts/check-npm-approval.mjs "${{ steps.tag.outputs.name }}"
       - run: npm ci
       - run: npm test
       - name: Skip a version that is already on npm
