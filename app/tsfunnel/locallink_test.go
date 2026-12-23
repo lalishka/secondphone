@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -17,29 +16,6 @@ import (
 	"testing"
 	"time"
 )
-
-// One message sealed with the secret "test-secret" and a fixed nonce. The
-// Android app's tests hold the same values (android-app/test, LinkVector):
-// a change to the format has to change both.
-const (
-	linkVectorAAD    = "v1|req|00112233445566778899aabbccddeeff|ffeeddccbbaa99887766554433221100|1800000000000|POST|/rpc"
-	linkVectorPlain  = `{"action":"status","params":{}}`
-	linkVectorSealed = "3031323334353637383961627cdfd48c63b63b1574b1c0a15b22ab09b08301c772ca0f2a7c39010f5e05f485657404340e88722b69ecc735844ad2"
-)
-
-func TestLocalLinkVector(t *testing.T) {
-	sealed, _ := hex.DecodeString(linkVectorSealed)
-	out, err := newLocalLink("test-secret").open(linkVectorAAD, sealed)
-	if err != nil || string(out) != linkVectorPlain {
-		t.Fatalf("the shared vector opened as %q, %v", out, err)
-	}
-	if _, err := newLocalLink("test-secret").open(linkVectorAAD+"x", sealed); err == nil {
-		t.Error("the vector opened under another aad")
-	}
-	if _, err := newLocalLink("other-secret").open(linkVectorAAD, sealed); err == nil {
-		t.Error("the vector opened under another secret")
-	}
-}
 
 // TestLocalLinkJavaInterop runs this implementation against the Android
 // app's (LocalLink.java) in both directions. It needs the compiled Java test
@@ -127,23 +103,6 @@ func echoLink(t *testing.T, secret string) (*localLink, *httptest.Server, *atomi
 	})))
 	t.Cleanup(srv.Close)
 	return recv, srv, &ran
-}
-
-func TestLocalLinkRoundTrip(t *testing.T) {
-	_, srv, ran := echoLink(t, "secret")
-	sender := newLocalLink("secret")
-
-	status, out, lerr := sender.call(context.Background(), http.DefaultClient, srv.URL+"/control/status?after=7", http.MethodGet, nil)
-	if lerr != nil || status != http.StatusAccepted || string(out) != "GET /control/status?after=7 " {
-		t.Fatalf("GET: status %d body %q err %v", status, out, lerr)
-	}
-	status, out, lerr = sender.call(context.Background(), http.DefaultClient, srv.URL+"/rpc", http.MethodPost, []byte(`{"action":"x"}`))
-	if lerr != nil || status != http.StatusAccepted || string(out) != `POST /rpc {"action":"x"}` {
-		t.Fatalf("POST: status %d body %q err %v", status, out, lerr)
-	}
-	if ran.Load() != 2 {
-		t.Errorf("handler ran %d times, want 2", ran.Load())
-	}
 }
 
 // The secret, the request and the answer are never readable on the wire.

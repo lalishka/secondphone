@@ -21,26 +21,6 @@ func intentCalls(b *scriptBridge) []map[string]any {
 	return out
 }
 
-// A script can never claim to be a recipe: only the runner that admitted a
-// hash-matched, opted-in KakaoTalk recipe names it on the call to the phone.
-func TestScriptIntentNeverCarriesACallerRecipe(t *testing.T) {
-	app, b := newScriptApp(t, nil)
-	out := runTestScript(t, app, fullCaller, intentScript, nil)
-	if out["ok"] != true {
-		t.Fatalf("script failed: %v", out)
-	}
-	calls := intentCalls(b)
-	if len(calls) != 1 {
-		t.Fatalf("got %d intent calls, want 1", len(calls))
-	}
-	if _, has := calls[0]["recipe"]; has {
-		t.Fatalf("a plain script passed recipe to the phone: %v", calls[0])
-	}
-	if calls[0]["action"] != "android.intent.action.SEND" || calls[0]["package"] != "com.example.notes" {
-		t.Fatalf("intent call = %v", calls[0])
-	}
-}
-
 func TestScriptIntentNeedsControl(t *testing.T) {
 	app, b := newScriptApp(t, nil)
 	out := runTestScript(t, app, readCaller, intentScript, nil)

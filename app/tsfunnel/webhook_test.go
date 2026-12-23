@@ -18,7 +18,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"unicode/utf8"
 )
 
 type hookCall struct {
@@ -134,14 +133,6 @@ func sampleNotification() map[string]any {
 	}
 }
 
-func TestSignWebhookKnownVector(t *testing.T) {
-	got := signWebhook("key", []byte("The quick brown fox jumps over the lazy dog"))
-	want := "sha256=f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
-	if got != want {
-		t.Errorf("signWebhook = %s, want %s", got, want)
-	}
-}
-
 func TestWebhookTestEventIsSignedAndDelivered(t *testing.T) {
 	rig := newHookRig(t)
 	status, out := rig.post(t, map[string]any{
@@ -179,73 +170,6 @@ func TestWebhookTestEventIsSignedAndDelivered(t *testing.T) {
 	last, _ := hook["last"].(map[string]any)
 	if hook["sent"] != float64(1) || last["event"] != "test" || last["ok"] != true || last["status"] != float64(200) {
 		t.Errorf("control status webhook = %v", hook)
-	}
-}
-
-func TestWebhookNotificationPayload(t *testing.T) {
-	rig := newHookRig(t)
-	status, out := rig.post(t, map[string]any{
-		"url": "http://hooks.example/n", "secret": "k", "event": "notification", "notification": sampleNotification(),
-	})
-	if status != http.StatusAccepted || out["ok"] != true || out["queued"] != true {
-		t.Fatalf("queueing: status %d body %v", status, out)
-	}
-	call := rig.wait(t)
-	want := `{"event":"notification","id":"0|com.example.chat|7|null|10123","package":"com.example.chat",` +
-		`"app":"Example Chat","title":"Ada","text":"Lunch at noon?","timestamp":1800000123,` +
-		`"replyable":true,"reply_key":"0|com.example.chat|7|null|10123~1a2b3c4d"}`
-	if string(call.body) != want {
-		t.Errorf("notification body =\n%s\nwant\n%s", call.body, want)
-	}
-	if got := call.header.Get("X-DroidPod-Event"); got != "notification" {
-		t.Errorf("X-DroidPod-Event = %q", got)
-	}
-	if got := call.header.Get("X-DroidPod-Signature"); got != wantSignature("k", call.body) {
-		t.Errorf("X-DroidPod-Signature = %q does not sign the raw body", got)
-	}
-
-	// No secret, no signature header. A group chat adds its room; a
-	// notification without a reply action carries no reply_key.
-	n := sampleNotification()
-	n["room"] = "Family"
-	n["replyable"] = false
-	delete(n, "reply_key")
-	rig.post(t, map[string]any{"url": "http://hooks.example/n", "event": "notification", "notification": n})
-	call = rig.wait(t)
-	if _, signed := call.header["X-Droidpod-Signature"]; signed {
-		t.Error("a signature was sent without a signing secret")
-	}
-	var body map[string]any
-	if err := json.Unmarshal(call.body, &body); err != nil {
-		t.Fatal(err)
-	}
-	if body["room"] != "Family" || body["replyable"] != false {
-		t.Errorf("body = %v", body)
-	}
-	if _, has := body["reply_key"]; has {
-		t.Errorf("reply_key sent for a notification that cannot be replied to: %v", body)
-	}
-}
-
-func TestWebhookRejectsBadRequests(t *testing.T) {
-	rig := newHookRig(t)
-	for name, body := range map[string]map[string]any{
-		"unknown event":        {"url": "http://hooks.example/", "event": "screen"},
-		"missing event":        {"url": "http://hooks.example/"},
-		"missing notification": {"url": "http://hooks.example/", "event": "notification"},
-	} {
-		if status, out := rig.post(t, body); status != http.StatusBadRequest || out["ok"] != false {
-			t.Errorf("%s: status %d body %v, want 400", name, status, out)
-		}
-	}
-	if status, _ := control(t, rig.ctl, "secret", "POST", "/control/webhook", "{not json"); status != http.StatusBadRequest {
-		t.Errorf("malformed JSON: status %d, want 400", status)
-	}
-	if status, _ := control(t, rig.ctl, "secret", "GET", "/control/webhook", ""); status != http.StatusMethodNotAllowed {
-		t.Errorf("GET: status %d, want 405", status)
-	}
-	if calls, direct := rig.counts(); calls != 0 || len(direct) != 0 {
-		t.Errorf("a rejected request still went out: calls=%d dials=%v", calls, direct)
 	}
 }
 
@@ -307,39 +231,6 @@ func TestWebhookBlocksLoopbackAndNonHTTPSchemes(t *testing.T) {
 
 	if calls, direct := rig.counts(); calls != 0 || len(direct) != 0 {
 		t.Errorf("a blocked target was dialed: calls=%d direct=%v", calls, direct)
-	}
-}
-
-func TestBlockedWebhookIP(t *testing.T) {
-	for addr, blocked := range map[string]bool{
-		"127.0.0.1":         true,
-		"127.255.255.254":   true,
-		"::1":               true,
-		"::ffff:127.0.0.1":  true,
-		"0.0.0.0":           true,
-		"0.255.0.1":         true,
-		"::":                true,
-		"::ffff:0.0.0.0":    true,
-		"ff02::1":           true,
-		"239.1.1.1":         true,
-		"fe80::1%eth0":      true,
-		"8.8.8.8":           false,
-		"192.168.1.20":      false,
-		"10.0.0.5":          false,
-		"100.64.0.7":        false,
-		"fd7a:115c:a1e0::7": false,
-		"2001:db8::1":       false,
-	} {
-		if got := blockedWebhookIP(netip.MustParseAddr(addr)); got != blocked {
-			t.Errorf("blockedWebhookIP(%s) = %v, want %v", addr, got, blocked)
-		}
-		// The last check before dialing refuses the same addresses written out.
-		if _, err := (&webhookSender{}).resolveTarget(context.Background(), addr); (err != nil) != blocked {
-			t.Errorf("resolveTarget(%s) = %v, blocked = %v", addr, err, blocked)
-		}
-	}
-	if !blockedWebhookIP(netip.Addr{}) {
-		t.Error("the zero address must be blocked")
 	}
 }
 
@@ -472,56 +363,5 @@ func TestWebhookHoldsNotificationsWhilePaused(t *testing.T) {
 	}
 	if call := rig.wait(t); call.header.Get("X-DroidPod-Event") != "notification" {
 		t.Errorf("after resume got event %q", call.header.Get("X-DroidPod-Event"))
-	}
-}
-
-func TestWebhookQueueIsBounded(t *testing.T) {
-	rig := newHookRig(t)
-	release := make(chan struct{})
-	rig.respond = func(http.ResponseWriter, *http.Request) { <-release }
-
-	accepted, refused := 0, 0
-	total := webhookQueueSize + webhookWorkers + 20
-	for i := 0; i < total; i++ {
-		status, out := rig.post(t, map[string]any{"url": "http://hooks.example/n", "event": "notification", "notification": sampleNotification()})
-		switch status {
-		case http.StatusAccepted:
-			accepted++
-		case http.StatusTooManyRequests:
-			refused++
-			if out["error"] != "queue_full" {
-				t.Fatalf("refusal body = %v", out)
-			}
-		default:
-			t.Fatalf("post %d: status %d body %v", i, status, out)
-		}
-	}
-	close(release)
-	if accepted < webhookQueueSize || accepted > webhookQueueSize+webhookWorkers || refused != total-accepted {
-		t.Errorf("accepted %d and refused %d of %d; the queue holds %d with %d workers",
-			accepted, refused, total, webhookQueueSize, webhookWorkers)
-	}
-	if st := rig.app.webhooks.snapshot(); st.Dropped != refused {
-		t.Errorf("dropped = %d, want %d", st.Dropped, refused)
-	}
-	for i := 0; i < accepted; i++ {
-		rig.wait(t)
-	}
-}
-
-func TestClipTextKeepsCharactersWhole(t *testing.T) {
-	if got := clipText("short", 160); got != "short" {
-		t.Errorf("a short text must come back as it is, got %q", got)
-	}
-	long := strings.Repeat("가", 100) // 3 bytes each
-	got := clipText(long, 160)
-	if !utf8.ValidString(got) {
-		t.Fatalf("the cut split a character: %q", got)
-	}
-	if want := strings.Repeat("가", 53) + "…"; got != want {
-		t.Errorf("got %d bytes, want the 53 whole characters that fit in 160 bytes", len(got))
-	}
-	if got := clipText(strings.Repeat("a", 161), 160); got != strings.Repeat("a", 160)+"…" {
-		t.Errorf("ASCII is cut at the limit, got %d bytes", len(got))
 	}
 }

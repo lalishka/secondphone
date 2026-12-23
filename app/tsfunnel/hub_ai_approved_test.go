@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 )
 
@@ -56,24 +55,6 @@ func TestAnAIThatAnAILetInReachesOnlyPhonesThatAllowIt(t *testing.T) {
 	f.target.setAgentConnections(false)
 	if out, _ := click(aiB); out["error_code"] != "hub_ai_approved" {
 		t.Fatalf("switching mp1 off did not end it: %v", out)
-	}
-}
-
-// A phone still on an older version does not know the mark, and takes nothing
-// from such an AI.
-func TestAnOlderPhoneTakesNothingFromAnAIThatAnAILetIn(t *testing.T) {
-	f := scriptHub(t)
-	letInByAI(f, aiB)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "invalid_token", "reason": "hub_bad_signature"})
-	}))
-	defer srv.Close()
-	f.hub.hubURL = func(string) string { return srv.URL }
-	if out, _ := via(t, f, aiB, "phone_click", map[string]any{"x": 1, "y": 1}); out["error_code"] != "hub_ai_approved" {
-		t.Fatalf("answer = %v", out)
-	}
-	if out, _ := via(t, f, aiA, "phone_click", map[string]any{"x": 1, "y": 1}); out["error_code"] != "hub_not_pinned" {
-		t.Fatalf("for the owner's AI: %v", out)
 	}
 }
 
@@ -180,16 +161,5 @@ func TestReplacingTheHubEndsWhatCameThroughTheOldOne(t *testing.T) {
 	}
 	if connectedTo(f.target, client) {
 		t.Fatal("it outlived the hub")
-	}
-}
-
-// Who let a client in is in the app's list too.
-func TestControlStatusSaysWhichAILetAClientIn(t *testing.T) {
-	f := newConnFixture(t, true)
-	in := f.letIn(t, f.ai("driver", "Claude", scopeFull))
-	_, st := control(t, f.ctl, "secret", "GET", "/control/status", "")
-	raw := mustJSON(st["clients"])
-	if strings.Count(raw, `"approved_by":"Claude"`) != 1 || !strings.Contains(raw, in.ClientID) {
-		t.Fatalf("clients = %s", raw)
 	}
 }

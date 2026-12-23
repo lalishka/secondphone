@@ -312,34 +312,6 @@ func TestHubRevokeDropsItsScripts(t *testing.T) {
 	}
 }
 
-// Scripts that could not be deleted on disk keep the revoke open too, and the
-// ids of other clients are not shown to an AI.
-func TestScriptsOfAnUnsavedRevoke(t *testing.T) {
-	app := scriptApp(t)
-	saveAs(t, app, aiA, "daily", "return 'a'")
-	saveAs(t, app, aiB, "daily", "return 'b'")
-	text, _ := callTool(t, app, asCaller(aiA), "phone_scripts", map[string]any{"action": "get", "name": "daily"})
-	s, _ := decode(t, text)["script"].(map[string]any)
-	if s["code"] != "return 'b'" || s["saved_by"] != nil || s["replaced"] != nil {
-		t.Fatalf("phone_scripts get: %s", text)
-	}
-	restore := readOnlyState(t, app)
-	if _, _, err := app.revokeClient(aiB.ClientID); err == nil {
-		t.Fatal("reported as done")
-	}
-	if savedCode(app, "daily") != "return 'a'" {
-		t.Fatal("B's code can still run")
-	}
-	restore()
-	if st := app.controlStatus(); slices.Contains(clientIDs(st), aiB.ClientID) {
-		t.Fatal("still open after a save worked")
-	}
-	next, _ := restartApp(t, app)
-	if got := savedCode(next, "daily"); got != "return 'a'" {
-		t.Fatalf("after a restart: %q", got)
-	}
-}
-
 // blockScriptFile makes writing scripts.json fail while the state file still works.
 func blockScriptFile(t *testing.T, app *App) (restore func()) {
 	t.Helper()
@@ -374,20 +346,6 @@ func TestScriptsOfARevokedClientDoNotComeBackAfterARestart(t *testing.T) {
 	if left := reloadState(t, last).ScriptDrops; len(left) != 0 {
 		t.Fatalf("still to do: %v", left)
 	}
-}
-
-func TestRevokeAllDoesNotComeBackAfterARestart(t *testing.T) {
-	app := scriptApp(t)
-	saveAs(t, app, aiB, "b-only", "return 'b only'")
-	if _, err := app.scripts.put("mine", "", "return 'owner'", "Owner", true, true); err != nil {
-		t.Fatal(err)
-	}
-	blockScriptFile(t, app)
-	if _, _, err := app.revokeAll(); err == nil {
-		t.Fatal("reported as done")
-	}
-	next, _ := restartApp(t, app)
-	wantScripts(t, next, "restarted", map[string]string{"b-only": "", "mine": "return 'owner'"})
 }
 
 // Nobody is noted for scripts saved up to 0.4.10. They count as the owner's

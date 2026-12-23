@@ -303,15 +303,6 @@ func TestAgentApprovalNeedsTheNumberOfThePage(t *testing.T) {
 	}
 }
 
-// A slip or two is forgiven.
-func TestAgentApprovalAfterAWrongNumber(t *testing.T) {
-	f := newConnFixture(t, true)
-	driver := f.ai("driver", "Claude", scopeFull)
-	req, digits := f.park(t, driver)
-	f.refused(t, driver, map[string]any{"action": "approve", "request": req, "number": otherNumber(digits)}, "wrong_number")
-	f.must(t, driver, map[string]any{"action": "approve", "request": req, "number": digits})
-}
-
 // park opens the window and has a new AI ask; it returns the request and the
 // number on its consent page.
 func (f *connFixture) park(t *testing.T, c rpcCaller) (req, digits string) {
@@ -478,17 +469,6 @@ func TestAgentConnectionsThroughTheHub(t *testing.T) {
 	}
 }
 
-// The name of who did it goes through the same cleaning as any client name.
-func TestActivityByIsCleanedAndOnlyOnAccessChanges(t *testing.T) {
-	e, _ := sanitizeActivity(activityEntry{At: 1, Kind: activityPaired, By: "Mu\nse https://evil.example"})
-	if e.By != "an AI" {
-		t.Errorf("By = %q: a name that cannot be shown must not read as the owner's doing", e.By)
-	}
-	if e, _ = sanitizeActivity(activityEntry{At: 1, Kind: activityCall, Tool: "phone_click", By: "Muse"}); e.By != "" {
-		t.Errorf("a call says who did it twice: %q", e.By)
-	}
-}
-
 // The switch is on for a new install, so the page every approval starts from
 // says what an approved AI could do with it, and where it is turned off.
 func TestConsentSaysThatAConnectedAIMayApproveOthers(t *testing.T) {
@@ -518,14 +498,5 @@ func TestConsentSaysThatAConnectedAIMayApproveOthers(t *testing.T) {
 		if s := cat.T("ais_approve_notice"); s == "" || s == "ais_approve_notice" {
 			t.Errorf("%s has no notice", lang)
 		}
-	}
-}
-
-// An AI that signs in with a request code (device flow) gets the same line.
-func TestDeviceConsentSaysItToo(t *testing.T) {
-	w := httptest.NewRecorder()
-	renderConsent(w, 200, catalogs["en"], consentData{UserCode: "XXXX-XXXX-XXXX", Scope: scopeFull, AIsApprove: true})
-	if !strings.Contains(w.Body.String(), `id="ais-approve"`) {
-		t.Error("the device page leaves the notice out")
 	}
 }

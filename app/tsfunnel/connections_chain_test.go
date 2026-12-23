@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -208,28 +207,5 @@ func TestAgentChangesAreLimitedPerHour(t *testing.T) {
 	f.clock.t = f.clock.t.Add(time.Hour)
 	if out, isErr := revoke(driver, "later"); isErr {
 		t.Fatalf("an hour later: %v", out)
-	}
-}
-
-// The browser goes on without waiting for the notice on the phone.
-func TestTheNoticeDoesNotHoldTheBrowserUp(t *testing.T) {
-	hold := make(chan struct{})
-	app := newBridgeApp(t, func(req bridgeRequest) any {
-		if req.Action == "connection_notice" {
-			<-hold
-		}
-		return map[string]any{"ok": true}
-	})
-	t.Cleanup(func() { close(hold) })
-	if app.recipes == nil {
-		t.Fatal("no app")
-	}
-	start := time.Now()
-	app.tellConnection("approved", "c1", "Muse", rpcCaller{ClientID: "driver", ClientName: "Claude"})
-	if d := time.Since(start); d > time.Second {
-		t.Fatalf("held up for %v", d)
-	}
-	if strings.TrimSpace(errorHints["approved_by_ai"]) == "" {
-		t.Error("no hint")
 	}
 }

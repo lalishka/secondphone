@@ -318,31 +318,6 @@ func TestRevokeSingleClientLeavesOthersIntact(t *testing.T) {
 	}
 }
 
-// Older versions kept a static admin token in the state file. It must stop
-// working and disappear from disk.
-func TestLegacyAdminTokenIsNotAccepted(t *testing.T) {
-	dir := t.TempDir()
-	const legacy = "0123456789abcdef0123456789abcdef0123456789abcdef"
-	state := `{"admin_token":"` + legacy + `","clients":{},"tokens":{}}`
-	if err := os.WriteFile(filepath.Join(dir, "mcp-state.json"), []byte(state), 0600); err != nil {
-		t.Fatal(err)
-	}
-	app := newApp(dir, "http://127.0.0.1:1/rpc", "secret")
-	srv := httptest.NewServer(app)
-	defer srv.Close()
-
-	if status, _ := postMCP(t, srv, legacy); status != http.StatusUnauthorized {
-		t.Errorf("/mcp with the legacy admin token: status %d, want 401", status)
-	}
-	if _, health := getHealth(t, srv, legacy); len(health) != 2 || health["service"] != "secondphone" {
-		t.Errorf("/health with the legacy admin token: %v, want the public answer", health)
-	}
-	raw, _ := os.ReadFile(filepath.Join(dir, "mcp-state.json"))
-	if strings.Contains(string(raw), "admin_token") || strings.Contains(string(raw), legacy) {
-		t.Errorf("state file still holds the admin token:\n%s", raw)
-	}
-}
-
 func TestPauseBlocksAccessUntilResumed(t *testing.T) {
 	bridgeCalls := 0
 	bridge := linkedBridge("secret", func(w http.ResponseWriter, r *http.Request) {

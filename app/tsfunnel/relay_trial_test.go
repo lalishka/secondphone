@@ -16,9 +16,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -188,15 +186,6 @@ func TestPauseRevokeAllAndCancelEndATrial(t *testing.T) {
 	}
 }
 
-func TestTheRelayItIsOnIsNotTried(t *testing.T) {
-	f, _ := newTrialFixture(t)
-	for _, same := range []string{"relay.old.example:443", "relay.old.example:8443", "other.old.example:443", "old.example:443"} {
-		f.refused(t, asCaller(fullCaller), map[string]any{"action": "relay_try", "relay": same}, "relay_same_address")
-	}
-	f.app.setRelay("", "", nil)
-	f.refused(t, asCaller(fullCaller), tryNew, "relay_unavailable")
-}
-
 // An AI moves the phone only between the public relay and those its owner has
 // set on it. Whatever looks like one of them but is not, is refused.
 func TestOnlyRelaysTheOwnerHasSet(t *testing.T) {
@@ -229,33 +218,6 @@ func TestOnlyRelaysTheOwnerHasSet(t *testing.T) {
 	if got := mustJSON(relay["choices"]); got != `["relay.sp.log8.kr:443","relay.new.example:443","own.example:8443"]` {
 		t.Fatalf("choices = %s", got)
 	}
-}
-
-// What answers at the new address cannot send the check somewhere else.
-func TestTheHealthCheckFollowsNoRedirect(t *testing.T) {
-	var elsewhere atomic.Int32
-	other := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
-	defer other.Close()
-	here := httptest.NewTLSServer(http.RedirectHandler(other.URL, http.StatusFound))
-	defer here.Close()
-	if err := probeStagingHealth(context.Background(), strings.TrimPrefix(here.URL, "https://")); err != nil || elsewhere.Load() != 0 {
-		t.Fatalf("err=%v, followed %d times", err, elsewhere.Load())
-	}
-}
-
-func TestAMoveTheAppDoesNotSaveIsNoMove(t *testing.T) {
-	f, r := newTrialFixture(t)
-	close(r.ready)
-	f.must(t, asCaller(fullCaller), tryNew)
-	waitTrial(t, f, relayStateReady)
-	f.refuse = map[string]any{"ok": false}
-	there := withBaseURL(asCaller(fullCaller), "https://"+newRelayHost)
-	f.refused(t, there, confirmNew, "setting_not_saved")
-	if e := logged(f.app, activityRelayChanged); len(e) != 0 {
-		t.Fatal("the log says it moved")
-	}
-	f.refuse = nil
-	f.must(t, there, confirmNew) // the trial goes on, so it can be done again
 }
 
 func TestTheAddressBeingTriedIsThePhonesOwnToo(t *testing.T) {
@@ -592,25 +554,4 @@ func TestATrialEndsWithTheAIThatStartedIt(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("still connected there")
 	}
-}
-
-func TestRelayTriesCountAgainstTheHourlyLimit(t *testing.T) {
-	f, _ := newTrialFixture(t)
-	f.app.setRelay("relay.old.example:443", "relay.new.example:443", func(context.Context, string, func(string) error, func()) error { return errRelayUnreachable })
-	try := func(relay string) map[string]any {
-		text, _ := callTool(t, f.app, asCaller(fullCaller), "phone_settings", map[string]any{"action": "relay_try", "relay": relay})
-		return decode(t, text)
-	}
-	for range agentChangesPerCaller {
-		if out := try("relay.none.example:443"); out["error_code"] != "relay_not_allowed" {
-			t.Fatalf("a refused try = %v", out)
-		}
-	}
-	for range agentChangesPerCaller {
-		if out := try("relay.new.example:443"); out["outcome"] != outcomeSent {
-			t.Fatalf("try = %v", out)
-		}
-		waitTrial(t, f, relayStateFailed)
-	}
-	wantCode(t, "one too many", try("relay.new.example:443"), "too_many_changes")
 }

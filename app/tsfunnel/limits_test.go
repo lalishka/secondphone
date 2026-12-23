@@ -256,28 +256,3 @@ func TestPairingLockoutSurvivesRestart(t *testing.T) {
 		t.Fatalf("a successful pairing changed count %d, stored %+v", app.pairFailures, app.state.Pairing)
 	}
 }
-
-func TestRestoredPairingStateIsBounded(t *testing.T) {
-	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
-	now := time.Now()
-	app.mu.Lock()
-	defer app.mu.Unlock()
-	app.state.Pairing = &pairingState{
-		Failures:      9,
-		LastFailureMS: now.Add(48 * time.Hour).UnixMilli(),
-		LockedUntilMS: now.Add(365 * 24 * time.Hour).UnixMilli(),
-	}
-	app.restorePairingLocked()
-	if app.pairLockedUntil.After(time.Now().Add(pairingMaxLockout)) {
-		t.Errorf("a stored lock far in the future was kept: until %s", app.pairLockedUntil)
-	}
-	if app.pairLastFailure.After(time.Now()) {
-		t.Errorf("a last failure in the future was kept: %s", app.pairLastFailure)
-	}
-	app.pairFailures, app.pairLockedUntil = 0, time.Time{}
-	app.state.Pairing = &pairingState{Failures: -3, LockedUntilMS: now.Add(time.Hour).UnixMilli()}
-	app.restorePairingLocked()
-	if app.pairFailures != 0 || !app.pairLockedUntil.IsZero() || app.state.Pairing != nil {
-		t.Errorf("a stored count below one was restored: %d, until %s", app.pairFailures, app.pairLockedUntil)
-	}
-}

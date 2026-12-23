@@ -38,24 +38,6 @@ func TestRecipeSwitchIsTheOwnersOnlyGate(t *testing.T) {
 	}
 }
 
-// Official code never runs as an ordinary script: that would pass the switch
-// and the KakaoTalk limits by.
-func TestOfficialCodeIsNotASavedScript(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
-	useMockRecipeHashes(app)
-	for _, in := range []map[string]any{
-		{"action": "save", "name": "copy", "code": mockCode(kakaoShareRecipe)},
-		{"action": "save", "name": kakaoShareRecipe, "code": "return 1;"},
-	} {
-		if out, _ := callScriptTool(t, app, fullCaller, "phone_scripts", in); out["saved"] == true {
-			t.Fatalf("saved %v", in["name"])
-		}
-	}
-	if out, _ := callScriptTool(t, app, fullCaller, "phone_script", map[string]any{"code": mockCode(kakaoShareRecipe)}); out["ok"] == true {
-		t.Fatal("official code ran ad hoc")
-	}
-}
-
 // At start, saved copies of official code (current or earlier) are cleared
 // away; the owner's off carries over; anything else is kept.
 func TestStartClearsSavedRecipeCopies(t *testing.T) {

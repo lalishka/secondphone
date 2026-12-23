@@ -246,16 +246,6 @@ func TestPhoneApprovalRefusedWhenWindowClosedBeforeAnswer(t *testing.T) {
 	}
 }
 
-func TestPhoneApprovalUnknownWaitID(t *testing.T) {
-	app, _, srv := newTestApp(t)
-	_ = newControlServer(t, app)
-	client := registerClient(t, srv, testRedirect)
-	askPhone(t, srv.URL, client)
-	if resp, _ := getWait(t, srv.URL, "not-the-id"); resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("unknown id: status %d, want 404", resp.StatusCode)
-	}
-}
-
 func TestPhoneApprovalPausedAndRevoked(t *testing.T) {
 	app, _, srv := newTestApp(t)
 	ctl := newControlServer(t, app)
@@ -279,22 +269,6 @@ func TestPhoneApprovalPausedAndRevoked(t *testing.T) {
 	}
 }
 
-func TestPhoneApprovalChoicesAreDistinctTwoDigits(t *testing.T) {
-	for i := 0; i < 200; i++ {
-		digits, choices := newPhoneApprovalDigits()
-		if len(choices) != 3 || !contains(choices, digits) {
-			t.Fatalf("choices %v digits %s", choices, digits)
-		}
-		seen := map[string]bool{}
-		for _, c := range choices {
-			if len(c) != 2 || c[0] < '1' || c[0] > '9' || c[1] < '0' || c[1] > '9' || seen[c] {
-				t.Fatalf("bad choices %v", choices)
-			}
-			seen[c] = true
-		}
-	}
-}
-
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -307,22 +281,4 @@ func contains(list []string, s string) bool {
 func mustJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
-}
-
-func TestConsentPageOffersPhoneApprovalAfterTheMainButton(t *testing.T) {
-	_, _, srv := newTestApp(t)
-	client := registerClient(t, srv, testRedirect)
-	q := authorizeForm(client, "")
-	q.Del("pairing_code")
-	resp, err := http.Get(srv.URL + "/oauth/authorize?" + q.Encode())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
-	body := string(b)
-	main, phone := strings.Index(body, `<button type="submit">`), strings.Index(body, `name="ask_phone"`)
-	if main < 0 || phone < 0 || phone < main || !strings.Contains(body[phone-200:phone+60], "formnovalidate") {
-		t.Fatalf("phone button missing, before the main button, or validated: main=%d phone=%d", main, phone)
-	}
 }

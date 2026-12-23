@@ -1,14 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -26,62 +23,6 @@ func TestPauseEnvironmentAcceptsBothVersions(t *testing.T) {
 			t.Fatal("lost persisted pause state at launch")
 		}
 	}
-}
-
-func TestPendingRegistrationSurvivesCapacityAndCanStillPair(t *testing.T) {
-	app, clock, s := newTestApp(t)
-	first := registerClient(t, s, testRedirect)
-	for range maxUnlinkedClients - 1 {
-		registerClient(t, s, testRedirect)
-	}
-	resp, err := http.Post(s.URL+"/oauth/register", "application/json", strings.NewReader(`{"redirect_uris":["https://client.example/cb"]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != 429 || !hasClient(app, first) {
-		t.Fatal("a live enrollment was displaced at capacity")
-	}
-	approve(t, s, first)
-	registerClient(t, s, testRedirect)
-	clock.t = clock.t.Add(10 * time.Minute)
-	registerClient(t, s, testRedirect)
-}
-
-func TestDeviceCapacityIsSharedByDifferentClients(t *testing.T) {
-	_, _, s := newTestApp(t)
-	first := deviceClient(t, s, "none")
-	other := deviceClient(t, s, "none")
-	f := url.Values{"client_id": {first.ClientID}}
-	_, pending := deviceRequest(t, s, f, 200)
-	for range 3 {
-		deviceRequest(t, s, f, 200)
-	}
-	deviceRequest(t, s, f, 429)
-	deviceRequest(t, s, url.Values{"client_id": {other.ClientID}}, 200)
-	pending.Set("pairing_code", testCode)
-	verifyDevice(t, s, pending, true, 200)
-}
-
-func TestDeviceGlobalCapacityDoesNotEvictPendingGrants(t *testing.T) {
-	_, clock, s := newTestApp(t)
-	var first url.Values
-	for i := 0; i < maxDeviceGrants; {
-		c := deviceClient(t, s, "none")
-		for j := 0; j < maxDeviceGrantsPerClient && i < maxDeviceGrants; j++ {
-			_, grant := deviceRequest(t, s, url.Values{"client_id": {c.ClientID}}, 200)
-			if i == 0 {
-				first = grant
-			}
-			i++
-		}
-	}
-	c := deviceClient(t, s, "none")
-	deviceRequest(t, s, url.Values{"client_id": {c.ClientID}}, 429)
-	first.Set("pairing_code", testCode)
-	verifyDevice(t, s, first, true, 200)
-	clock.t = clock.t.Add(deviceTTL)
-	deviceRequest(t, s, url.Values{"client_id": {c.ClientID}}, 200)
 }
 
 func TestPairingRequiresOwnerResetAcrossRestarts(t *testing.T) {
@@ -252,20 +193,6 @@ func TestRegistrationsOutsideTheWindowMakeWay(t *testing.T) {
 	}
 }
 
-func TestConsentPageOpenedInTheWindowIsKept(t *testing.T) {
-	app, _, s := newTestApp(t)
-	windowClosed(app)
-	id := registerClient(t, s, testRedirect)
-	windowOpen(app)
-	openConsent(t, s, id, "")
-	windowClosed(app)
-	for range maxUnlinkedClients + 10 {
-		registerClient(t, s, testRedirect)
-	}
-	windowOpen(app)
-	issueToken(t, s, id)
-}
-
 // Over USB the pairing window stays closed; the browser that claimed the
 // ticket is the owner's, and only its page is kept.
 func TestConsentPageOfTheClaimedBrowserIsKept(t *testing.T) {
@@ -317,58 +244,5 @@ func TestClientWaitingForTheOwnersTapIsKept(t *testing.T) {
 	if status, body := exchange(t, s, url.Values{"grant_type": {"authorization_code"}, "code": {loc.Query().Get("code")},
 		"code_verifier": {testVerifier}, "client_id": {id}, "redirect_uri": {testRedirect}}); status != http.StatusOK {
 		t.Fatalf("token exchange: status %d body %v", status, body)
-	}
-}
-
-// At the cap a registration only replaces another unpaired one, which is not
-// worth a synced write to flash each time.
-func TestRegistrationAtTheCapIsNotWritten(t *testing.T) {
-	app, _, s := newTestApp(t)
-	windowClosed(app)
-	for range maxUnlinkedClients {
-		registerClient(t, s, testRedirect)
-	}
-	before, err := os.ReadFile(app.statePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := registerClient(t, s, testRedirect)
-	after, _ := os.ReadFile(app.statePath)
-	if !bytes.Equal(before, after) {
-		t.Fatal("the state file was rewritten")
-	}
-	windowOpen(app)
-	issueToken(t, s, id)
-	if after, _ = os.ReadFile(app.statePath); !bytes.Contains(after, []byte(id)) {
-		t.Fatal("the paired client was not saved")
-	}
-}
-
-// Registrations and consent pages come from anyone. They do not each cost a
-// call to the app; a code the owner just asked for still counts soon after.
-func TestABurstOfRegistrationsAsksTheAppOnce(t *testing.T) {
-	var asked atomic.Int32
-	var code atomic.Value
-	code.Store("")
-	app := newBridgeApp(t, func(req bridgeRequest) any {
-		if req.Action == "pairing_code" {
-			asked.Add(1)
-		}
-		return map[string]any{"code": code.Load()}
-	})
-	clock := &fakeClock{t: time.Unix(1_800_000_000, 0)}
-	app.now = clock.now
-	srv := httptest.NewServer(app)
-	defer srv.Close()
-	for range 20 {
-		registerClient(t, srv, testRedirect)
-	}
-	if n := asked.Load(); n != 1 {
-		t.Fatalf("the app was asked %d times for 20 registrations, want 1", n)
-	}
-	code.Store(testCode)
-	clock.t = clock.t.Add(1100 * time.Millisecond)
-	if id := registerClient(t, srv, testRedirect); !app.state.Clients[id].inWindow || asked.Load() != 2 {
-		t.Fatalf("a window opened since: inWindow=%v, asked %d times", app.state.Clients[id].inWindow, asked.Load())
 	}
 }

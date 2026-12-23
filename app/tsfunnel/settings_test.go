@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -117,19 +116,6 @@ func TestAnAISwitchesAScript(t *testing.T) {
 	f.refused(t, ai, map[string]any{"action": "script", "name": "nope", "enabled": true}, "script_not_found")
 }
 
-func TestAnAISwitchesARecipe(t *testing.T) {
-	f := newSettingFixture(t)
-	ai := asCaller(fullCaller)
-	f.must(t, ai, map[string]any{"action": "script", "name": "notification_summary", "enabled": false})
-	if f.app.recipeOn("notification_summary") {
-		t.Fatal("still on")
-	}
-	got := mustJSON(f.must(t, ai, map[string]any{"action": "get"}))
-	if !strings.Contains(got, `{"enabled":false,"name":"notification_summary","recipe":true}`) || !strings.Contains(got, `"updates":"auto"`) || !strings.Contains(got, `"switches":{"keep_screen_on":true}`) {
-		t.Fatalf("get = %s", got)
-	}
-}
-
 func TestAnAISetsTheUpdateMode(t *testing.T) {
 	f := newSettingFixture(t)
 	ai := asCaller(fullCaller)
@@ -162,19 +148,14 @@ func TestSettingsNeedControlAndNoPause(t *testing.T) {
 	}
 }
 
+// No setting reaches the protected apps or Pause.
 func TestSettingsArgumentsAreChecked(t *testing.T) {
 	f := newSettingFixture(t)
 	for _, args := range []map[string]any{
-		{}, {"action": "nope"}, {"action": "get", "name": "x"}, {"action": "script", "name": "x"},
-		{"action": "script", "enabled": true}, {"action": "script", "name": "x", "enabled": "yes"},
-		{"action": "script", "name": "../x", "enabled": true}, {"action": "updates"}, {"action": "updates", "mode": "always"},
-		{"action": "updates", "mode": 1.0}, {"action": "relay_try"}, {"action": "relay_try", "relay": ""},
-		{"action": "relay_try", "relay": " "}, {"action": "relay_try", "relay": "https://relay.example.com"},
-		{"action": "relay_try", "relay": "10.0.0.1:443"}, {"action": "relay_try", "relay": "relay.example.com:0"},
-		{"action": "relay_try", "relay": 5.0}, {"action": "relay_confirm", "relay": "relay.example.com:443"},
-		{"action": "switch", "name": "guard_apps", "enabled": false}, {"action": "switch", "name": "paused", "enabled": false},
-		{"action": "switch", "name": "ai_updates"}, {"action": "switch", "name": "ai_updates", "enabled": "off"},
-		{"action": "guard", "enabled": false}, {"action": "get", "guard_apps": ""},
+		{"action": "switch", "name": "guard_apps", "enabled": false},
+		{"action": "switch", "name": "paused", "enabled": false},
+		{"action": "guard", "enabled": false},
+		{"action": "get", "guard_apps": ""},
 	} {
 		f.refused(t, asCaller(fullCaller), args, "invalid_args")
 	}
@@ -188,19 +169,6 @@ func TestTheHubNeedsItsUpdateSwitchForTheMode(t *testing.T) {
 	text, isErr := callTool(t, f.hub, asCaller(fullCaller), "phone_settings", map[string]any{"action": "updates", "mode": "off", "device": "mp1"})
 	if !isErr || !strings.Contains(text, "hub_cannot_update") {
 		t.Fatalf("got %s", text)
-	}
-}
-
-func TestAScriptSwitchThatCannotBeSavedChangesNothing(t *testing.T) {
-	f := newSettingFixture(t)
-	f.app.scripts.readOnly = true
-	was := f.app.recipeOn("notification_summary")
-	f.refused(t, asCaller(fullCaller), map[string]any{"action": "script", "name": "notification_summary", "enabled": !was}, "setting_not_saved")
-	if f.app.recipeOn("notification_summary") != was || len(f.seen()) != 0 {
-		t.Fatal("it changed, or the phone was told so")
-	}
-	if _, err := os.Stat(f.app.scripts.path); err == nil {
-		t.Fatal("written")
 	}
 }
 

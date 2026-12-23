@@ -2,8 +2,8 @@ package dev.sweetheart.secondphone;
 
 /**
  * One message sealed for the local link with the secret "test-secret" and a
- * fixed nonce. tsfunnel/locallink_test.go holds the same values; a change to
- * the format has to change both.
+ * fixed nonce. TestLocalLinkJavaInterop in tsfunnel/locallink_test.go checks
+ * that the Go half still speaks the same format.
  */
 final class LinkVector {
     static final String AAD = "v1|req|00112233445566778899aabbccddeeff|ffeeddccbbaa99887766554433221100|1800000000000|POST|/rpc";

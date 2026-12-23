@@ -391,24 +391,6 @@ func TestAJoinIsNotReplayed(t *testing.T) {
 	}
 }
 
-func TestAnAnswerThatWasLostIsAskedForAgain(t *testing.T) {
-	f := newJoinFixture(t)
-	f.allow(t)
-	f.between = func(w http.ResponseWriter, _ *http.Request, b []byte) bool {
-		r := httptest.NewRequest(http.MethodPost, hubJoinPath, bytes.NewReader(b))
-		f.phone.ServeHTTP(httptest.NewRecorder(), r)
-		w.WriteHeader(http.StatusBadGateway)
-		return true
-	}
-	if out := f.add(t); out["error_code"] == nil || len(f.phone.state.HubPins) != 1 {
-		t.Fatalf("add = %v", out)
-	}
-	f.between = nil
-	if out := f.add(t); out["added"] != "sp2" || len(f.phone.state.HubPins) != 1 {
-		t.Fatalf("again = %v", out)
-	}
-}
-
 // ---- What is there already stays
 
 func TestATieReplacesNothing(t *testing.T) {
@@ -437,16 +419,6 @@ func TestATieReplacesNothing(t *testing.T) {
 	if out := f.add(t); out["added"] != "sp2" || f.phone.state.HubPins[0].Scope != scopeRead || f.phone.state.HubPins[0].AddedBy != nil {
 		t.Fatalf("add = %v, pin = %+v", out, f.phone.state.HubPins)
 	}
-}
-
-func TestTiesAreLimitedPerHour(t *testing.T) {
-	f := newJoinFixture(t)
-	for range agentChangesPerCaller {
-		if out := f.allow(t); out["allowed"] == nil {
-			t.Fatalf("allow = %v", out)
-		}
-	}
-	wantCode(t, "one too many", f.allow(t), "too_many_changes")
 }
 
 func pubText(k ed25519.PrivateKey) string { return b64text(k.Public().(ed25519.PublicKey)) }

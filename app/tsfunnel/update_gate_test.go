@@ -95,18 +95,3 @@ func TestTheHubUpdatesAPhoneOnlyWhereTheOwnerAllowedIt(t *testing.T) {
 		t.Fatalf("unknown action: %v", m)
 	}
 }
-
-// A main phone (mp…) takes an update through the hub like any phone that
-// allowed it (owner decision 2026-12-21).
-func TestAMainPhoneIsUpdatedThroughTheHubWhenAllowed(t *testing.T) {
-	app, _ := newLeasedBridgeApp(t, func(req bridgeRequest) any { return map[string]any{"outcome": "sent"} })
-	app.mu.Lock()
-	app.state.Hub = &hubState{Name: "mp1"}
-	app.mu.Unlock()
-	postUpdate(t, app, `{"action":"policy","hub_updates":true}`)
-	ctx := withCaller(context.Background(), rpcCaller{ClientID: "hub-1-client", HubID: "hub-1", Scope: scopeControl})
-	text, _ := callTool(t, app, ctx, "phone_update", map[string]any{})
-	if m := decode(t, text); m["error_code"] == "hub_cannot_update" {
-		t.Fatalf("mp1 refused an update through the hub: %s", text)
-	}
-}

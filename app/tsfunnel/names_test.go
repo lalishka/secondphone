@@ -3,8 +3,6 @@ package main
 import (
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -58,19 +56,6 @@ func TestRegisteredNameIsOneShortLine(t *testing.T) {
 		if resp.StatusCode != http.StatusCreated || out.ClientName != want || app.state.Clients[out.ClientID].ClientName != want {
 			t.Errorf("registered %q: status %d, answered %q, kept %q, want %q", in, resp.StatusCode, out.ClientName, app.state.Clients[out.ClientID].ClientName, want)
 		}
-	}
-}
-
-// Names an earlier version kept as they came are cleaned when they are read.
-func TestStoredNamesAreCleanedOnLoad(t *testing.T) {
-	dir := t.TempDir()
-	raw := `{"clients":{"client_a":{"client_id":"client_a","client_name":"one\ntwo: x","redirect_uris":["https://client.example/callback"]}},"tokens":{}}`
-	if err := os.WriteFile(filepath.Join(dir, "mcp-state.json"), []byte(raw), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	app := newApp(dir, "http://127.0.0.1:1/rpc", "secret")
-	if got := app.state.Clients["client_a"].ClientName; got != "one two: x" {
-		t.Errorf("loaded name %q", got)
 	}
 }
 

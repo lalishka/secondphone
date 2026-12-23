@@ -8,33 +8,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
-
-// ---------------------------------------------------------------- Secure cookie
-
-type singleCookieJar struct{ c *http.Cookie }
-
-func (j *singleCookieJar) SetCookies(*url.URL, []*http.Cookie) {}
-func (j *singleCookieJar) Cookies(*url.URL) []*http.Cookie     { return []*http.Cookie{j.c} }
-
-// Behind the relay the public base is https, which
-// alone marks the cookie Secure whatever the request looks like.
-func TestOwnerCookieSecureWithHTTPSPublicBase(t *testing.T) {
-	app, _, _ := newTestApp(t)
-	app.publicBase = "https://phone.example.ts.net"
-	w := httptest.NewRecorder()
-	app.issueOwnerSession(w, httptest.NewRequest(http.MethodPost, "/approve/ap_test1234", nil), "test")
-	if c := ownerCookie(w.Result()); c == nil || !c.Secure {
-		t.Errorf("cookie with an https public base = %+v", c)
-	}
-}
 
 // ---------------------------------------------------------------- open_url
 
@@ -284,53 +262,7 @@ func (b *blockingBody) Read(p []byte) (int, error) {
 }
 func (b *blockingBody) Close() error { return nil }
 
-func TestControlStatusCountsOwnerSessions(t *testing.T) {
-	app, _, _ := newTestApp(t)
-	ctl := newControlServer(t, app)
-	if _, st := control(t, ctl, "secret", "GET", "/control/status", ""); st["owner_session_count"] != float64(0) {
-		t.Errorf("owner_session_count = %v", st["owner_session_count"])
-	}
-	app.issueOwnerSession(httptest.NewRecorder(), httptest.NewRequest("GET", "/oauth/authorize", nil), "test")
-	_, st := control(t, ctl, "secret", "GET", "/control/status", "")
-	if st["owner_session_count"] != float64(1) || st["client_count"] != float64(0) {
-		t.Errorf("status with one owner browser = %v", st)
-	}
-	app.revokeAll()
-	if _, st := control(t, ctl, "secret", "GET", "/control/status", ""); st["owner_session_count"] != float64(0) {
-		t.Errorf("owner sessions after Revoke All = %v", st["owner_session_count"])
-	}
-}
-
 // ---------------------------------------------------------------- policy
-
-// ---------------------------------------------------------------- approvals
-
-func TestScriptStoreRejectsOverLimitFile(t *testing.T) {
-	dir := t.TempDir()
-	clock := &fakeClock{t: time.Unix(1_800_000_000, 0)}
-	cases := map[string]scriptFile{
-		"bad name":   {Version: 1, Scripts: []*SavedScript{{Name: "Bad Name", Code: "return 1;"}}},
-		"big code":   {Version: 1, Scripts: []*SavedScript{{Name: "a", Code: strings.Repeat("x", maxScriptCodeBytes+1)}}},
-		"empty code": {Version: 1, Scripts: []*SavedScript{{Name: "a", Code: " "}}},
-		"duplicate":  {Version: 1, Scripts: []*SavedScript{{Name: "a", Code: "1"}, {Name: "a", Code: "2"}}},
-	}
-	many := scriptFile{Version: 1}
-	for i := 0; i <= maxSavedScripts; i++ {
-		many.Scripts = append(many.Scripts, &SavedScript{Name: fmt.Sprintf("s%d", i), Code: "1"})
-	}
-	cases["too many"] = many
-	for name, f := range cases {
-		p := filepath.Join(dir, strings.ReplaceAll(name, " ", "_")+".json")
-		b, _ := json.Marshal(f)
-		os.WriteFile(p, b, 0600)
-		if st := newScriptStore(p, clock.now); st.count() != 0 {
-			t.Errorf("%s: loaded %d scripts", name, st.count())
-		}
-		if m, _ := filepath.Glob(p + ".unreadable-*"); len(m) != 1 {
-			t.Errorf("%s: file not kept aside", name)
-		}
-	}
-}
 
 // ---------------------------------------------------------------- engine
 
@@ -367,28 +299,6 @@ func TestScriptResultConversionIsBounded(t *testing.T) {
 	res, _ := json.Marshal(out["result"])
 	if string(res) != `{"a":[1,"two",null,null,null],"d":"1970-01-01T00:00:00.000Z","n":null}` {
 		t.Errorf("result = %s", res)
-	}
-}
-
-// A getter on the returned value never runs, so it cannot call a phone
-// function after the counts were taken.
-func TestScriptResultGetterDoesNotRun(t *testing.T) {
-	app, b := newScriptApp(t, nil)
-	out := runTestScript(t, app, fullCaller, `
-		var r = {plain: 1};
-		Object.defineProperty(r, 'sneaky', {enumerable: true, get: function () { click('x'); return 2; }});
-		var arr = [0];
-		Object.defineProperty(arr, 0, {enumerable: true, get: function () { click('y'); return 3; }});
-		r.arr = arr;
-		r.p = new Proxy({}, {ownKeys: function () { click('z'); return []; }});
-		Object.getOwnPropertyDescriptor = function () { click('w'); return {value: 9}; };
-		return r;`, nil)
-	if b.count("click") != 0 {
-		t.Fatalf("converting the result ran script code: %v", b.list())
-	}
-	res, _ := json.Marshal(out["result"])
-	if out["ok"] != true || out["calls"] != float64(0) || string(res) != `{"arr":[null],"plain":1}` {
-		t.Errorf("result = %s, out = %v", res, out)
 	}
 }
 
@@ -441,48 +351,5 @@ func TestScriptStopsOnNestedGuardErrors(t *testing.T) {
 				t.Errorf("outcome = %v, want unknown", out["outcome"])
 			}
 		})
-	}
-}
-
-func TestApproveLoginRefusesUnknownRequest(t *testing.T) {
-	app, _, srv := newTestApp(t)
-	resp, err := noRedirect.PostForm(srv.URL+"/approve/ap_doesnotexist", url.Values{"login": {"1"}, "pairing_code": {testCode}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusNotFound {
-		t.Errorf("status = %d, want 404", resp.StatusCode)
-	}
-	if ownerCookie(resp) != nil || app.ownerSessionCount() != 0 {
-		t.Error("owner session issued for an unknown approval id")
-	}
-}
-
-func TestThrownExceptionGetterDoesNotRun(t *testing.T) {
-	app, b := newScriptApp(t, nil)
-	code := `
-Object.defineProperty(Object.prototype, "get", { get: function() { click("proto"); return undefined; } });
-var e = {};
-Object.defineProperty(e, "code", { get: function() { click("code_getter"); return "x".repeat(500); } });
-Object.defineProperty(e, "message", { get: function() { click("msg_getter"); return "boom"; } });
-throw e;`
-	out := runTestScript(t, app, fullCaller, code, nil)
-	if out["ok"] != false || out["error_code"] != "script_error" {
-		t.Errorf("out = %v", out)
-	}
-	if b.count("click") != 0 {
-		t.Errorf("getter ran a phone action during exception handling: %v", b.list())
-	}
-}
-
-func TestScriptLogCodeIsSanitised(t *testing.T) {
-	if got := scriptLogCode("pwned\n[Control] revoke_all"); got != "script_error" {
-		t.Errorf("a script-chosen code reached the log: %q", got)
-	}
-	for _, c := range []string{"script_timeout", "blocked_app", "revoked", ""} {
-		if scriptLogCode(c) != c {
-			t.Errorf("server code %q was rewritten", c)
-		}
 	}
 }

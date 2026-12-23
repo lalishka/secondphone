@@ -88,8 +88,8 @@ final class LocalLinkTest {
     }
 
     static void run() throws Exception {
-        // The same vector is checked by tsfunnel (TestLocalLinkVector): a
-        // message sealed by either implementation opens in the other.
+        // A recorded message still opens, so an app and a tsfunnel of
+        // different versions understand each other.
         LocalLink vector = new LocalLink("test-secret");
         byte[] sealed = hex(LinkVector.SEALED_HEX);
         Check.eq(LinkVector.PLAINTEXT, new String(vector.open(LinkVector.AAD, sealed), StandardCharsets.UTF_8), "shared vector");

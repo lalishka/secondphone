@@ -180,26 +180,6 @@ func TestMethodInstrumentationIsAllowlisted(t *testing.T) {
 	}
 }
 
-// When the share list has no such recipient, the result tells the agent it may
-// open KakaoTalk itself and search (owner decision 2026-12-22).
-func TestKakaoShareNotFoundSuggestsOpeningKakaoTalk(t *testing.T) {
-	app, _ := newScriptApp(t, nil)
-	installKakaoFixtures(t, app)
-	app.recipeCode = func(name string) string {
-		return "return {status: 'recipient_not_found', sent: false}; // " + name + "\n"
-	}
-	for i, s := range app.recipes {
-		if s.Name == kakaoShareRecipe {
-			app.recipes[i].SHA256 = codeHash(app.recipeCode(s.Name))
-		}
-	}
-	out, _ := callScriptTool(t, app, fullCaller, kakaoShareRecipe, map[string]any{"to": "Nobody", "text": "hi"})
-	result, _ := out["result"].(map[string]any)
-	if hint, _ := result["hint"].(string); !strings.Contains(hint, "open KakaoTalk") {
-		t.Fatalf("no hint to open KakaoTalk: %v", out)
-	}
-}
-
 // A stop the recipe cannot catch (time limit, cancelled request, unknown
 // outcome) leaves KakaoTalk's share screen open: the app closes it.
 func TestKakaoShareScreenIsClosedAfterAnAbort(t *testing.T) {

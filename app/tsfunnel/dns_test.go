@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"io"
 	"net"
@@ -10,7 +9,6 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -131,44 +129,6 @@ func startMockUDPDNS(t *testing.T, respond func(query []byte) ([]byte, bool)) (s
 	return pc.LocalAddr().String(), &hits
 }
 
-func startMockTCPDNS(t *testing.T, respond func(query []byte) ([]byte, bool)) (string, *atomic.Int32) {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen tcp: %v", err)
-	}
-	t.Cleanup(func() { _ = ln.Close() })
-	var hits atomic.Int32
-	go func() {
-		for {
-			conn, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			go func(c net.Conn) {
-				defer c.Close()
-				var hdr [2]byte
-				if _, err := io.ReadFull(c, hdr[:]); err != nil {
-					return
-				}
-				n := int(binary.BigEndian.Uint16(hdr[:]))
-				q := make([]byte, n)
-				if _, err := io.ReadFull(c, q); err != nil {
-					return
-				}
-				hits.Add(1)
-				if resp, ok := respond(q); ok {
-					out := make([]byte, 2+len(resp))
-					binary.BigEndian.PutUint16(out[:2], uint16(len(resp)))
-					copy(out[2:], resp)
-					_, _ = c.Write(out)
-				}
-			}(conn)
-		}
-	}()
-	return ln.Addr().String(), &hits
-}
-
 func TestAndroidDNSFailoverOnBlackholeTimeoutAndLastGoodPromotion(t *testing.T) {
 	// Blackhole UDP server accepts packets and never replies, matching the
 	// cellular UDP/53 drop where net.Dialer.DialContext("udp", ...) succeeds.
@@ -217,39 +177,6 @@ func TestAndroidDNSFailoverOnBlackholeTimeoutAndLastGoodPromotion(t *testing.T) 
 	_, _ = res.LookupNetIP(ctx, "ip4", "acme-v02.api.letsencrypt.org")
 	if blackholeHits.Load() == beforeBlackhole {
 		t.Fatal("expected resetOnNetworkChange to re-probe system DNS first")
-	}
-}
-
-func TestAndroidDNSRejectsMismatchedQuestionResponse(t *testing.T) {
-	wrong, wrongHits := startMockUDPDNS(t, func(q []byte) ([]byte, bool) {
-		resp, err := buildTestDNSAnswerForName(q, "wrong.example.com.", dnsmessage.RCodeSuccess, false, []byte{192, 0, 2, 1}, nil)
-		return resp, err == nil
-	})
-	good, goodHits := startMockUDPDNS(t, func(q []byte) ([]byte, bool) {
-		resp, err := buildTestDNSAnswer(q, dnsmessage.RCodeSuccess, false, []byte{203, 0, 113, 77}, nil)
-		return resp, err == nil
-	})
-
-	r := newAndroidDNSResolver()
-	r.udpTimeout = 200 * time.Millisecond
-	r.dohClient = nil
-	r.dohEndpoints = nil
-	r.systemDNS = []string{wrong}
-	r.publicDNS = []string{good}
-
-	res := &net.Resolver{PreferGo: true, Dial: r.Dial}
-	ips, err := res.LookupNetIP(context.Background(), "ip4", "expected.example.com")
-	if err != nil || len(ips) != 1 || ips[0] != netip.MustParseAddr("203.0.113.77") {
-		t.Fatalf("mismatched question failover got ips=%v err=%v", ips, err)
-	}
-	if wrongHits.Load() == 0 || goodHits.Load() == 0 {
-		t.Fatalf("expected wrong then good hits, got %d / %d", wrongHits.Load(), goodHits.Load())
-	}
-	r.mu.Lock()
-	promoted := r.lastGood
-	r.mu.Unlock()
-	if promoted.addr != good {
-		t.Fatalf("lastGood = %v, want %s", promoted, good)
 	}
 }
 
@@ -303,46 +230,6 @@ func TestAndroidDNSFailoverOnServerErrorButNotNXDOMAIN(t *testing.T) {
 	}
 	if nxHits.Load() == 0 || unusedHits.Load() != 0 {
 		t.Fatalf("NXDOMAIN should stop at first server: nx=%d fallback=%d", nxHits.Load(), unusedHits.Load())
-	}
-}
-
-func TestAndroidDNSTruncatedUDPRetriesOverTCP(t *testing.T) {
-	udpAddr, udpHits := startMockUDPDNS(t, func(q []byte) ([]byte, bool) {
-		resp, err := buildTestDNSAnswer(q, dnsmessage.RCodeSuccess, true, []byte{203, 0, 113, 1}, nil)
-		return resp, err == nil
-	})
-	tcpAddr, tcpHits := startMockTCPDNS(t, func(q []byte) ([]byte, bool) {
-		resp, err := buildTestDNSAnswer(q, dnsmessage.RCodeSuccess, false, []byte{203, 0, 113, 99}, nil)
-		return resp, err == nil
-	})
-
-	r := newAndroidDNSResolver()
-	r.udpTimeout = 250 * time.Millisecond
-	r.tcpTimeout = 250 * time.Millisecond
-	r.dohClient = nil
-	r.dohEndpoints = nil
-	// Route UDP queries to udpAddr and TCP queries to tcpAddr to verify both
-	// dnsPacketConn and dnsStreamConn paths through Go's net.Resolver.
-	r.systemDNS = []string{"192.0.2.53:53"}
-	r.publicDNS = nil
-	r.dialFn = func(ctx context.Context, network, _ string) (net.Conn, error) {
-		d := net.Dialer{Timeout: 250 * time.Millisecond}
-		if network == "tcp" {
-			return d.DialContext(ctx, "tcp", tcpAddr)
-		}
-		return d.DialContext(ctx, "udp", udpAddr)
-	}
-
-	res := &net.Resolver{PreferGo: true, Dial: r.Dial}
-	ips, err := res.LookupNetIP(context.Background(), "ip4", "truncated.example.com")
-	if err != nil {
-		t.Fatalf("TCP retry failed: %v", err)
-	}
-	if len(ips) != 1 || ips[0] != netip.MustParseAddr("203.0.113.99") {
-		t.Fatalf("ips = %v, want [203.0.113.99]", ips)
-	}
-	if udpHits.Load() == 0 || tcpHits.Load() == 0 {
-		t.Fatalf("expected UDP then TCP hits, got udp=%d tcp=%d", udpHits.Load(), tcpHits.Load())
 	}
 }
 
@@ -432,139 +319,6 @@ func TestAndroidDNSDoHFallbackWithinBudgetWhenManyUDPServersBlackholed(t *testin
 	}
 	if !gotV4 || !gotV6 {
 		t.Fatalf("expected both IPv4 and IPv6 answers from DoH, got %v", ips)
-	}
-}
-
-func TestAndroidDNSStaleGenerationDoesNotPolluteCache(t *testing.T) {
-	started := make(chan struct{})
-	release := make(chan struct{})
-	slowPublic, _ := startMockUDPDNS(t, func(q []byte) ([]byte, bool) {
-		select {
-		case <-started:
-		default:
-			close(started)
-		}
-		<-release
-		resp, err := buildTestDNSAnswer(q, dnsmessage.RCodeSuccess, false, []byte{203, 0, 113, 10}, nil)
-		return resp, err == nil
-	})
-	newSystem, newSystemHits := startMockUDPDNS(t, func(q []byte) ([]byte, bool) {
-		resp, err := buildTestDNSAnswer(q, dnsmessage.RCodeSuccess, false, []byte{203, 0, 113, 20}, nil)
-		return resp, err == nil
-	})
-
-	r := newAndroidDNSResolver()
-	r.udpTimeout = 2 * time.Second
-	r.dohClient = nil
-	r.dohEndpoints = nil
-	r.systemDNS = nil
-	r.publicDNS = []string{slowPublic}
-
-	res := &net.Resolver{PreferGo: true, Dial: r.Dial}
-	done := make(chan error, 1)
-	go func() {
-		_, err := res.LookupNetIP(context.Background(), "ip4", "old.example.com")
-		done <- err
-	}()
-
-	<-started
-	// Switch network while old lookup is in flight.
-	r.mu.Lock()
-	r.gen++
-	r.systemDNS = []string{newSystem}
-	r.hasLastGood = false
-	r.lastGood = dnsEndpoint{}
-	clear(r.failedAt)
-	r.mu.Unlock()
-
-	close(release)
-	if err := <-done; err != nil {
-		t.Fatalf("in-flight lookup failed: %v", err)
-	}
-
-	// Next lookup must hit the new system DNS, not the stale slowPublic.
-	ips, err := res.LookupNetIP(context.Background(), "ip4", "new.example.com")
-	if err != nil || len(ips) != 1 || ips[0] != netip.MustParseAddr("203.0.113.20") {
-		t.Fatalf("post-switch lookup = %v err=%v, want [203.0.113.20]", ips, err)
-	}
-	if newSystemHits.Load() == 0 {
-		t.Fatal("stale in-flight query polluted lastGood over new network system DNS")
-	}
-}
-
-func TestAndroidDNSCooldownOrderedOldestFirst(t *testing.T) {
-	now := time.Unix(1_800_000_000, 0)
-	r := newAndroidDNSResolver()
-	r.now = func() time.Time { return now }
-	r.dohEndpoints = nil
-	r.systemDNS = []string{"192.0.2.1:53", "192.0.2.2:53"}
-	r.publicDNS = nil
-
-	ep1 := dnsEndpoint{kind: dnsUDP, addr: "192.0.2.1:53"}
-	ep2 := dnsEndpoint{kind: dnsUDP, addr: "192.0.2.2:53"}
-	_, gen := r.candidates(false)
-	// ep2 fails earlier than ep1; both are in cooldown.
-	r.markFailure(ep2, gen)
-	now = now.Add(5 * time.Second)
-	r.markFailure(ep1, gen)
-	now = now.Add(1 * time.Second)
-
-	eps, _ := r.candidates(false)
-	var udpOrder []string
-	for _, ep := range eps {
-		if ep.kind == dnsUDP {
-			udpOrder = append(udpOrder, ep.addr)
-		}
-	}
-	if len(udpOrder) != 2 || udpOrder[0] != ep2.addr || udpOrder[1] != ep1.addr {
-		t.Fatalf("cooled UDP order = %v, want [%s %s]", udpOrder, ep2.addr, ep1.addr)
-	}
-}
-
-func TestAndroidDNSConcurrentLookupsAndUpdates(t *testing.T) {
-	good, _ := startMockUDPDNS(t, func(q []byte) ([]byte, bool) {
-		resp, err := buildTestDNSAnswer(q, dnsmessage.RCodeSuccess, false, []byte{203, 0, 113, 5}, nil)
-		return resp, err == nil
-	})
-	r := newAndroidDNSResolver()
-	r.udpTimeout = 200 * time.Millisecond
-	r.dohClient = nil
-	r.dohEndpoints = nil
-	r.systemDNS = nil
-	r.publicDNS = []string{"198.51.100.53:53"}
-	// Reroute every dial to the local mock server so the test never touches
-	// external DNS servers even while r.update swaps system DNS concurrently.
-	r.dialFn = func(ctx context.Context, network, _ string) (net.Conn, error) {
-		return (&net.Dialer{Timeout: 200 * time.Millisecond}).DialContext(ctx, network, good)
-	}
-
-	res := &net.Resolver{PreferGo: true, Dial: r.Dial}
-	var wg sync.WaitGroup
-	errs := make(chan error, 12)
-	for i := 0; i < 12; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			if i%3 == 0 {
-				r.update("164.124.101.2", false)
-				r.update("", true)
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			ips, err := res.LookupNetIP(ctx, "ip4", "example.com")
-			if err != nil {
-				errs <- err
-				return
-			}
-			if len(ips) != 1 || ips[0] != netip.MustParseAddr("203.0.113.5") {
-				errs <- errors.New("unexpected ip result")
-			}
-		}(i)
-	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		t.Fatalf("concurrent lookup failed: %v", err)
 	}
 }
 

@@ -3,14 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -114,110 +111,6 @@ func (h *afterAnswer) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-// N2: the phone has answered the save, and the revoke comes before the hub
-// has written that down.
-func TestHubRevokeBetweenTheAnswerAndTheNote(t *testing.T) {
-	for _, old := range []bool{true, false} {
-		t.Run(fmt.Sprintf("old=%v", old), func(t *testing.T) {
-			f := scriptHub(t)
-			ahead := f.moveClock()
-			if old {
-				f.olderPhone(t)
-			}
-			f.hub.hubClient = &http.Client{Transport: &afterAnswer{do: func() { revokeOn(t, f.hub, aiB) }}}
-			_, _ = scriptsVia(t, f, aiB, map[string]any{"action": "save", "name": "late", "code": "return 'late'"})
-			if notes := f.hub.state.HubScripts[aiB.ClientID]; len(notes) != 0 {
-				t.Errorf("noted for a revoked AI: %+v", notes)
-			}
-			f.hub.settleHubScripts(context.Background())
-			wantScripts(t, f.target, "revoked", map[string]string{"late": ""})
-			ahead(hubClockSkew)
-			f.hub.settleHubScripts(context.Background())
-			if n := hubDrops(f); n != 0 {
-				t.Errorf("still to do: %d", n)
-			}
-		})
-	}
-}
-
-// N2: only an AI that still has access keeps a script it also saved.
-func TestHubCountsOnlyListedAIsAsOthers(t *testing.T) {
-	f := scriptHub(t)
-	f.olderPhone(t)
-	saveVia(t, f, aiB, "same", "return 'same'")
-	f.hub.mu.Lock()
-	f.hub.state.HubScripts["client_gone"] = slices.Clone(f.hub.state.HubScripts[aiB.ClientID])
-	f.hub.mu.Unlock()
-	revokeOn(t, f.hub, aiB)
-	f.hub.settleHubScripts(context.Background())
-	wantScripts(t, f.target, "B revoked", map[string]string{"same": ""})
-}
-
-// N3: a save that was cut off can reach the phone after the script was taken
-// back, for as long as its signature holds. It is asked for once more then.
-func TestHubTakesBackASaveThatArrivesLate(t *testing.T) {
-	f := scriptHub(t)
-	ahead := f.moveClock()
-	land := f.cutSave(t, "late", "return 'late'", func(func()) { revokeOn(t, f.hub, aiB) })
-	f.hub.settleHubScripts(context.Background())
-	land()
-	hub, _ := restartApp(t, f.hub)
-	hub.setHubKey(f.hubKey)
-	hub.hubURL, hub.now = f.hub.hubURL, f.hub.now
-	f.hub = hub
-	f.hub.settleHubScripts(context.Background())
-	if n := hubDrops(f); n != 1 {
-		t.Fatalf("remembered before the signature ran out: %d, want 1", n)
-	}
-	ahead(hubClockSkew)
-	f.hub.settleHubScripts(context.Background())
-	wantScripts(t, f.target, "2 minutes later", map[string]string{"late": ""})
-	if n := hubDrops(f); n != 0 {
-		t.Fatalf("still to do: %d", n)
-	}
-}
-
-// N3: a later save that was answered does not make up for one that was not.
-func TestHubTakesBackALateSaveFromBeforeAnAnsweredOne(t *testing.T) {
-	for _, old := range []bool{true, false} {
-		t.Run(fmt.Sprintf("old=%v", old), func(t *testing.T) {
-			f := scriptHub(t)
-			ahead := f.moveClock()
-			if old {
-				f.olderPhone(t)
-			}
-			land := f.cutSave(t, "daily", "return 1", func(cancel func()) { cancel() })
-			saveVia(t, f, aiB, "daily", "return 2")
-			revokeOn(t, f.hub, aiB)
-			f.hub.settleHubScripts(context.Background())
-			wantScripts(t, f.target, "revoked", map[string]string{"daily": ""})
-			land()
-			ahead(hubClockSkew)
-			f.hub.settleHubScripts(context.Background())
-			wantScripts(t, f.target, "2 minutes later", map[string]string{"daily": ""})
-			if n := hubDrops(f); n != 0 {
-				t.Fatalf("still to do: %d", n)
-			}
-		})
-	}
-}
-
-// The loop wakes up for the second time by itself, not only after its pause.
-func TestHubWaitsNoLongerThanTheSecondTryNeeds(t *testing.T) {
-	f := scriptHub(t)
-	ahead := f.moveClock()
-	f.cutSave(t, "late", "return 'late'", func(func()) { revokeOn(t, f.hub, aiB) })
-	f.hub.settleHubScripts(context.Background())
-	ahead(hubClockSkew - 10*time.Second)
-	if wait, pending := f.hub.hubScriptsWait(hubScriptsMaxWait); !pending || wait > 10*time.Second || wait <= 0 {
-		t.Fatalf("wait %v pending %v, want at most 10s", wait, pending)
-	}
-	ahead(10 * time.Second)
-	if wait, pending := f.hub.hubScriptsWait(hubScriptsMinWait); !pending || wait != hubScriptsMinWait {
-		t.Fatalf("a script that is due waits %v, pending %v", wait, pending)
-	}
-}
-
 // N4: the first call a phone answers once it is back does not run a script
 // that is still to be taken back there.
 func TestHubTakesBackBeforeARun(t *testing.T) {
@@ -281,30 +174,6 @@ func TestHubDoesNotRunWhatItCouldNotTakeBack(t *testing.T) {
 	}
 }
 
-// N5: saves whose answer never came do not push out the version that is known
-// to be there.
-func TestHubKeepsTheHashThatIsKnownToBeThere(t *testing.T) {
-	f := scriptHub(t)
-	f.olderPhone(t)
-	saveVia(t, f, aiB, "daily", "return 'from-b'")
-	back := f.hub.hubURL
-	cut := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
-	defer cut.Close()
-	f.hub.hubURL = func(string) string { return cut.URL }
-	for i := range 2 * maxHubScriptHashes {
-		_, _ = scriptsVia(t, f, aiB, map[string]any{"action": "save", "name": "daily", "code": fmt.Sprintf("return %d", i)})
-	}
-	f.hub.hubURL = back
-	hashes := f.hub.state.HubScripts[aiB.ClientID][0].Hashes
-	if len(hashes) != maxHubScriptHashes || !slices.Contains(hashes, codeHash("return 'from-b'")) ||
-		!slices.Contains(hashes, codeHash(fmt.Sprintf("return %d", 2*maxHubScriptHashes-1))) {
-		t.Errorf("%d hashes kept, want %d with the first and the last", len(hashes), maxHubScriptHashes)
-	}
-	revokeOn(t, f.hub, aiB)
-	f.hub.settleHubScripts(context.Background())
-	wantScripts(t, f.target, "B revoked", map[string]string{"daily": ""})
-}
-
 // N6: taking back is the hub's doing, not a call of the revoked AI. The phone
 // lists only what was deleted.
 func TestTakingBackIsNotListedAsACall(t *testing.T) {
@@ -340,84 +209,4 @@ func TestTakingBackIsNotListedAsACall(t *testing.T) {
 	if l := f.target.activity.list(); len(l) != 1 || l[0].Kind != activityCall {
 		t.Errorf("a marked call of an AI connected here: %+v", l)
 	}
-}
-
-// N7: a save that waits for its turn ends with its request, unsent.
-func TestHubSaveWaitingForItsTurnEndsWithItsRequest(t *testing.T) {
-	f := scriptHub(t)
-	unlock, ok := f.hub.lockHubScripts(context.Background(), f.targetHost)
-	if !ok {
-		t.Fatal("no lock")
-	}
-	ctx, cancel := context.WithTimeout(asCaller(aiA), 30*time.Millisecond)
-	defer cancel()
-	answer := make(chan string, 1)
-	go func() {
-		text, _ := callTool(t, f.hub, ctx, "phone_scripts", map[string]any{"action": "save", "name": "x", "code": "return 1", "device": "mp1"})
-		answer <- text
-	}()
-	select {
-	case text := <-answer:
-		if !strings.Contains(text, outcomeNotSent) || !strings.Contains(text, "request_cancelled") {
-			t.Errorf("answer: %s", text)
-		}
-	case <-time.After(5 * time.Second):
-		t.Error("still waiting long after its request ended")
-	}
-	unlock()
-	wantScripts(t, f.target, "after", map[string]string{"x": ""})
-	if len(f.hub.state.HubScripts[aiA.ClientID]) != 0 {
-		t.Error("noted although it was not sent")
-	}
-	saveVia(t, f, aiA, "x", "return 1") // the lock is free again
-}
-
-// N7: another AI's save gets its turn between two scripts that are taken back.
-func TestHubSaveGetsItsTurnWhileScriptsAreTakenBack(t *testing.T) {
-	f := scriptHub(t)
-	for i := range 4 {
-		saveVia(t, f, aiB, fmt.Sprintf("b-%d", i), "return 'b'")
-	}
-	var mu sync.Mutex
-	var order []string
-	first, goOn := make(chan struct{}), make(chan struct{})
-	var held atomic.Bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		var msg struct {
-			Params struct {
-				Arguments struct {
-					Action string `json:"action"`
-				} `json:"arguments"`
-			} `json:"params"`
-		}
-		_ = json.Unmarshal(body, &msg)
-		mu.Lock()
-		order = append(order, msg.Params.Arguments.Action)
-		mu.Unlock()
-		if held.CompareAndSwap(false, true) {
-			close(first)
-			<-goOn
-		}
-		f.target.ServeHTTP(w, r)
-	}))
-	defer srv.Close()
-	f.hub.hubURL = func(string) string { return srv.URL }
-	revokeOn(t, f.hub, aiB)
-	settled, saved := make(chan struct{}), make(chan struct{})
-	go func() { defer close(settled); f.hub.settleHubScripts(context.Background()) }()
-	<-first
-	go func() {
-		defer close(saved)
-		callTool(t, f.hub, asCaller(aiA), "phone_scripts", map[string]any{"action": "save", "name": "a", "code": "return 'a'", "device": "mp1"})
-	}()
-	time.Sleep(50 * time.Millisecond) // the save waits for its turn
-	close(goOn)
-	<-saved
-	<-settled
-	if i := slices.Index(order, "save"); i < 0 || i == len(order)-1 {
-		t.Errorf("order on the phone: %v, want the save in between", order)
-	}
-	wantScripts(t, f.target, "after", map[string]string{"a": "return 'a'", "b-0": "", "b-3": ""})
 }

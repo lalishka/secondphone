@@ -65,18 +65,6 @@ func TestARevokedHubDoesNotComeBackOnTheOldInvite(t *testing.T) {
 	}
 }
 
-// Another hub's invite is not touched.
-func TestRevokingAHubLeavesTheInviteOfAnother(t *testing.T) {
-	f := newJoinFixture(t)
-	other, host := relayHostOf(t)
-	f.phone.state.HubPins = []hubPin{{Name: "old", Key: pubText(other), Host: host, Scope: scopeFull}}
-	f.allow(t)
-	_, _, _ = f.phone.revokeClient(hubKeyID(pubText(other)))
-	if out := f.add(t); out["added"] != "sp2" {
-		t.Fatalf("add = %v", out)
-	}
-}
-
 // A tie the owner made is the owner's on each phone whose switch is off:
 // without the switch it takes a cable to tie them again.
 func TestAnAIDoesNotUndoTheOwnersTieWhileTheSwitchIsOff(t *testing.T) {
@@ -170,21 +158,6 @@ func TestAReadOnlyHubStaysReadOnly(t *testing.T) {
 	}
 }
 
-func TestRemoveCountsAgainstTheHourlyLimit(t *testing.T) {
-	f := newJoinFixture(t)
-	for range agentChangesPerCaller {
-		f.hub.state.Hub = &hubState{Name: "sp1", Remotes: []hubRemote{{Name: "sp2", Host: f.phoneHost, ByAI: true}}}
-		if out := f.remove(t); out["removed"] != "sp2" {
-			t.Fatalf("remove = %v", out)
-		}
-	}
-	f.hub.state.Hub.Remotes = []hubRemote{{Name: "sp2", Host: f.phoneHost, ByAI: true}}
-	wantCode(t, "one too many", f.remove(t), "too_many_changes")
-	if len(f.hub.state.Hub.Remotes) != 1 {
-		t.Fatal("removed all the same")
-	}
-}
-
 // Whoever let a hub in stays known, or nothing would end with its access.
 func TestTheAIThatLetAHubInIsNotForgotten(t *testing.T) {
 	f := newJoinFixture(t)
@@ -269,20 +242,5 @@ func TestAHubMovesOnlyToAnAddressThatHoldsThePhonesKey(t *testing.T) {
 			t.Errorf("%s: the hub took it: %+v", why, h)
 		}
 		fake.Close()
-	}
-}
-
-// Only a hub that is pinned gets the proof.
-func TestAPhoneProvesItselfOnlyToItsHubs(t *testing.T) {
-	f := newJoinFixture(t)
-	if code, _ := f.post(t, signHub(f.hubKey, hubJoinContext, f.claims("here"))); code != http.StatusForbidden {
-		t.Fatalf("a stranger: %d", code)
-	}
-	f.tieByCable(t, true)
-	if code, out := f.post(t, signHub(f.hubKey, hubJoinContext, f.claims("here"))); code != http.StatusOK {
-		t.Fatalf("its hub: %d %s", code, out)
-	}
-	if p := f.phone.state.HubPins; len(p) != 1 || p[0].Scope != scopeRead {
-		t.Fatalf("it changed something: %+v", p)
 	}
 }

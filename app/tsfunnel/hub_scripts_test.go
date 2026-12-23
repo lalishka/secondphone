@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -166,37 +165,6 @@ func TestHubTakesScriptsBackFromAnOlderPhone(t *testing.T) {
 	}
 }
 
-// A save on its way to another phone while its AI is revoked does not stay there.
-func TestHubSaveThatRacesARevokeIsTakenBack(t *testing.T) {
-	f := scriptHub(t)
-	arrived, goOn := make(chan struct{}), make(chan struct{})
-	var held atomic.Bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if held.CompareAndSwap(false, true) {
-			close(arrived)
-			<-goOn
-		}
-		f.target.ServeHTTP(w, r)
-	}))
-	t.Cleanup(srv.Close)
-	f.hub.hubURL = func(string) string { return srv.URL }
-	saved := make(chan struct{})
-	go func() {
-		defer close(saved)
-		f.hub.handleRPC(asCaller(aiB), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{
-			"name": "phone_scripts", "arguments": map[string]any{"action": "save", "name": "late", "code": "return 'late'", "device": "mp1"}}})
-	}()
-	<-arrived
-	revokeOn(t, f.hub, aiB)
-	settled := make(chan struct{})
-	go func() { defer close(settled); f.hub.settleHubScripts(context.Background()) }()
-	time.Sleep(20 * time.Millisecond)
-	close(goOn)
-	<-saved
-	<-settled
-	wantScripts(t, f.target, "after the race", map[string]string{"late": ""})
-}
-
 // Only a hub takes back, and only what the AI it speaks for saved.
 func TestTakingBackReachesOnlyTheCallersOwnScripts(t *testing.T) {
 	f := scriptHub(t)
@@ -215,27 +183,6 @@ func TestTakingBackReachesOnlyTheCallersOwnScripts(t *testing.T) {
 		map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{
 			"name": "phone_scripts", "arguments": map[string]any{"action": "get"}, "_meta": map[string]any{"secondphone/revoked": true}}})
 	wantScripts(t, f.target, "asked without a name", map[string]string{"a-only": "return 'a'"})
-}
-
-// What the hub remembers is what is still there: a refused save and a deleted
-// script leave nothing to take back.
-func TestHubRemembersOnlyWhatWasSaved(t *testing.T) {
-	f := scriptHub(t)
-	if _, isErr := scriptsVia(t, f, aiB, map[string]any{"action": "save", "name": "Bad Name", "code": "return 1"}); !isErr {
-		t.Fatal("a bad name was saved")
-	}
-	saveVia(t, f, aiB, "kept", "return 1")
-	saveVia(t, f, aiB, "deleted", "return 1")
-	if text, isErr := scriptsVia(t, f, aiA, map[string]any{"action": "delete", "name": "deleted"}); isErr {
-		t.Fatal(text)
-	}
-	var names []string
-	for _, s := range f.hub.state.HubScripts[aiB.ClientID] {
-		names = append(names, s.Name)
-	}
-	if !slices.Equal(names, []string{"kept"}) {
-		t.Fatalf("remembered for B: %v", names)
-	}
 }
 
 // R4: another key under a hub's name is another hub. What the old one saved

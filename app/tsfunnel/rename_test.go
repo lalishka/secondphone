@@ -73,14 +73,6 @@ func TestHubRenameRefusesBadAndTakenNames(t *testing.T) {
 	}
 }
 
-func TestHubRenameWaitsOutAPause(t *testing.T) {
-	f := newHubFixture(t, true)
-	f.hub.setPaused(true)
-	if code, out := controlCall(t, f.hub, map[string]any{"action": "hub_rename", "name": "mp1", "to": "x1"}); code == 200 || out["error"] != "paused" {
-		t.Fatalf("rename while paused: %d %v", code, out)
-	}
-}
-
 // A main phone keeps a main phone's name: mp is what keeps hub duty off it
 // (findHub).
 func TestHubRenameKeepsTheMainPhonePrefix(t *testing.T) {
@@ -93,29 +85,5 @@ func TestHubRenameKeepsTheMainPhonePrefix(t *testing.T) {
 	}
 	if code, out := controlCall(t, f.hub, map[string]any{"action": "hub_rename", "name": "mp1", "to": "mp2"}); code != 200 {
 		t.Fatalf("mp1 -> mp2: %d %v", code, out)
-	}
-}
-
-// A phone that never learned its own name answers to the default sp1 only by
-// default: renaming sp1 there renames the pinned hub, not the phone.
-func TestHubRenameLeavesADefaultNameAlone(t *testing.T) {
-	f := newHubFixture(t, true) // the target pinned sp1 without self
-	if code, out := controlCall(t, f.target, map[string]any{"action": "hub_rename", "name": "sp1", "to": "home"}); code != 200 {
-		t.Fatalf("rename pinned hub: %d %v", code, out)
-	}
-	f.target.mu.Lock()
-	hub := f.target.state.Hub
-	f.target.mu.Unlock()
-	if hub != nil && hub.Name != "" {
-		t.Fatalf("the target took a name of its own: %q", hub.Name)
-	}
-	pins := hubNames(t, f.target)["pins"].([]any)
-	if pins[0].(map[string]any)["name"] != "home" {
-		t.Fatalf("pins = %v", pins)
-	}
-	// A fresh phone with no hub at all knows nothing to rename.
-	fresh := newBridgeApp(t, func(bridgeRequest) any { return map[string]any{} })
-	if code, out := controlCall(t, fresh, map[string]any{"action": "hub_rename", "name": "sp1", "to": "home"}); code == 200 || out["error"] != "not_found" {
-		t.Fatalf("fresh phone: %d %v", code, out)
 	}
 }

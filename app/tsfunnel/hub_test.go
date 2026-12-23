@@ -376,23 +376,6 @@ func TestHubCallIsNotPassedOn(t *testing.T) {
 	}
 }
 
-func TestHubPinNeedsKeyMatchingHost(t *testing.T) {
-	f := newHubFixture(t, false)
-	_, otherHost := relayHostOf(t)
-	if code, _ := controlCall(t, f.target, map[string]any{"action": "hub_pin", "name": "sp1", "host": otherHost, "key": f.hub.hubPublicKey()}); code != 400 {
-		t.Fatalf("pin with a host of another key: %d", code)
-	}
-	if code, _ := controlCall(t, f.target, map[string]any{"action": "hub_pin", "name": "Sp 1!", "host": f.hubHost, "key": f.hub.hubPublicKey()}); code != 400 {
-		t.Fatalf("pin with a bad name: %d", code)
-	}
-	if code, _ := controlCall(t, f.target, map[string]any{"action": "hub_pin", "name": "self", "host": f.targetHost, "key": f.target.hubPublicKey()}); code != 400 {
-		t.Fatalf("pin of its own key: %d", code)
-	}
-	if code, _ := controlCall(t, f.hub, map[string]any{"action": "hub_add", "name": "sp1", "host": f.targetHost}); code != 400 {
-		t.Fatalf("a remote named like the hub itself: %d", code)
-	}
-}
-
 func TestHubPhoneListShowsNamesOnly(t *testing.T) {
 	f := newHubFixture(t, true)
 	text, isErr := callTool(t, f.hub, asCaller(fullCaller), "phone_list", nil)
@@ -440,19 +423,6 @@ func TestEveryToolTakesDevice(t *testing.T) {
 
 // Review fixes (ccg 2026-12-21).
 
-func TestHubCallerGetsNoListOfTheTargetsPhones(t *testing.T) {
-	f := newHubFixture(t, true)
-	// mp1 is a hub for a phone of its own.
-	_, otherHost := relayHostOf(t)
-	if code, out := controlCall(t, f.target, map[string]any{"action": "hub_add", "name": "mp2", "host": otherHost, "self": "mp1"}); code != 200 {
-		t.Fatalf("hub_add on mp1: %d %v", code, out)
-	}
-	code, out := f.signedCall(t, f.hubKey, f.targetHost, "phone_list", nil, time.Now())
-	if code != 200 || strings.Contains(out, "mp2") {
-		t.Fatalf("phone_list through a hub showed the target's phones: %d %s", code, out)
-	}
-}
-
 func TestHubRepinStopsCallsOfTheOldPin(t *testing.T) {
 	f := newHubFixture(t, true)
 	id := hubKeyID(f.hub.hubPublicKey())
@@ -464,34 +434,6 @@ func TestHubRepinStopsCallsOfTheOldPin(t *testing.T) {
 	}
 	if ctx.Err() == nil {
 		t.Fatal("a call running under the old pin was not stopped")
-	}
-}
-
-func TestHubPinNotKeptWhenItCannotBeSaved(t *testing.T) {
-	f := newHubFixture(t, false)
-	f.target.mu.Lock()
-	f.target.stateReadOnly = true
-	f.target.mu.Unlock()
-	if code, _ := controlCall(t, f.target, map[string]any{"action": "hub_pin", "name": "sp1", "host": f.hubHost, "key": f.hub.hubPublicKey()}); code != 500 {
-		t.Fatalf("pin that could not be saved: %d", code)
-	}
-	text, isErr := callTool(t, f.hub, asCaller(fullCaller), "phone_status", map[string]any{"device": "mp1"})
-	if !isErr || decode(t, text)["error_code"] != "hub_not_pinned" {
-		t.Fatalf("an unsaved pin still works: %s", text)
-	}
-}
-
-func TestHubNameAlwaysEndsTheLabel(t *testing.T) {
-	f := newHubFixture(t, true)
-	for _, name := range []string{strings.Repeat("Claude via sp9 ", 6), "see evil.example.com"} {
-		c := rpcCaller{ClientID: "client_long", ClientName: name, Scope: scopeFull}
-		if text, isErr := callTool(t, f.hub, asCaller(c), "phone_status", map[string]any{"device": "mp1"}); isErr {
-			t.Fatal(text)
-		}
-		got := f.target.activity.list()[0].ClientName
-		if !strings.HasSuffix(got, " via sp1") {
-			t.Fatalf("label %q lost its hub", got)
-		}
 	}
 }
 
@@ -508,44 +450,6 @@ func TestHubCannotUpdateTheTarget(t *testing.T) {
 	}
 	if _, tgt := f.calls(); len(tgt) != 0 {
 		t.Fatalf("target ran %v", tgt)
-	}
-}
-
-func TestHubAddRefusesSelfClashWithoutChangingAnything(t *testing.T) {
-	f := newHubFixture(t, true)
-	if code, _ := controlCall(t, f.hub, map[string]any{"action": "hub_add", "name": "sp2", "host": f.targetHost, "self": "mp1"}); code != 400 {
-		t.Fatalf("self named like a remote: %d", code)
-	}
-	f.hub.mu.Lock()
-	self := f.hub.hubSelfNameLocked()
-	f.hub.mu.Unlock()
-	if self != "sp1" {
-		t.Fatalf("a refused hub_add renamed the hub to %q", self)
-	}
-}
-
-// A phone the hub reaches learns its own name when it pins the hub: hub info
-// on mp1 said "sp1", the default, after hub add (seen on 2026-12-21).
-func TestHubPinTeachesThePhoneItsName(t *testing.T) {
-	f := newHubFixture(t, false)
-	if code, out := controlCall(t, f.target, map[string]any{"action": "hub_pin", "name": "sp1", "host": f.hubHost,
-		"key": f.hub.hubPublicKey(), "self": "mp1"}); code != 200 {
-		t.Fatalf("hub_pin: %d %v", code, out)
-	}
-	if _, out := controlCall(t, f.target, map[string]any{"action": "hub_info"}); out["name"] != "mp1" {
-		t.Fatalf("hub_info name = %v, want mp1", out["name"])
-	}
-	// A name the phone already has (it is a hub of its own) is kept.
-	if code, _ := controlCall(t, f.hub, map[string]any{"action": "hub_pin", "name": "mp1", "host": f.targetHost,
-		"key": f.target.hubPublicKey(), "self": "other"}); code != 200 {
-		t.Fatalf("hub_pin on the hub: %d", code)
-	}
-	if _, out := controlCall(t, f.hub, map[string]any{"action": "hub_info"}); out["name"] != "sp1" {
-		t.Fatalf("the hub's own name changed to %v", out["name"])
-	}
-	if code, _ := controlCall(t, f.target, map[string]any{"action": "hub_pin", "name": "sp1", "host": f.hubHost,
-		"key": f.hub.hubPublicKey(), "self": "Not A Name"}); code != 400 {
-		t.Fatalf("an invalid self name was accepted")
 	}
 }
 

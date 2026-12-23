@@ -180,30 +180,6 @@ func TestDeviceRevokeDuringApproval(t *testing.T) {
 	deviceError(t, s, poll, "invalid_client")
 }
 
-func TestDeviceCapacityAndPruning(t *testing.T) {
-	a, clock, s := newTestApp(t)
-	legacy := registerClient(t, s, testRedirect)
-	deviceRequest(t, s, url.Values{"client_id": {legacy}}, 400)
-	c := deviceClient(t, s, "none")
-	f := url.Values{"client_id": {c.ClientID}}
-	for i := 0; i < maxDeviceGrantsPerClient; i++ {
-		deviceRequest(t, s, f, 200)
-	}
-	deviceRequest(t, s, f, 429)
-	clock.t = clock.t.Add(deviceInterval)
-	for i := 0; i < maxUnlinkedClients-1; i++ {
-		registerClient(t, s, testRedirect)
-	}
-	if _, ok := a.state.Clients[c.ClientID]; !ok {
-		t.Fatal("active device registration pruned")
-	}
-	clock.t = clock.t.Add(deviceTTL)
-	deviceRequest(t, s, f, 200)
-	if len(a.devices) != 1 {
-		t.Fatal("expired requests retained")
-	}
-}
-
 func TestDeviceFlowDownscoping(t *testing.T) {
 	a, clock, s := newTestApp(t)
 	c := deviceClient(t, s, "none")

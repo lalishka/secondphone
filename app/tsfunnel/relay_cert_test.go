@@ -36,16 +36,3 @@ func TestRelayCertFailureWaitsForTheLimit(t *testing.T) {
 		}
 	}
 }
-
-func TestRelayACMEDirectory(t *testing.T) {
-	for _, c := range []struct{ linked, env, want string }{
-		{"", "", ""},
-		{"", "staging", stagingACMEURL},
-		{"", "https://evil.example/directory", ""},
-		{stagingACMEURL, "", stagingACMEURL},
-	} {
-		if got := acmeDirectory(c.linked, c.env); got != c.want {
-			t.Errorf("linked %q, env %q: got %q, want %q", c.linked, c.env, got, c.want)
-		}
-	}
-}

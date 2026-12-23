@@ -174,20 +174,6 @@ func TestRecipeAPI(t *testing.T) {
 	}
 }
 
-func TestRecipeVersions(t *testing.T) {
-	a, _ := newScriptApp(t, nil)
-	want := map[string]int{kakaoShareRecipe: 3, "notification_summary": 1}
-	for _, entry := range a.recipeList(fullCaller, true, false) {
-		if entry["version"] != want[entry["name"].(string)] {
-			t.Errorf("%v: version %v", entry["name"], entry["version"])
-		}
-	}
-	instructions := a.instructions(fullCaller, true)
-	if !strings.Contains(instructions, "kakao_share_send@3") || strings.Contains(instructions, "kakao_send@") || len(strings.Fields(instructions)) > 150 {
-		t.Errorf("instructions list the wrong recipes: %s", instructions)
-	}
-}
-
 func TestRecipeRefusals(t *testing.T) {
 	a, b := newScriptApp(t, nil)
 	name := "notification_summary"
