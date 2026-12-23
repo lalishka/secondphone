@@ -42,7 +42,6 @@ javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/SafeUrls.java" \
   "$PKG/Selector.java" \
   "$PKG/SensitiveApps.java" \
-  "$PKG/SetupExtras.java" \
   "$PKG/RelayAddress.java" \
   "$PKG/StatusIssues.java" \
   "$PKG/StillFrames.java" \
