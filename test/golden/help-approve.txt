@@ -22,7 +22,7 @@ NOTES
   setup --usb starts this for you. Run it again if the 30 minutes ran out.
   It arms the phone over adb for this computer's browser only: it opens a page in that browser, which hands it a one-time ticket. Then it waits for the request that the consent page's Approve on the phone instead parks from that same browser, and approves that one request. A request from anywhere else is never approved this way.
   Any approval ends it, also one by the 6-digit code or a tap on the phone. approve --off ends it early.
-  --by-ai is a switch, not an approval: it stays until you change it, here or on the phone's Home tab (0.4.12 or newer). On for a new install; a phone that updated from an older version stays off until you turn it on. While it is on, a connected AI uses the tool phone_connections to approve, decline and revoke, and the phone only shows a notice. No AI can turn it on.
+  --by-ai is a switch, not an approval: it stays until you change it, here or on the phone's Home tab (0.4.12 or newer). On for a new install; a phone that updated from an older version stays off until you turn it on. While it is on, a connected AI uses the tool phone_connections to approve, decline and revoke, and the phone only shows a notice. An AI it approved can approve no one else, and revoking an AI also ends what it approved. No tool of the phone turns the switch on, but whoever has an adb shell on it can, also an AI that got one through the phone's own Wireless debugging.
   Only the adb shell can approve over USB; a remote AI cannot. If it fails, tap the number the page shows on the phone, or type the 6-digit code.
 
 LEARN MORE

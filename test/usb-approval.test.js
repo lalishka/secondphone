@@ -68,6 +68,10 @@ test('approve --by-ai sets the switch on the phone and believes only its answer'
   assert.equal(setApprovalByAi(phone({by_ai:[{ok:true,by_ai:false}]}),'off').ok,true);
   assert.equal(setApprovalByAi(phone({by_ai:[{ok:true,by_ai:false}]}),'on').ok,false,'the phone kept it off');
   assert.equal(setApprovalByAi(phone({}),'on').ok,false,'an older app');
+  const full=setApprovalByAi(phone({by_ai:[{ok:false,error:'persist_failed',by_ai:false}]}),'off');
+  assert.equal(full.ok,false,'off now, but on again after a restart');
+  assert.match(full.message,/could not save.*storage/);
+  assert.doesNotMatch(full.message,/0\.4\.12/);
   assert.equal(setApprovalByAi(phone({by_ai:[new Error('adb')]}),'on').ok,false);
 });
 

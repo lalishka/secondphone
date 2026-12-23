@@ -34,6 +34,18 @@ test('hub add pins the hub key on the phone and registers the phone on the hub',
   assert.ok(r.message.split('\n').length<=3);
 });
 
+test('hub add says when the AIs of the hub may approve others on this phone', () => {
+  const says=(by_ai,o={})=>{
+    const p=phone('MP1',{hub_info:{ok:true,key:'MPKEY',host:'m1.sp.log8.kr',name:'sp1'},hub_pin:{ok:true},by_ai});
+    const r=addToHub(p,sp1(),{name:'mp1',...o});
+    assert.ok(p.got.filter(c=>c.method==='by_ai').every(c=>c.arg===undefined),'only reads it');
+    return r.message;
+  };
+  assert.match(says({ok:true,by_ai:true}),/AIs connected to sp1 can also approve other AIs on mp1.*approve --by-ai off --serial MP1$/);
+  // A read-only hub cannot, and off or an older app leaves nothing to say.
+  for(const quiet of [says({ok:true,by_ai:false}),says(undefined),says({ok:true,by_ai:true},{readOnly:true})])assert.doesNotMatch(quiet,/by-ai/);
+});
+
 test('hub add on a phone whose app does not know self pins without it', () => {
   const p=phone('MP1',{hub_info:{ok:true,key:'MPKEY',host:'m1.sp.log8.kr',name:'sp1'},hub_pin:arg=>arg.self?undefined:{ok:true}});
   const r=addToHub(p,sp1(),{name:'mp1'});

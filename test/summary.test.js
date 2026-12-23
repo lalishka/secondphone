@@ -36,5 +36,7 @@ test('setup says in one more line that a connected AI may approve others, only w
   assert.match(out[2],/^A connected AI can also approve other AIs · turn off: .*--by-ai off$/);
   assert.match(setupSummary({...r,byAi:true},['claude'],'ko-KR').split('\n')[2],/^연결된 AI 가 다른 AI 도 승인할 수 있음 · 끄기: .*--by-ai off$/);
   for(const byAi of [false,undefined])assert.equal(setupSummary({...r,byAi},['claude']).split('\n').length,3);
-  assert.notEqual(byAiLine('en'),byAiLine('ko'));
+  assert.notEqual(byAiLine(true,'en'),byAiLine(true,'ko'));
+  assert.match(setupSummary({...r,byAi:null},['claude'],'en-US').split('\n')[2],/^Could not read whether a connected AI may approve other AIs · look: Home /);
+  assert.match(setupSummary({...r,byAi:null},['claude'],'ko-KR').split('\n')[2],/^연결된 AI 가 다른 AI 를 승인할 수 있는지 확인하지 못함 · 볼 곳: /);
 });
