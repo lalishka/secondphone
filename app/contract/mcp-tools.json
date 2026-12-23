@@ -1300,7 +1300,7 @@
           "openWorldHint": false,
           "readOnlyHint": false
         },
-        "description": "See, approve or revoke the AIs connected to this phone, without touching it. Works only while the owner's switch on that phone is on. To let a new AI in: 1) open: requests are taken for 10 minutes. 2) On the new AI's consent page in a browser, press Approve on the phone instead; the page then shows a two-digit number. 3) list: the request under waiting. 4) approve with that request and the number shown on the consent page (this tool never tells it). The page goes on by itself. Approve only what the user asked for: names are chosen by the client and not verified. revoke ends an AI's access at once and deletes the scripts it saved; a hub can only be added again over USB.",
+        "description": "See, approve or revoke the AIs connected to this phone, without touching it. Works only while the owner's switch on that phone is on. To let a new AI in: 1) open: requests are taken for 10 minutes. 2) On the new AI's consent page in a browser, press Approve on the phone instead; the page then shows a two-digit number. 3) list: the request under waiting. 4) approve with that request and the number shown on the consent page (this tool never tells it). The page goes on by itself. Approve only what the user asked for: names are chosen by the client and not verified. An AI you let in can only list here. revoke ends an AI's access at once, with that of every AI it let in, and deletes the scripts they saved; a hub can only be added again over USB.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {

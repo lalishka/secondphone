@@ -694,6 +694,7 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 			a.issueOwnerSession(w, r, "oauth")
 		}
 		a.mu.Lock()
+		a.markApproverLocked(d.ClientID, granted, rpcCaller{})
 		a.authCodes[code] = AuthCodeRecord{
 			ClientID:      d.ClientID,
 			RedirectURI:   d.RedirectURI,

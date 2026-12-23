@@ -125,7 +125,55 @@ func (a *App) beginRevokeLocked(rows ...controlClient) {
 		a.unsaved.clients[c.ClientID] = c
 		a.dropScriptsLocked(c.ClientID)
 		a.dropHubScriptsLocked(c.ClientID, c.ClientName)
+		a.dropApprovedLocked(c)
 	}
+}
+
+// dropApprovedLocked ends the access of every client that gone let in through
+// phone_connections, or that an AI behind the hub gone did, and drops an
+// approval of theirs nobody has collected yet. The caller holds a.mu and saves.
+func (a *App) dropApprovedLocked(gone controlClient) {
+	if p := a.phoneApproval; p != nil && p.by.ClientID != "" && (p.by.ClientID == gone.ClientID || p.by.HubID == gone.ClientID) {
+		a.phoneApproval = nil
+	}
+	for id, c := range a.state.Clients {
+		if c.ApprovedBy == nil || c.ApprovedBy.ClientID != gone.ClientID && c.ApprovedBy.HubID != gone.ClientID {
+			continue
+		}
+		row := a.clientRowLocked(id)
+		row.by = gone.by
+		a.dropClientLocked(id)
+		a.beginRevokeLocked(row)
+		a.cancelRuns(id)
+		if a.lease != nil {
+			a.lease.clearOwner(id)
+		}
+	}
+}
+
+// dropClientLocked takes the registration, tokens and pending codes of a
+// client. The caller holds a.mu.
+func (a *App) dropClientLocked(clientID string) (hadClient, hadCode bool, tokens int) {
+	_, hadClient = a.state.Clients[clientID]
+	delete(a.state.Clients, clientID)
+	for tok, rec := range a.state.Tokens {
+		if rec.ClientID == clientID {
+			delete(a.state.Tokens, tok)
+			tokens++
+		}
+	}
+	for key, g := range a.devices {
+		if g.clientID == clientID {
+			delete(a.devices, key)
+		}
+	}
+	for code, rec := range a.authCodes {
+		if rec.ClientID == clientID {
+			delete(a.authCodes, code)
+			hadCode = true
+		}
+	}
+	return hadClient, hadCode, tokens
 }
 
 // noteScriptDropsLocked puts client ("" for every AI) into the state as one

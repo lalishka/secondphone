@@ -43,6 +43,9 @@ type rpcCaller struct {
 	// HubID is set for a call another phone (a hub) signed and sent on
 	// (hub.go). It names the pinned hub, so removing that pin revokes it.
 	HubID string
+	// ByAI: the hub says that an AI let this one in, not its owner. Here that
+	// is known from the client itself (aiApprovedLocked).
+	ByAI bool
 }
 
 func (c rpcCaller) displayName() string {

@@ -237,6 +237,13 @@ func (a *App) handlePhoneWait(w http.ResponseWriter, r *http.Request) {
 	code := randomB64(24)
 	if !a.unlessRevoked(p.gen, func() {
 		a.mu.Lock()
+		// Once more, now that the code is handed out: what it lets in goes
+		// with the AI that approved it only if that AI is still here.
+		if gone = p.by.ClientID != "" && (a.clientGoneLocked(p.by) || !a.agentConn.Load()); gone {
+			a.mu.Unlock()
+			return
+		}
+		a.markApproverLocked(d.ClientID, p.granted, p.by)
 		a.authCodes[code] = AuthCodeRecord{
 			ClientID:      d.ClientID,
 			RedirectURI:   d.RedirectURI,
@@ -254,8 +261,12 @@ func (a *App) handlePhoneWait(w http.ResponseWriter, r *http.Request) {
 		renderConsent(w, http.StatusBadRequest, cat, consentData{Fatal: true, Error: cat.T("err_client_unregistered")})
 		return
 	}
+	if gone {
+		renderConsent(w, http.StatusNotFound, cat, consentData{Fatal: true, Error: cat.T("err_phone_gone")})
+		return
+	}
 	if p.by.ClientID != "" {
-		a.noticeConnection("approved", d.ClientID, d.ClientName, p.by)
+		a.tellConnection("approved", d.ClientID, d.ClientName, p.by)
 	}
 	q := u.Query()
 	q.Set("code", code)

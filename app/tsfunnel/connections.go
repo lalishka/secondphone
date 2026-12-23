@@ -31,6 +31,11 @@ import (
 //   - The pairing code, tokens and the browser's wait id are never in an
 //     answer or in the log.
 //   - Who did it is in the activity log and in a notification on the phone.
+//   - A client an AI let in is marked with that AI (approver). It may look
+//     here, but lets nobody in or out, and its access ends with that of the
+//     AI that let it in (dropApprovedLocked). So one AI that was tricked
+//     cannot leave a chain of others behind. Behind a hub it is taken only by
+//     a phone whose own switch is on.
 
 const (
 	agentWindowTTL = 10 * time.Minute
@@ -40,29 +45,89 @@ const (
 	agentTriesPerCaller  = 6
 	agentTriesPerPhone   = 12
 	agentTryWindow       = time.Hour
+	// Approvals and revokes in agentTryWindow, by one AI and by all of them.
+	agentChangesPerCaller = 6
+	agentChangesPerPhone  = 12
 	// connectionNoticeBudget is how long the app may take to show the notice.
 	connectionNoticeBudget = 3 * time.Second
 )
 
-// agentTry is one wrong number.
+// agentTry is one wrong number, or one approval or revoke (change).
 type agentTry struct {
 	clientID string
 	at       time.Time
+	change   bool
+}
+
+// approver is the AI that let a client in. HubID is the pinned hub it came
+// through, if any.
+type approver struct {
+	ClientID string `json:"client_id"`
+	Name     string `json:"name"`
+	HubID    string `json:"hub_id,omitempty"`
+}
+
+// aiApprovedLocked reports whether an AI, not the owner, let caller in. The
+// caller holds a.mu.
+func (a *App) aiApprovedLocked(caller rpcCaller) bool {
+	return caller.ByAI || caller.HubID == "" && a.state.Clients[caller.ClientID].ApprovedBy != nil
+}
+
+// markApproverLocked notes who approved clientID with the scope granted: by,
+// or the owner when it is empty. The owner's approval counts for everything
+// the client holds only if it covers that, and an AI does not take over a
+// client the owner approved unless it widens its access. It comes before the
+// new authorization code is stored; the state is saved when that code is
+// exchanged. The caller holds a.mu.
+func (a *App) markApproverLocked(clientID, granted string, by rpcCaller) {
+	c, ok := a.state.Clients[clientID]
+	if !ok {
+		return
+	}
+	held, control := false, false
+	for _, t := range a.state.Tokens {
+		if t.ClientID == clientID {
+			held, control = true, control || scopeAllowsControl(t.Scope)
+		}
+	}
+	for _, code := range a.authCodes {
+		if code.ClientID == clientID {
+			held, control = true, control || scopeAllowsControl(code.Scope)
+		}
+	}
+	switch {
+	case by.ClientID == "":
+		if control && !scopeAllowsControl(granted) {
+			return
+		}
+		c.ApprovedBy = nil
+	case c.ApprovedBy == nil && held && (control || !scopeAllowsControl(granted)):
+		return
+	default:
+		c.ApprovedBy = &approver{ClientID: by.ClientID, Name: by.displayName(), HubID: by.HubID}
+	}
+	a.state.Clients[clientID] = c
 }
 
 const numberIsOnThePage = "The two-digit number is shown on the new AI's consent page in the browser, after Approve on the phone instead is pressed."
 
 func init() {
 	for code, hint := range map[string]string{
-		"connections_off":  "Nothing was done. The owner decides this for each phone: SecondPhone > Home > AIs connect other AIs, or over its USB cable: secondphone approve --by-ai on. Do not retry until they say it is on.",
-		"not_waiting":      "Nothing was approved. The request ran out (3 minutes), was answered, or was dropped because a second one came. Call action \"open\", press Approve on the phone instead on the consent page again, then \"list\".",
-		"wrong_number":     "Not approved. " + numberIsOnThePage + " Read it there; do not guess. At tries_left 0 the request is dropped.",
-		"too_many_tries":   "Not approved, whatever the number. Wait for retry_after_ms, or let the owner approve on the phone. " + numberIsOnThePage,
-		"client_not_found": "Nothing was revoked. Use a client_id from connected in action \"list\".",
-		"own_connection":   "Nothing was revoked. This is the connection you are using; another connected AI or the owner can revoke it.",
-		"revoke_not_saved": "Its access has ended, but the phone could not write that down (storage full?), so a restart could bring it back. The phone keeps trying; revoke again later to check.",
+		"connections_off":    "Nothing was done. The owner decides this for each phone: SecondPhone > Home > AIs connect other AIs, or over its USB cable: secondphone approve --by-ai on. Do not retry until they say it is on.",
+		"not_waiting":        "Nothing was approved. The request ran out (3 minutes), was answered, or was dropped because a second one came. Call action \"open\", press Approve on the phone instead on the consent page again, then \"list\".",
+		"wrong_number":       "Not approved. " + numberIsOnThePage + " Read it there; do not guess. At tries_left 0 the request is dropped.",
+		"too_many_tries":     "Not approved, whatever the number. Wait for retry_after_ms, or let the owner approve on the phone. " + numberIsOnThePage,
+		"too_many_changes":   "Nothing was done. An AI may approve and revoke only a few connections an hour. Wait for retry_after_ms, or let the owner do it on the phone.",
+		"approved_by_ai":     "Nothing was done. An AI let this connection in, so it can only use action \"list\". The user can ask an AI they approved themselves, or approve this one on the phone.",
+		"approval_not_noted": "Nothing was approved. The phone you are connected to could not write the approval down (storage full?), so it could not take it back later.",
+		"client_not_found":   "Nothing was revoked. Use a client_id from connected in action \"list\".",
+		"own_connection":     "Nothing was revoked. This is the connection you are using; another connected AI or the owner can revoke it.",
+		"revoke_not_saved":   "Its access has ended, but the phone could not write that down (storage full?), so a restart could bring it back. The phone keeps trying; revoke again later to check.",
 	} {
 		errorHints[code] = hint
+	}
+	for _, code := range []string{"too_many_changes", "approved_by_ai", "approval_not_noted"} {
+		activityCodes[code] = true
 	}
 }
 
@@ -71,7 +136,7 @@ var connectionsTool = map[string]any{
 	"description": "See, approve or revoke the AIs connected to this phone, without touching it. Works only while the owner's switch on that phone is on. " +
 		"To let a new AI in: 1) open: requests are taken for 10 minutes. 2) On the new AI's consent page in a browser, press Approve on the phone instead; the page then shows a two-digit number. " +
 		"3) list: the request under waiting. 4) approve with that request and the number shown on the consent page (this tool never tells it). The page goes on by itself. " +
-		"Approve only what the user asked for: names are chosen by the client and not verified. revoke ends an AI's access at once and deletes the scripts it saved; a hub can only be added again over USB.",
+		"Approve only what the user asked for: names are chosen by the client and not verified. An AI you let in can only list here. revoke ends an AI's access at once, with that of every AI it let in, and deletes the scripts they saved; a hub can only be added again over USB.",
 	"inputSchema": func() map[string]any {
 		s := schema([]string{"action"}, map[string]any{
 			"action":    enumProp("", "list", "open", "approve", "decline", "revoke"),
@@ -119,13 +184,17 @@ func checkConnectionArgs(args map[string]any) string {
 	return ""
 }
 
-// setAgentConnections is the owner's switch. Off also ends an open window.
+// setAgentConnections is the owner's switch. Off also ends an open window and
+// drops an AI's approval nobody has collected yet.
 func (a *App) setAgentConnections(allow bool) {
 	if a.agentConn.Swap(allow) == allow {
 		return
 	}
 	a.mu.Lock()
 	a.agentWindowUntil = time.Time{}
+	if p := a.phoneApproval; !allow && p != nil && p.by.ClientID != "" {
+		a.phoneApproval = nil
+	}
 	a.mu.Unlock()
 	log.Printf("[Control] connections by an AI allowed=%v", allow)
 }
@@ -186,6 +255,12 @@ func (a *App) handleConnections(id any, args map[string]any, caller rpcCaller) m
 	}
 	if pe := validateToolArgs("phone_connections", args); pe != nil {
 		return errorResult(id, true, pe)
+	}
+	a.mu.Lock()
+	byAI := a.aiApprovedLocked(caller)
+	a.mu.Unlock()
+	if byAI && optString(args, "action") != "list" {
+		return refuse("approved_by_ai", "An AI let this connection in, so it does not let others in or out.")
 	}
 	done := func(m map[string]any) map[string]any {
 		m["outcome"] = outcomeSent
@@ -251,6 +326,9 @@ func (a *App) connectionList(caller rpcCaller) map[string]any {
 		if _, unsaved := a.unsaved.clients[c.ClientID]; unsaved {
 			row["revoke_not_saved"] = true
 		}
+		if by := a.state.Clients[c.ClientID].ApprovedBy; by != nil {
+			row["approved_by"], row["approved_by_client_id"] = by.Name, by.ClientID
+		}
 		connected = append(connected, row)
 	}
 	out := map[string]any{"waiting": waiting, "connected": connected, "window_open_ms": a.agentWindowLeftLocked().Milliseconds()}
@@ -263,11 +341,24 @@ func (a *App) connectionList(caller rpcCaller) map[string]any {
 // triesBlockedLocked is how long caller has to wait after too many wrong
 // numbers, or 0. The caller holds a.mu.
 func (a *App) triesBlockedLocked(caller rpcCaller, now time.Time) time.Duration {
+	return a.agentLimitLocked(caller, now, false, agentTriesPerCaller, agentTriesPerPhone)
+}
+
+// changesBlockedLocked is the same for approvals and revokes.
+func (a *App) changesBlockedLocked(caller rpcCaller, now time.Time) time.Duration {
+	return a.agentLimitLocked(caller, now, true, agentChangesPerCaller, agentChangesPerPhone)
+}
+
+func (a *App) agentLimitLocked(caller rpcCaller, now time.Time, change bool, perCaller, perPhone int) time.Duration {
 	a.agentTries = slices.DeleteFunc(a.agentTries, func(t agentTry) bool {
 		return now.Sub(t.at) >= agentTryWindow || now.Before(t.at)
 	})
-	var own []agentTry
+	var own, all []agentTry
 	for _, t := range a.agentTries {
+		if t.change != change {
+			continue
+		}
+		all = append(all, t)
 		if t.clientID == caller.ClientID {
 			own = append(own, t)
 		}
@@ -275,38 +366,57 @@ func (a *App) triesBlockedLocked(caller rpcCaller, now time.Time) time.Duration 
 	var wait time.Duration
 	// The list is in order of time: the limit lifts when the oldest one that
 	// counts towards it is an hour old.
-	if n := len(own) - agentTriesPerCaller; n >= 0 {
+	if n := len(own) - perCaller; n >= 0 {
 		wait = own[n].at.Add(agentTryWindow).Sub(now)
 	}
-	if n := len(a.agentTries) - agentTriesPerPhone; n >= 0 {
-		wait = max(wait, a.agentTries[n].at.Add(agentTryWindow).Sub(now))
+	if n := len(all) - perPhone; n >= 0 {
+		wait = max(wait, all[n].at.Add(agentTryWindow).Sub(now))
 	}
 	return wait
 }
 
+// connectionFailure refuses with more than a code and a message.
+func connectionFailure(id any, code, msg string, more map[string]any) map[string]any {
+	m := map[string]any{"error_code": code, "error": msg, "outcome": outcomeNotSent}
+	for k, v := range more {
+		m[k] = v
+	}
+	addHint(m, code)
+	return textResult(id, marshalResult(m), true)
+}
+
+func tooManyChanges(id any, wait time.Duration) map[string]any {
+	return connectionFailure(id, "too_many_changes", "Too many approvals and revokes by AIs in the last hour.", map[string]any{"retry_after_ms": wait.Milliseconds()})
+}
+
 func (a *App) approveByAgent(id any, ref, number string, caller rpcCaller) map[string]any {
 	fail := func(code, msg string, more map[string]any) map[string]any {
-		m := map[string]any{"error_code": code, "error": msg, "outcome": outcomeNotSent}
-		for k, v := range more {
-			m[k] = v
-		}
-		addHint(m, code)
-		return textResult(id, marshalResult(m), true)
+		return connectionFailure(id, code, msg, more)
 	}
+	open := a.connectWindowOpen() // asks the app: not under a.mu
 	now := a.now()
 	a.mu.Lock()
 	if wait := a.triesBlockedLocked(caller, now); wait > 0 {
 		a.mu.Unlock()
 		return fail("too_many_tries", "Too many wrong numbers in the last hour.", map[string]any{"retry_after_ms": wait.Milliseconds()})
 	}
+	if wait := a.changesBlockedLocked(caller, now); wait > 0 {
+		a.mu.Unlock()
+		return tooManyChanges(id, wait)
+	}
 	p := a.waitingLocked(ref)
+	// As for the owner's answer, the window must still be open. A request from
+	// the browser on the cable has the arm for its window.
+	if p != nil && (!open && !p.bound || !a.agentConn.Load() || a.isPaused()) {
+		a.phoneApproval, p = nil, nil
+	}
 	if p == nil {
 		a.mu.Unlock()
 		return fail("not_waiting", "That request is not waiting.", nil)
 	}
 	if subtle.ConstantTimeCompare([]byte(number), []byte(p.digits)) != 1 {
 		p.wrong++
-		a.agentTries = append(a.agentTries, agentTry{caller.ClientID, now})
+		a.agentTries = append(a.agentTries, agentTry{clientID: caller.ClientID, at: now})
 		left := agentTriesPerRequest - p.wrong
 		if left <= 0 {
 			p.status = phoneApprovalDeclined
@@ -318,6 +428,7 @@ func (a *App) approveByAgent(id any, ref, number string, caller rpcCaller) map[s
 	name := p.d.ClientName
 	p.by = caller
 	a.approveWaitingLocked(p, now)
+	a.agentTries = append(a.agentTries, agentTry{clientID: caller.ClientID, at: now, change: true})
 	a.mu.Unlock()
 	log.Printf("[Connections] a request was approved by an AI")
 	return textResult(id, marshalResult(map[string]any{"outcome": outcomeSent, "approved": true, "client_name": name,
@@ -328,13 +439,21 @@ func (a *App) revokeByAgent(id any, clientID string, caller rpcCaller) map[strin
 	if clientID == caller.runID() {
 		return errorResult(id, true, &phoneError{outcomeNotSent, "own_connection", "An AI does not revoke the connection it is using."})
 	}
+	now := a.now()
 	a.mu.Lock()
 	rows, gone := a.clientRowsLocked(), a.clientGoneLocked(caller)
+	i := slices.IndexFunc(rows, func(c controlClient) bool { return c.ClientID == clientID })
+	wait := a.changesBlockedLocked(caller, now)
+	if !gone && i >= 0 && wait <= 0 {
+		a.agentTries = append(a.agentTries, agentTry{clientID: caller.ClientID, at: now, change: true})
+	}
 	a.mu.Unlock()
 	if gone {
 		return errorResult(id, true, &phoneError{outcomeNotSent, "revoked", errAccessRevoked.Error()})
 	}
-	i := slices.IndexFunc(rows, func(c controlClient) bool { return c.ClientID == clientID })
+	if i >= 0 && wait > 0 {
+		return tooManyChanges(id, wait)
+	}
 	found, err := false, error(nil)
 	if i >= 0 {
 		found, _, err = a.revokeClientBy(clientID, caller.displayName())
@@ -353,6 +472,12 @@ func (a *App) revokeByAgent(id any, clientID string, caller rpcCaller) map[strin
 		addHint(m, "revoke_not_saved")
 	}
 	return textResult(id, marshalResult(m), err != nil)
+}
+
+// tellConnection is noticeConnection for a caller that does not wait: the
+// browser of the new AI goes on meanwhile.
+func (a *App) tellConnection(kind, clientID, clientName string, by rpcCaller) {
+	go a.noticeConnection(kind, clientID, clientName, by)
 }
 
 // noticeConnection has the app show who approved or revoked whom, and drop

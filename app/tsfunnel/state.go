@@ -57,15 +57,17 @@ type OAuthClient struct {
 	// SecretRequired is set for clients registered since the token endpoint
 	// started checking client_secret. Older confidential clients were never
 	// asked for theirs, so for them it is checked only when it is sent.
-	SecretRequired          bool      `json:"secret_required,omitempty"`
-	ClientName              string    `json:"client_name"`
-	RedirectURIs            []string  `json:"redirect_uris"`
-	GrantTypes              []string  `json:"grant_types"`
-	ResponseTypes           []string  `json:"response_types"`
-	TokenEndpointAuthMethod string    `json:"token_endpoint_auth_method"`
-	CreatedAt               int64     `json:"created_at"`
-	consentUntil            time.Time // preserve an open consent page during registration churn
-	inWindow                bool      // registered while the owner's pairing window was open
+	SecretRequired          bool     `json:"secret_required,omitempty"`
+	ClientName              string   `json:"client_name"`
+	RedirectURIs            []string `json:"redirect_uris"`
+	GrantTypes              []string `json:"grant_types"`
+	ResponseTypes           []string `json:"response_types"`
+	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
+	CreatedAt               int64    `json:"created_at"`
+	// ApprovedBy is the AI that let it in (connections.go), nil for the owner.
+	ApprovedBy   *approver `json:"approved_by,omitempty"`
+	consentUntil time.Time // preserve an open consent page during registration churn
+	inWindow     bool      // registered while the owner's pairing window was open
 }
 
 // TokenRecord is one access token and the refresh token issued with it.

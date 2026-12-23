@@ -145,6 +145,9 @@ func TestAgentApprovesANewConnection(t *testing.T) {
 	if paired == nil || paired.ClientName != "Test Client" || paired.By != "Claude" {
 		t.Fatalf("activity = %+v", paired)
 	}
+	for i := 0; i < 200 && len(f.seen()) == 0; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
 	n := f.seen()
 	if len(n) != 1 || n[0].Params["kind"] != "approved" || n[0].Params["client_name"] != "Test Client" || n[0].CallerName != "Claude" {
 		t.Fatalf("notices = %+v", n)
