@@ -171,7 +171,7 @@ func (a *App) toolRecipeRun(ctx context.Context, id any, args map[string]any, ca
 		return errorResult(id, true, &phoneError{outcomeNotSent, "recipe_unavailable", "This app's copy of the recipe is damaged. Update SecondPhone."})
 	}
 	return a.execScript(ctx, id, name, code, sargs, scriptTimeout(args), caller, hasCaller, control, func() map[string]any {
-		if a.isPaused() {
+		if a.pausedSince(ctx) {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
 		}
 		if !a.recipeOn(name) {
@@ -207,7 +207,7 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 			"error": "the saved script " + name + " is switched off"})
 	}
 	return a.execScript(ctx, id, name, saved.Code, sargs, scriptTimeout(args), caller, hasCaller, control, func() map[string]any {
-		if a.isPaused() {
+		if a.pausedSince(ctx) {
 			return errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
 		}
 		a.scripts.recordRun(name)
@@ -221,6 +221,8 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 // used). Revoke All, or Revoke on the caller, stops the run where it stands.
 func (a *App) execScript(ctx context.Context, id any, name, code string, sargs map[string]any, timeout time.Duration, caller rpcCaller, hasCaller, control bool, admit func() map[string]any) map[string]any {
 	start := time.Now()
+	// The check of the steps, the run and the clean-up are one request to Pause.
+	ctx = a.withPauses(ctx)
 	ctx, untrack := a.trackRun(ctx, caller.ClientID)
 	defer untrack()
 	if a.callerRevoked(caller) {
@@ -264,7 +266,7 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 	}
 	if code == "" { // steps: validateScriptCode lets no empty code through
 		opts.Code, opts.Steps, opts.MaxMutating, opts.Start = stepsCode, true, stepsMutating, start
-		if !a.isPaused() {
+		if !a.pausedSince(ctx) {
 			checkCtx, cancel := context.WithDeadline(ctx, start.Add(scriptTimeLimit(timeout)))
 			pe := a.checkStepsOnPhone(checkCtx, sargs, caller, leaseTTLMs)
 			cancel()

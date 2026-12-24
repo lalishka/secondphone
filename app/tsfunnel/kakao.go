@@ -75,7 +75,7 @@ const closeKakaoShareTimeout = 8 * time.Second
 func (a *App) closeKakaoShare(ctx context.Context, res map[string]any, opts scriptOptions) {
 	code, _ := res["error_code"].(string)
 	if res["ok"] == true || res["outcome"] == outcomeNotSent || code == "paused" || code == "revoked" ||
-		revokedContext(ctx) || opts.Caller.viaHub() && ctx.Err() != nil || a.isPaused() || a.callerRevoked(opts.Caller) {
+		revokedContext(ctx) || opts.Caller.viaHub() && ctx.Err() != nil || a.pausedSince(ctx) || a.callerRevoked(opts.Caller) {
 		return
 	}
 	// The request may be gone; the clean-up is not, but Revoke still ends it.

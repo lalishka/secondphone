@@ -421,6 +421,9 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			leaseTTLMs = ttl.Milliseconds()
 			defer release()
 		}
+		if name != "phone_status" && name != "phone_resume" && a.pausedSince(ctx) {
+			return errorResult(id, spec.mutating, &phoneError{outcomeNotSent, "paused", pausedMessage})
+		}
 		supportsReturnShot := name == "phone_click" || name == "phone_drag" || name == "phone_pinch"
 		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, caller, leaseTTLMs)
 		if err != nil {

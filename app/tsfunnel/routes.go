@@ -291,6 +291,7 @@ func allowedDuringPause(msg map[string]any) bool {
 // serveMCPPost answers one JSON-RPC message or a batch of them.
 // body is the request body when it was read already (a hub call).
 func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCaller, body []byte) {
+	r = r.WithContext(a.withPauses(r.Context()))
 	raw, err := body, error(nil)
 	if raw == nil {
 		raw, err = readBody(w, r, maxMCPBody, a.bodyTimeout)
@@ -334,7 +335,7 @@ func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCal
 				continue
 			}
 			// A resume in a batch cannot authorize other tools in that batch.
-			if (pausedAtStart || a.isPaused()) && !allowedDuringPause(item) {
+			if (pausedAtStart || a.pausedSince(ctx)) && !allowedDuringPause(item) {
 				if !isNotification(item) {
 					resps = append(resps, errorResult(item["id"], true, &phoneError{outcomeNotSent, "paused", pausedMessage}))
 				}
@@ -357,7 +358,7 @@ func (a *App) serveMCPPost(w http.ResponseWriter, r *http.Request, caller rpcCal
 		writeJSON(w, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
 		return
 	}
-	if a.isPaused() && !allowedDuringPause(single) {
+	if a.pausedSince(ctx) && !allowedDuringPause(single) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "server_paused", "message": pausedMessage})
 		return
 	}

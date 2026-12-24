@@ -166,8 +166,7 @@ type scriptRun struct {
 	attempts   int
 	delivered  int
 	uncertain  bool
-	pauses     int64 // App.pauses when the run started
-	stepSent   bool  // whether the step of steps.js that runs has sent its input
+	stepSent   bool // whether the step of steps.js that runs has sent its input
 	failure    *scriptFailure
 	editStatus map[string]any
 
@@ -207,8 +206,9 @@ func (a *App) runScript(parent context.Context, opts scriptOptions) map[string]a
 	if opts.MaxMutating > maxScriptMutating {
 		opts.MaxMutating = maxScriptMutating
 	}
-	s := &scriptRun{a: a, opts: opts, outputs: map[string]any{}, start: opts.Start, pauses: a.pauses.Load()}
+	s := &scriptRun{a: a, opts: opts, outputs: map[string]any{}, start: opts.Start}
 	s.end = s.start.Add(opts.Timeout)
+	parent = a.withPauses(parent)
 	s.parent = parent
 	s.ctx, s.cancel = context.WithDeadline(parent, s.end)
 	defer s.cancel()
@@ -264,11 +264,8 @@ func (s *scriptRun) runProgram(prog *goja.Program) (val goja.Value, err error) {
 	return s.vm.RunProgram(prog)
 }
 
-// paused reports whether the owner pressed Pause since the run started. Resumed by now or not, the run is over:
-// the owner may have used the phone, and what is left was meant for the screen before that.
-func (s *scriptRun) paused() bool {
-	return s.a.isPaused() || s.a.pauses.Load() != s.pauses
-}
+// paused reports whether the owner pressed Pause since the run, or the request it is part of, started.
+func (s *scriptRun) paused() bool { return s.a.pausedSince(s.ctx) }
 
 // watch interrupts the script on timeout, cancellation, pause or runaway
 // memory. It runs until done is closed.

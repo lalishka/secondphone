@@ -550,7 +550,7 @@ func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, 
 		return &phoneError{outcome, "paused", "This phone was paused while " + r.Name + " was at work. " + r.Name + " stops as soon as that reaches it."}
 	}
 	// A paused hub sends nothing on, not even a status read.
-	if a.isPaused() {
+	if a.pausedSince(ctx) {
 		return nil, &phoneError{outcomeNotSent, "paused", pausedMessage}
 	}
 	a.hub.mu.Lock()

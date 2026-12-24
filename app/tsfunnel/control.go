@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -45,6 +46,8 @@ type controlStatus struct {
 	HubUpdates      bool            `json:"hub_updates"`
 	// AgentConnections is the owner's switch for phone_connections (connections.go).
 	AgentConnections bool `json:"agent_connections"`
+	// RemoteResume is whether an AI may resume this phone; the app puts it right when a change did not arrive.
+	RemoteResume bool `json:"remote_resume"`
 	// HubPins is how many hubs may call this phone (the app shows the hub window switch only then).
 	HubPins int `json:"hub_pins"`
 	// Webhook is the outcome of recent webhook deliveries, for the app's
@@ -71,6 +74,23 @@ type controlPairing struct {
 }
 
 func (a *App) isPaused() bool { return a.paused.Load() }
+
+type pausesContextKey struct{}
+
+// withPauses marks what follows as asked for now. A mark that is there already stays: the outermost request counts.
+func (a *App) withPauses(ctx context.Context) context.Context {
+	if _, marked := ctx.Value(pausesContextKey{}).(int64); marked {
+		return ctx
+	}
+	return context.WithValue(ctx, pausesContextKey{}, a.pauses.Load())
+}
+
+// pausedSince reports whether the owner pressed Pause since the request in ctx was taken. Resumed by now or not, what
+// is left of it is over: the owner may have used the phone, and it was meant for the screen before that.
+func (a *App) pausedSince(ctx context.Context) bool {
+	at, marked := ctx.Value(pausesContextKey{}).(int64)
+	return a.isPaused() || marked && at != a.pauses.Load()
+}
 
 // setPaused sets the kill switch and reports whether that changed it.
 func (a *App) setPaused(paused bool) bool {
@@ -135,6 +155,7 @@ func (a *App) controlStatus() controlStatus {
 		Paused:           a.isPaused(),
 		HubUpdates:       a.hubUpdates.Load(),
 		AgentConnections: a.agentConn.Load(),
+		RemoteResume:     a.state.RemoteResume,
 		HubPins:          len(a.state.HubPins),
 		Webhook:          a.webhooks.snapshot(),
 		Activity:         activity,
