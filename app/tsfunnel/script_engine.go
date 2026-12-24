@@ -98,6 +98,7 @@ var scriptLogCodes = map[string]bool{
 	"request_cancelled": true, "bridge_bad_response": true, "bridge_error": true,
 	"outcome_unknown": true, "wait_timeout": true, "too_many_outputs": true,
 	"output_too_large": true,
+	"picture_only":     true, "no_effect": true, "submit_not_sent": true,
 }
 
 // scriptLogCode is what the log says about how a script ended.
@@ -117,6 +118,8 @@ type scriptOptions struct {
 	Control     bool
 	LeaseTTLMs  int64
 	MaxMutating int
+	// Steps marks the run of steps.js, whose answer has a shape of its own.
+	Steps bool
 }
 
 // scriptAbort is the value a script is interrupted with.
@@ -228,7 +231,16 @@ func (a *App) runScript(parent context.Context, opts scriptOptions) map[string]a
 		s.stop("paused", pausedMessage, "")
 	}
 	val, runErr := s.runProgram(prog)
-	return s.finish(val, s.classify(runErr))
+	res := s.finish(val, s.classify(runErr))
+	if opts.Steps {
+		out, image := s.stepsResult(res)
+		out["calls"] = s.calls
+		if image != nil {
+			out["image"] = image
+		}
+		return out
+	}
+	return res
 }
 
 func (s *scriptRun) runProgram(prog *goja.Program) (val goja.Value, err error) {

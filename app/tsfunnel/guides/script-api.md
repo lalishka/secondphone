@@ -2,6 +2,8 @@
 
 `phone_script` (and saved `phone_run_script`) runs synchronous JavaScript (ES5.1 and most of ES6, no `async`/`await`, no network/file/timer access) in one call. Top-level `return` sets `result`.
 
+For steps in a row without loops or branches, give `steps` instead of `code`: see [Steps](#steps).
+
 Limits: code <= 32 KiB, timeout 30s default (1s–60s), 30 delivered inputs (120 attempted), 200 log lines (16 KiB), 100 outputs (256 KiB total), `sleep` <= 5000 ms per call.
 
 ## Globals
@@ -10,7 +12,7 @@ Limits: code <= 32 KiB, timeout 30s default (1s–60s), 30 delivered inputs (120
 | --- | --- | --- |
 | `status()` | `status()` | Same as `phone_status` (includes `screen_lease`, `scripts`, `resources`). |
 | `read(opts)` | `read({format?, only_interactive?, max_nodes?, settle?})` | Calls `get_tree` defaulting to `format:"json"` and returns the **unwrapped** `screen` object with `nodes[].node_id` (row labels folded as `"a \| b"`). Pass `{format:"compact"}` for line-per-node `tree`. |
-| `find(sel, opts)` | `find("text" \| selector, {within?, index?, max?, settle?})` | Read-only `{package, count, matches:[{node_id, text, desc, hint, res_id, class, bounds, clickable, editable, enabled, password?}]}`. Reports each node's **own** unfolded text/desc. `max`: 1–200 (default 50). On an unchanged screen, earlier `node_id`s stay valid. Does not accept a numeric `node_id`. |
+| `find(sel, opts)` | `find("text" \| selector, {within?, index?, max?, settle?})` | Read-only `{package, count, matches:[{node_id, text, desc, hint, res_id, class, bounds, clickable, editable, enabled, checked?, password?}]}`. Reports each node's **own** unfolded text/desc. `max`: 1–200 (default 50). On an unchanged screen, earlier `node_id`s stay valid. Does not accept a numeric `node_id`. |
 | `readField(sel, opts)` | `readField(sel, {take?, regex?, flags?, index?})` | Reads `take` (`text`, `desc`, `hint`, `res_id`, `class`; default `text \|\| desc`) from match `index` (default 0). With `regex`, returns capture group 1 or group 0 (or `null` if regex fails). Throws `no_match` when no node matches; `invalid_args` on unknown options or invalid `take`. |
 | `click(target, opts)` | `click("text" \| nodeId \| selector \| coords, opts)` | One targeting mode only (`node_id` OR selector OR `{x, y}`). Accepts `long_click` or `double_click` (not both), `coord_space`, `screenshot_id`, `return_tree` (default `true`), `settle` (`"normal"\|"fast"\|"none"`). `return_screenshot` is rejected inside scripts. |
 | `type(text\|opts, opts)` | `type("text", opts)` or `type({text?, node_id?, target?, append?, ime_fallback?, submit?, return_tree?, settle?})` | Put selector keys inside `target: {...}`, never at top level. Do not combine `node_id` and `target`. Replaces text unless `append:true`. |
@@ -68,6 +70,34 @@ Limits: code <= 32 KiB, timeout 30s default (1s–60s), 30 delivered inputs (120
 - `outcome` reflects **inputs only**: a successful read-only script returns `ok: true, outcome: "not_sent"`.
 - On `outcome: "unknown"`, inspect the screen or `phone_status.last_actions` before re-running.
 - A saved script the owner switched off answers `script_disabled`; only the owner switches it on again, in the SecondPhone app.
+
+## Steps
+
+`phone_script({steps, expect?, timeout_ms?})` runs 1 to 30 steps in order. `steps` and `code` exclude each other; `args` goes with `code`.
+
+| Step | Options | Fails with |
+| --- | --- | --- |
+| `{open: "app"}` | | `launch_failed`, `app_not_found`, `ambiguous_app` |
+| `{url: "https://…"}` | | `blocked_scheme`, `invalid_url` |
+| `{tap: text \| selector}` | | `wait_timeout` (4 s), `picture_only`, `ambiguous_selector`, `obscured`, `no_effect` |
+| `{x, y}` | `screenshot_id` | `out_of_bounds`, `stale_screenshot`, `obscured` |
+| `{type: "text"}` | `into: label \| selector`, `enter: true` | `no_match`, `ambiguous_selector`, `submit_not_sent` |
+| `{scroll: "up"\|"down"\|"left"\|"right"}` | `until: "text"` | `reached_end`, `no_match` |
+| `{key: "back"\|"home"\|"recents"\|phone_key key}` | | |
+| `{wait: text \| selector}`, `{gone: "text"}` | `ms` (default 8000, max 10000) | `wait_timeout`, `picture_only` |
+| `{still: true}` | `ms` (default 4000, max 10000) | |
+
+The answer is the verdict, then the screen now, as a tool result shows it:
+
+```json
+{"outcome": "sent", "error_code": "wait_timeout", "error": "…", "hint": "Go on from step 3; …", "done": 2, "of": 4, "ok": false, "stopped_at": 3}
+```
+
+- `ok` is about the steps. `expect: false` with `ok: true` means all steps were done and the text was not found.
+- With `outcome: "unknown"`, step `stopped_at` may have gone through. No step is ever sent twice by itself.
+- `picture_only` answers, and any run that ends on a screen that is a picture, bring a screenshot and its `screenshot_id`.
+- Pause, protected apps, the approved scope and the time limit apply to each step as in `code`; after such a stop there is no screen.
+- A phone older than 0.4.14 behind a hub refuses `steps` before doing anything; use `code` or single tools there.
 
 ## Example
 

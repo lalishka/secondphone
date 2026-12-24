@@ -666,6 +666,9 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 	if pe != nil {
 		return errorResult(id, mutating, pe)
 	}
+	if name == "phone_script" && nonNil(args, "steps") {
+		oldPhoneSteps(out, r.Name)
+	}
 	out["jsonrpc"], out["id"] = "2.0", id
 	return out
 }

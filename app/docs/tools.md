@@ -34,7 +34,7 @@ line per node.
 | `phone_settings` | Switch scripts, recipes and a few of the app's switches, set how the app updates, move the phone to another relay the owner has used. See [changing settings](#changing-settings) |
 | `phone_hub` | Add a phone that is set up already to another phone, the hub, or take it off again, without a cable. See [adding a phone to a hub](#adding-a-phone-to-a-hub) |
 | `phone_update` | Update the DroidPod app itself to its latest release. Takes no arguments. See [updating DroidPod](#updating-droidpod) |
-| `phone_script` | Run a short synchronous JavaScript on the phone in one call. See [Scripts](#scripts) |
+| `phone_script` | Do several `steps` in one call, or run a short synchronous JavaScript (`code`). See [Several steps in one call](#several-steps-in-one-call) and [Scripts](#scripts) |
 | `phone_run_script` | Run a saved script by `name`, with `args` |
 | `phone_scripts` | `list`, `get`, `save` or `delete` saved scripts |
 
@@ -306,9 +306,35 @@ that repeats further down (`OK`, a date, an amount) is kept. A row's `text` is i
   as `stopped_by` and `error_code`, and a scroll whose delivery is unknown makes the whole call `unknown`
   (with the number of scrolls before it), never `sent`.
 
+## Several steps in one call
+
+`phone_script` takes a list of `steps`. The phone does them one after another without going back to the
+AI in between, which is where most of the time goes.
+
+```json
+{"steps": [{"open": "Settings"}, {"tap": "Search"}, {"type": "dark mode", "into": "Search"}, {"tap": "Dark mode"}],
+ "expect": "Schedule"}
+```
+
+- **Steps.** `{open}`, `{url}`, `{tap}` (text or selector), `{x, y, screenshot_id}`, `{type, into, enter}`,
+  `{scroll, until}`, `{key}`, `{wait, ms}`, `{gone, ms}`, `{still, ms}`; 1 to 30 of them. The whole list is
+  checked before the first step runs. `steps` and `code` cannot be combined.
+- **Checks.** A step waits for its target (4 s for a tap). A check box, radio or switch must change when it
+  is tapped (`no_effect`). An open keyboard is closed before a tap. A step that does not work ends the run.
+- **Answer.** `ok`, `done`, `of`, `outcome`, on a failure `stopped_at` and `error_code`, then the screen as it
+  is now. If the screen is one picture (a game, a map), a screenshot comes along, and a step that names
+  something there ends with `picture_only` after about a second instead of waiting the whole time.
+- **`expect`.** Looked for once the steps are done. If it is not found the answer is `ok: true,
+  expect: false`: nothing has to be done again. Only texts in the tree count, and the choice in a web page's
+  select is not in it.
+- **Never twice.** After an input whose delivery is `unknown`, the run ends. No step is repeated by itself.
+- **Protections.** Pause, protected apps, scope and the time limit act on every step, as in a script.
+- **Through a hub.** A phone older than 0.4.14 refuses `steps` with `invalid_args`, does nothing, and the
+  hint says what to use instead.
+
 ## Scripts
 
-`phone_script` runs synchronous JavaScript (ES5.1 and most of ES6, no `async`) in a sandbox inside
+`phone_script` with `code` runs synchronous JavaScript (ES5.1 and most of ES6, no `async`) in a sandbox inside
 DroidPod: no network, files, timers or modules, only the phone functions below. A script turns a dozen
 round trips into one call, and `return` gives its result.
 
@@ -324,7 +350,7 @@ return {total: total, count: items.length};
 | Function | Does |
 | --- | --- |
 | `status()`, `read(opts)` | `phone_status` (including `screen_lease`, `scripts`, `resources`); unwrapped JSON screen (`phone_get_tree` defaulting to `format: "json"`, with `nodes[].node_id`) |
-| `find(selector, opts)` | Read-only: `{package, count, matches: [{node_id, text, desc, hint, res_id, class, bounds, clickable, editable, enabled}]}`; optional `opts` adds `within`, `index`, `max` (1–200, default 50), `settle`. On an unchanged screen earlier ids stay valid |
+| `find(selector, opts)` | Read-only: `{package, count, matches: [{node_id, text, desc, hint, res_id, class, bounds, clickable, editable, enabled, checked}]}`; optional `opts` adds `within`, `index`, `max` (1–200, default 50), `settle`. On an unchanged screen earlier ids stay valid |
 | `readField(selector, {take, regex, flags, index})` | One match's text (or the `take` field: `text`, `desc`, `hint`, `res_id` or `class`); with `regex`, its first group. Throws `no_match` if unmatched and `invalid_args` on unknown options or bad `take` |
 | `click(target, opts)`, `type(text or opts, opts)`, `scroll(direction or opts, opts)` | The input tools; for `click`, a string target is `text` and an integer is `node_id` (`long_click` and `double_click`, not both). `type` accepts either `type("hi", opts)` or `type({text: "hi", target: {...}})` (put selector keys inside `target`, never top-level). Each waits for and returns the settled tree; pass `{return_tree: false}` for a tap that changes no screen, `{return_tree: false, settle: "fast"}` to settle without a tree, or `{settle: "fast" \| "none"}` for faster steps |
 | `drag(opts)`, `pinch(scale or opts, opts)`, `key(name, opts)` | Compound gestures and special keys, as the tools of the same name (`pinch(2.0)` zooms in; `key("backspace", {repeat: 3})` repeats; no `return_screenshot` in scripts) |
@@ -559,7 +585,8 @@ it). How the app tells these apart: [security.md](../../docs/security.md#turning
 ## Safety behaviors
 
 - **Click:** several distinct targets for one `text` → `ambiguous_selector` with `candidates[]` instead of
-  a guess. A coordinate tap under a heads-up notification, the status bar or another overlay → `obscured`.
+  a guess. A coordinate tap under a heads-up notification, the status bar or another overlay → `obscured`. So is an
+  item of a web page that lies under the keyboard: close it with `phone_global_action` `back`, then retry.
   Locked phone → `device_locked` (see [the lock screen](#the-lock-screen)).
 - **Type:** by default, use a focused field, `node_id` or `target`. Otherwise expect `no_focused_field`
   with candidates. See [editors missing from the tree](#editors-missing-from-the-tree) for the optional

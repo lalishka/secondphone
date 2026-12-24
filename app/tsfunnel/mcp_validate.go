@@ -48,7 +48,7 @@ var (
 		"phone_list":        keySet(),
 		"phone_recipe_run":  keySet("name", "args"),
 		"kakao_share_send":  keySet("to", "text"),
-		"phone_script":      keySet("code", "args", "timeout_ms"),
+		"phone_script":      keySet("code", "steps", "expect", "args", "timeout_ms"),
 		"phone_run_script":  keySet("name", "args", "timeout_ms"),
 		"phone_scripts":     keySet("action", "name", "description", "code"),
 		"phone_connections": keySet("action", "request", "number", "client_id"),
@@ -321,6 +321,19 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 	case kakaoShareRecipe:
 		return validateKakaoShareArgs(args)
 	case "phone_script":
+		if nonNil(args, "steps") {
+			if msg := checkStepArgs(args); msg != "" {
+				return msg
+			}
+			_, _, msg := checkInt(args, "timeout_ms")
+			return msg
+		}
+		if nonNil(args, "expect") {
+			return "expect goes with steps."
+		}
+		if !nonNil(args, "code") {
+			return "Give steps (a list of what to do) or code."
+		}
 		if _, _, msg := checkString(args, "code"); msg != "" {
 			return msg
 		}

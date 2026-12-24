@@ -4,6 +4,7 @@ package main
 const mcpInstructions = "SecondPhone " + serverVersion + " controls a real Android phone. " +
 	"Inputs report `sent` (once), `not_sent` (fix the error first) or `unknown` (check phone_status.last_actions before retrying). " +
 	"Use the latest node_id only (stale_node otherwise). Inputs return a settled tree unless return_tree is false. " +
+	"When you know the next steps, send them all in one phone_script call (steps, and expect): your own turns are what takes time. " +
 	"Use phone_wait, phone_read_list, and phone_reply_notification with a unique operation_id. Call phone_release when done. " +
 	"Use phone_recipes and phone_recipe_run for approved recipes. Check mock_only before use. With cached tools, check phone_scripts list or phone_status before phone_run_script. Respect Pause, protected apps and approvals. " +
 	"See the `secondphone` skill, droidpod://guide and droidpod://script-api."
@@ -447,9 +448,13 @@ var mcpTools = []map[string]any{
 		"annotations": map[string]any{"readOnlyHint": false, "idempotentHint": true, "destructiveHint": false, "openWorldHint": false},
 	},
 	{
-		"name":        "phone_script",
-		"description": "Run sync JS (ES5.1+, no async) in one call; `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), waitStill (until the picture stops changing; use it instead of sleep on games), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
-		"inputSchema": schema([]string{"code"}, map[string]any{
+		"name": "phone_script",
+		"description": "Do several things in one call, on the phone, without coming back in between. Give steps, or code when you need loops or branches. " +
+			"steps: {open:app} {url} {tap:text or selector} {type:text, into:field label, enter:true} {scroll:up|down, until:text} {key:back|home|enter} {wait:text} {gone:text} {still:true} {x,y,screenshot_id}. Each waits for its target. The first that does not work ends the run: the answer has done, stopped_at, the reason and the screen, with a picture where the screen has no names. Go on from stopped_at; never repeat done steps. " +
+			"code: sync JS (ES5.1+, no async); `return` sets result. Globals: status, read (unwrapped JSON nodes[].node_id), find, readField, click, type (selector in target), scroll, drag, pinch, key, wait (return_tree:false; throws wait_timeout), waitStill (until the picture stops changing; use it instead of sleep on games), globalAction, openApp, openUrl, apps, notifications, replyNotification, readList, sleep, log/console.log, output, args. Pass settle:\"fast\"|\"none\" for faster steps. Non-fatal errors throw catchable Error; timeout, pause, unknown outcome, action cap, and guards abort immediately. `outcome` tracks inputs only (not_sent on read-only success). Read droidpod://script-api (or droidpod skill) for full signatures and patterns.",
+		"inputSchema": schema(nil, map[string]any{
+			"steps":      map[string]any{"type": "array", "description": "1 to 30 steps, in order.", "items": map[string]any{"type": "object"}},
+			"expect":     map[string]any{"description": "With steps: text or selector that shows it worked."},
 			"code":       prop("string", "JS body (<= 32 KiB)."),
 			"args":       scriptArgsProp,
 			"timeout_ms": prop("integer", "Default 30000 (max 60000)."),

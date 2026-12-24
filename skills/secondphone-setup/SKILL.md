@@ -72,7 +72,7 @@ The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/m
 ## Use the phone well
 
 - Call `phone_status` first. If paused, follow the resume guidance above. If locked, ask the user to unlock the phone.
-- Batch known sequences in one `phone_script` call instead of many single taps. It is several times faster.
+- Send steps you already know in one `phone_script` call (`steps`, with `expect`) instead of one tool call each: the time goes into the turns in between. Go on from `stopped_at`; never repeat steps that are done.
 - Scripts save and run at once. The user can switch any script or recipe off under Settings → **Scripts**; then it answers `script_disabled`: do not retry.
 - Built-in recipes (`kakao_share_send`, `notification_summary`) ship in the app: call `phone_recipes`, then `phone_recipe_run` with the name and args. Nothing is saved. `recipes/instagram/` is a plain script file you save with `phone_scripts`.
 - Before sending a message, confirm the exact chat room. If two rooms share a name, ask the user which one.

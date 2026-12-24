@@ -120,6 +120,13 @@ func (a *App) handleScriptTool(ctx context.Context, id any, name string, args ma
 }
 
 func (a *App) toolScript(ctx context.Context, id any, args map[string]any, caller rpcCaller, hasCaller, control bool) map[string]any {
+	if nonNil(args, "steps") {
+		sargs := map[string]any{"steps": args["steps"]}
+		if nonNil(args, "expect") {
+			sargs["expect"] = args["expect"]
+		}
+		return a.execScript(ctx, id, "", "", sargs, scriptTimeout(args), caller, hasCaller, control, nil)
+	}
 	code, _ := args["code"].(string)
 	if a.officialCode(code) {
 		return errorResult(id, true, &phoneError{outcomeNotSent, "built_in_recipe", builtInMessage})
@@ -254,6 +261,9 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 		Code:   code, Args: sargs, Timeout: timeout, Caller: caller,
 		Control: control, LeaseTTLMs: leaseTTLMs,
 	}
+	if code == "" { // steps: validateScriptCode lets no empty code through
+		opts.Code, opts.Steps, opts.MaxMutating = stepsCode, true, stepsMutating
+	}
 	res := a.runScript(ctx, opts)
 	if recipe != "" {
 		a.closeKakaoShare(ctx, res, opts)
@@ -268,6 +278,19 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 	}
 	if r, _ := res["result"].(map[string]any); name == kakaoShareRecipe && r != nil && r["status"] == "recipient_not_found" {
 		r["hint"] = recipeNotFoundHint
+	}
+	if opts.Steps {
+		image, _ := res["image"].(map[string]any)
+		delete(res, "image")
+		text, failed := renderResultMap(res)
+		if image != nil {
+			out := imageResult(id, image, text)
+			if failed {
+				out["result"].(map[string]any)["isError"] = true
+			}
+			return out
+		}
+		return textResult(id, text, failed)
 	}
 	return scriptToolResult(id, res)
 }
