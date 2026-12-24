@@ -40,12 +40,14 @@ test('notification differentiates live and paused in English and Korean', () => 
 test('only the status notification says whether the phone is paused', () => {
   const record=(id,channel,text)=>'    NotificationRecord(0x0b1c2d3e: pkg=dev.sweetheart.secondphone user=UserHandle{0} id='+id+' tag=null importance=3 key=0|dev.sweetheart.secondphone|'+id+'|null|10234: Notification(channel='+channel+'))\n      android.text=String ('+text+')\n';
   const live='Serving MCP through the relay.', off='Paused. Remote access is off.';
-  const status=text=>record(1,'droidpod_channel',text), notice=record(8,'droidpod_paused',off), other=record(12,'droidpod_alerts',off);
+  const status=text=>record(1,'droidpod_channel',text), notice=record(8,'droidpod_paused','Press Resume to let the AI use the phone again.'), other=record(12,'droidpod_alerts',off);
   for(const input of [notice+status(live)+other,status(live)+notice,other+status(live)]){
     assert.deepEqual(parseNotificationStatus(input),{live:true,paused:false,mode:'Relay'});
   }
   for(const input of [notice+status(off),status(off)+notice,status(off)])assert.equal(parseNotificationStatus(input).paused,true);
-  assert.equal(parseNotificationStatus(notice).live,false);
+  // The owner turned the everyday notification off: the other one is there only while paused.
+  assert.deepEqual(parseNotificationStatus(notice+other),{live:false,paused:true,mode:undefined});
+  assert.equal(parseNotificationStatus(other).paused,false);
 });
 
 test('APK checksum must match the exact requested file and downloaded bytes', () => {

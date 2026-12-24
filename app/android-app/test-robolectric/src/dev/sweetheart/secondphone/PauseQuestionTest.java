@@ -277,10 +277,16 @@ public class PauseQuestionTest {
         assertEquals(BridgeService.CHANNEL_ID, notification().getChannelId());
         assertEquals(NotificationManager.IMPORTANCE_LOW,
                 nm.getNotificationChannel(BridgeService.CHANNEL_ID).getImportance());
+        assertTrue(textOf(notification()).startsWith("Paused."));
+        assertEquals("Paused", pausedNotice().extras.getString(Notification.EXTRA_TITLE));
+        assertTrue(textOf(pausedNotice()), textOf(pausedNotice()).contains("Resume"));
         for (Notification n : new Notification[] {notification(), pausedNotice()}) {
-            assertTrue(textOf(n).startsWith("Paused."));
             assertEquals("Resume", n.actions[0].title.toString());
         }
+        // Android folds two ungrouped notifications of an app into one line, and Resume with them.
+        assertNotNull(pausedNotice().getGroup());
+        assertEquals("a summary would be a line of its own", 0, pausedNotice().flags & Notification.FLAG_GROUP_SUMMARY);
+        assertNull(notification().getGroup());
 
         BridgeService.setPaused(access, false);
         assertNull(pausedNotice());
@@ -320,7 +326,7 @@ public class PauseQuestionTest {
             OneChannelOff.off = BridgeService.CHANNEL_ID;
             nm.cancel(1); // Android takes down what is in a channel that is turned off.
             BridgeService.setPaused(access, true);
-            assertTrue(textOf(pausedNotice()).startsWith("Paused."));
+            assertEquals("Resume", pausedNotice().actions[0].title.toString());
             BridgeService.setPaused(access, false);
             bridge.updateStatus("Ready again");
             assertEquals("nothing says paused any more", 0, nm.getActiveNotifications().length);

@@ -675,6 +675,11 @@ public class BridgeService extends Service {
         String owner = controlOwner;
         String title = paused || owner.isEmpty() ? getString(R.string.app_name)
                 : getString(R.string.overlay_controlling, owner);
+        if (PAUSED_CHANNEL_ID.equals(channel)) {
+            title = getString(R.string.paused_notice_title);
+            // In a group of its own. Android folds the ungrouped notifications of an app into one, which hides Resume.
+            b.setGroup(PAUSED_CHANNEL_ID);
+        }
         if (!paused) {
             Intent stop = new Intent(this, BridgeService.class).setAction(ACTION_PAUSE);
             PendingIntent pause = PendingIntent.getService(this, 0, stop,
@@ -756,7 +761,7 @@ public class BridgeService extends Service {
                     nm.notify(1, buildNotification(CHANNEL_ID, status));
                 } else {
                     nm.notify(1, buildNotification(CHANNEL_ID, getString(R.string.status_paused)));
-                    nm.notify(PAUSED_NOTIFICATION_ID, buildNotification(PAUSED_CHANNEL_ID, getString(R.string.status_paused)));
+                    nm.notify(PAUSED_NOTIFICATION_ID, buildNotification(PAUSED_CHANNEL_ID, getString(R.string.paused_notice_text)));
                 }
             }
         }

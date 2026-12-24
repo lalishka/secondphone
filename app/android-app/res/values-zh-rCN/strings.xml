@@ -241,6 +241,8 @@
     <string name="status_starting">正在启动…</string>
     <string name="status_standalone_starting">SecondPhone 独立模式正在启动…</string>
     <string name="status_paused">已暂停。远程访问已关闭。</string>
+    <string name="paused_notice_title">已暂停</string>
+    <string name="paused_notice_text">点按“恢复”，AI 就能再次使用手机。</string>
     <string name="status_missing_binary">缺少 libtsfunnel.so，路径为 %1$s</string>
     <string name="status_ts_stopped">连接进程已停止（%1$d），正在重启…</string>
     <string name="status_supervisor_error">错误：%1$s</string>

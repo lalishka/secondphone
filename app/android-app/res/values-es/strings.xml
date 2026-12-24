@@ -223,6 +223,8 @@
     <string name="status_starting">Iniciando…</string>
     <string name="status_standalone_starting">Iniciando SecondPhone independiente…</string>
     <string name="status_paused">En pausa. El acceso remoto está apagado.</string>
+    <string name="paused_notice_title">En pausa</string>
+    <string name="paused_notice_text">Toca Reanudar para que la IA pueda volver a usar el teléfono.</string>
     <string name="status_missing_binary">Falta libtsfunnel.so en %1$s</string>
     <string name="status_ts_stopped">El proceso de conexión se detuvo (%1$d). Reiniciando…</string>
     <string name="status_supervisor_error">Error: %1$s</string>

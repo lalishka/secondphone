@@ -247,6 +247,8 @@
     <string name="status_starting">Starting…</string>
     <string name="status_standalone_starting">SecondPhone standalone starting...</string>
     <string name="status_paused">Paused. Remote access is off.</string>
+    <string name="paused_notice_title">Paused</string>
+    <string name="paused_notice_text">Press Resume to let the AI use the phone again.</string>
     <string name="status_missing_binary">Missing libtsfunnel.so at %1$s</string>
     <string name="status_ts_stopped">Connection process stopped (%1$d). Restarting…</string>
     <string name="status_supervisor_error">Error: %1$s</string>
