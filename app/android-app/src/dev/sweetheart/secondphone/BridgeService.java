@@ -144,16 +144,38 @@ public class BridgeService extends Service {
         } else ensureStarted(app);
     }
 
+    /** Held while a pause is saved, so what the last save says is what the screens show. */
+    private static final Object pauseSave = new Object();
+
     /**
      * Changes pause state. The preference is the source of truth: it gates
      * the local RPC at once, is pushed to the running tsfunnel, and is handed
      * to every tsfunnel started later.
      */
-    public static synchronized void setPaused(Context ctx, boolean paused) {
+    public static void setPaused(Context ctx, boolean paused) {
+        switchPause(ctx, paused);
+        settlePause(ctx, paused);
+    }
+
+    /**
+     * What stops or frees the AI: the state in memory and the word to tsfunnel. Nothing here waits for the storage,
+     * which can take long on a full or old phone. {@link #settlePause} must follow, outside this class's lock, so a
+     * press never waits for an earlier one to be saved.
+     */
+    private static synchronized void switchPause(Context ctx, boolean paused) {
         Context app = ctx.getApplicationContext();
-        boolean saved = Prefs.setPaused(app, paused);
-        BridgeState.update(bs -> bs.pauseUnsaved = paused && !saved);
+        Prefs.setPaused(app, paused);
+        ControlClient.tellPause(app, paused);
         Log.i(TAG, "paused=" + paused);
+    }
+
+    /** Saves the pause or its end, then clears up and shows it. */
+    private static void settlePause(Context ctx, boolean paused) {
+        Context app = ctx.getApplicationContext();
+        synchronized (pauseSave) {
+            boolean unsaved = !Prefs.savePause(app) && Prefs.isPaused(app);
+            BridgeState.update(bs -> bs.pauseUnsaved = unsaved);
+        }
         if (paused) {
             PhoneAccessibilityService.releaseScreenHold();
             PhoneAccessibilityService.hideOverlayNow();
@@ -166,40 +188,46 @@ public class BridgeService extends Service {
             if (paused) svc.controlOwner = "";
             svc.postStatus();
         }
-        if (paused) ControlClient.tellPaused(app);
-        else ControlClient.controlPool.execute(() -> ControlClient.syncControl(app));
     }
 
     /**
-     * The owner pressed Pause. It is saved and everything stops first; the question that follows
+     * The owner pressed Pause. Everything stops and it is saved first; the question that follows
      * ({@link PauseActivity}) can only take it back.
      */
     static void pauseByOwner(Context ctx) {
         synchronized (BridgeService.class) {
             // Before the pause can be seen: an AI that may resume must not get in between.
             PauseActivity.willAsk();
-            setPaused(ctx, true);
+            switchPause(ctx, true);
         }
+        settlePause(ctx, true);
         PauseActivity.ask(ctx);
     }
 
     /** Ends the pause with this number; false when that one is over, whether or not another has begun. */
-    static synchronized boolean endPause(Context ctx, long number) {
-        if (!Prefs.isPaused(ctx) || Prefs.pauseNumber(ctx) != number) return false;
-        setPaused(ctx, false);
+    static boolean endPause(Context ctx, long number) {
+        synchronized (BridgeService.class) {
+            if (!Prefs.isPaused(ctx) || Prefs.pauseNumber(ctx) != number) return false;
+            switchPause(ctx, false);
+        }
+        settlePause(ctx, false);
         return true;
     }
 
     /** phone_resume. The owner's switch is read here too: tsfunnel may not have heard that it is off. */
-    static synchronized void resumeByAi(Context ctx, String name) throws BridgeException {
-        if (!Prefs.remoteResumeEnabled(ctx)) {
-            throw BridgeException.guarded("resume_on_phone", "Only the owner resumes this phone. Do not retry.");
+    static void resumeByAi(Context ctx, String name) throws BridgeException {
+        synchronized (BridgeService.class) {
+            if (!Prefs.remoteResumeEnabled(ctx)) {
+                throw BridgeException.guarded("resume_on_phone", "Only the owner resumes this phone. Do not retry.");
+            }
+            if (PauseActivity.isAsking()) {
+                throw BridgeException.guarded("paused",
+                        "The owner just pressed Pause and is being asked on the phone whether to stay paused.");
+            }
+            if (!Prefs.isPaused(ctx)) return;
+            switchPause(ctx, false);
         }
-        if (PauseActivity.isAsking()) {
-            throw BridgeException.guarded("paused",
-                    "The owner just pressed Pause and is being asked on the phone whether to stay paused.");
-        }
-        resume(ctx, name);
+        resumed(ctx, name);
     }
 
     /** Shows the notification with the button that fits now. */
@@ -209,9 +237,16 @@ public class BridgeService extends Service {
     }
 
     /** Only a state change posts a notice, even if adb and an MCP client race. */
-    static synchronized void resume(Context ctx, String name) {
-        if (!Prefs.isPaused(ctx)) return;
-        setPaused(ctx, false);
+    static void resume(Context ctx, String name) {
+        synchronized (BridgeService.class) {
+            if (!Prefs.isPaused(ctx)) return;
+            switchPause(ctx, false);
+        }
+        resumed(ctx, name);
+    }
+
+    private static void resumed(Context ctx, String name) {
+        settlePause(ctx, false);
         try {
             Notification notice = new Notification.Builder(ctx, ALERT_CHANNEL_ID)
                     .setContentTitle(ctx.getString(R.string.app_name))
@@ -304,6 +339,7 @@ public class BridgeService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        ControlClient.prepare();
         createChannel();
         Notification notif = buildNotification(getString(R.string.status_standalone_starting));
         if (Build.VERSION.SDK_INT >= 34) {

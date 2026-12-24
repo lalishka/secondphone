@@ -54,6 +54,8 @@ public final class PauseActivity extends Activity {
     /** Opens the question, where there is a place for it. Without one the phone just stays paused. */
     static void ask(Context from) {
         pressedAt = SystemClock.uptimeMillis();
+        // Again: saving the pause may have taken longer than that.
+        willAsk();
         if (!open(from)) openingUntil = 0L;
     }
 

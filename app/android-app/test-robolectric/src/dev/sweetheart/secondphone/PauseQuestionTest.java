@@ -18,6 +18,9 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -26,6 +29,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowBinder;
 import org.robolectric.shadows.ShadowSystemClock;
@@ -316,6 +320,84 @@ public class PauseQuestionTest {
         }
     }
 
+    private static boolean arrives(FakeTsfunnel tsfunnel, boolean paused) throws InterruptedException {
+        String sent = "";
+        for (int i = 0; i < 100; i++) {
+            sent += tsfunnel.takeRequests();
+            if (sent.contains("/control/pause {\"paused\":" + paused + "}")) return true;
+            Thread.sleep(20);
+        }
+        return false;
+    }
+
+    /** Runs {@code press} while the storage writes nothing, and says whether tsfunnel heard of the pause meanwhile. */
+    private boolean heardBeforeSaved(FakeTsfunnel tsfunnel, Runnable press) throws Exception {
+        Object disk = ReflectionHelpers.getField(TestApp.prefs(), "mWritingToDiskLock");
+        CountDownLatch busy = new CountDownLatch(1);
+        FutureTask<Boolean> heard = new FutureTask<>(() -> {
+            synchronized (disk) {
+                busy.countDown();
+                return arrives(tsfunnel, true);
+            }
+        });
+        new Thread(heard).start();
+        busy.await();
+        press.run();
+        return heard.get(20, TimeUnit.SECONDS);
+    }
+
+    @Test
+    @Config(shadows = AndroidApply.class)
+    public void tsfunnelHearsOfThePauseBeforeItIsSaved() throws Exception {
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel().status("{\"paused\":true,\"client_count\":0,\"clients\":[]}")
+                .answer("/control/pause", 200, "{\"ok\":true}")) {
+            assertTrue(heardBeforeSaved(tsfunnel, () -> BridgeService.pauseByOwner(access)));
+            assertTrue(paused());
+            TestApp.settle();
+        }
+    }
+
+    /** Pause, Cancel and Pause again on a slow phone: the last press does not wait for the Cancel to be saved. */
+    @Test
+    @Config(shadows = AndroidApply.class)
+    public void aResumeThatIsStillBeingSavedDoesNotHoldUpThePause() throws Exception {
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel().status("{\"paused\":false,\"client_count\":0,\"clients\":[]}")
+                .answer("/control/pause", 200, "{\"ok\":true}")) {
+            BridgeService.setPaused(access, true);
+            TestApp.settle();
+            tsfunnel.takeRequests();
+            Thread cancel = new Thread(() -> BridgeService.setPaused(access, false));
+            assertTrue(heardBeforeSaved(tsfunnel, () -> {
+                cancel.start();
+                while (paused()) Thread.yield();
+                BridgeService.pauseByOwner(access);
+            }));
+            cancel.join(20_000);
+            assertTrue(paused());
+            assertTrue("on disk too", Prefs.flush(access));
+            assertFalse(BridgeState.get().pauseUnsaved);
+            TestApp.settle();
+        }
+    }
+
+    /** An AI that is told it may go on must not be turned away because tsfunnel still owes a status answer. */
+    @Test
+    public void tsfunnelHearsOfTheResumeWhileItOwesAnAnswer() throws Exception {
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel().status("{\"paused\":true,\"client_count\":0,\"clients\":[]}")
+                .answer("/control/pause", 200, "{\"ok\":true}")) {
+            BridgeService.setPaused(access, true);
+            TestApp.settle();
+            tsfunnel.hold("/control/status");
+            ControlClient.pollControl(access);
+            tsfunnel.awaitHeld();
+            BridgeService.setPaused(access, false);
+            boolean heard = arrives(tsfunnel, false);
+            tsfunnel.release();
+            assertTrue(heard);
+            TestApp.settle();
+        }
+    }
+
     /** An AI that may resume tries at the very moment the window is being opened. */
     @Test
     public void anAiDoesNotSlipInBeforeTheWindow() throws Exception {
@@ -339,6 +421,16 @@ public class PauseQuestionTest {
         BridgeService.pauseByOwner(slow);
         assertEquals("paused", answer[0]);
         assertTrue(paused());
+    }
+
+    /** Saving can take longer than the window may; from then on the window has its time again. */
+    @Test
+    public void aSlowSaveLeavesTheWindowItsTime() {
+        PauseActivity.willAsk();
+        later(3100);
+        assertFalse(PauseActivity.isAsking());
+        PauseActivity.ask(access);
+        assertTrue(PauseActivity.isAsking());
     }
 
     /** Another window of the same activity comes and goes; the one on screen still asks. */

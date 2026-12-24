@@ -210,11 +210,16 @@ final class Prefs {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_PAUSE_NUMBER, 0L);
     }
 
-    /** False when it holds only until the app's process ends: the storage took neither try. */
-    static boolean setPaused(Context ctx, boolean paused) {
+    /** Counts at once for every reader in the app. {@link #savePause} waits until it is on disk too. */
+    static void setPaused(Context ctx, boolean paused) {
         SharedPreferences.Editor e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, paused);
         if (paused && !isPaused(ctx)) e.putLong(KEY_PAUSE_NUMBER, pauseNumber(ctx) + 1);
-        return e.commit() || flush(ctx);
+        e.apply();
+    }
+
+    /** False when the pause holds only until the app's process ends: the storage took neither try. */
+    static boolean savePause(Context ctx) {
+        return flush(ctx) || flush(ctx);
     }
 
     public static boolean sensitiveGuardEnabled(Context ctx) {

@@ -37,7 +37,7 @@ public class GesturesAndKeysTest {
     private A11y a;
     private RpcDispatcher rpc;
 
-    private static final class KeyConnection implements ImeEditor.Connection {
+    private static class KeyConnection implements ImeEditor.Connection {
         final List<KeyEvent> events = new ArrayList<>();
         int selectAlls;
 
@@ -223,6 +223,106 @@ public class GesturesAndKeysTest {
             assertEquals(pauseCase ? "paused" : "blocked_app", res.getString("error_code"));
             // Second (move) stroke must NOT be dispatched.
             assertEquals(1, shadow.getGesturesDispatched().size());
+        }
+    }
+
+    /** Runs something while the service reads the windows for one of its own methods. */
+    public static final class InterruptedService extends PhoneAccessibilityService {
+        private volatile String reader = "";
+        private volatile Runnable then;
+
+        void during(String method, Runnable what) {
+            reader = method;
+            then = what;
+        }
+
+        @Override public List<AccessibilityWindowInfo> getWindows() {
+            Runnable what = then;
+            if (what != null) {
+                for (StackTraceElement at : Thread.currentThread().getStackTrace()) {
+                    if (!at.getMethodName().equals(reader)) continue;
+                    then = null;
+                    what.run();
+                    break;
+                }
+            }
+            return super.getWindows();
+        }
+    }
+
+    private InterruptedService interrupted() {
+        InterruptedService svc = org.robolectric.Robolectric.buildService(InterruptedService.class).create().get();
+        shadowOf(svc).setWindows(a.service.getWindows());
+        shadowOf(svc).setRootInActiveWindow(a.service.getRootInActiveWindow());
+        PhoneAccessibilityService.instance = svc;
+        rpc = new RpcDispatcher(svc);
+        return svc;
+    }
+
+    /** The owner presses Pause, and perhaps Cancel at once. What is asked of the screen last must not hide it. */
+    private static void pauseAnd(boolean cancel) {
+        BridgeService.setPaused(TestApp.app(), true);
+        if (cancel) BridgeService.setPaused(TestApp.app(), false);
+    }
+
+    @Test public void aPauseDuringTheLastLookStopsTheDrag() throws Exception {
+        a.app("Canvas", Node.of(APP, "View", 0, 0, 320, 470));
+        for (boolean cancel : new boolean[] {true, false}) {
+            InterruptedService svc = interrupted();
+            FutureTask<JSONObject> task = new FutureTask<>(() -> rpc.dispatch("drag", new JSONObject()
+                    .put("x1", 50).put("y1", 70).put("x2", 50).put("y2", 250)
+                    .put("hold_ms", 400).put("return_tree", false),
+                    SystemClock.uptimeMillis() + 5000, "test", 0));
+            new Thread(task).start();
+            ShadowAccessibilityService shadow = shadowOf(svc);
+            long end = System.currentTimeMillis() + 4000;
+            while (shadow.getGesturesDispatched().isEmpty() && System.currentTimeMillis() < end) Thread.sleep(5);
+            svc.during("rejectIfCovered", () -> pauseAnd(cancel));
+            ShadowAccessibilityService.GestureDispatch hold = shadow.getGesturesDispatched().get(0);
+            hold.callback().onCompleted(hold.description());
+            assertEquals("only the press that had landed", 1, shadow.getGesturesDispatched().size());
+            JSONObject res = task.get(5, TimeUnit.SECONDS);
+            assertEquals(res.toString(), "unknown", res.getString("outcome"));
+            assertEquals("paused", res.getString("error_code"));
+        }
+    }
+
+    @Test @Config(sdk = 33) public void aPauseDuringTheLastLookStopsTheNextKey() throws Exception {
+        a.window(AccessibilityWindowInfo.TYPE_INPUT_METHOD, "Keyboard",
+                new Rect(0, 300, 320, 470), Node.of("ime", "Keyboard", 0, 300, 320, 470));
+        Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().text("hello");
+        a.app("Editor", field);
+        ReflectionHelpers.callInstanceMethod(field.info, "setSealed",
+                ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        for (boolean cancel : new boolean[] {true, false}) {
+            BridgeService.setPaused(TestApp.app(), false);
+            InterruptedService svc = interrupted();
+            KeyConnection conn = new KeyConnection() {
+                @Override public void sendKey(KeyEvent event) {
+                    super.sendKey(event);
+                    if (events.size() == 2) svc.during("editorWindow", () -> pauseAnd(cancel));
+                }
+            };
+            EditorInfo info = new EditorInfo();
+            info.packageName = APP;
+            info.inputType = InputType.TYPE_CLASS_TEXT;
+            ReflectionHelpers.setField(svc, "currentEditor", new ImeEditor(info, conn));
+            JSONObject keys = rpc.dispatch("key", new JSONObject()
+                    .put("key", "backspace").put("repeat", 3).put("return_tree", false),
+                    SystemClock.uptimeMillis() + 5000, "test", 0);
+            assertEquals(keys.toString(), 1, keys.getInt("sent_count"));
+            assertEquals("down and up of one key", 2, conn.events.size());
+            assertTrue(keys.toString(), keys.toString().contains("\"paused\""));
+
+            BridgeService.setPaused(TestApp.app(), false);
+            InterruptedService pad = interrupted();
+            pad.during("stepStop", () -> pauseAnd(cancel));
+            JSONObject dpad = rpc.dispatch("key", new JSONObject()
+                    .put("key", "dpad_center").put("repeat", 3).put("return_tree", false),
+                    SystemClock.uptimeMillis() + 5000, "test", 0);
+            assertEquals(dpad.toString(), 1, dpad.getInt("sent_count"));
+            assertEquals(1, shadowOf(pad).getGlobalActionsPerformed().size());
+            assertTrue(dpad.toString(), dpad.toString().contains("\"paused\""));
         }
     }
 

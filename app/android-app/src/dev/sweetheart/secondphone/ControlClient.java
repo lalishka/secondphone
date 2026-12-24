@@ -49,16 +49,23 @@ final class ControlClient {
         });
     }
 
+    /** Starts the thread that tells of a pause, so that the first press does not wait for it. */
+    static void prepare() {
+        pausePool.execute(() -> { });
+    }
+
     /**
-     * Pauses tsfunnel without asking first how it is. It is told even if the owner has cancelled by now: what runs
-     * there ends with the press. {@link #syncControl} then puts right what has changed since.
+     * Tells tsfunnel of a pause or its end without asking first how it is. It hears of a pause even if the owner has
+     * cancelled by now: what runs there ends with the press. It does not hear of an end that is over again.
+     * {@link #syncControl} then puts right what has changed since.
      */
-    static void tellPaused(Context app) {
+    static void tellPause(Context app, boolean paused) {
         pausePool.execute(() -> {
             for (int i = 0; i < PAUSE_TRIES; i++) {
                 try {
                     synchronized (pauseOrder) {
-                        control("POST", "/control/pause", new JSONObject().put("paused", true));
+                        if (!paused && Prefs.isPaused(app)) break;
+                        control("POST", "/control/pause", new JSONObject().put("paused", paused));
                     }
                     break;
                 } catch (Exception e) {

@@ -2600,6 +2600,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         .addStroke(moveStroke)
                         .build();
                 cursorDrag(x1, y1, x2, y2, durationMs);
+                // Looking at the windows takes time too: this is the last thing before the move goes out.
+                if (PauseGate.stopped(PhoneAccessibilityService.this, pause)) {
+                    abortError.set(BridgeException.unknown("paused", "The drag stopped before moving because "
+                            + "SecondPhone was paused on the phone; the initial press already landed."));
+                    result.set(Gesture.CANCELLED);
+                    latch.countDown();
+                    return;
+                }
                 boolean moved = dispatchGesture(moveGd, new GestureResultCallback() {
                     @Override
                     public void onCompleted(GestureDescription gd2) {
@@ -3415,6 +3423,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 || currentEditor != e || now() >= deadline) {
             throw BridgeException.notSent("ime_changed", "The editor is no longer available.");
         }
+        // Last, since the looks above take time and what follows goes to the editor.
+        PauseGate.check(this);
     }
 
     private JSONObject typeDirect(JSONObject p, ImeEditor e, int windowId, String text, boolean append,
@@ -5359,7 +5369,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     }
                 }
                 at = now();
-                if (sent == 0) PauseGate.check(this);
+                if (PauseGate.stopped(this)) {
+                    if (sent == 0) PauseGate.check(this);
+                    stoppedBy = "paused";
+                    break;
+                }
                 if (!performGlobalAction(dpadAction)) {
                     if (sent == 0) {
                         throw BridgeException.notSent("global_action_failed",

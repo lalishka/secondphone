@@ -9,6 +9,7 @@
   sent to tsfunnel: POST /control/pause {"paused":true}
 > resume
   pref paused: true -> false
+  sent to tsfunnel: POST /control/pause {"paused":false}
   sent to tsfunnel: GET /control/status
   sent to tsfunnel: POST /control/pause {"paused":false}
 == pause and resume, the service running
@@ -25,5 +26,6 @@
 > resume
   pref paused: true -> false
   status notification: "Starting…"
+  sent to tsfunnel: POST /control/pause {"paused":false}
   sent to tsfunnel: GET /control/status
   sent to tsfunnel: POST /control/pause {"paused":false}

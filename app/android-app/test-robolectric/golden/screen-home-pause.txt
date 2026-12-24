@@ -82,6 +82,7 @@ Text "SecondPhone <version>"
 > tap "Resume"
   pref paused: true -> false
   toast: "Resumed. Connected clients can reach this phone again."
+  sent to tsfunnel: POST /control/pause {"paused":false}
   sent to tsfunnel: GET /control/status
 == resumed (changes)
   Image desc="Settings" tappable
