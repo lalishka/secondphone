@@ -625,6 +625,87 @@ public class GesturesAndKeysTest {
         }
     }
 
+    /** One dialog after another, each with an OK: the second one's is not the one that was meant. */
+    @Config(shadows = LiveNodes.class)
+    @Test public void aCarefulTapStaysInTheWindowItsTargetWasFoundIn() throws Exception {
+        for (boolean replaced : new boolean[] {false, true}) {
+            Node first = Node.of(APP, "Button", 10, 20, 150, 62).text("OK").click();
+            Node second = Node.of(APP, "Button", 130, 270, 300, 325).text("OK").click();
+            a.clear().app("First", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(first));
+            int[] taps = {0, 0};
+            shadowOf(first.info).setOnPerformActionListener((action, args) -> ++taps[0] > 0);
+            shadowOf(second.info).setOnPerformActionListener((action, args) -> ++taps[1] > 0);
+            boolean[] gone = {false};
+            LiveNodes.now = node -> {
+                if (!replaced || gone[0] || !"Button".contentEquals(node.getClassName())) return true;
+                gone[0] = true;
+                a.clear().app("Second", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(second));
+                return false;
+            };
+            JSONObject out = rpc.dispatch("click", new JSONObject().put("text", "OK").put("careful", true)
+                    .put("return_tree", false), SystemClock.uptimeMillis() + 5000, "test", 0);
+            assertEquals(out.toString(), replaced ? "app_changed" : "", out.optString("error_code"));
+            assertEquals(out.toString(), replaced ? "not_sent" : "sent", out.optString("outcome"));
+            assertEquals(replaced ? 0 : 1, taps[0]);
+            assertEquals(0, taps[1]);
+        }
+    }
+
+    /** The window a step's target was found in goes with the step's input. */
+    @Test public void aStepsInputIsRefusedInAnotherWindow() throws Exception {
+        Node ok = Node.of(APP, "Button", 10, 20, 150, 62).text("OK").click();
+        Node field = Node.of(APP, "EditText", 10, 100, 150, 162).edit().hint("Name");
+        a.app("Form", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(ok).add(field));
+        int[] inputs = {0};
+        shadowOf(ok.info).setOnPerformActionListener((action, args) -> ++inputs[0] > 0);
+        shadowOf(field.info).setOnPerformActionListener((action, args) -> ++inputs[0] > 0);
+        JSONObject found = rpc.dispatch("find", new JSONObject().put("text", "OK").put("careful", true),
+                SystemClock.uptimeMillis() + 5000, "test", 0);
+        assertEquals(found.toString(), ok.info.getWindowId(), found.optInt("window", -7));
+        assertFalse(rpc.dispatch("find", new JSONObject().put("text", "OK"), SystemClock.uptimeMillis() + 5000, "test", 0).has("window"));
+        for (String action : new String[] {"click", "type"}) {
+            JSONObject p = new JSONObject().put("careful", true).put("in_window", ok.info.getWindowId() + 1).put("return_tree", false);
+            if (action.equals("click")) p.put("text", "OK");
+            else p.put("text", "abc").put("target", new JSONObject().put("hint", "Name"));
+            JSONObject out = rpc.dispatch(action, p, SystemClock.uptimeMillis() + 5000, "test", 0);
+            assertEquals(action + ": " + out, "app_changed", out.optString("error_code"));
+            assertEquals(action, "not_sent", out.optString("outcome"));
+        }
+        assertEquals(0, inputs[0]);
+    }
+
+    /** What comes back only after the time limit is not tapped any more. */
+    @Config(shadows = LiveNodes.class)
+    @Test public void aCarefulTapDoesNotBeginAfterItsDeadline() throws Exception {
+        for (long limit : new long[] {3000, 300}) {
+            Node item = Node.of(APP, "Button", 10, 20, 100, 50).text("Confirm").click();
+            a.clear().app("Form", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(item));
+            int[] taps = {0};
+            shadowOf(item.info).setOnPerformActionListener((action, args) -> ++taps[0] > 0);
+            long start = SystemClock.uptimeMillis();
+            LiveNodes.now = node -> !"Button".contentEquals(node.getClassName()) || SystemClock.uptimeMillis() > start + 600;
+            java.util.concurrent.atomic.AtomicBoolean over = new java.util.concurrent.atomic.AtomicBoolean();
+            Thread clock = new Thread(() -> {
+                while (!over.get()) {
+                    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(5));
+                    java.util.concurrent.locks.LockSupport.parkNanos(5_000_000);
+                }
+            });
+            clock.start();
+            JSONObject out;
+            try {
+                out = rpc.dispatch("click", new JSONObject().put("text", "Confirm").put("careful", true)
+                        .put("return_tree", false), start + limit, "test", 0);
+            } finally {
+                over.set(true);
+                clock.join();
+            }
+            assertEquals(out.toString(), limit == 300 ? "script_timeout" : "", out.optString("error_code"));
+            assertEquals(out.toString(), limit == 300 ? "not_sent" : "sent", out.optString("outcome"));
+            assertEquals(limit == 300 ? 0 : 1, taps[0]);
+        }
+    }
+
     /** phone_script asks before its first step, by the rules the calls themselves go by. */
     @Test public void checkRefusesWhatTheCallsWouldRefuse() throws Exception {
         String[][] bad = {{"text_regex", "[", "invalid_regex"}, {"text_regex", "(?=ok", "invalid_regex"},

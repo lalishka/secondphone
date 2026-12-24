@@ -244,6 +244,15 @@ func TestStepsStopAtWhatIsNotConfirmed(t *testing.T) {
 		}, "ambiguous_selector", false},
 		{"no field has the focus", send("type", "abc"), on("type", step("outcome", outcomeNotSent, "error_code", "no_focused_field", "error", "x", "hint", "Use a candidate's node_id",
 			"candidates", []any{step("node_id", 5, "hint", "Name", "class", "EditText"), step("node_id", 6, "res_id", "app:id/q", "class", "EditText")})), "no_focused_field", false},
+		{"two fields with the same hint, none with the focus", send("type", "abc"), func(req bridgeRequest) any {
+			if req.Action == "type" {
+				return step("outcome", outcomeNotSent, "error_code", "no_focused_field", "error", "x", "candidates", []any{name("hint", 11), name("hint", 22)})
+			}
+			if req.Params["hint"] == "Name" {
+				return find(name("hint", 11), name("hint", 22))(req)
+			}
+			return nil
+		}, "no_focused_field", false},
 		{"an amount gets its commas", send("type", "12000"), typed("value", "₩12,000", "value_matches", false), nil, nil},
 		{"an amount of another size", send("type", "1000"), typed("value", "10.00", "value_matches", false), "value_mismatch", true},
 		{"an amount with a comma for the point", send("type", "1000"), typed("value", "10,00", "value_matches", false), "value_mismatch", true},
@@ -299,7 +308,13 @@ func TestStepsStopAtWhatIsNotConfirmed(t *testing.T) {
 			if c.sent == true && (!strings.Contains(hint, "input went out") || strings.Contains(hint, "Go on from step") || c.steps[0].(map[string]any)["type"] != nil && strings.Contains(hint, "Tap the screen's own")) {
 				t.Errorf("hint: %s", hint)
 			}
+			targets := map[string]bool{}
 			for _, x := range list(out["candidates"]) {
+				target, _ := json.Marshal(x.(map[string]any)["target"])
+				if targets[string(target)] {
+					t.Errorf("two candidates with the target %s", target)
+				}
+				targets[string(target)] = true
 				if _, stale := x.(map[string]any)["node_id"]; stale || x.(map[string]any)["target"] == nil {
 					t.Errorf("a candidate the answer's screen does not know: %v", x)
 				}
@@ -388,6 +403,83 @@ func TestStepsDoNotPressBackInAnotherApp(t *testing.T) {
 	out, text, _, _ := runSteps(t, app, fullCaller, step("steps", []any{step("tap", "A"), step("x", 1, "y", 1)}))
 	if out["error_code"] != "app_changed" || out["outcome"] != outcomeNotSent || b.count("click") != 1 || b.count("global_action") != 0 {
 		t.Errorf("%v: %s", b.list(), text)
+	}
+}
+
+// While a field is looked for, another app or window with a field of that name can come up.
+func TestStepsDoNotTypeInAnotherAppOrWindow(t *testing.T) {
+	for name, later := range map[string]map[string]any{
+		"app":    step("package", "app.two", "window", 5),
+		"window": step("package", "app.one", "window", 6),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var finds atomic.Int32
+			s := stepScreen{texts: []string{"A"}}
+			app, b := newScriptApp(t, s.answer(func(req bridgeRequest) any {
+				if req.Action != "find" {
+					return nil
+				}
+				out, id := step("package", "app.one", "window", 5), 1001
+				if finds.Add(1) > 1 {
+					out, id = step("package", later["package"], "window", later["window"]), 2001
+				}
+				out["count"], out["matches"] = 1, []any{step("node_id", id, "hint", "Name", "class", "EditText", "editable", true, "bounds", []any{0, 0, 9, 9})}
+				return out
+			}))
+			out, text, _, _ := runSteps(t, app, fullCaller, step("steps", []any{step("type", "demo", "into", "Name")}))
+			if out["error_code"] != "app_changed" || out["step_sent"] != false || b.count("type") != 0 {
+				t.Errorf("%v: %s", b.list(), text)
+			}
+		})
+	}
+}
+
+// Another app that a step itself brought up is no surprise, and what the phone needs to know about a
+// step's own input goes with it.
+func TestStepsGoOnInTheAppAStepOpened(t *testing.T) {
+	for name, leave := range map[string]map[string]any{
+		"open": step("open", "Two"), "url": step("url", "https://example.com"), "home": step("key", "home"),
+		"back": step("key", "back"), "recents": step("key", "recents"), "a place": step("x", 1, "y", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var left atomic.Bool
+			where := func() map[string]any {
+				if left.Load() {
+					return step("package", "app.two", "window", 6)
+				}
+				return step("package", "app.one", "window", 5)
+			}
+			s := stepScreen{texts: []string{"A"}}
+			app, b := newScriptApp(t, s.answer(func(req bridgeRequest) any {
+				switch req.Action {
+				case "open_app", "open_url", "global_action", "click":
+					if req.Params["text"] == nil {
+						left.Store(true)
+					}
+				case "find":
+					out := where()
+					out["count"], out["matches"] = 1, []any{step("node_id", 1, "hint", "Name", "text", "A", "class", "EditText", "editable", true, "bounds", []any{0, 0, 9, 9})}
+					return out
+				case "get_tree":
+					return step("screen", where())
+				}
+				return nil
+			}))
+			out, text, _, _ := runSteps(t, app, fullCaller, step("steps", []any{step("type", "demo", "into", "Name"), leave, step("tap", "A")}))
+			if out["ok"] != true {
+				t.Fatalf("%v: %s", b.list(), text)
+			}
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			for i, a := range b.actions {
+				p := b.params[i]
+				if want := map[string]float64{"type": 5, "click": 6}[a]; want != 0 && p["x"] == nil && (p["careful"] != true || p["in_window"] != want) {
+					t.Errorf("%s went out with %v", a, p)
+				}
+			}
+		})
 	}
 }
 
@@ -522,7 +614,7 @@ func TestHubPauseStopsAForwardedCall(t *testing.T) {
 			args["device"] = "mp1"
 			start := time.Now()
 			text, isErr := callTool(t, f.hub, asCaller(fullCaller), "phone_script", args)
-			if m := decode(t, text); !isErr || m["error_code"] != "paused" || m["outcome"] != outcomeUnknown || name == "steps" && !strings.Contains(text, "Do not send these steps again") || time.Since(start) > 1300*time.Millisecond {
+			if m := decode(t, text); !isErr || m["error_code"] != "paused" || m["outcome"] != outcomeUnknown || name == "steps" && (!strings.Contains(text, "Do not send these steps again") || !strings.Contains(text, `"step_sent":null`)) || time.Since(start) > 1300*time.Millisecond {
 				t.Errorf("after %s: %s", time.Since(start), text)
 			}
 			time.Sleep(1800 * time.Millisecond)
@@ -614,7 +706,7 @@ func TestHubStepsWithoutAnAnswerAreNotToBeResent(t *testing.T) {
 	resp := f.hub.handleRPC(asCaller(fullCaller), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{
 		"name": "phone_script", "arguments": step("device", "mp1", "steps", []any{step("x", 1, "y", 1)})}})
 	b, _ := json.Marshal(resp)
-	if !strings.Contains(string(b), "Do not send these steps again") || !strings.Contains(string(b), "END SCREEN") || !strings.Contains(string(b), `\"outcome\":\"unknown\"`) {
+	if !strings.Contains(string(b), "Do not send these steps again") || !strings.Contains(string(b), "END SCREEN") || !strings.Contains(string(b), `\"outcome\":\"unknown\"`) || !strings.Contains(string(b), `\"step_sent\":null`) {
 		t.Errorf("%s", b)
 	}
 	_, tgt := f.calls()

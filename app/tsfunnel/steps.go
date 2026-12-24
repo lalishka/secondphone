@@ -59,7 +59,7 @@ func init() {
 	errorHints["unconfirmed"] = "Look at the screen to see whether the tap took."
 	errorHints["not_still"] = "Something on the screen goes on moving. Wait for a text instead."
 	errorHints["still_moving"] = "Look at the screen, and tap once the target has stopped."
-	errorHints["app_changed"] = "Look at the screen. Go back to the app before you go on."
+	errorHints["app_changed"] = "Look at the screen. Another app or window came to the front: go back, or go on with what is there now."
 }
 
 // checkStepArgs refuses a call with a mistake anywhere in it, before its first step runs.
@@ -358,7 +358,10 @@ func (s *scriptRun) stepsHint(out map[string]any, code string) {
 			own = "Use the target of one of the candidates."
 		}
 		if code == "no_focused_field" {
-			own = "Name the field with into, such as the target of a candidate, or tap it first."
+			own = "Look at the screen and name the field with into, or tap it first."
+			if out["candidates"] != nil {
+				own = "Name the field with into, such as the target of a candidate, or tap it first."
+			}
 		}
 		if own != "" {
 			parts = append(parts, own)
@@ -459,7 +462,7 @@ func (a *App) lostSteps(ctx context.Context, id any, caller rpcCaller, r hubRemo
 	if pe.Code == "paused" {
 		hint += " " + errorHints["paused"]
 	}
-	res := textResult(id, marshalResult(map[string]any{"ok": false, "outcome": pe.Outcome, "error_code": pe.Code, "error": pe.Msg, "hint": hint}), true)
+	res := textResult(id, marshalResult(map[string]any{"ok": false, "outcome": pe.Outcome, "error_code": pe.Code, "error": pe.Msg, "step_sent": nil, "hint": hint}), true)
 	ctx, cancel := context.WithTimeout(ctx, stepsShotBudget)
 	defer cancel()
 	screen, err := a.callRemote(ctx, "phone_get_tree", nil, caller, r, false)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"math/big"
 	"reflect"
@@ -1231,10 +1232,17 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 	if !s.preflight(name, mutating) {
 		return nil
 	}
-	var inPackage any
-	if s.opts.Steps && action == "click" { // what only a step may ask of a tap
-		inPackage = params["in_package"]
-		delete(params, "in_package")
+	// What only a step may ask of the phone: to stay in the app and window its
+	// target was found in, and to begin no input after the time limit.
+	own := map[string]any{}
+	if s.opts.Steps && (action == "find" || action == "type" || action == "click" && params["x"] == nil) {
+		own["careful"] = true
+		for _, k := range []string{"in_package", "in_window"} {
+			if v := params[k]; v != nil {
+				own[k] = v
+			}
+			delete(params, k)
+		}
 	}
 	if pe := validateActionArgs(action, name, params); pe != nil {
 		outcome := ""
@@ -1248,12 +1256,7 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 		s.throw(name, pe.Code, outcome, pe.Msg, m)
 		return nil
 	}
-	if s.opts.Steps && action == "click" && params["x"] == nil {
-		params["careful"] = true
-		if inPackage != nil {
-			params["in_package"] = inPackage
-		}
-	}
+	maps.Copy(params, own)
 	left := time.Until(s.end) - scriptStepReserve
 	if left < 200*time.Millisecond {
 		s.stop("script_timeout", fmt.Sprintf("the script ran longer than %s", s.opts.Timeout), name)

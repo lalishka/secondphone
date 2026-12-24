@@ -426,7 +426,8 @@ public class BridgeService extends Service {
                     JSONObject params = req.optJSONObject("params");
                     if (params == null) params = new JSONObject();
                     long cap = "read_list".equals(action) ? LONG_BUDGET_MS : MAX_BUDGET_MS;
-                    long budget = Math.max(1000, Math.min(req.optLong("deadline_ms", MAX_BUDGET_MS), cap));
+                    // A step of phone_script does not begin an input after its own time limit, however near that is.
+                    long budget = Math.max(params.optBoolean("careful", false) ? 1 : 1000, Math.min(req.optLong("deadline_ms", MAX_BUDGET_MS), cap));
                     String callerName = req.optString("caller_name", "");
                     // Set here on every request, so a client cannot name another one in its arguments.
                     params.put(RpcDispatcher.PARAM_CALLER_ID, req.optString("caller_id", ""));

@@ -742,7 +742,7 @@ final class RpcDispatcher {
             return ax.waitFor(p, deadline);
         }
         if ("click".equals(action)) {
-            return ax.click(p);
+            return ax.click(p, deadline);
         }
         if ("clipboard".equals(action)) {
             PhoneAccessibilityService.rejectUnknownKeys(p, CLIPBOARD_KEYS, true, "phone_clipboard", null);

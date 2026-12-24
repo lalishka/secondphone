@@ -7,7 +7,7 @@
 //
 // Returns {done, of, stopped_at?, error_code?, error?, hint?, candidates?, expect?, expect_error?, picture?}.
 var S = args.steps, FAST = {return_tree: false, settle: "fast"}, i = 0, typed = false;
-var app = "", home = "";           // the app last seen, and the one a keyboard was closed in
+var app = "", base = {};           // the app last seen, and the app and window this step's target was first seen in
 var typedIn = "";                  // the app that was typed in
 
 function fail(code, msg, candidates) {
@@ -20,10 +20,20 @@ function sel(t) { return typeof t === "string" ? {text: t} : t; }
 function merge(o, more) { var r = {}, k; for (k in o) r[k] = o[k]; for (k in more) r[k] = more[k]; return r; }
 function anyOf(t) { var s = merge(sel(t), {}); delete s.index; return s; }
 function matches(t) {
-  var r = find(sel(t), {settle: "none"});
-  app = r["package"] || app;
-  if (home && app !== home) fail("app_changed", "closing the keyboard left the app this step is about");
-  return r.matches;
+  var r = find(sel(t), {settle: "none"}), now = r["package"], win = r.window;
+  app = now || app;
+  if (base.app && now && now !== base.app || base.win !== undefined && win !== undefined && win !== base.win) {
+    fail("app_changed", "another app or window came to the front");
+  }
+  if (r.matches && r.matches.length) base = {app: base.app || now, win: base.win === undefined ? win : base.win};
+  return r.matches || [];
+}
+// Tells the phone to send an input only there.
+function inPlace() {
+  var o = {}, a = base.app || app;
+  if (a) o.in_package = a;
+  if (base.win !== undefined) o.in_window = base.win;
+  return o;
 }
 
 // A screen that is one picture: something with nothing in it covers half of what is on screen, as a
@@ -79,7 +89,7 @@ function closeKeyboard(known) {
   var sc = read({max_nodes: 10, settle: "fast"}), now = sc["package"];
   if (known && now && now !== known) fail("app_changed", "another app came to the front");
   if (!sc.ime_visible) return false;
-  home = known || now || app;
+  base.app = known || now || app;
   globalAction("back", FAST);
   return true;
 }
@@ -113,7 +123,7 @@ function field(t) {
     if (any.length > 1) {
       fail("ambiguous_selector", any.length + " fields match", any.slice(0, 8).map(function (f) { return merge(f.m, {target: f.target}); }));
     }
-    if (n >= 3 && typed) closeKeyboard(typedIn);   // it may be under the keyboard
+    if (n >= 3 && typed) closeKeyboard(base.app || typedIn);   // it may be under the keyboard
     sleep(250);
   }
   fail(picture() ? "picture_only" : "no_match", "no such field on the screen");
@@ -139,12 +149,12 @@ function entered(text, r) {
 function tap(t) {
   if (typed) closeKeyboard(typedIn);
   there(t, 4000);
-  matches(t);                      // which app it is in; the phone lets the target come to rest
-  var r, first = home || app;
-  function go() { return click(sel(t), merge(FAST, first ? {in_package: first} : {})); }
+  matches(t);                      // where it is; the phone lets the target come to rest
+  var r;
+  function go() { return click(sel(t), merge(FAST, inPlace())); }
   try { r = go(); }
   catch (e) {                      // not sent: something was in the way, and the keyboard can go
-    if (e.code !== "obscured" || e.outcome !== "not_sent" || !closeKeyboard(first)) throw e;
+    if (e.code !== "obscured" || e.outcome !== "not_sent" || !closeKeyboard(base.app || app)) throw e;
     matches(t);
     r = go();
   }
@@ -164,10 +174,10 @@ function run(s) {
     click(merge({x: s.x, y: s.y}, merge(s.screenshot_id ? {coord_space: "screenshot", screenshot_id: s.screenshot_id} : {}, FAST)));
   } else if (s.type !== undefined) {
     var into = s.into === undefined ? {} : field(s.into);
-    r = type(merge(merge({text: s.type, submit: !!s.enter}, into), FAST));
+    r = type(merge(merge(merge({text: s.type, submit: !!s.enter}, into), FAST), inPlace()));
     entered(s.type, r);
     typed = !s.enter;
-    typedIn = app;
+    typedIn = base.app || app;
     if (s.enter && r.submit_sent === false) fail("submit_not_sent", "the text is in, but the field took no Enter");
   } else if (s.scroll !== undefined) {
     r = scroll(merge(merge({direction: s.scroll}, s.until ? {until_text: s.until} : {}), FAST));
@@ -182,27 +192,48 @@ function run(s) {
   } else {
     if (waitStill({timeout_ms: s.ms || 4000}).settled !== true) fail("not_still", "the screen kept moving");
   }
+  // These are there to leave the app, and a tap at a place or a key may do so too: what was typed
+  // before says nothing about the app the next step is in.
+  if (s.open !== undefined || s.url !== undefined || /^(back|home|recents)$/.test(s.key)) typed = false;
+  if (!typed || s.x !== undefined || s.key !== undefined) typedIn = "";
 }
 
 // Candidates as the answer can use them: their node_ids belong to a screen that is read again after this.
+// One that nothing tells apart from another is left out.
 function usable(list, t) {
+  function named(c) {
+    var q;
+    ["hint", "desc", "res_id", "text"].forEach(function (k) { if (!q && c[k]) { q = {}; q[k] = c[k]; } });
+    return q;
+  }
+  function placed(q, c) {
+    var target;
+    try {
+      find(q, {settle: "none"}).matches.filter(function (m) { return m.editable; }).forEach(function (m, at) {
+        if (String(m.bounds) === String(c.bounds)) target = merge(q, {index: at});
+      });
+    } catch (e) {}
+    return target;
+  }
   return list.map(function (c, at) {
     if (c.node_id === undefined && t === undefined) return c;   // apps
-    var target = c.target || t !== undefined && merge(sel(t), {index: at});
-    ["hint", "desc", "res_id", "text"].forEach(function (k) {
-      if (!target && c[k]) { target = {}; target[k] = c[k]; }
-    });
-    c = merge(c, target ? {target: target} : {});
+    var target = c.target || (t === undefined ? named(c) : merge(sel(t), {index: at}));
+    if (t === undefined && target && list.filter(function (o) { return JSON.stringify(named(o)) === JSON.stringify(target); }).length > 1) {
+      target = placed(target, c);
+    }
+    if (!target) return null;
+    c = merge(c, {target: target});
     delete c.node_id;
     return c;
-  });
+  }).filter(Boolean);
 }
 
 var out = {done: 0, of: S.length};
 output("done", 0);
 try {
   for (; i < S.length; i++) {
-    app = home = "";
+    app = "";
+    base = {};
     run(S[i]);
     out.done = i + 1;
     output("done", i + 1);
@@ -213,9 +244,12 @@ try {
   out.error_code = e.code || "script_error";
   out.error = String(e.message).slice(0, 600);
   if (e.hint && e.code !== "no_focused_field") out.hint = e.hint;   // that one speaks of node_ids
-  if (e.result && e.result.candidates) out.candidates = usable(e.result.candidates, S[i].tap === undefined ? S[i].into : S[i].tap);
+  if (e.result && e.result.candidates) {
+    out.candidates = usable(e.result.candidates, S[i].tap === undefined ? S[i].into : S[i].tap);
+    if (!out.candidates.length) delete out.candidates;
+  }
 }
-home = "";
+base = {};
 if (!out.error_code && args.expect !== undefined) {
   out.expect = false;              // find() also sees what is in fields, wait() does not
   try {

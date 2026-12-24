@@ -270,9 +270,30 @@ public class DirectInputTest {
         checkPasswordSubmit("a👋b", "•••", false);
     }
 
-    /** Some fields draw a dot for each half of an emoji. */
-    @Test public void passwordSubmitTakesADotForEachHalfOfAnEmoji() throws Exception {
-        checkPasswordSubmit("a👋b", "••••", false);
+    /** Dots that were there before say nothing about the text typed now: a step does not go on by them. */
+    @Test public void dotsFromBeforeDoNotConfirmAPassword() throws Exception {
+        Object[][] cases = { // input, careful, dots afterwards, matches
+                {"a👋b", false, "••••", false}, {"abcd", false, "••••", true},
+                {"abcd", true, "••••", false}, {"abc", true, "•••", true}};
+        for (Object[] c : cases) {
+            Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().password().text("••••");
+            field.info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER);
+            a.clear().app("Login", field);
+            bind(APP, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, EditorInfo.IME_ACTION_DONE);
+            int[] enters = {0};
+            shadowOf(field.info).setOnPerformActionListener((action, args) -> {
+                if (action == AccessibilityNodeInfo.ACTION_SET_TEXT) field.text((String) c[2]);
+                else if (action == AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()) enters[0]++;
+                else return false;
+                return true;
+            });
+            request = new JSONObject().put("text", c[0]).put("submit", true).put("return_tree", false)
+                    .put("target", new JSONObject().put("class", "EditText"));
+            if ((boolean) c[1]) request.put("careful", true);
+            JSONObject r = typeWithClock();
+            assertEquals(c[0] + ": " + r, c[3], r.optBoolean("value_matches"));
+            assertEquals(c[0] + ": " + r, (boolean) c[3] ? 1 : 0, enters[0]);
+        }
     }
 
     private void checkPasswordSubmit(String input, String shown, boolean showingHint) throws Exception {

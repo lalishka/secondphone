@@ -416,11 +416,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
             "desc", "hint", "text_regex", "res_id", "class", "within", "index");
     private static final Set<String> GET_TREE_KEYS = keys("format", "only_interactive", "max_nodes", "settle");
     private static final Set<String> FIND_KEYS = keys(
-            "text", "desc", "hint", "text_regex", "res_id", "class", "within", "index", "max", "settle");
+            "text", "desc", "hint", "text_regex", "res_id", "class", "within", "index", "max", "settle", "careful");
     private static final Set<String> CLICK_KEYS = keys(
             "node_id", "text", "desc", "hint", "text_regex", "res_id", "class", "within", "index",
             "x", "y", "coord_space", "screenshot_id", "long_click", "double_click",
-            "return_screenshot", "return_tree", "settle", "careful", "in_package");
+            "return_screenshot", "return_tree", "settle", "careful", "in_package", "in_window");
     private static final Set<String> DRAG_KEYS = keys(
             "from_node_id", "from", "x1", "y1", "to_node_id", "to", "x2", "y2",
             "coord_space", "screenshot_id", "hold_ms", "duration_ms",
@@ -430,7 +430,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
             "duration_ms", "return_screenshot", "return_tree", "settle");
     private static final Set<String> KEY_KEYS = keys("key", "repeat", "return_tree", "settle");
     private static final Set<String> TYPE_KEYS = keys(
-            "text", "node_id", "target", "append", "ime_fallback", "submit", "return_tree", "settle");
+            "text", "node_id", "target", "append", "ime_fallback", "submit", "return_tree", "settle",
+            "careful", "in_package", "in_window");
     private static final Set<String> SCROLL_KEYS = keys(
             "direction", "node_id", "until_text", "exact", "max_scrolls",
             "x1", "y1", "x2", "y2", "duration_ms", "coord_space", "screenshot_id", "return_tree", "settle");
@@ -2431,6 +2432,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         out.put("count", nodes.size());
         if (nodes.size() > matches.length()) out.put("truncated", true);
         out.put("matches", matches);
+        // For the steps of phone_script, whose inputs stay in the window their target was found in.
+        if (p.optBoolean("careful", false) && root != null) out.put("window", root.getWindowId());
         return out;
     }
 
@@ -2968,13 +2971,38 @@ public class PhoneAccessibilityService extends AccessibilityService {
     // ---------------------------------------------------------------- click
 
     public JSONObject click(JSONObject p) throws Exception {
-        Tapped tapped = p.optBoolean("careful", false) ? new Tapped() : null;
+        return click(p, Long.MAX_VALUE);
+    }
+
+    /** Only a careful tap goes by the deadline: it can wait long for its target. */
+    public JSONObject click(JSONObject p, long deadline) throws Exception {
+        Tapped tapped = p.optBoolean("careful", false) ? new Tapped(deadline) : null;
         JSONObject out = click(p, tapped);
         if (tapped != null && tapped.node != null) {
             String check = tapped.check();
             if (check != null) out.put("check", check);
         }
         return out;
+    }
+
+    private static BridgeException appChanged() {
+        return BridgeException.notSent("app_changed", "Another app or window is in front now, so nothing was sent.")
+                .withScreen();
+    }
+
+    /** A step's input goes only to the app and window its target was found in. */
+    private void requirePlace(JSONObject p, AccessibilityNodeInfo target) throws BridgeException {
+        String pkg = p.optString("in_package", "");
+        if (!pkg.isEmpty() && !pkg.equals(foregroundPackage())
+                || p.has("in_window") && p.optInt("in_window") != target.getWindowId()) throw appChanged();
+    }
+
+    /** A step's input does not begin once its time is over. */
+    private static void requireTime(long deadline) throws BridgeException {
+        if (now() >= deadline) {
+            throw BridgeException.notSent("script_timeout", "The time limit ran out before the input, so nothing was sent.")
+                    .withScreen();
+        }
     }
 
     /**
@@ -2988,19 +3016,26 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean radio;
         boolean oneOfSeveral;
         int window;
+        final long deadline;
+
+        Tapped(long deadline) {
+            this.deadline = deadline;
+        }
 
         /**
          * The target at rest. Only its own place counts: other things on the screen may go on moving.
          * It is looked for anew each time, the last time right before the tap, so that whatever has
-         * taken its place by then is not tapped for it.
+         * taken its place by then is not tapped for it, nor is one of that name in another window.
          */
         AccessibilityNodeInfo rest(AccessibilityNodeInfo target, Selector sel, boolean longClick, JSONObject p)
                 throws Exception {
             AccessibilityNodeInfo last = null;
             Rect place = new Rect();
             BridgeException missing = null;
+            window = target.getWindowId();
             for (int i = 0; i < 18; i++) {
                 if (i > 0) sleep(120);
+                requireTime(deadline);
                 refreshCache();
                 if (sel != null) {
                     try {
@@ -3012,6 +3047,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         last = null;
                         continue;
                     }
+                    if (target.getWindowId() != window) throw appChanged();
                 }
                 String shows = shows(target);
                 if (!target.refresh() || !target.isVisibleToUser() || !shows(target).equals(shows)) {
@@ -3027,7 +3063,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     String cls = str(target.getClassName());
                     radio = cls.contains("Radio");
                     oneOfSeveral = radio || cls.contains("CheckedTextView");
-                    window = target.getWindowId();
                     return target;
                 }
                 last = target;
@@ -3102,7 +3137,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
         Snapshot before = snapshot();
         JSONObject out = new JSONObject();
-        String inPackage = p.optString("in_package", "");
 
         if (!byNode) {
             int tx = x;
@@ -3139,9 +3173,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo target = nodeId != null
                 ? resolveNode(nodeId)
                 : resolveSelector(sel, longClick, false, p);
-        if (tapped != null) target = tapped.rest(target, sel, longClick, p);
-        if (!inPackage.isEmpty() && !inPackage.equals(foregroundPackage())) {
-            throw BridgeException.notSent("app_changed", "Another app is in front now, so nothing was tapped.").withScreen();
+        if (tapped != null) {
+            requirePlace(p, target);
+            target = tapped.rest(target, sel, longClick, p);
+            requirePlace(p, target);
         }
         if (!target.isEnabled()) {
             throw BridgeException.notSent("node_disabled", "The target is disabled.").withScreen();
@@ -3174,6 +3209,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo actionable = actionableAncestor(target, longClick);
         // Either way the input lands on the target's centre; bring the cursor there first.
         aimCursorAt(target, false, waitCursor(settleMode));
+        if (tapped != null) requireTime(tapped.deadline);
         long at = now();
         if (!preferGesture && actionable != null) {
             cursorPressNode(target, longClick);
@@ -3204,6 +3240,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             int cx = r.centerX();
             int cy = r.centerY();
             rejectIfCovered(cx, cy, target.getWindowId(), false);
+            if (tapped != null) requireTime(tapped.deadline);
             cursorPress(cx, cy, longClick ? LONG_PRESS_MS : TAP_MS);
             requireCompleted(tap(cx, cy, longClick));
             out.put("outcome", BridgeException.SENT);
@@ -3526,6 +3563,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
+    /** How many signs a password field shows. */
+    private static int dots(AccessibilityNodeInfo field) {
+        CharSequence shown = field.getText();
+        return shown == null || field.isShowingHintText() ? 0 : Character.codePointCount(shown, 0, shown.length());
+    }
+
     public JSONObject typeText(JSONObject p, long deadline) throws Exception {
         rejectUnknownKeys(p, TYPE_KEYS, true, "phone_type", TYPE_SELECTOR_HINT_KEYS);
         SettleMode settleMode = parseSettle(p, true);
@@ -3617,6 +3660,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (!chosen.isEnabled()) {
             throw BridgeException.notSent("node_disabled", "The field is disabled.").withScreen();
         }
+        boolean careful = p.optBoolean("careful", false);
+        if (careful) requirePlace(p, chosen);
 
         // Typing has no touch point; the cursor only goes to the field it is about to fill.
         aimCursorAt(chosen, true, waitCursor(settleMode));
@@ -3639,7 +3684,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
         recheckScreen();
         boolean password = isPasswordNode(target) || (fieldEditor != null && fieldEditor.password);
         String valueBefore = password ? "" : realText(target);
+        // Dots a step finds in the field prove nothing about the text it types.
+        int dotsBefore = careful && password ? dots(target) : -1;
         boolean matches = true;
+        if (careful) {
+            requirePlace(p, target);
+            requireTime(deadline);
+        }
         if (text != null) {
             if (append && password) {
                 throw BridgeException.notSent("append_unsupported",
@@ -3690,12 +3741,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     password = true;
                     // Preserve the node contract: compare only displayed length. Never
                     // copy, return or query surrounding text for a password.
-                    CharSequence shown = target.getText();
-                    int displayedLength = shown == null || target.isShowingHintText() ? 0
-                            : Character.codePointCount(shown, 0, shown.length());
-                    // One dot for an emoji, or one for each half of it.
+                    int displayedLength = dots(target);
                     matches = displayedLength == finalText.codePointCount(0, finalText.length())
-                            || displayedLength == finalText.length();
+                            && displayedLength != dotsBefore;
                 } else {
                     value = realText(target);
                     String shown = normalize(value);
@@ -3727,6 +3775,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
             ImeEditor ime = null;
             if (text != null && !matches) {
                 reason = password ? "value_unverified" : "value_mismatch";
+            } else if (careful && text != null && now() >= deadline) {
+                reason = "script_timeout";
             } else {
                 target.refresh();
                 ime = editorFor(target, previous, 500);
