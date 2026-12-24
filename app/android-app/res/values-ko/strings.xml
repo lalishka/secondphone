@@ -483,7 +483,7 @@
     <string name="report_open">GitHub 열기</string>
     <string name="report_copy">글 복사</string>
     <string name="report_clip">문제 신고 글</string>
-    <string name="report_looks_private">주소나 코드, 암호처럼 보이는 글이 있습니다. 누구나 보게 됩니다. 지우거나, 그대로 괜찮으면 GitHub 열기를 한 번 더 누르세요.</string>
+    <string name="report_looks_private">주소나 전화번호, 코드, 암호처럼 보이는 글이 있습니다. 누구나 보게 됩니다. 지우거나, 그대로 괜찮으면 GitHub 열기를 한 번 더 누르세요.</string>
     <string name="report_too_long">글이 길어 다 채울 수 없어 복사해 두었습니다. GitHub 칸에 붙여 넣으세요.</string>
     <string name="report_no_browser">브라우저를 열 수 없어 글을 복사해 두었습니다.</string>
 </resources>

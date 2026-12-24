@@ -450,7 +450,7 @@
     <string name="report_open">打开 GitHub</string>
     <string name="report_copy">复制文字</string>
     <string name="report_clip">问题报告</string>
-    <string name="report_looks_private">这里有内容看起来像地址、代码或密码，任何人都能看到。请删除它，或再点一次“打开 GitHub”。</string>
+    <string name="report_looks_private">这里有内容看起来像地址、电话号码、代码或密码，任何人都能看到。请删除它，或再点一次“打开 GitHub”。</string>
     <string name="report_too_long">文字太长，无法全部填入，已复制。请粘贴到 GitHub。</string>
     <string name="report_no_browser">无法打开浏览器，文字已复制。</string>
 </resources>

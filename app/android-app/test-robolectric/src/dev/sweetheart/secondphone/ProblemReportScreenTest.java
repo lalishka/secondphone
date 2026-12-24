@@ -184,6 +184,39 @@ public class ProblemReportScreenTest {
         assertNotNull("what the app fills in needs no warning", opened());
     }
 
+    /** The warning is about the text as it was; once that changes, only another look can tell. */
+    @Test
+    public void theWarningGoesWhenTheTextChanges() {
+        String warning = TestApp.app().getString(R.string.report_looks_private);
+        open();
+        field(WHAT).setText("Call me at 010-1234-5678");
+        press(AlertDialog.BUTTON_POSITIVE);
+        assertNull(opened());
+        assertTrue(says(warning));
+        assertTrue("a phone number is named", warning.contains("phone number"));
+        field(WHAT).setText("Call me");
+        assertFalse(says(warning));
+        field(WHAT).setText("Call me at 010-1234-5678");
+        press(AlertDialog.BUTTON_POSITIVE);
+        assertNull("it is back, so it is pointed out again", opened());
+        assertTrue(says(warning));
+        field(WHAT).setText("Call me");
+        press(AlertDialog.BUTTON_POSITIVE);
+        assertNotNull(opened());
+    }
+
+    /** Seen before anything is written, not below the fields where one has to scroll. */
+    @Test
+    public void thePrivateReportComesBeforeTheFirstField() {
+        open();
+        List<TextView> order = all(TextView.class);
+        int link = -1;
+        for (int i = 0; i < order.size(); i++) {
+            if (order.get(i).getText().toString().equals(TestApp.app().getString(R.string.report_security_open))) link = i;
+        }
+        assertTrue(link >= 0 && link < order.indexOf(field(WHAT)));
+    }
+
     @Test
     public void whatLooksPrivateIsPointedOutOnce() {
         open();

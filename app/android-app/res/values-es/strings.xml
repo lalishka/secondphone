@@ -455,7 +455,7 @@
     <string name="report_open">Abrir GitHub</string>
     <string name="report_copy">Copiar texto</string>
     <string name="report_clip">Informe del problema</string>
-    <string name="report_looks_private">Algo aquí parece una dirección, un código o una contraseña. Cualquiera podrá leerlo. Quítalo o toca Abrir GitHub otra vez.</string>
+    <string name="report_looks_private">Algo aquí parece una dirección, un número de teléfono, un código o una contraseña. Cualquiera podrá leerlo. Quítalo o toca Abrir GitHub otra vez.</string>
     <string name="report_too_long">El texto es demasiado largo para rellenarlo, así que se ha copiado. Pégalo en GitHub.</string>
     <string name="report_no_browser">No se pudo abrir ningún navegador, así que se ha copiado el texto.</string>
 </resources>

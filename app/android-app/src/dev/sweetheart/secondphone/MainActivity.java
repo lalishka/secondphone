@@ -2092,6 +2092,16 @@ public class MainActivity extends Activity {
         TextView note = text(getString(R.string.report_public), 14, secondary, false);
         note.setLineSpacing(dp(2), 1f);
         box.addView(note);
+        // Before the fields: what is written in them becomes public.
+        TextView security = text(getString(R.string.report_security), 14, secondary, false);
+        security.setLineSpacing(dp(2), 1f);
+        box.addView(security, topMargin(14));
+        TextView openPrivate = inlineAction(getString(R.string.report_security_open), accent, true);
+        openPrivate.setPadding(0, dp(8), dp(10), dp(8));
+        openPrivate.setOnClickListener(v -> {
+            if (!maybeAnAisTap()) openInBrowser(ProblemReport.PRIVATE_REPORT);
+        });
+        box.addView(openPrivate, topMargin(0, true));
 
         String[] filled = texts != null ? texts : new String[] {"", "", appVersionName(),
             ProblemReport.device(Build.MODEL, Build.VERSION.RELEASE), CrashNote.last(this)};
@@ -2114,15 +2124,6 @@ public class MainActivity extends Activity {
         warning.setLineSpacing(dp(2), 1f);
         warning.setVisibility(View.GONE);
         warning.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        TextView security = text(getString(R.string.report_security), 14, secondary, false);
-        security.setLineSpacing(dp(2), 1f);
-        box.addView(security, topMargin(14));
-        TextView openPrivate = inlineAction(getString(R.string.report_security_open), accent, true);
-        openPrivate.setOnClickListener(v -> {
-            if (!maybeAnAisTap()) openInBrowser(ProblemReport.PRIVATE_REPORT);
-        });
-        box.addView(openPrivate, topMargin(0, true));
-
         ScrollView scrolled = new ScrollView(this);
         scrolled.addView(box);
         LinearLayout all = new LinearLayout(this);
@@ -2157,6 +2158,15 @@ public class MainActivity extends Activity {
             if (!maybeAnAisTap()) dialog.dismiss();
         });
         String[] warnedAbout = {""};
+        TextWatcher changed = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence t, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence t, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable t) {
+                warnedAbout[0] = "";
+                warning.setVisibility(View.GONE);
+            }
+        };
+        for (EditText f : fields) f.addTextChangedListener(changed);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (maybeAnAisTap()) return;
             ProblemReport r = report();
