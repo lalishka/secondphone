@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash, generateKeyPairSync, sign} from 'node:crypto';
-import {mkdtempSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {signedBytes} from '../lib/approval.js';
@@ -122,13 +122,23 @@ test('setUpdates sets the mode and the hub switch through the adb-only provider'
 });
 
 test('the CLI installs with the app as its own installer of record, so its later self-updates need no tap', async () => {
-  const {adbInstall}=await import('../lib/device.js');
+  const {adbInstall,adbRun,useAdb}=await import('../lib/device.js');
   const seen=[];
   adbInstall({user:'0',adb:a=>{seen.push(a);return 'Success';}},'/x.apk');
   assert.deepEqual(seen,[['install','-r','--user','0','-i','dev.sweetheart.secondphone','--pkg','dev.sweetheart.secondphone','/x.apk']]);
-  const tries=[];
-  adbInstall({user:'0',adb:a=>{tries.push(a);if(a.includes('-i'))throw new Error('Failure [INSTALL_FAILED_INVALID_INSTALLER]');return 'Success';}},'/x.apk');
-  assert.equal(tries.length,2);
-  assert.ok(!tries[1].includes('-i'));
+  // Through a real adb command, as on a phone: what it prints decides, and none of it is repeated.
+  const dir=mkdtempSync(join(tmpdir(),'secondphone-adb-')), log=join(dir,'log'), adb=join(dir,'adb');
+  try{
+    for(const [said,status,times] of [['INSTALL_FAILED_INVALID_INSTALLER',1,2],['INSTALL_FAILED_INVALID_INSTALLER',0,2],['INSTALL_FAILED_VERSION_DOWNGRADE',1,1],['INSTALL_FAILED_USER_RESTRICTED: installer',1,1]]){
+      writeFileSync(log,'');
+      writeFileSync(adb,'#!/bin/sh\necho "$*" >> '+log+'\ncase "$*" in *" -i "*) echo "adb: failed to install secret-path: Failure ['+said+': secret words]" >&'+(status?2:1)+'; exit '+status+';; esac\necho Success\n',{mode:0o755});
+      const install=()=>adbInstall({user:'0',adb:(a,o)=>adbRun(a,o)},'/x.apk');
+      useAdb(adb);
+      if(times===2)install();else assert.throws(install,e=>/^Install SecondPhone APK failed\.$/.test(e.message)&&!/secret/.test(JSON.stringify(e)+e.stack));
+      const tried=readFileSync(log,'utf8').trim().split('\n');
+      assert.equal(tried.length,times,said+' with status '+status);
+      if(times===2)assert.equal(tried[1],'install -r --user 0 --pkg dev.sweetheart.secondphone /x.apk');
+    }
+  }finally{useAdb('adb');rmSync(dir,{recursive:true,force:true});}
   assert.throws(()=>adbInstall({user:'0',adb:()=>'Failure [INSTALL_FAILED_VERSION_DOWNGRADE]'},'/x.apk'),/did not report success/);
 });

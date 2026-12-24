@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -7,6 +7,11 @@ import {setup, doctor} from '../lib/device.js';
 import {PKG, ACCESS, LISTENER, VERSION, isAccessibilityBound} from '../lib/core.js';
 
 const URL_MCP='https://device.sp.log8.kr/mcp';
+// Nothing in this file reads or writes this computer's own settings folder, or calls an address outside it.
+const SETTINGS=mkdtempSync(join(tmpdir(),'secondphone-settings-'));
+process.env.XDG_CONFIG_HOME=SETTINGS;
+globalThis.fetch=async input=>{throw new Error('a test called '+String(input));};
+after(()=>rmSync(SETTINGS,{recursive:true,force:true}));
 /** One patch below this CLI: the release GitHub still called latest. */
 const OLDER=(([a,b,c])=>c>0?[a,b,c-1]:b>0?[a,b-1,99]:[a-1,99,99])(VERSION.split('.').map(Number)).join('.');
 
@@ -292,7 +297,9 @@ test('the accessibility service counts as bound by what Android lists for this v
     assert.equal(read('both'),true,android+', next to another app');
     for(const state of ['held','other','off'])assert.equal(read(state),false,android+' '+state);
     assert.equal(read('bound','10'),false,android+', for another user of the phone');
-    assert.equal(isAccessibilityBound(printed(android+' bound ax'),printed(android+' bound sv').replace('hasBound=true','hasBound=false')),false,android+', asked for and not yet there');
+    for(const part of ['requested','received','hasBound'])
+      assert.equal(isAccessibilityBound(printed(android+' bound ax'),printed(android+' bound sv').replace(part+'=true',part+'=false')),false,android+', '+part+' is still false');
+    assert.equal(isAccessibilityBound('',printed(android+' bound sv').replace('received=true','received=false')+'\n      requested=false received=true hasBound=false doRebind=false'),false,android+', two bindings do not add up to one');
   }
   // Some phones name the component in the first list.
   for(const id of [ACCESS,PKG+'/.PhoneAccessibilityService']){
@@ -303,20 +310,25 @@ test('the accessibility service counts as bound by what Android lists for this v
 });
 
 /**
- * A phone as Android 13 prints it, slow to say what changed: the notification access shows after `late` reads and the service
- * is bound after `late` reads (never with Infinity). @param {string[]} calls @param {{listener?:number,bound?:number,owner?:boolean}} late
+ * A phone as Android 13 prints it, slow to say what changed. Each number counts readings of the phone: the notification access shows
+ * after `listener`, the service is bound from `bound` until `lost`, the listener is connected from `connected`.
+ * owner says which automation runs at a reading. @param {string[]} calls
+ * @param {{listener?:number,bound?:number,lost?:number,connected?:number,owner?:(reading:number)=>number|undefined}} late
  */
 function slowPhone(calls,late){
-  const phone=readyPhone(calls), shell=phone.shell;
-  let granted=false, listenerReads=0, boundReads=0, owner=Boolean(late.owner);
+  const phone=readyPhone(calls), shell=phone.shell, count={listener:0,bound:0,connected:0,owner:0}, killed=new Set();
+  let granted=false;
+  const pid=()=>{const p=late.owner?.(count.owner);return killed.has(p)?undefined:p;};
+  const bound=()=>count.bound>=(late.bound??0)&&count.bound<(late.lost??Infinity)&&!pid();
   phone.shell=args=>{
     const a=args.join(' ');
     if(a.startsWith('cmd notification allow_listener'))granted=true;
-    if(a.includes('get secure enabled_notification_listeners')&&late.listener!==undefined&&!(granted&&listenerReads++>=late.listener))return shell(args)&&'null';
-    if(a==='dumpsys accessibility')return shell(args)&&printed(boundReads>=late.bound&&!owner?'13 bound ax':'13 held ax');
-    if(a===SERVICE){calls.push(a);return printed(boundReads++>=late.bound&&!owner?'13 bound sv':'13 held sv');}
-    if(a.startsWith('ps -A')&&owner)return '  PID ARGS\n 4321 app_process / com.mobilenext.mobilecli.DeviceServer';
-    if(a==='kill 4321')owner=false;
+    if(a.includes('get secure enabled_notification_listeners')&&late.listener!==undefined&&!(granted&&count.listener++>=late.listener))return shell(args)&&'null';
+    if(a==='dumpsys accessibility')return shell(args)&&printed(bound()?'13 bound ax':'13 held ax');
+    if(a===SERVICE){calls.push(a);const text=printed(bound()?'13 bound sv':'13 held sv');count.bound++;return text;}
+    if(a==='dumpsys notification'&&count.connected++<(late.connected??0))return shell(args).replace(' '+LISTENER+'\n','');
+    if(a.startsWith('ps -A')){const p=pid();count.owner++;calls.push(a);return p?'  PID ARGS\n '+p+' app_process / com.android.commands.uiautomator.Launcher dump':'';}
+    if(a.startsWith('kill '))killed.add(Number(a.slice(5)));
     return shell(args);
   };
   return phone;
@@ -326,26 +338,65 @@ const setupOf=async(phone,options={},hooks={})=>{
   globalThis.fetch=fakeFetch([]);
   try{return await setup(phone,{noClaude:true,url:URL_MCP,...options},()=>{},{otherPhones:()=>[],...hooks});}finally{globalThis.fetch=saved;}
 };
+const serviceCheck=async phone=>{
+  const saved=globalThis.fetch;
+  globalThis.fetch=fakeFetch([]);
+  try{const {ok,detail}=(await doctor(phone,{url:URL_MCP})).checks.find(c=>c.name==='Accessibility service');return [ok,detail];}finally{globalThis.fetch=saved;}
+};
 
-test('setup waits for what Android shows a moment later, and finishes in one run', {timeout:20000}, async () => {
-  const calls=[], result=await setupOf(slowPhone(calls,{listener:2,bound:4}));
-  assert.equal(result.mcpUrl,URL_MCP);
+test('setup reads again for an access that shows a moment later, without asking twice', {timeout:20000}, async () => {
+  const calls=[], result=await setupOf(slowPhone(calls,{listener:2}));
   assert.ok(result.actions.includes('listener permission verified'),result.actions.join('\n'));
   assert.equal(calls.filter(c=>c.startsWith('cmd notification allow_listener')).length,1);
+  await assert.rejects(setupOf(slowPhone([],{listener:Infinity}),{},{waitMs:900}),/listener permission verification failed/);
 });
 
-test('setup and doctor still say so when the service is not bound or the access is refused', {timeout:20000}, async () => {
+test('setup reads again until the accessibility service is bound', {timeout:20000}, async () => {
+  assert.equal((await setupOf(slowPhone([],{bound:4}))).mcpUrl,URL_MCP);
   await assert.rejects(setupOf(slowPhone([],{bound:Infinity}),{},{waitMs:900}),/enabled but not bound/);
-  await assert.rejects(setupOf(slowPhone([],{listener:Infinity,bound:0}),{},{waitMs:900}),/listener permission verification failed/);
-  const check=(await doctor(slowPhone([],{bound:Infinity}),{url:URL_MCP})).checks.find(c=>c.name==='Accessibility service');
-  assert.deepEqual([check.ok,check.detail],[false,'Not bound']);
-  const bound=(await doctor(slowPhone([],{bound:0}),{url:URL_MCP})).checks.find(c=>c.name==='Accessibility service');
-  assert.deepEqual([bound.ok,bound.detail],[true,'bound']);
+  assert.deepEqual(await serviceCheck(slowPhone([],{bound:Infinity})),[false,'Not bound']);
+  assert.deepEqual(await serviceCheck(slowPhone([],{})),[true,'bound']);
 });
 
-test('setup --fix stops the automation that holds the service off, then waits for it', {timeout:20000}, async () => {
-  await assert.rejects(setupOf(slowPhone([],{bound:0,owner:true}),{},{waitMs:900}),/UiAutomation owners: com\.mobilenext\.mobilecli\.DeviceServer/);
-  const calls=[];
-  assert.equal((await setupOf(slowPhone(calls,{bound:0,owner:true}),{fix:true})).mcpUrl,URL_MCP);
-  assert.ok(calls.includes('kill 4321')||calls.some(c=>c.startsWith('kill')),'stopped');
+test('setup reads again until the notification listener is connected', {timeout:20000}, async () => {
+  assert.equal((await setupOf(slowPhone([],{connected:4}))).mcpUrl,URL_MCP);
+  await assert.rejects(setupOf(slowPhone([],{connected:Infinity}),{},{waitMs:900}),/granted but not bound/);
+});
+
+test('setup looks at the accessibility service once more before it says that the phone is ready', {timeout:20000}, async () => {
+  await assert.rejects(setupOf(slowPhone([],{lost:2}),{},{waitMs:900}),/enabled but not bound/);
+});
+
+test('the notification listener counts only for the current user and only while it is connected', async () => {
+  const row=async live=>{
+    const phone=readyPhone([]), shell=phone.shell, saved=globalThis.fetch;
+    phone.shell=args=>args.join(' ')==='dumpsys notification'?live:shell(args);
+    globalThis.fetch=fakeFetch([]);
+    try{return (await doctor(phone,{url:URL_MCP})).checks.find(c=>c.name==='Notification access').ok;}finally{globalThis.fetch=saved;}
+  };
+  const line=user=>'      ComponentInfo{'+LISTENER+'} (user '+user+'): android.service.notification.INotificationListener$Stub$Proxy@542ece1\n';
+  const list=(live,snoozed='')=>'    Live notification listeners (1):\n'+live+'    Snoozed notification listeners (1):\n'+snoozed+'    mListenerHints: 0\n';
+  assert.equal(await row(list(line(0))),true);
+  assert.equal(await row(list(line(10)+line(0))),true);
+  assert.equal(await row(list(line(10))),false);
+  assert.equal(await row(list('',line(0))),false);
+});
+
+test('setup --fix stops only the automation that keeps holding the service off', {timeout:20000}, async () => {
+  const wait={waitMs:3000,holdMs:700}, kills=calls=>calls.filter(c=>c.startsWith('kill'));
+  // One that stays: named without --fix, stopped with it.
+  await assert.rejects(setupOf(slowPhone([],{owner:()=>4321}),{},wait),/UiAutomation owners: com\.android\.commands\.uiautomator\.Launcher PID 4321/);
+  const stays=[];
+  assert.equal((await setupOf(slowPhone(stays,{owner:()=>4321}),{fix:true},wait)).mcpUrl,URL_MCP);
+  assert.deepEqual(kills(stays),['kill 4321']);
+  // One that ends by itself: waited for, with or without --fix.
+  for(const fix of [true,false]){
+    const short=[];
+    assert.equal((await setupOf(slowPhone(short,{owner:n=>n<4?555:undefined}),{fix},{waitMs:3000,holdMs:1500})).mcpUrl,URL_MCP);
+    assert.deepEqual(kills(short),[]);
+  }
+  // Short ones in turn: none of them holds long enough to be stopped.
+  const turns=[];
+  await assert.rejects(setupOf(slowPhone(turns,{owner:n=>600+n}),{fix:true},{waitMs:2000,holdMs:700}),/UiAutomation owners/);
+  assert.deepEqual(kills(turns),[]);
 });
