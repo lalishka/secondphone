@@ -7,7 +7,7 @@
 The [Start](../README.md#install-in-3-steps) steps, in detail. With USB debugging on and the phone plugged in:
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.14 setup --usb --agent claude
+npx -y github:sweetheart-dev/secondphone#v0.4.15 setup --usb --agent claude
 ```
 
 That one command:
@@ -37,7 +37,7 @@ When it finishes, unplug the phone. Setup needed the cable only to install the a
 
 Menu names differ by model and version. System updates still restart the phone.
 
-[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx -y github:sweetheart-dev/secondphone#v0.4.14 doctor` at any time to see what is working. It only reads, with one exception: where it is missing, it gives SecondPhone the permission to turn its own accessibility back on (see the table).
+[What setup does](#what-setup-does) lists every change the command makes, and how to skip or undo each one. Run `npx -y github:sweetheart-dev/secondphone#v0.4.15 doctor` at any time to see what is working. It only reads, with one exception: where it is missing, it gives SecondPhone the permission to turn its own accessibility back on (see the table).
 
 > **Turn on USB debugging**
 >
@@ -71,7 +71,7 @@ Use this only when there is no cable. It needs **Android 11 or newer**, and the 
 2. On the computer, run:
 
    ```sh
-   npx -y github:sweetheart-dev/secondphone#v0.4.14 setup --wifi --agent claude
+   npx -y github:sweetheart-dev/secondphone#v0.4.15 setup --wifi --agent claude
    ```
 
 3. A QR code appears in the terminal. On the phone, tap **Wireless debugging** → **Pair device with QR code** and scan it.
@@ -98,7 +98,7 @@ If it is not, `setup` downloads the official [Android Platform-Tools](https://de
 
 | Step | What happens | Skip or undo |
 |---|---|---|
-| Running `npx github:sweetheart-dev/secondphone#v0.4.14` | npm fetches this repository at the tag `v0.4.14` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of the tag pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
+| Running `npx github:sweetheart-dev/secondphone#v0.4.15` | npm fetches this repository at the tag `v0.4.14` and one dependency (`qrcode-terminal`, exactly 0.12.0) into its cache, and runs the code as your user. Nothing is installed globally. A tag is a name the repository owner can move; a commit hash in place of the tag pins the exact code | Read `bin/` and `lib/` first, or start with `setup --dry-run` |
 | `adb` | An `adb` on your `PATH` is used as it is. If there is none, the official Android Platform-Tools are downloaded from `dl.google.com` into `~/.secondphone/` after a size and SHA-1 check. See [About adb](#about-adb) | Install `adb` yourself. Delete `~/.secondphone` |
 | The app | Setup asks GitHub for the release of its own version (or the latest with `--latest`), downloads the APK and `SHA256SUMS.txt`, and installs only if the SHA-256 matches **and** the APK is signed with the SecondPhone release certificate (SHA-256 `e87b2d11…2290c923`, in full in [docs/security.md](security.md)). An installed copy of the same or a newer version is kept | `--apk FILE` for a file you downloaded. Uninstall the app |
 | Reading the phone | Android version, CPU type, the app's package state, the accessibility and notification settings, the process list, the notification list (only SecondPhone's own entry is used) and SecondPhone's own log lines. Apart from the MCP address (below), none of it is stored or sent | — |
