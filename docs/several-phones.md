@@ -22,6 +22,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.17 hub add --serial <phone> --hub-
 - Plug in both phones once. The phone pins the hub's key over the cable; no approval afterwards.
 - **No cable?** Both phones set up already and one AI connected to each directly: ask it to "add sp2 to the hub sp1". It uses `phone_hub` on both. The new phone needs **AIs connect other AIs** on. Ask it to take the phone off again the same way.
 - `device` left out = the hub. `device: "mp1"` = mp1. Exact names only, no wildcard. `phone_list` shows the names.
+- Files (`phone_file`) go straight between the computer and that phone, not through the hub. Both phones need the version that has it.
 - The phone logs each call as "Muse via sp1". `phone_resume` never goes through a hub.
 - Only while you are around: on that phone, Home → **Protection & activity** → **Hub calls: 1 hour after opening**. Then it takes hub calls only for an hour after you open SecondPhone and tap its screen; switching it on opens the first hour. Off by default. It does nothing on the hub itself.
 - Pause on the hub soon stops the phones behind it too, also in the middle of a call. An input that was on its way by then can still go out: to stop a phone at once, press Pause on that phone.

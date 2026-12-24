@@ -14,6 +14,7 @@ These routes answer without a token:
 - `/` and `/health`, with only `{"ok":true,"service":"secondphone"}`;
 - the icon files (`/favicon.ico`, `/icon.png` and the like);
 - the OAuth routes: the `/.well-known/` metadata, `/oauth/register`, `/oauth/authorize`, `/oauth/device`, `/oauth/verify` and `/oauth/token`. Approving a client on them requires the pairing code from the phone;
+- `/file/<secret>`, one file for a short time, after an AI with control asked for it ([Files](#files)). Any other secret gets the same `404` as a page that does not exist.
 
 Every MCP request to `/mcp` requires an `Authorization: Bearer <token>` header with a token issued to an approved client. A request without a valid one gets `401`. The scheme name is matched case-insensitively; the token is not.
 
@@ -166,6 +167,35 @@ Where this is wrong:
 **Notification access is different.** Android lets no app allow it for itself, not even with this permission. The tool reconnects a listener you allowed that lost its connection. If notification access itself is off, it says so and changes nothing.
 
 **Taking it back.** `adb shell pm revoke dev.sweetheart.secondphone android.permission.WRITE_SECURE_SETTINGS`, or uninstall the app. Everything else works without it. The next setup, `doctor` or `update` over the cable gives it again.
+
+## Files
+
+With `phone_file` an AI that has control moves files between its computer and the phone. The tool makes an address, `https://<phone>/file/<secret>`, and the AI's computer sends or fetches the file there with `curl`. TLS ends on the phone as for everything else, so the relay sees the size and the time and not the file. Code: `app/tsfunnel/files.go`, `files_tool.go` and the app's `FileTransfer`.
+
+**The address needs no token**, since a command line is no place for the AI's token. It holds instead:
+
+- 256 random bits, kept in memory only and in no log. Wrong ones all get the same `404`, slower as they add up.
+- One file in one direction. To the phone, only the bytes whose size and SHA-256 the AI named are kept. From the phone, only the file that was chosen.
+- 10 minutes to start, one hour at most, and it ends when the file is through. Pause, revoking that AI, **Revoke All** and a restart of the app end it at once, also in the middle.
+
+If an address leaks before it is used: one to the phone lets nobody put another file there, only get in the way. One from the phone gives that single file to whoever comes first. Neither opens the phone.
+
+**To the phone.** Photos and videos go to `Pictures/SecondPhone` and `Movies/SecondPhone`, everything else to `Download/SecondPhone`. The name is cleaned, and no path in it counts. A file is a photo or a video only if its first bytes say so too. SecondPhone opens and installs nothing: an APK or a web page lies there like any download. On Android 9 the phone's own save window opens instead.
+
+**From the phone.** The AI opens Android's file picker and chooses one file on the screen; it cannot ask for a path or a list. SecondPhone holds no storage permission for this.
+
+- Before the first byte leaves, the phone shows a notice with the file's name and the AI's; the lock screen shows only the AI's. Recent activity keeps the direction, size and result, not the name. If SecondPhone cannot show notices, no file leaves (`notice_needed`).
+- A file you choose by hand in that window is not sent (`picked_by_owner`). Android does not say who tapped, so SecondPhone goes by whether an input of the AI had just run. If you tap at the very moment the AI does, it counts as the AI's.
+- A file that a protected app hands out through the picker is refused. **A file that a protected app saved in Download or the gallery is not recognised**, and neither is one you put there.
+- The answer is always a download (`application/octet-stream`), so a web page from the phone never runs at the phone's address.
+
+**What this does not stop:** an AI that text on the screen has tricked can choose a file and take it. It could share or mail that file before too; now it is easier. The notice tells you afterwards, not before.
+
+**On the same Wi-Fi** the file goes straight to the phone. While a transfer is open, the phone listens on a random port of its Wi-Fi address, with the same certificate. That door takes only connections that name this phone and answers only `/file/<secret>`; `/mcp` and the approval pages are not there. It closes with the last transfer. The AI sees the phone's Wi-Fi address in the command.
+
+**Limits:** 1 GB a file, 2 GB a day for each phone through the relay, 2 files at once. When they are used up, or the relay's operator has [switched files off](relay.md#files-and-the-months-traffic), only new transfers are refused. Working the phone, approvals, the hub and updates do not look at any of it.
+
+**Behind a hub** the phone itself makes the address and the file does not pass the hub, so the AI sees that phone's address. Unpairing the hub ends its transfers at once. Revoking an AI on the hub does not reach an address already given: it ends after an hour at the latest.
 
 ## Several phones: the first phone is the hub
 

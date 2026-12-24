@@ -13,6 +13,7 @@ Everything here is on the phone, in the SecondPhone app.
 | Disconnect everything | Home → **Connected clients** → **Revoke All** |
 | Keep the AI out of an app | Home → **Protection & activity** → **Protected apps** → **Change** and pick the apps. **Protect sensitive apps** above it must stay on (it is by default) |
 | See what an assistant did | Home → **Protection & activity** → **Recent activity** → **View** |
+| Know when an AI takes a file off the phone | A notice names the file and the AI before it leaves. **Pause** on Home stops it ([details](security.md#files)) |
 | Show when an assistant is in control | Home → **Protection & activity** → **Control indicator** |
 | Switch a script or recipe off | Settings → **Scripts** → tap it → **Disable** |
 | Use another relay | Settings → **Network** → **Relay address (host:port)** → **Save & Restart** |
@@ -28,7 +29,7 @@ The AI is stopped the moment you press **Pause**, before the phone asks **Pause 
 - **Pause** keeps it stopped. **Cancel** lets the AI use the phone again.
 - Closing the question, leaving it, the screen going off, a crash or a restart all leave it paused.
 - On a locked phone there is no question: it just pauses. The same goes for the notification while the accessibility service is off. While paused there is a second notification, which makes no sound but stands out from the silent ones. Press **Resume** in either, or tap one to open Home, where **Resume** is; the tap alone ends nothing. On a locked phone you unlock it first.
-- What was running ends when you press Pause, also after **Cancel**: a list of steps, the rest of several calls sent at once, a script, a call sent on to another phone, an update an AI started, a relay trial, a waiting approval over USB, and on Android 10 and older the permission to capture the screen. Nothing goes on by itself, since you may have changed the screen meanwhile. The AI is told to read the screen again and go on from there.
+- What was running ends when you press Pause, also after **Cancel**: a list of steps, the rest of several calls sent at once, a script, a call sent on to another phone, an update an AI started, a relay trial, a waiting approval over USB, a file on its way, and on Android 10 and older the permission to capture the screen. Nothing goes on by itself, since you may have changed the screen meanwhile. The AI is told to read the screen again and go on from there.
 - A tap that was already on its way when you pressed can still land, also on another phone. If text had just gone in, the AI is told that it did and that nothing was submitted.
 - **Resume** in the notification ends the pause it was shown for, not a later one. A button shows what it does: **Pause** on Home never resumes, even if it is a moment behind.
 - If the phone cannot save the pause (storage full), it is paused all the same, and the question, Home and the notifications say that a restart may end it. The warning goes once it is saved after all.

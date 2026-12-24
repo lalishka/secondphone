@@ -25,6 +25,7 @@ line per node.
 | `phone_open_app` | Launch by package or display name and wait for it, up to `timeout_ms` (default 8 s, max 10 s); `launched` reports whether it reached the foreground |
 | `phone_intent` | Start one intent: any action (SEND, VIEW, DIAL, CALL, SET_ALARM, a settings screen…), optional `package`, `type`, `data` and up to 32 `extras`. Only apps on the protected list and `javascript:`/`file:`/`content:`/`intent:`/`data:` links are refused. See [Intents](#intents) |
 | `phone_open_url` | Open a URL or app link (`https:`, `kakaotalk:`, `tel:`, `market:`…); `javascript:`, `file:`, `content:`, `intent:`, `android-app:` and `data:` are refused with `blocked_scheme`. `wait_package` names the app the link should end in. See [Opening apps and links](#opening-apps-and-links) |
+| `phone_file` | Move files between your computer and the phone without a cable: `send`, `get`, `status`, `cancel`, `save`. See [Files](#files) |
 | `phone_release` | Give up the screen when the task is done. See [One client at a time](#one-client-at-a-time) |
 | `phone_notifications` | Notifications captured in real time, screen on or off; replyable ones carry a `reply_key` |
 | `phone_reply_notification` | Answer through a notification's inline reply without opening the app; `operation_id`, `allow_duplicate` |
@@ -540,6 +541,24 @@ is lost, call it again: the hub looks for the phone at the new address.
 | `relay_unreachable`, `relay_no_certificate` | The trial failed: no such relay, or no working certificate for the phone's address there |
 | `relay_no_trial`, `relay_trial_running`, `relay_same_address`, `relay_unavailable` | Nothing to confirm, one is running, the phone is on that relay already, or it uses none |
 | `setting_not_saved` | The phone could not save it; nothing changed |
+
+## Files
+
+`phone_file` needs `phone:control` and a computer where the AI can run `curl`. An AI that cannot run commands cannot send files.
+
+| `action` | Takes | Does |
+| --- | --- | --- |
+| `send` | `files[]`: `name`, `size`, `sha256` (up to 10) | Returns a `command` for each. Run it with your file in place of `YOUR_FILE`; its answer says where the file is |
+| `get` | | Opens the phone's file picker. Choose one file with `phone_click`, then call `status` until it gives a `command` |
+| `status` | `id` | `state`, `received` and, after a cut, the command that goes on from there |
+| `save` | `id` | Android 9 only, when `state` is `arrived`: opens the phone's save window. Tap its Save |
+| `cancel` | `id` | Ends one |
+
+- On the same Wi-Fi the command tries the phone directly and falls back to the relay with `||`. `commands` holds the two apart for a shell without `||` (Windows PowerShell 5): run the second only if the first fails.
+- Photos go to `Pictures/SecondPhone`, videos to `Movies/SecondPhone`, the rest to `Download/SecondPhone`. A name that is taken gets a number: use the name in the answer.
+- `metered: true` means the phone pays for its data now. Tell the user before a big file.
+- Limits: 1 GB a file, 2 GB a day through the relay (`transfer_day_full`), 2 at once (`too_many_transfers`). `transfers_off`: the relay takes no files for now; the same Wi-Fi still works.
+- An address works once, for that file. Never show or keep it. What protects it: [security.md](../../docs/security.md#files).
 
 ## Adding a phone to a hub
 
