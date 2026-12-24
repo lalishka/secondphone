@@ -1,0 +1,322 @@
+# What Android itself printed on emulators (Android 10, 13 and 15), cut to the lines about services: "ax" is dumpsys accessibility,
+# "sv" is dumpsys activity services <our service>. The states: bound; held (UiAutomation holds services off); other (only another
+# app's service is on, ours is not); both; off.
+=== 10 bound ax
+     Bound services:{Service[label=SecondPhone Accessibili…, feedbackType[FEEDBACK_GENERIC], capabilities=33, eventTypes=TYPES_ALL_MASK, notificationTimeout=50]}
+     Enabled services:{{dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}]
+=== 10 bound sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{afc5a21 u0 dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    packageName=dev.sweetheart.secondphone
+    processName=dev.sweetheart.secondphone
+    permission=android.permission.BIND_ACCESSIBILITY_SERVICE
+    app=ProcessRecord{a2deab4 5278:dev.sweetheart.secondphone/u0a149}
+    hasBindingWhitelistingBgActivityStarts=true
+    Bindings:
+    * IntentBindRecord{e47f6dd CREATE}:
+      intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+      binder=android.os.BinderProxy@dc9a252
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{bbb4923 ProcessRecord{e9dac5b 372:system/1000}}
+        Per-process Connections:
+          ConnectionRecord{89c8088 u0 CR FGSA dev.sweetheart.secondphone/.PhoneAccessibilityService:@e7b342b}
+    All Connections:
+      ConnectionRecord{89c8088 u0 CR FGSA dev.sweetheart.secondphone/.PhoneAccessibilityService:@e7b342b}
+
+  Connection bindings to services:
+  * ConnectionRecord{a144f7f u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@3b989e}
+    binding=AppBindRecord{318fe20 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@3b989e flags=0x2100001
+  * ConnectionRecord{3c0fd66 u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@2ee41c1}
+    binding=AppBindRecord{bd223d9 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@2ee41c1 flags=0x2100001
+=== 10 held ax
+     Bound services:{}
+     Enabled services:{{dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}]
+=== 10 held sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{a144f7f u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@3b989e}
+    binding=AppBindRecord{318fe20 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@3b989e flags=0x2100001
+  * ConnectionRecord{3c0fd66 u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@2ee41c1}
+    binding=AppBindRecord{bd223d9 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@2ee41c1 flags=0x2100001
+=== 10 other ax
+     Bound services:{Service[label=t.tool, feedbackType[FEEDBACK_GENERIC], capabilities=33, eventTypes=TYPE_WINDOW_STATE_CHANGED, notificationTimeout=0]}
+     Enabled services:{{t.tool/t.tool.S}}
+     Binding services:{}]
+=== 10 other sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{a144f7f u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@3b989e}
+    binding=AppBindRecord{318fe20 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@3b989e flags=0x2100001
+  * ConnectionRecord{3c0fd66 u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@2ee41c1}
+    binding=AppBindRecord{bd223d9 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@2ee41c1 flags=0x2100001
+=== 10 both ax
+     Bound services:{Service[label=t.tool, feedbackType[FEEDBACK_GENERIC], capabilities=33, eventTypes=TYPE_WINDOW_STATE_CHANGED, notificationTimeout=0], 
+     Enabled services:{{t.tool/t.tool.S}, {dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}]
+=== 10 both sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{9d72fdb u0 dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    packageName=dev.sweetheart.secondphone
+    processName=dev.sweetheart.secondphone
+    permission=android.permission.BIND_ACCESSIBILITY_SERVICE
+    app=ProcessRecord{a2deab4 5278:dev.sweetheart.secondphone/u0a149}
+    hasBindingWhitelistingBgActivityStarts=true
+    Bindings:
+    * IntentBindRecord{6e12343 CREATE}:
+      intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+      binder=android.os.BinderProxy@f6c9dc0
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{bcfdaf9 ProcessRecord{e9dac5b 372:system/1000}}
+        Per-process Connections:
+          ConnectionRecord{68e90ea u0 CR FGSA dev.sweetheart.secondphone/.PhoneAccessibilityService:@6d7a0d5}
+    All Connections:
+      ConnectionRecord{68e90ea u0 CR FGSA dev.sweetheart.secondphone/.PhoneAccessibilityService:@6d7a0d5}
+
+  Connection bindings to services:
+  * ConnectionRecord{a144f7f u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@3b989e}
+    binding=AppBindRecord{318fe20 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@3b989e flags=0x2100001
+  * ConnectionRecord{3c0fd66 u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@2ee41c1}
+    binding=AppBindRecord{bd223d9 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@2ee41c1 flags=0x2100001
+=== 10 off ax
+     Bound services:{}
+     Enabled services:{}
+     Binding services:{}]
+=== 10 off sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{a144f7f u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@3b989e}
+    binding=AppBindRecord{318fe20 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@3b989e flags=0x2100001
+  * ConnectionRecord{3c0fd66 u0 CR FGSA DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@2ee41c1}
+    binding=AppBindRecord{bd223d9 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@2ee41c1 flags=0x2100001
+=== 13 bound ax
+     Bound services:{Service[label=세컨폰 접근성, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=TYPES_ALL_MASK, notificationTimeout=50, requestA11yBtn=false]}
+     Enabled services:{{dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}
+     Crashed services:{}
+=== 13 bound sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{21cee79 u0 dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    packageName=dev.sweetheart.secondphone
+    processName=dev.sweetheart.secondphone
+    permission=android.permission.BIND_ACCESSIBILITY_SERVICE
+    app=ProcessRecord{2c90e84 6330:dev.sweetheart.secondphone/u0a136}
+    allowWhileInUsePermissionInFgs=true
+    allowStartForeground=PROC_STATE_PERSISTENT
+    Bindings:
+    * IntentBindRecord{55c04a1 CREATE}:
+      intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+      binder=android.os.BinderProxy@71d36c6
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{144d687 ProcessRecord{99ccbaf 564:system/1000}}
+        Per-process Connections:
+          ConnectionRecord{43bcf40 u0 CR FGSA CAPS dev.sweetheart.secondphone/.PhoneAccessibilityService:@4902ac3}
+    All Connections:
+      ConnectionRecord{43bcf40 u0 CR FGSA CAPS dev.sweetheart.secondphone/.PhoneAccessibilityService:@4902ac3}
+
+  Connection bindings to services:
+  * ConnectionRecord{12c3b7d u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@dbddd4}
+    binding=AppBindRecord{716a9b4 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@dbddd4 flags=0x2101001
+  * ConnectionRecord{fc07d53 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@16f4942}
+    binding=AppBindRecord{19349dd dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@16f4942 flags=0x2101001
+=== 13 held ax
+     Bound services:{}
+     Enabled services:{{dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}
+     Crashed services:{}
+=== 13 held sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{12c3b7d u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@dbddd4}
+    binding=AppBindRecord{716a9b4 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@dbddd4 flags=0x2101001
+  * ConnectionRecord{fc07d53 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@16f4942}
+    binding=AppBindRecord{19349dd dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@16f4942 flags=0x2101001
+=== 13 other ax
+     Bound services:{Service[label=t.tool, feedbackType[FEEDBACK_GENERIC], capabilities=33, eventTypes=TYPE_WINDOW_STATE_CHANGED, notificationTimeout=0, requestA11yBtn=false]}
+     Enabled services:{{t.tool/t.tool.S}}
+     Binding services:{}
+     Crashed services:{}
+=== 13 other sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{12c3b7d u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@dbddd4}
+    binding=AppBindRecord{716a9b4 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@dbddd4 flags=0x2101001
+  * ConnectionRecord{fc07d53 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@16f4942}
+    binding=AppBindRecord{19349dd dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@16f4942 flags=0x2101001
+=== 13 both ax
+     Bound services:{Service[label=t.tool, feedbackType[FEEDBACK_GENERIC], capabilities=33, eventTypes=TYPE_WINDOW_STATE_CHANGED, notificationTimeout=0, requestA11yBtn=false], 
+     Enabled services:{{t.tool/t.tool.S}, {dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}
+     Crashed services:{}
+=== 13 both sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{678dcec u0 dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    packageName=dev.sweetheart.secondphone
+    processName=dev.sweetheart.secondphone
+    permission=android.permission.BIND_ACCESSIBILITY_SERVICE
+    app=ProcessRecord{2c90e84 6330:dev.sweetheart.secondphone/u0a136}
+    allowWhileInUsePermissionInFgs=true
+    allowStartForeground=PROC_STATE_PERSISTENT
+    Bindings:
+    * IntentBindRecord{33f4df0 CREATE}:
+      intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+      binder=android.os.BinderProxy@3537f69
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{f956dee ProcessRecord{99ccbaf 564:system/1000}}
+        Per-process Connections:
+          ConnectionRecord{b7f739f u0 CR FGSA CAPS dev.sweetheart.secondphone/.PhoneAccessibilityService:@4ca393e}
+    All Connections:
+      ConnectionRecord{b7f739f u0 CR FGSA CAPS dev.sweetheart.secondphone/.PhoneAccessibilityService:@4ca393e}
+
+  Connection bindings to services:
+  * ConnectionRecord{12c3b7d u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@dbddd4}
+    binding=AppBindRecord{716a9b4 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@dbddd4 flags=0x2101001
+  * ConnectionRecord{fc07d53 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@16f4942}
+    binding=AppBindRecord{19349dd dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@16f4942 flags=0x2101001
+=== 13 off ax
+     Bound services:{}
+     Enabled services:{}
+     Binding services:{}
+     Crashed services:{}
+=== 13 off sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{12c3b7d u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@dbddd4}
+    binding=AppBindRecord{716a9b4 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@dbddd4 flags=0x2101001
+  * ConnectionRecord{fc07d53 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@16f4942}
+    binding=AppBindRecord{19349dd dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@16f4942 flags=0x2101001
+=== 15 bound ax
+     Bound services:{Service[label=세컨폰 접근성, feedbackType[FEEDBACK_GENERIC], capabilities=161, eventTypes=TYPES_ALL_MASK, notificationTimeout=50, requestA11yBtn=false]}
+     Enabled services:{{dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}
+     Crashed services:{}
+=== 15 bound sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{9b8d47e u0 dev.sweetheart.secondphone/.PhoneAccessibilityService c:android}
+    intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    packageName=dev.sweetheart.secondphone
+    processName=dev.sweetheart.secondphone
+    permission=android.permission.BIND_ACCESSIBILITY_SERVICE
+    app=ProcessRecord{1d8615c 9462:dev.sweetheart.secondphone/u0a223}
+    Bindings:
+    * IntentBindRecord{e4cc894 CREATE}:
+      intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+      binder=android.os.BinderProxy@246af3d
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{7ab6332 ProcessRecord{537ef28 580:system/1000}}
+        Per-process Connections:
+          ConnectionRecord{812639 u0 CR FGSA CAPS dev.sweetheart.secondphone/.PhoneAccessibilityService:@ab30e00 flags=0x2101001}
+    All Connections:
+      ConnectionRecord{812639 u0 CR FGSA CAPS dev.sweetheart.secondphone/.PhoneAccessibilityService:@ab30e00 flags=0x2101001}
+
+  Connection bindings to services:
+  * ConnectionRecord{72ba3d1 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@1922f8 flags=0x2101001}
+    binding=AppBindRecord{6dea883 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@1922f8 flags=0x2101001
+  * ConnectionRecord{95acf32 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@a04b3d flags=0x2101001}
+    binding=AppBindRecord{d8d2dac dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@a04b3d flags=0x2101001
+=== 15 held ax
+     Bound services:{}
+     Enabled services:{{dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}
+     Crashed services:{}
+=== 15 held sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{72ba3d1 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@1922f8 flags=0x2101001}
+    binding=AppBindRecord{6dea883 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@1922f8 flags=0x2101001
+  * ConnectionRecord{95acf32 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@a04b3d flags=0x2101001}
+    binding=AppBindRecord{d8d2dac dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@a04b3d flags=0x2101001
+=== 15 other ax
+     Bound services:{Service[label=t.tool, feedbackType[FEEDBACK_GENERIC], capabilities=33, eventTypes=TYPE_WINDOW_STATE_CHANGED, notificationTimeout=0, requestA11yBtn=false]}
+     Enabled services:{{t.tool/t.tool.S}}
+     Binding services:{}
+     Crashed services:{}
+=== 15 other sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{72ba3d1 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@1922f8 flags=0x2101001}
+    binding=AppBindRecord{6dea883 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@1922f8 flags=0x2101001
+  * ConnectionRecord{95acf32 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@a04b3d flags=0x2101001}
+    binding=AppBindRecord{d8d2dac dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@a04b3d flags=0x2101001
+=== 15 both ax
+     Bound services:{Service[label=t.tool, feedbackType[FEEDBACK_GENERIC], capabilities=33, eventTypes=TYPE_WINDOW_STATE_CHANGED, notificationTimeout=0, requestA11yBtn=false], 
+     Enabled services:{{t.tool/t.tool.S}, {dev.sweetheart.secondphone/dev.sweetheart.secondphone.PhoneAccessibilityService}}
+     Binding services:{}
+     Crashed services:{}
+=== 15 both sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{3530337 u0 dev.sweetheart.secondphone/.PhoneAccessibilityService c:android}
+    intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+    packageName=dev.sweetheart.secondphone
+    processName=dev.sweetheart.secondphone
+    permission=android.permission.BIND_ACCESSIBILITY_SERVICE
+    app=ProcessRecord{1d8615c 9462:dev.sweetheart.secondphone/u0a223}
+    Bindings:
+    * IntentBindRecord{2b1082 CREATE}:
+      intent={cmp=dev.sweetheart.secondphone/.PhoneAccessibilityService}
+      binder=android.os.BinderProxy@7e9d393
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{3b80fd0 ProcessRecord{537ef28 580:system/1000}}
+        Per-process Connections:
+          ConnectionRecord{4ea6836 u0 CR FGSA CAPS dev.sweetheart.secondphone/.PhoneAccessibilityService:@da255d1 flags=0x2101001}
+    All Connections:
+      ConnectionRecord{4ea6836 u0 CR FGSA CAPS dev.sweetheart.secondphone/.PhoneAccessibilityService:@da255d1 flags=0x2101001}
+
+  Connection bindings to services:
+  * ConnectionRecord{72ba3d1 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@1922f8 flags=0x2101001}
+    binding=AppBindRecord{6dea883 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@1922f8 flags=0x2101001
+  * ConnectionRecord{95acf32 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@a04b3d flags=0x2101001}
+    binding=AppBindRecord{d8d2dac dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@a04b3d flags=0x2101001
+=== 15 off ax
+     Bound services:{}
+     Enabled services:{}
+     Binding services:{}
+     Crashed services:{}
+=== 15 off sv
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  Connection bindings to services:
+  * ConnectionRecord{72ba3d1 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@1922f8 flags=0x2101001}
+    binding=AppBindRecord{6dea883 dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@1922f8 flags=0x2101001
+  * ConnectionRecord{95acf32 u0 CR FGSA CAPS DEAD dev.sweetheart.secondphone/.PhoneAccessibilityService:@a04b3d flags=0x2101001}
+    binding=AppBindRecord{d8d2dac dev.sweetheart.secondphone/.PhoneAccessibilityService:system}
+    conn=android.app.LoadedApk$ServiceDispatcher$InnerConnection@a04b3d flags=0x2101001

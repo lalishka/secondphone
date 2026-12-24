@@ -53,7 +53,7 @@ The Go server writes these events to logcat under the tag `SecondPhone`, prefixe
 
 ## Setup CLI (`bin/`, `lib/`)
 
-`secondphone doctor` and `secondphone setup` talk to the phone over `adb` only. They read the package state, secure settings, `dumpsys accessibility`, `dumpsys notification` and the log events above, and call `GET /health` on the phone's public address. `setup` also grants permissions, launches the app, caches the MCP URL under `~/.config/secondphone/devices/` and registers Claude Code. Neither holds a token or calls MCP.
+`secondphone doctor` and `secondphone setup` talk to the phone over `adb` only. They read the package state, secure settings, `dumpsys accessibility`, `dumpsys activity services` for SecondPhone's own accessibility service, `dumpsys notification` and the log events above, and call `GET /health` on the phone's public address. `setup` also grants permissions, launches the app, caches the MCP URL under `~/.config/secondphone/devices/` and registers Claude Code. Neither holds a token or calls MCP.
 
 ## Checks at the boundary
 
