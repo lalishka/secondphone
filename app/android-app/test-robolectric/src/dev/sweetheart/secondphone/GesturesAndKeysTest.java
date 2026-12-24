@@ -459,4 +459,66 @@ public class GesturesAndKeysTest {
         }
         assertEquals(actionsBefore, shadowOf(a.service).getGlobalActionsPerformed().size());
     }
+
+    /**
+     * A page whose lower part is under the keyboard. Chrome shrinks the page to what is left above
+     * its own bar on top of the keyboard, and still reports the items further down: from the page's
+     * edge on, at the place they would have. Seen on a Galaxy with Chrome, 2026-12-24: a tap in the
+     * middle of such an item landed on that bar, and the answer was "sent".
+     */
+    private void page(Rect page, Rect keyboard, Node... items) {
+        a.clear();
+        if (keyboard != null) a.window(AccessibilityWindowInfo.TYPE_INPUT_METHOD, "Keyboard", keyboard, null);
+        a.app("Browser", Node.of(APP, "FrameLayout", 0, 0, 320, 470)
+                .add(Node.of(APP, "android.webkit.WebView", page.left, page.top, page.right, page.bottom).add(items))
+                .add(Node.of(APP, "LinearLayout", 0, page.bottom, 320, page.bottom + 40).id("x:id/keyboard_accessory")));
+    }
+
+    @Test public void webItemsUnderTheKeyboardAreNotTapped() throws Exception {
+        Rect shrunk = new Rect(0, 40, 320, 220), docked = new Rect(0, 260, 320, 470);
+        Node under = Node.of(APP, "RadioButton", 10, 220, 30, 262).text("Evening").click().check(false);
+        Node free = Node.of(APP, "RadioButton", 10, 60, 30, 100).text("Morning").click().check(false);
+        page(shrunk, docked, free, under);
+        JSONObject evening = new JSONObject().put("text", "Evening"), morning = new JSONObject().put("text", "Morning");
+        Object[][] calls = {
+                {"click", new JSONObject().put("text", "Evening")},
+                {"click", new JSONObject().put("text", "Evening").put("long_click", true)},
+                {"click", new JSONObject().put("text", "Evening").put("double_click", true)},
+                {"drag", new JSONObject().put("from", evening).put("to", morning)},
+                {"drag", new JSONObject().put("from", morning).put("to", evening)},
+        };
+        for (Object[] call : calls) {
+            JSONObject p = ((JSONObject) call[1]).put("return_tree", false);
+            JSONObject out = runWithGestures((String) call[0], p, 0, false);
+            assertEquals(p + " -> " + out, "not_sent", out.optString("outcome"));
+            assertEquals(p + " -> " + out, "obscured", out.optString("error_code"));
+            assertEquals(p.toString(), 0, shadowOf(a.service).getGesturesDispatched().size());
+        }
+    }
+
+    @Test public void whatTheKeyboardLeavesFreeIsStillTapped() throws Exception {
+        Rect shrunk = new Rect(0, 40, 320, 220), docked = new Rect(0, 260, 320, 470);
+        Rect whole = new Rect(0, 40, 320, 470), floating = new Rect(60, 200, 260, 330);
+        Object[][] cases = {
+                // what, page, keyboard, item, where the tap goes
+                {"half covered: the free half", shrunk, docked, new Rect(10, 180, 30, 262), 20, 200},
+                {"above the keyboard", shrunk, docked, new Rect(10, 60, 30, 100), 20, 80},
+                {"below a floating keyboard", whole, floating, new Rect(10, 380, 30, 420), 20, 400},
+                {"no keyboard", whole, null, new Rect(10, 380, 30, 420), 20, 400},
+                {"a page that reports no size", new Rect(0, 0, 0, 0), null, new Rect(10, 380, 30, 420), 20, 400},
+        };
+        for (Object[] c : cases) {
+            Rect b = (Rect) c[3];
+            page((Rect) c[1], (Rect) c[2], Node.of(APP, "Button", b.left, b.top, b.right, b.bottom).text("Item").click());
+            shadowOf(a.service).getGesturesDispatched().clear();
+            JSONObject out = runWithGestures("click", new JSONObject().put("text", "Item").put("return_tree", false), 1, false);
+            assertEquals(c[0] + ": " + out, "sent", out.optString("outcome"));
+            assertEquals(c[0] + ": " + out, c[4] + "," + c[5], out.optInt("x") + "," + out.optInt("y"));
+        }
+        // A key of the keyboard itself, by coordinates, is what the caller asked for.
+        page(shrunk, docked);
+        shadowOf(a.service).getGesturesDispatched().clear();
+        JSONObject key = runWithGestures("click", new JSONObject().put("x", 100).put("y", 400).put("return_tree", false), 1, false);
+        assertEquals(key.toString(), "sent", key.optString("outcome"));
+    }
 }

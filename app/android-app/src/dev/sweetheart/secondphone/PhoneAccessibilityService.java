@@ -303,7 +303,53 @@ public class PhoneAccessibilityService extends AccessibilityService {
         node.getBoundsInScreen(r);
         int[] size = screenSize();
         if (!r.intersect(0, 0, size[0], size[1]) || r.width() < 4 || r.height() < 4) return null;
+        Rect page = pageBounds(node);
+        if (page != null && (!r.intersect(page) || r.width() < 4 || r.height() < 4)) return null;
         return r;
+    }
+
+    /**
+     * Where the web page a DOM node belongs to is on screen, or null for a node that is not in a
+     * page or whose page reports no size. With the keyboard open, Chrome shrinks the page to what
+     * is left above its own bar over the keyboard and goes on reporting the items below as visible,
+     * with bounds that reach under that bar. The bar is in Chrome's own window, so
+     * {@link #rejectIfCovered}, which compares windows, does not see it.
+     */
+    private static Rect pageBounds(AccessibilityNodeInfo node) {
+        AccessibilityNodeInfo page = null; // the outermost one: a frame in a page reports as a page too
+        AccessibilityNodeInfo cur = node.getParent();
+        for (int up = 0; up < 60 && cur != null; up++) {
+            if (isWebPage(cur)) page = cur;
+            cur = cur.getParent();
+        }
+        if (page == null) return null;
+        page.refresh(); // a page grows back when the keyboard closes; an old size would refuse a free item
+        Rect b = new Rect();
+        page.getBoundsInScreen(b);
+        return b.width() < 4 || b.height() < 4 ? null : b;
+    }
+
+    private static boolean isWebPage(AccessibilityNodeInfo n) {
+        String c = str(n.getClassName());
+        return "android.webkit.WebView".equals(c) || c.endsWith(".WebView") || c.endsWith(".GeckoView");
+    }
+
+    /** The refusal for a node with nothing to touch: visibleBounds said null. */
+    private BridgeException notReachable(AccessibilityNodeInfo node, String what) {
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        int[] size = screenSize();
+        if (!r.intersect(0, 0, size[0], size[1]) || r.width() < 4 || r.height() < 4) {
+            return BridgeException.notSent("not_visible", what + " is off screen.").withScreen();
+        }
+        boolean keyboard = imeBounds(windowsSafe()) != null;
+        return BridgeException.notSent("obscured", what + (keyboard
+                        ? " is under the keyboard or the bar on top of it."
+                        : " is outside the part of the page that is on screen."))
+                .put("hint", keyboard
+                        ? "Close the keyboard with phone_global_action back, then retry."
+                        : "Scroll it into view, then retry.")
+                .withScreen();
     }
 
     /** The cursor presses at a point for as long as the real contact lasts. */
@@ -2354,6 +2400,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             o.put("clickable", n.clickable || actionableAncestor(node, false) != null);
             o.put("editable", n.editable);
             o.put("enabled", n.enabled);
+            if (n.checkable) o.put("checked", n.checked);
             if (n.password) o.put("password", true);
             matches.put(o);
         }
@@ -2976,12 +3023,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
 
         if (doubleClick) {
-            Rect r = new Rect();
-            target.getBoundsInScreen(r);
-            int[] size = screenSize();
-            if (!r.intersect(0, 0, size[0], size[1]) || r.width() < 4 || r.height() < 4) {
-                throw BridgeException.notSent("not_visible", "The target is off screen.").withScreen();
-            }
+            Rect r = visibleBounds(target);
+            if (r == null) throw notReachable(target, "The target");
             int cx = r.centerX();
             int cy = r.centerY();
             aimCursor(cx, cy, waitCursor(settleMode));
@@ -3029,11 +3072,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
         }
 
-        Rect r = new Rect();
-        target.getBoundsInScreen(r);
-        int[] size = screenSize();
-        boolean onScreen = r.intersect(0, 0, size[0], size[1]) && r.width() >= 4 && r.height() >= 4;
-        if (onScreen) {
+        Rect r = visibleBounds(target);
+        BridgeException unreachable = r == null ? notReachable(target, "The target") : null;
+        if (unreachable != null && "obscured".equals(unreachable.code)) throw unreachable;
+        if (r != null) {
             int cx = r.centerX();
             int cy = r.centerY();
             rejectIfCovered(cx, cy, target.getWindowId(), false);
@@ -3066,7 +3108,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         .withScreen();
             }
         }
-        throw BridgeException.notSent("not_visible", "The target is off screen.").withScreen();
+        throw unreachable;
     }
 
     /**
@@ -3084,13 +3126,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
         AccessibilityNodeInfo cur = node;
         for (int up = 0; up < 48 && cur != null; up++) {
-            CharSequence cls = cur.getClassName();
-            if (cls != null) {
-                String c = cls.toString();
-                if ("android.webkit.WebView".equals(c) || c.endsWith(".WebView") || c.endsWith(".GeckoView")) {
-                    return up > 0;
-                }
-            }
+            if (isWebPage(cur)) return up > 0;
             cur = cur.getParent();
         }
         return false;
@@ -3840,7 +3876,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Rect area = new Rect();
         int windowId = -1;
         if (node != null) {
-            node.getBoundsInScreen(area);
+            Rect free = visibleBounds(node);
+            if (free != null) area.set(free);
             windowId = node.getWindowId();
         } else {
             AccessibilityNodeInfo root = getActiveRoot();
@@ -4836,7 +4873,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
             Rect r = visibleBounds(fromNode);
             if (r == null) {
-                throw BridgeException.notSent("not_visible", "The drag start target is off screen.").withScreen();
+                throw notReachable(fromNode, "The drag start target");
             }
             sx = r.centerX();
             sy = r.centerY();
@@ -4863,7 +4900,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     : resolveSelector(toSel, false, false, p);
             Rect r = visibleBounds(toNode);
             if (r == null) {
-                throw BridgeException.notSent("not_visible", "The drag end target is off screen.").withScreen();
+                throw notReachable(toNode, "The drag end target");
             }
             ex = r.centerX();
             ey = r.centerY();
