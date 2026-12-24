@@ -35,6 +35,8 @@ public final class PauseActivity extends Activity {
     /** Uptimes: when the owner last pressed Pause, and until when its window is on its way; 0 for not. */
     private static volatile long pressedAt;
     private static volatile long openingUntil;
+    /** Pause was pressed and is being saved; its question opens after that, however long it takes. */
+    private static volatile boolean waiting;
     /** The questions that are on screen. */
     private static final Set<PauseActivity> showing = Collections.synchronizedSet(new HashSet<>());
 
@@ -46,16 +48,19 @@ public final class PauseActivity extends Activity {
     /** Turn back on was pressed on a locked phone. */
     private boolean locked;
 
-    /** The question comes up in a moment. Said before the pause is, so that nothing ends the pause in between. */
+    /**
+     * The question comes up as soon as the pause is saved. Said before the pause is, so that no AI ends the pause in
+     * between. {@link #ask} must follow, whatever happens: only that takes it back.
+     */
     static void willAsk() {
-        openingUntil = SystemClock.uptimeMillis() + OPENING_MS;
+        waiting = true;
     }
 
     /** Opens the question, where there is a place for it. Without one the phone just stays paused. */
     static void ask(Context from) {
         pressedAt = SystemClock.uptimeMillis();
-        // Again: saving the pause may have taken longer than that.
-        willAsk();
+        openingUntil = pressedAt + OPENING_MS;
+        waiting = false;
         if (!open(from)) openingUntil = 0L;
     }
 
@@ -88,7 +93,7 @@ public final class PauseActivity extends Activity {
 
     /** Whether the owner is being asked now. Until there is an answer, no AI ends the pause (phone_resume). */
     static boolean isAsking() {
-        return !showing.isEmpty() || SystemClock.uptimeMillis() < openingUntil;
+        return waiting || !showing.isEmpty() || SystemClock.uptimeMillis() < openingUntil;
     }
 
     /** Turn back on, for the pause of now. The number is in the address too, or Android would hand it to older buttons. */

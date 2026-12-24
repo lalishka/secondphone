@@ -32,10 +32,14 @@ import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 
 public class BridgeService extends Service {
@@ -144,8 +148,16 @@ public class BridgeService extends Service {
         } else ensureStarted(app);
     }
 
-    /** Held while a pause is saved, so what the last save says is what the screens show. */
-    private static final Object pauseSave = new Object();
+    /** Saves pauses one after the other. A storage that hangs holds up this thread and not the owner's screen. */
+    private static final ExecutorService pauseSaver = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "droidpod-pause-save");
+        t.setDaemon(true);
+        return t;
+    });
+    /** How long a press waits to be saved. Android takes an app for hung after 5 seconds. */
+    private static final long PAUSE_SAVE_MS = 4000L;
+    /** The save that took longer, if any. While it is not over, nobody waits again. */
+    private static volatile Future<?> lateSave;
 
     /**
      * Changes pause state. The preference is the source of truth: it gates
@@ -169,13 +181,42 @@ public class BridgeService extends Service {
         Log.i(TAG, "paused=" + paused);
     }
 
+    /** Until this is saved it counts as unsaved; a save that comes through late puts that right. */
+    private static void savePause(Context app) {
+        AtomicBoolean done = new AtomicBoolean();
+        AtomicBoolean late = new AtomicBoolean();
+        Future<?> save = pauseSaver.submit(() -> {
+            boolean saved = Prefs.savePause(app);
+            synchronized (done) {
+                done.set(true);
+                boolean unsaved = !saved && Prefs.isPaused(app);
+                BridgeState.update(bs -> bs.pauseUnsaved = unsaved);
+            }
+            if (late.get()) refreshNotification();
+        });
+        Future<?> before = lateSave;
+        try {
+            save.get(before == null || before.isDone() ? PAUSE_SAVE_MS : 0L, TimeUnit.MILLISECONDS);
+            return;
+        } catch (TimeoutException e) {
+            lateSave = save;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            Log.w(TAG, "could not save the pause: " + e.getCause().getClass().getSimpleName());
+        }
+        synchronized (done) {
+            late.set(true);
+            if (done.get()) return;
+            boolean unsaved = Prefs.isPaused(app);
+            BridgeState.update(bs -> bs.pauseUnsaved = unsaved);
+        }
+    }
+
     /** Saves the pause or its end, then clears up and shows it. */
     private static void settlePause(Context ctx, boolean paused) {
         Context app = ctx.getApplicationContext();
-        synchronized (pauseSave) {
-            boolean unsaved = !Prefs.savePause(app) && Prefs.isPaused(app);
-            BridgeState.update(bs -> bs.pauseUnsaved = unsaved);
-        }
+        savePause(app);
         if (paused) {
             PhoneAccessibilityService.releaseScreenHold();
             PhoneAccessibilityService.hideOverlayNow();
@@ -195,13 +236,16 @@ public class BridgeService extends Service {
      * ({@link PauseActivity}) can only take it back.
      */
     static void pauseByOwner(Context ctx) {
-        synchronized (BridgeService.class) {
-            // Before the pause can be seen: an AI that may resume must not get in between.
-            PauseActivity.willAsk();
-            switchPause(ctx, true);
+        try {
+            synchronized (BridgeService.class) {
+                // Before the pause can be seen: an AI that may resume must not get in between.
+                PauseActivity.willAsk();
+                switchPause(ctx, true);
+            }
+            settlePause(ctx, true);
+        } finally {
+            PauseActivity.ask(ctx);
         }
-        settlePause(ctx, true);
-        PauseActivity.ask(ctx);
     }
 
     /** Ends the pause with this number; false when that one is over, whether or not another has begun. */

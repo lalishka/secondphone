@@ -423,14 +423,113 @@ public class PauseQuestionTest {
         assertTrue(paused());
     }
 
-    /** Saving can take longer than the window may; from then on the window has its time again. */
+    /** Keeps the storage from writing until told otherwise, or for 10 seconds. */
+    private static CountDownLatch busyStorage() throws InterruptedException {
+        Object disk = ReflectionHelpers.getField(TestApp.prefs(), "mWritingToDiskLock");
+        CountDownLatch busy = new CountDownLatch(1);
+        CountDownLatch free = new CountDownLatch(1);
+        new Thread(() -> {
+            synchronized (disk) {
+                busy.countDown();
+                try {
+                    free.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }).start();
+        busy.await();
+        return free;
+    }
+
+    /** However long the saving takes, the question comes first; its window then has its own time to come up. */
     @Test
-    public void aSlowSaveLeavesTheWindowItsTime() {
-        PauseActivity.willAsk();
-        later(3100);
-        assertFalse(PauseActivity.isAsking());
-        PauseActivity.ask(access);
+    @Config(shadows = AndroidApply.class)
+    public void anAiDoesNotResumeWhileThePauseIsBeingSaved() throws Exception {
+        Prefs.setRemoteResume(access, true);
+        TestApp.settle();
+        CountDownLatch free = busyStorage();
+        FutureTask<String> tries = new FutureTask<>(() -> {
+            while (!paused()) Thread.sleep(1);
+            later(3_220);
+            FutureTask<JSONObject> resume = new FutureTask<>(() -> ai("resume"));
+            new Thread(resume).start();
+            try {
+                return resume.get(1, TimeUnit.SECONDS).optString("error_code");
+            } catch (java.util.concurrent.TimeoutException e) {
+                return "it was let through";
+            } finally {
+                free.countDown();
+            }
+        });
+        new Thread(tries).start();
+        BridgeService.pauseByOwner(access);
+        assertEquals("paused", tries.get(20, TimeUnit.SECONDS));
+        assertTrue(paused());
+        assertTrue(opened());
         assertTrue(PauseActivity.isAsking());
+        later(3_100);
+        assertFalse("a window that never came up", PauseActivity.isAsking());
+        assertTrue(ai("resume").getBoolean("ok"));
+    }
+
+    /** A storage that never answers takes neither the question nor any way back from the owner. */
+    @Test
+    @Config(shadows = AndroidApply.class)
+    public void aSaveThatDoesNotEndLeavesTheOwnerEveryWayBack() throws Exception {
+        CountDownLatch free = busyStorage();
+        try {
+            BridgeService.pauseByOwner(access);
+            assertTrue("before the storage was free again", free.getCount() > 0 && BridgeState.get().pauseUnsaved);
+            assertTrue(opened());
+            ActivityController<PauseActivity> window = question();
+            press(AlertDialog.BUTTON_NEGATIVE);
+            assertFalse("Cancel", paused());
+            window.pause().stop().destroy();
+
+            BridgeService.pauseByOwner(access);
+            later(3_100);
+            assertFalse("the mark goes", PauseActivity.isAsking());
+            tapNotification();
+            assertFalse("Turn back on", paused());
+
+            BridgeService.pauseByOwner(access);
+            BridgeService.resume(access, "adb");
+            assertFalse("the cable", paused());
+
+            BridgeService.pauseByOwner(access);
+            BridgeService.setPaused(access, false);
+            assertFalse("Home", paused());
+            BridgeService.setPaused(access, true);
+            assertTrue(BridgeState.get().pauseUnsaved);
+        } finally {
+            free.countDown();
+        }
+        for (int i = 0; i < 200 && BridgeState.get().pauseUnsaved; i++) Thread.sleep(20);
+        assertFalse("saved late, and said so", BridgeState.get().pauseUnsaved);
+        assertTrue(paused());
+        TestApp.settle();
+    }
+
+    @Test
+    public void anErrorOnTheWayLeavesNoMark() throws Exception {
+        Prefs.setRemoteResume(access, true);
+        int[] calls = {0};
+        android.content.Context failing = new android.content.ContextWrapper(access) {
+            @Override public android.content.Context getApplicationContext() {
+                if (++calls[0] == 2) throw new IllegalStateException("test");
+                return super.getApplicationContext();
+            }
+        };
+        try {
+            BridgeService.pauseByOwner(failing);
+            org.junit.Assert.fail("the error goes on");
+        } catch (IllegalStateException expected) {
+            assertTrue(paused());
+        }
+        later(3_100);
+        assertFalse(PauseActivity.isAsking());
+        assertTrue(ai("resume").getBoolean("ok"));
     }
 
     /** Another window of the same activity comes and goes; the one on screen still asks. */
