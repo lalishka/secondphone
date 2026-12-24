@@ -11,7 +11,7 @@ A stolen CI secret alone cannot ship an update, and neither can a stolen MacBook
 
 | Setting (Settings → Updates) | What happens |
 | --- | --- |
-| **Automatic (recommended)** | Once a day the app asks GitHub for the latest release and its approval. It installs an approved release **24 hours after** the approval's `not_before`, **only while the phone is idle** (screen off, or charging), **never while paused**, and **never during an agent's task**: it waits for the screen lease, a running script and a pending approval to end. If agents keep reading for 72 hours, reads stop holding it back. Afterwards one notification says the new version, up to three lines of what changed (on a phone not in English, a pointer to the release notes on GitHub), and how to stop updates. Home shows the version and when it last updated. |
+| **Automatic (recommended)** | Once a day the app asks GitHub for the latest release and its approval. It installs an approved release **24 hours after** the approval's `not_before`, **only while the phone is idle** (screen off, or charging), **never while paused**, and **never during an agent's task**: it waits for the screen lease, a running script and a pending approval to end. Before the download and again before the install it asks GitHub once more: a newer release, or a later `not_before`, starts the wait anew. If agents keep reading for 72 hours, reads stop holding it back. Afterwards one notification says the new version, up to three lines of what changed (on a phone not in English, a pointer to the release notes on GitHub), and how to stop updates. Home shows the version and when it last updated. |
 | **Tell me, I tap Update** | The same check; a notification, and the owner taps Update. |
 | **Off** | The app never asks GitHub. |
 
@@ -43,7 +43,7 @@ The signature covers `secondphone-approval-v1\n` followed by the payload bytes, 
 | `serial` | Unix seconds when signed; a phone never accepts a lower serial than one it saw, and the same serial must carry the same payload (no rollback, no swap) |
 | `version`, `version_code` | The release; the downloaded APK must say the same |
 | `apk` | SHA-256 of the APK per ABI (`arm64-v8a`) |
-| `not_before`, `expires` | Automatic installs wait for `not_before` (24 hours after signing by default); `expires` is 90 days |
+| `not_before`, `expires` | Automatic installs wait for `not_before` (24 hours after signing by default), and read it again right before the install; `expires` is 90 days |
 | `halt` | `true` stops every install of this version, up to the last moment before commit |
 | `notes` | Up to three lines of what changed, in English, shown after the update on a phone in English |
 

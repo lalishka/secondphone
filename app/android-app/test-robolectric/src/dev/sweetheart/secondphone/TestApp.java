@@ -63,6 +63,8 @@ final class TestApp {
         // An input of an earlier test must not make this one's taps look like an AI's.
         org.robolectric.util.ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", 0L);
         AiInputs.clear();
+        // Without a display no picture is ever drawn: here one is as soon as the screen's thread gets to it.
+        OwnScreenGate.resetForTest((decor, shown) -> new android.os.Handler(android.os.Looper.getMainLooper()).post(shown));
         prefs().edit().clear().commit();
         BridgeState.update(TestApp::asAtFirstStart);
         ReflectionHelpers.setStaticField(Updater.class, "job", null);

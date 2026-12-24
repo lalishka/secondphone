@@ -59,7 +59,7 @@ Use one blue accent. Reserve amber and red for meaning. Pair every status with t
 ## Private by default
 
 - Keep the pairing code excluded from accessibility and redacted by `PhoneAccessibilityService.ownSafe`. Describe actions by field name only. Keep sensitive clipboard handling, password input types and webhook redaction intact.
-- Disable recents screenshots on API 33 and newer. Retain `FLAG_SECURE` on API 30–32. Use only synthetic or masked screenshots for review.
+- Disable recents screenshots on API 33 and newer. Retain `FLAG_SECURE` on API 30–32. While **AIs use SecondPhone's screen** is on, both go and only the code (`SecretText`) and the webhook fields are masked. Use only synthetic or masked screenshots for review.
 - Keep every OAuth field, existing grant default, request validation, rate limit, CSRF check and response security header. Escape all client data, script content and errors. Never echo a submitted code.
 
 ## Artwork

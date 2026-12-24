@@ -13,8 +13,8 @@ import (
 
 // phone_connections: an AI that is already connected lets a new AI in, or
 // takes one's access away, without anyone touching the phone. SecondPhone's
-// own screen stays closed to AIs (protected_ui): it shows the pairing code,
-// and this needs none of it. The rules, and why each is there, are in
+// own screen is closed to AIs (protected_ui) unless the owner opens it with a
+// switch of its own, and this needs none of it. The rules, and why each is there, are in
 // docs/security.md ("Approval by a connected AI"):
 //
 //   - One switch per phone: on for a new install, off on a phone that updated.

@@ -168,7 +168,7 @@ final class RpcDispatcher {
                     "SecondPhone is installing an update and is about to restart.").toJson(true);
         }
         JournalEntry entry = journalBegin(action, p);
-        AiInputs.Input input = AiInputs.begin();
+        AiInputs.Input input = AiInputs.begin(Prefs.ownScreenOpen(ctx));
         JSONObject result = null;
         boolean overlayStarted = false;
         boolean provisional = false;
@@ -621,7 +621,7 @@ final class RpcDispatcher {
         // While the legacy consent dialog is up, the screen is SecondPhone's own
         // permission flow: nothing remote may read or drive it, including
         // open_app/open_url which would dismiss or cover the dialog.
-        if (LegacyScreenCapture.consentPending()
+        if (LegacyScreenCapture.closedToAIs(ctx)
                 && !"status".equals(action) && !"pairing_code".equals(action)) {
             throw BridgeException.guarded("protected_ui",
                     "SecondPhone is asking for screenshot permission on the phone.");
@@ -732,8 +732,9 @@ final class RpcDispatcher {
                     "The SecondPhone accessibility service is not enabled on the phone.");
         }
 
-        // Reading the tree of SecondPhone's own screen is allowed (the pairing code
-        // is redacted); capturing its pixels or operating it is not.
+        // Reading the tree of SecondPhone's own screen is always allowed (the pairing
+        // code is redacted); capturing its pixels or operating it only where the
+        // owner opened it (Prefs.ownScreenOpen).
         boolean readsTree = "get_tree".equals(action) || "wait".equals(action) || "find".equals(action);
         if (readsTree || SCREEN_INPUTS.contains(action)) {
             ax.guardScreen(!readsTree);
@@ -887,9 +888,9 @@ final class RpcDispatcher {
 
     /** F-02: open_app and open_url start no app phone_intent could not start. */
     private void requireTarget(String pkg, JSONObject p) throws BridgeException {
-        IntentPolicy.Verdict v = IntentPolicy.target(pkg, IntentTool.protectedApps(ctx));
+        IntentPolicy.Verdict v = IntentPolicy.target(pkg, IntentTool.protectedApps(ctx), Prefs.ownScreenOpen(ctx));
         if (v == null) return;
-        if ("blocked_app".equals(v.code)) throw BridgeException.blockedApp(pkg);
+        if ("blocked_app".equals(v.code)) throw IntentTool.refused(ctx, pkg);
         throw BridgeException.notSent(v.code, v.message);
     }
 

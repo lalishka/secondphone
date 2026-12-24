@@ -89,12 +89,16 @@ final class IntentPolicy {
     private IntentPolicy() {}
 
     static Verdict check(Request r, SensitiveApps protectedApps) {
+        return check(r, protectedApps, false);
+    }
+
+    static Verdict check(Request r, SensitiveApps protectedApps, boolean ownOpen) {
         if (r.action == null || !ACTION.matcher(r.action).matches()) {
             return Verdict.no("invalid_args", "action is required, such as android.intent.action.VIEW.");
         }
         if (r.pkg != null) {
             if (!PACKAGE.matcher(r.pkg).matches()) return Verdict.no("invalid_args", "package is not a package name.");
-            Verdict target = target(r.pkg, protectedApps);
+            Verdict target = target(r.pkg, protectedApps, ownOpen);
             if (target != null) return target;
             if (r.component != null && className(r.pkg, r.component) == null) {
                 return Verdict.no("invalid_args", "component must be a class of the same package.");
@@ -118,8 +122,13 @@ final class IntentPolicy {
      * and the app Android landed in. null when it may be started.
      */
     static Verdict target(String pkg, SensitiveApps protectedApps) {
+        return target(pkg, protectedApps, false);
+    }
+
+    /** @param ownOpen the owner opened SecondPhone's own screen to AIs (Prefs.ownScreenOpen) */
+    static Verdict target(String pkg, SensitiveApps protectedApps, boolean ownOpen) {
         if (pkg == null || pkg.isEmpty()) return Verdict.no("invalid_args", "package is required.");
-        if (OWN_PACKAGE.equals(pkg) || protectedApps.covers(pkg)) {
+        if ((OWN_PACKAGE.equals(pkg) && !ownOpen) || protectedApps.covers(pkg)) {
             return Verdict.no("blocked_app", BLOCKED_APP_MESSAGE);
         }
         return null;
@@ -238,10 +247,14 @@ final class IntentPolicy {
 
     /** What to say about the app in front after the start: null when it is the target or unknown. */
     static String afterLaunch(String target, String foreground, SensitiveApps protectedApps) {
+        return afterLaunch(target, foreground, protectedApps, false);
+    }
+
+    static String afterLaunch(String target, String foreground, SensitiveApps protectedApps, boolean ownOpen) {
         if (foreground == null || foreground.equals(target)) return null;
         // The lock screen (open_url wakes it first) and the shade belong to System UI, which nobody started.
         if (SYSTEM_UI.equals(foreground)) return "left_target";
         // As if the agent had asked to open the app it landed in (F-05).
-        return target(foreground, protectedApps) != null ? "blocked_app" : "left_target";
+        return target(foreground, protectedApps, ownOpen) != null ? "blocked_app" : "left_target";
     }
 }

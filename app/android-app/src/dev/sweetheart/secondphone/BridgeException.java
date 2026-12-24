@@ -1,5 +1,6 @@
 package dev.sweetheart.secondphone;
 
+import android.content.Context;
 import java.util.Iterator;
 import org.json.JSONObject;
 
@@ -60,6 +61,24 @@ public class BridgeException extends Exception {
 
     public static BridgeException blockedApp(String pkg) {
         return guarded("blocked_app", BLOCKED_APP_MESSAGE).put("package", pkg);
+    }
+
+    /** The refusal on SecondPhone's own screen, which only the owner opens. It names the switch as the phone shows it. */
+    static BridgeException ownScreen(Context ctx) {
+        return guarded("protected_ui", ownScreenClosed(ctx));
+    }
+
+    /** The refusal to open SecondPhone itself. The usual hint for blocked_app speaks of another setting. */
+    static BridgeException ownApp(Context ctx) {
+        return guarded("blocked_app", ownScreenClosed(ctx)).put("package", BridgeService.PACKAGE)
+                .put("hint", "Only the user turns that switch on, on the phone. If they want you to use SecondPhone's"
+                        + " own screen, tell them its name and place. Do not look for another way.");
+    }
+
+    static String ownScreenClosed(Context ctx) {
+        return "SecondPhone's own screen is closed to AIs while the switch \"" + ctx.getString(R.string.own_screen_title)
+                + "\" is off (SecondPhone > " + ctx.getString(R.string.tab_home) + " > "
+                + ctx.getString(R.string.access_card_title) + ").";
     }
 
     public BridgeException withScreen() {

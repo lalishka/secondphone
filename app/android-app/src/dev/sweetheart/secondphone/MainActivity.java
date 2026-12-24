@@ -42,6 +42,7 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.method.PasswordTransformationMethod;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -202,6 +203,11 @@ public class MainActivity extends Activity {
     private Switch hubWindowSwitch;
     private Switch agentConnectionsSwitch;
     private Switch remoteResumeSwitch;
+    private Switch ownScreenSwitch;
+    /** The code while AIs may look at this screen. */
+    private SecretText codeMasked;
+    /** The question before AIs may use this screen, while it is showing. */
+    private AlertDialog ownScreenDialog;
     /** Only on a phone that updated, until its owner answers. */
     private LinearLayout connectionsOfferCard;
     private Button connectionsOfferOn;
@@ -248,13 +254,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        OwnScreenGate.created(this);
         readPalette();
         getWindow().setBackgroundDrawable(new ColorDrawable(ground));
         // The recents thumbnail would show the pairing code to anything that
         // can capture the screen while the app switcher is open.
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
-        else if (Build.VERSION.SDK_INT >= 30) secure(getWindow());
-        else leaveOutOfRecents();
+        applyCaptureRules();
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -330,12 +335,12 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * setRecentsScreenshotEnabled(false) on Android 9 and 10, by the name it had there before it became public. The
+     * setRecentsScreenshotEnabled on Android 9 and 10, by the name it had there before it became public. The
      * owner's own screenshots work as before.
      */
-    private void leaveOutOfRecents() {
+    private void showInRecents(boolean on) {
         try {
-            Activity.class.getMethod("setDisablePreviewScreenshots", boolean.class).invoke(this, true);
+            Activity.class.getMethod("setDisablePreviewScreenshots", boolean.class).invoke(this, !on);
         } catch (ReflectiveOperationException | RuntimeException e) {
             android.util.Log.w("SecondPhone", "This phone has no setting for the recents picture", e);
         }
@@ -350,6 +355,93 @@ public class MainActivity extends Activity {
         w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
 
+    private static final boolean RECENTS_NEED_SECURE = Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 33;
+
+    /**
+     * Which of this app's windows a picture of the screen may show: all of them while the owner has opened
+     * SecondPhone's own screen to AIs. The pairing code and the webhook's values are masked then ({@link #masked}).
+     */
+    private void applyCaptureRules() {
+        boolean open = Prefs.ownScreenOpen(this);
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(open);
+        else if (Build.VERSION.SDK_INT < 30) showInRecents(open);
+        if (RECENTS_NEED_SECURE) {
+            secureUnlessOpen(getWindow());
+            for (AlertDialog d : new AlertDialog[] {activityDialog, reportDialog}) if (d != null) secureUnlessOpen(d.getWindow());
+        }
+        if (phoneApprovalDialog != null) secureUnlessOpen(phoneApprovalDialog.getWindow());
+    }
+
+    private void secureUnlessOpen(Window w) {
+        if (w == null) return;
+        if (Prefs.ownScreenOpen(this)) w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else secure(w);
+    }
+
+    /**
+     * Whether the code and the webhook's values are masked now: from the question on whether AIs may look until after.
+     * Android shows a picture of the last moment while it turns the screen, so the owner's answer would be too late.
+     */
+    private boolean masked() {
+        return ownScreenDialog != null || OwnScreenGate.isOpening() || Prefs.ownScreenOpen(this);
+    }
+
+    /** What the mask and the windows were last set for; null for not yet. */
+    private Boolean shownMasked;
+    private Boolean shownOpen;
+
+    private void applyOwnScreen() {
+        boolean open = Prefs.ownScreenOpen(this), masked = masked();
+        if (shownMasked == null || shownMasked != masked) {
+            shownMasked = masked;
+            webhookUrlInput.setTransformationMethod(masked ? new Dots() : null);
+            webhookSecretInput.setTransformationMethod(masked ? new Dots() : PasswordTransformationMethod.getInstance());
+        }
+        if (shownOpen == null || shownOpen != open) {
+            shownOpen = open;
+            applyCaptureRules();
+        }
+        ownScreenSwitch.setChecked(open);
+    }
+
+    /** Dots from the first moment on: Android's own way shows the last letter for a while. */
+    private static final class Dots extends PasswordTransformationMethod {
+        @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+        }
+    }
+
+    /** One sentence on what it means, once; then the owner's own tap opens the screen to AIs. */
+    private void askOwnScreen() {
+        AlertDialog dialog = askDanger(new AlertDialog.Builder(this)
+                .setTitle(R.string.own_screen_title)
+                .setMessage(R.string.own_screen_risk)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_turn_on, null));
+        Button on = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        ownScreenDialog = dialog;
+        updateUi();
+        dialog.setOnDismissListener(d -> {
+            if (ownScreenDialog != d) return;
+            ownScreenDialog = null;
+            updateUi();
+        });
+        on.setFilterTouchesWhenObscured(true);
+        OwnerTap tap = OwnerTap.on(on);
+        on.setOnClickListener(v -> {
+            if (!ownersOwn(tap)) return;
+            // First, so that nothing is unmasked in between.
+            OwnScreenGate.open();
+            dialog.dismiss();
+        });
+    }
+
+    /** For what stays the owner's even while AIs may use this screen. */
+    private boolean ownersOwn(OwnerTap tap) {
+        if (tap.isOwners()) return true;
+        Toast.makeText(this, R.string.toast_owner_only, Toast.LENGTH_LONG).show();
+        return false;
+    }
+
     @Override
     protected void onDestroy() {
         // A consent dialog that dies with this activity must not leave the
@@ -360,8 +452,22 @@ public class MainActivity extends Activity {
         if (guardAppsDialog != null) guardAppsDialog.dismiss();
         if (reportDialog != null) reportDialog.dismiss();
         if (updatePermissionDialog != null) updatePermissionDialog.dismiss();
+        if (ownScreenDialog != null) ownScreenDialog.dismiss();
         super.onDestroy();
+        OwnScreenGate.destroyed(this);
         syncBackCallback(false);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        OwnScreenGate.started(this);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        OwnScreenGate.stopped(this);
     }
 
     private void syncBackCallback(boolean intercept) {
@@ -521,9 +627,13 @@ public class MainActivity extends Activity {
 
     /**
      * An AI's tap that was on its way when SecondPhone came up may end on it. What gives AIs more asks here first;
-     * the owner is told to tap again.
+     * the owner is told to tap again. Where the owner opened this screen to AIs, their taps count like anyone's.
      */
     private boolean maybeAnAisTap() {
+        return !Prefs.ownScreenOpen(this) && anAisInputIsNear();
+    }
+
+    private boolean anAisInputIsNear() {
         if (!RpcDispatcher.inputJustRan()) return false;
         Toast.makeText(this, R.string.toast_ai_is_tapping, Toast.LENGTH_SHORT).show();
         return true;
@@ -656,7 +766,13 @@ public class MainActivity extends Activity {
         codeHeader.setGravity(Gravity.CENTER_VERTICAL);
         codeHeader.addView(heading(R.string.pairing_code_label, 19), weighted());
         copyCodeLink = fieldAction(R.string.pairing_code_label, R.string.action_copy, false);
+        OwnerTap copyTap = OwnerTap.on(copyCodeLink);
         copyCodeLink.setOnClickListener(v -> {
+            // Pasted into another app, the code would be out from behind its mask.
+            if ((copyTap.madeWhileAIsMayUseIt() || Prefs.ownScreenOpen(this)) && !copyTap.isOwners()) {
+                Toast.makeText(this, R.string.toast_copy_owner_only, Toast.LENGTH_LONG).show();
+                return;
+            }
             String code = Prefs.getPairingCode(this);
             if (!code.isEmpty()) copy(getString(R.string.pairing_code_label), code, true);
             else updateUi();
@@ -678,6 +794,11 @@ public class MainActivity extends Activity {
         // PhoneAccessibilityService.ownSafe also redacts it as a second layer.
         codeText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         connectCard.addView(codeText, topMargin(2));
+        codeMasked = new SecretText(this, 28, ink, surface);
+        codeMasked.setVisibility(View.GONE);
+        LinearLayout.LayoutParams codeParams = wrap();
+        codeParams.topMargin = dp(2);
+        connectCard.addView(codeMasked, codeParams);
 
         TextView codeHint = text(getString(R.string.pairing_code_hint),
                 14, secondary, false);
@@ -779,6 +900,7 @@ public class MainActivity extends Activity {
 
         hubWindowSwitch = labeledSwitch(getString(R.string.hub_window_title));
         hubWindowSwitch.setChecked(Prefs.hubWindowEnabled(this));
+        OwnerTap hubTap = OwnerTap.on(hubWindowSwitch);
         hubWindowSwitch.setOnCheckedChangeListener((v, on) -> {
             // Also called when refresh follows a change an AI made; that starts no hour.
             if (Prefs.hubWindowEnabled(this) == on) return;
@@ -786,7 +908,7 @@ public class MainActivity extends Activity {
                 v.setChecked(true);
                 return;
             }
-            HubWindow.switched(this, on);
+            HubWindow.switched(this, on, hubTap.isOwners());
         });
         hubWindowRow = settingRow(getString(R.string.hub_window_title),
                 text(getString(R.string.hub_window_desc), 14, secondary, false), hubWindowSwitch);
@@ -794,9 +916,11 @@ public class MainActivity extends Activity {
 
         remoteResumeSwitch = labeledSwitch(getString(R.string.remote_resume_title));
         remoteResumeSwitch.setChecked(Prefs.remoteResumeEnabled(this));
+        OwnerTap resumeTap = OwnerTap.on(remoteResumeSwitch);
         remoteResumeSwitch.setOnCheckedChangeListener((v, on) -> {
             if (Prefs.remoteResumeEnabled(this) == on) return;
-            if (on && maybeAnAisTap()) {
+            // Never an AI: it could end the owner's next pause by itself.
+            if (on && !ownersOwn(resumeTap)) {
                 v.setChecked(false);
                 return;
             }
@@ -805,6 +929,24 @@ public class MainActivity extends Activity {
         });
         accessCard.addView(settingRow(getString(R.string.remote_resume_title),
                 text(getString(R.string.remote_resume_desc), 14, secondary, false), remoteResumeSwitch), topMargin(10));
+
+        ownScreenSwitch = labeledSwitch(getString(R.string.own_screen_title));
+        ownScreenSwitch.setChecked(Prefs.ownScreenOpen(this));
+        ownScreenSwitch.setFilterTouchesWhenObscured(true);
+        OwnerTap ownScreenTap = OwnerTap.on(ownScreenSwitch);
+        ownScreenSwitch.setOnCheckedChangeListener((v, on) -> {
+            if (Prefs.ownScreenOpen(this) == on) return;
+            if (on) {
+                // On only after the owner's answer.
+                v.setChecked(false);
+                if (!OwnScreenGate.isOpening() && ownersOwn(ownScreenTap)) askOwnScreen();
+                return;
+            }
+            if (!Prefs.setOwnScreenOpen(this, false)) Toast.makeText(this, R.string.toast_setting_not_saved, Toast.LENGTH_LONG).show();
+            updateUi();
+        });
+        accessCard.addView(settingRow(getString(R.string.own_screen_title),
+                text(getString(R.string.own_screen_desc), 14, secondary, false), ownScreenSwitch), topMargin(10));
 
         agentConnectionsSwitch = labeledSwitch(getString(R.string.agent_connections_title));
         agentConnectionsSwitch.setChecked(Prefs.agentConnectionsEnabled(this));
@@ -923,7 +1065,7 @@ public class MainActivity extends Activity {
         hookCard.addView(hookDesc, topMargin(4));
 
         hookCard.addView(text(getString(R.string.settings_webhook_url_label), 14, secondary, true), topMargin(14));
-        // Visible-password keeps the URL readable here while PhoneAccessibilityService
+        // Visible-password keeps the URL readable here (applyOwnScreen masks it while AIs may look) while PhoneAccessibilityService
         // treats it as a password field and never reads it back to remote clients.
         webhookUrlInput = field(Prefs.webhookUrl(this), getString(R.string.settings_webhook_url_hint),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
@@ -1149,7 +1291,7 @@ public class MainActivity extends Activity {
 
     // ---- State Sync -------------------------------------------------------
 
-    private void updateUi() {
+    void updateUi() {
         MainUi ui = MainUi.of(readUiInputs());
         if (ui.markSetupCompleted) {
             getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit()
@@ -1271,8 +1413,11 @@ public class MainActivity extends Activity {
         // Home Connect & Access cards
         boolean canOpen = ui.pairingLockText == null;
         boolean hasCode = canOpen && !ui.codeText.isEmpty();
-        setText(codeText, hasCode ? ui.codeText : "");
-        codeText.setVisibility(hasCode ? View.VISIBLE : View.GONE);
+        boolean masked = masked();
+        setText(codeText, hasCode && !masked ? ui.codeText : "");
+        codeText.setVisibility(hasCode && !masked ? View.VISIBLE : View.GONE);
+        codeMasked.setText(hasCode && masked ? ui.codeText : "");
+        codeMasked.setVisibility(hasCode && masked ? View.VISIBLE : View.GONE);
         copyCodeLink.setVisibility(hasCode ? View.VISIBLE : View.GONE);
         regenCodeLink.setVisibility(canOpen && !hasCode ? View.VISIBLE : View.GONE);
         if (ui.pairingLockText != null) {
@@ -1341,6 +1486,7 @@ public class MainActivity extends Activity {
         agentConnectionsSwitch.setChecked(Prefs.agentConnectionsEnabled(this));
         agentUpdatesSwitch.setChecked(Prefs.agentUpdatesEnabled(this));
         remoteResumeSwitch.setChecked(Prefs.remoteResumeEnabled(this));
+        applyOwnScreen();
         hubWindowSwitch.setChecked(Prefs.hubWindowEnabled(this));
         keepScreenSwitch.setChecked(Prefs.keepScreenOn(this));
         updateModeButtons.get(Prefs.updateMode(this)).setChecked(true);
@@ -1533,6 +1679,7 @@ public class MainActivity extends Activity {
     }
 
     private void resume() {
+        // Whatever AIs may do here: a tap from right before the pause must not end it.
         if (PauseActivity.justPressed()) return;
         if (!statusTap.isOwners()) {
             Toast.makeText(this, R.string.toast_ai_is_tapping, Toast.LENGTH_SHORT).show();
@@ -2007,7 +2154,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton(R.string.action_close, null)
                 .setNegativeButton(R.string.action_clear, (d, w) -> confirmClearActivity())
                 .create();
-        if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 33) secure(dialog.getWindow());
+        if (RECENTS_NEED_SECURE) secureUnlessOpen(dialog.getWindow());
         dialog.show();
         activityDialog = dialog;
         Button clear = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
@@ -2160,7 +2307,7 @@ public class MainActivity extends Activity {
                 .setNeutralButton(R.string.report_copy, null)
                 .setPositiveButton(R.string.report_open, null)
                 .create();
-        if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 33) secure(dialog.getWindow());
+        if (RECENTS_NEED_SECURE) secureUnlessOpen(dialog.getWindow());
         // A tap beside it must not throw away what was written.
         dialog.setCanceledOnTouchOutside(false);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
@@ -2521,7 +2668,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton(R.string.action_decline, (d, which) -> answerPhoneApproval(null, p.ref, ""))
                 .create();
         holder[0] = dialog;
-        if (dialog.getWindow() != null) secure(dialog.getWindow());
+        secureUnlessOpen(dialog.getWindow());
         dialog.setOnDismissListener(d -> {
             if (phoneApprovalDialog == d) phoneApprovalDialog = null;
         });
@@ -2742,7 +2889,7 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_UP) HubWindow.tapped(this);
+        if (event.getActionMasked() == MotionEvent.ACTION_UP) HubWindow.tapped(this, event.getDownTime());
         return super.dispatchTouchEvent(event);
     }
 

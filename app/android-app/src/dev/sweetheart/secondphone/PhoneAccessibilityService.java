@@ -1047,6 +1047,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         // is where the per-node checks below learn the current setting.
         SensitiveApps apps = Prefs.sensitiveApps(this);
         guardOn = on;
+        ownScreenOpen = Prefs.ownScreenOpen(this);
         guardedApps = apps;
         hiddenTexts = on ? NotificationBridgeService.protectedTexts() : Collections.<String>emptySet();
         if (!on) return null;
@@ -1089,25 +1090,24 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * Refuses to read or touch the screen while a protected app is on it.
      *
      * @param alsoOwnUi also refuse while SecondPhone's own screen is showing. That
-     *     screen holds the pairing code and the switches for these very
-     *     protections, so a client may read its (redacted) tree but never
-     *     capture its pixels or operate it.
+     *     screen holds the switches for these very protections, so a client may
+     *     read its (redacted) tree, but captures its pixels or operates it only
+     *     where the owner opened it to AIs ({@link Prefs#ownScreenOpen}).
      */
     public void guardScreen(boolean alsoOwnUi) throws BridgeException {
         // The legacy consent dialog is SecondPhone's own permission flow: no
         // remote read or input may reach it, whatever started earlier.
-        if (LegacyScreenCapture.consentPending()) {
+        if (LegacyScreenCapture.closedToAIs(this)) {
             throw BridgeException.guarded("protected_ui",
                     "SecondPhone is asking for screenshot permission on the phone.");
         }
         List<AccessibilityWindowInfo> ws = windowsSafe();
         String blocked = sensitiveOnScreen(ws);
         if (blocked != null) throw BridgeException.blockedApp(blocked);
-        if (!alsoOwnUi) return;
+        if (!alsoOwnUi || Prefs.ownScreenOpen(this)) return;
         for (AccessibilityWindowInfo w : ws) {
             if (BridgeService.PACKAGE.equals(windowPackage(w))) {
-                throw BridgeException.guarded("protected_ui",
-                        "SecondPhone's own screen cannot be operated or captured remotely.");
+                throw BridgeException.ownScreen(this);
             }
         }
     }
@@ -1137,8 +1137,15 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private static final String ACTIVITY_LOG_ID = BridgeService.PACKAGE + ":id/activity_log";
 
-    /** A view of SecondPhone's own that shows the activity log: what one client did is not for another to read. */
+    /** The owner opened SecondPhone's own screen to AIs, as of the last {@link #sensitiveOnScreen}. */
+    private static volatile boolean ownScreenOpen;
+
+    /**
+     * A view of SecondPhone's own that shows the activity log: what one client did is not for another to read,
+     * unless the owner opened SecondPhone's screen to them.
+     */
     static boolean isActivityLogNode(AccessibilityNodeInfo n) {
+        if (ownScreenOpen) return false;
         CharSequence pkg = n.getPackageName();
         return pkg != null && BridgeService.PACKAGE.contentEquals(pkg)
                 && ACTIVITY_LOG_ID.equals(n.getViewIdResourceName());
@@ -1237,7 +1244,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * @return window id -> bounds of the handles to black out, see {@link #blackOut}
      */
     public Map<Integer, Rect> guardPixels() throws BridgeException {
-        if (LegacyScreenCapture.consentPending()) {
+        if (LegacyScreenCapture.closedToAIs(this)) {
             throw BridgeException.guarded("protected_ui",
                     "SecondPhone is asking for screenshot permission on the phone.");
         }
@@ -1724,7 +1731,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private Capture capture(JSONObject p) throws Exception {
-        if (LegacyScreenCapture.consentPending()) {
+        if (LegacyScreenCapture.closedToAIs(this)) {
             throw BridgeException.guarded("protected_ui",
                     "SecondPhone is asking for screenshot permission on the phone.");
         }
@@ -2448,6 +2455,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
     /** Every press of an AI on a view goes through here. */
     private boolean press(AccessibilityNodeInfo node, int action, Bundle args) throws BridgeException {
         PauseGate.check(this);
+        CharSequence pkg = node.getPackageName();
+        if (pkg != null && BridgeService.PACKAGE.contentEquals(pkg)) {
+            // SecondPhone's own buttons can tell it from what another accessibility tool does for the owner (OwnerTap).
+            args = args == null ? new Bundle() : new Bundle(args);
+            args.putBoolean(OwnerTap.BY_AI, true);
+        }
         return node.performAction(action, args);
     }
 
@@ -3357,9 +3370,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private void guardEditor(ImeEditor e) throws BridgeException {
-        if (BridgeService.PACKAGE.equals(e.pkg)) {
-            throw BridgeException.guarded("protected_ui", "SecondPhone cannot be operated remotely.");
-        }
+        if (BridgeService.PACKAGE.equals(e.pkg) && !Prefs.ownScreenOpen(this)) throw BridgeException.ownScreen(this);
         if (Prefs.sensitiveGuardEnabled(this) && Prefs.sensitiveApps(this).covers(e.pkg)) {
             throw BridgeException.blockedApp(e.pkg);
         }
@@ -3402,10 +3413,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private boolean otherApp(AccessibilityWindowInfo w, String pkg) throws BridgeException {
         String own = windowPackage(w);
         if (own == null || own.isEmpty() || own.equals(pkg)) return false;
-        if (BridgeService.PACKAGE.equals(own)) {
-            throw BridgeException.guarded("protected_ui",
-                    "SecondPhone's own screen cannot be operated or captured remotely.");
-        }
+        if (BridgeService.PACKAGE.equals(own) && !Prefs.ownScreenOpen(this)) throw BridgeException.ownScreen(this);
         if (Prefs.sensitiveGuardEnabled(this) && Prefs.sensitiveApps(this).covers(own)) {
             throw BridgeException.blockedApp(own);
         }
@@ -3692,8 +3700,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Snapshot before = snapshot();
         boolean imeBefore = imeBounds(windowsSafe()) != null;
         if (isProtectedNode(chosen)) throw BridgeException.blockedApp(str(chosen.getPackageName()));
-        if (BridgeService.PACKAGE.equals(str(chosen.getPackageName()))) {
-            throw BridgeException.guarded("protected_ui", "SecondPhone cannot be operated remotely.");
+        if (BridgeService.PACKAGE.equals(str(chosen.getPackageName())) && !Prefs.ownScreenOpen(this)) {
+            throw BridgeException.ownScreen(this);
         }
         JSONObject out = new JSONObject();
         long at = now();
@@ -3783,10 +3791,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 out.put("field_gone", true);
             } else {
                 if (password) out.put("value_masked", true).put("value_matches", matches);
-                else out.put("value", clip(value, 500)).put("value_matches", matches);
+                else out.put("value", clip(ownSafe(target, value), 500)).put("value_matches", matches);
             }
             if (!password && !valueBefore.trim().isEmpty()) {
-                out.put("value_before", clip(valueBefore, 2000));
+                out.put("value_before", clip(ownSafe(target, valueBefore), 2000));
             }
             out.put("outcome", BridgeException.SENT);
         }
@@ -5322,8 +5330,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean verifiedEditor = false;
         if (focused != null) {
             if (isProtectedNode(focused)) throw BridgeException.blockedApp(str(focused.getPackageName()));
-            if (BridgeService.PACKAGE.equals(str(focused.getPackageName()))) {
-                throw BridgeException.guarded("protected_ui", "SecondPhone cannot be operated remotely.");
+            if (BridgeService.PACKAGE.equals(str(focused.getPackageName())) && !Prefs.ownScreenOpen(this)) {
+                throw BridgeException.ownScreen(this);
             }
             if (editor != null) {
                 if (editor.pkg != null && editor.pkg.equals(str(focused.getPackageName()))

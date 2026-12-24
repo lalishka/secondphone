@@ -79,4 +79,5 @@ outside your own network: the body is the content of your notifications.
 
 The webhook URL and the signing secret are settings of the phone's owner: a connected MCP client can neither
 read nor change them, since DroidPod's own screen is off limits to remote input and both fields are masked
-in its screen tree. Neither is written to the device log.
+in its screen tree. If the owner switches on **AIs use SecondPhone's screen**, an AI can write into the fields, but
+still reads neither: they show dots only. Neither is written to the device log.

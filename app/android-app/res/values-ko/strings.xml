@@ -418,6 +418,11 @@
     <string name="hub_window_desc">끄면 허브가 부를 때마다 받아요. 켜면 SecondPhone 을 열고 화면을 한 번 눌러야 1시간이 시작돼요</string>
     <string name="remote_resume_title">AI 가 재개하기</string>
     <string name="remote_resume_desc">끄면 여기서나 USB 케이블로만 재개돼요</string>
+    <string name="own_screen_title">AI 가 세컨폰 화면도 조작</string>
+    <string name="own_screen_desc">끄면 AI 가 이 앱을 누르거나 찍지 못해요. 켜면 다른 앱처럼 쓰지만, 이 스위치와 AI 가 재개하기는 켤 수 없어요</string>
+    <string name="own_screen_risk">속은 AI 가 모르는 AI 를 승인하거나 보호하는 앱을 목록에서 뺄 수 있어요.</string>
+    <string name="toast_owner_only">이건 주인이 이 화면에서 손으로만 켤 수 있어요. 직접 누르셨다면 잠시 뒤 다시 누르세요.</string>
+    <string name="toast_copy_owner_only">AI 는 코드를 복사할 수 없어요. 직접 누르셨다면 잠시 뒤 다시 누르세요.</string>
     <string name="agent_connections_title">AI 가 다른 AI 연결하기</string>
     <string name="agent_connections_desc">켜면 연결된 AI 가 새 AI 를 승인하고 해제해요. 여기서 다시 묻지 않고, 할 때마다 알려 드려요</string>
     <string name="connection_approved_title">AI가 다른 AI를 연결했어요</string>

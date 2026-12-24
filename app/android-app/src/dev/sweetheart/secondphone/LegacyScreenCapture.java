@@ -85,6 +85,11 @@ final class LegacyScreenCapture {
         return isLegacy() && BridgeState.get().legacyConsentPending;
     }
 
+    /** Whether that question keeps AIs out. Not where the owner opened SecondPhone's own screen to them. */
+    static boolean closedToAIs(Context ctx) {
+        return consentPending() && !Prefs.ownScreenOpen(ctx);
+    }
+
     static boolean ready() {
         return isLegacy() && BridgeState.get().legacyScreenshotReady;
     }

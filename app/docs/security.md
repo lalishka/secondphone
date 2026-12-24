@@ -35,8 +35,9 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   request cannot be widened through the consent selector. Re-approving a client as read-only does not downgrade
   already-issued full tokens — revoke the client first to lower existing access.
 - **The code never reaches an agent.** It is redacted from every screen tree, DroidPod's own screen cannot be
-  screenshotted, tapped or typed into through MCP, and on Android 13+ it is left out of the recents
-  thumbnail. A connected agent therefore cannot read the code and hand it to someone else.
+  screenshotted, tapped or typed into through MCP unless the owner switched on **AIs use SecondPhone's screen**,
+  and on Android 13+ it is left out of the recents thumbnail. With that switch on, the code alone is black in
+  every picture ([details](../../docs/security.md#ais-on-secondphones-own-screen)). A connected agent therefore cannot read the code and hand it to someone else.
 - **Revoke All.** One button (with confirmation) deletes every client registration, script a client saved, access token, refresh
   token and pending approval. Tokens stop working on the next request.
 - **Pause** acts when it is pressed and persists across restarts. The question that follows can only take it back. Only minimal `phone_status` remains callable, and `phone_resume` only when the owner switched on **Resume by an AI** (off by default).
@@ -54,9 +55,10 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   keeps sending inputs can still push out older ones. The file is in the app's private storage, and entries
   that left the list can stay in it until it is next compacted, at 1,240 lines at the latest. Revoking
   and restarting keep the log; **Clear** deletes it. It can be read and cleared
-  only on the phone: there is no tool for it, and screen trees leave the list out.
-- **Recents screen.** DroidPod's window is kept out of the app switcher's thumbnails, which a screenshot could
-  otherwise capture. On Android 11 and 12 this also blocks your own screenshots of the DroidPod app.
+  only on the phone: there is no tool for it, and screen trees leave the list out unless AIs may use SecondPhone's screen.
+- **Recents screen.** DroidPod's window is kept out of the app switcher's thumbnails, unless the owner switched on
+  **AIs use SecondPhone's screen**. On Android 11 and 12 this also blocks your own screenshots of the DroidPod app.
+  With the switch on, Android 9 and 10 block your own screenshots while a pairing code is up; an AI's picture leaves only the code black.
 - **Clipboard.** Clients with control access, including existing ones, can read and replace clipboard text.
   On Android 10 and later a read briefly moves focus to DroidPod and may dismiss the keyboard.
   Empty or non-text clips return `clipboard_unavailable`. Sensitive clips, Tailscale keys containing `tskey-`, an auth key saved by an older version, DroidPod secrets and recognized
@@ -90,7 +92,7 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   Agents cannot launch protected apps, read or capture their screens, interact with them, or read or
   answer their notifications. Blocked app calls return `blocked_app`.
   A change counts at once, also for notifications that are already showing. Agents cannot make one: the
-  list is edited only on the phone, where DroidPod's own screen refuses remote input. The system UI, the
+  list is edited only on the phone, where DroidPod's own screen refuses remote input unless the owner opened it to AIs. The system UI, the
   home screen and the current keyboard cannot be protected, because they are part of every screen and
   protecting one would block the whole phone. A protected app also shows up outside its own windows, and the
   guard follows it there as far as it can tell: text of its notifications is left out of the tree of the

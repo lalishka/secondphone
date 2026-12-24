@@ -70,7 +70,8 @@ var appSwitches = map[string]string{
 	"ai_updates":        "off",
 	"ai_resume":         "off",
 	"hub_updates":       "off",
-	"hub_calls_limited": "on", // hub calls only for an hour after the owner taps SecondPhone
+	"hub_calls_limited": "on",  // hub calls only for an hour after the owner taps SecondPhone
+	"ai_own_screen":     "off", // AIs use SecondPhone's own screen; only the owner's hand opens it
 }
 
 var updateModes = []string{"off", "notify", "auto"}
@@ -79,7 +80,7 @@ var settingsTool = map[string]any{
 	"name": "phone_settings",
 	"description": "Read or change SecondPhone's own settings without touching the phone, when the user asks for it. get: script switches, update mode, relay. " +
 		"script: switch a saved script or built-in recipe on or off. updates: off, notify or auto; while ai_updates is off, only stricter. " +
-		"switch: keep_screen_on either way; ai_connections, ai_updates, ai_resume and hub_updates only off, control_indicator and hub_calls_limited only on, and only the user changes them back. " +
+		"switch: keep_screen_on either way; ai_connections, ai_updates, ai_resume, hub_updates and ai_own_screen (AIs use SecondPhone's own screen) only off, control_indicator and hub_calls_limited only on, and only the user changes them back. " +
 		"To move to another relay: 1) relay_try with one of relay.choices: the public relay, or one the owner has set on the phone before. The phone connects there as well and keeps the old address. 2) get until relay.trial.state is ready. " +
 		"3) Connect to relay.trial.mcp_url and call get over that connection, then relay_confirm there or here (with device, the hub does this step). Only then does the phone move; every other AI must be connected again at the new address. " +
 		"Without relay_confirm in 30 minutes nothing changes. relay_cancel ends the trial.",

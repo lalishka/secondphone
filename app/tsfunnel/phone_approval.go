@@ -29,8 +29,9 @@ import (
 //     6-digit code works for phoneApprovalCooldown.
 //   - A wrong number declines the request and counts as a wrong code.
 //   - The answer is given in SecondPhone's own screen, which the
-//     accessibility service refuses to read or tap for a remote AI, through
-//     the loopback control API sealed with the per-launch secret.
+//     accessibility service refuses to tap or capture for a remote AI unless
+//     the owner opened that screen to AIs (Prefs.ownScreenOpen), through the
+//     loopback control API sealed with the per-launch secret.
 //   - The browser holds a secret wait id; the app only sees a separate ref.
 
 const (

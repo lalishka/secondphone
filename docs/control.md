@@ -9,6 +9,7 @@ Everything here is on the phone, in the SecondPhone app.
 | Pause control and webhooks | Tap **Pause** on Home or in the notification, or press and hold the control indicator at the top of the screen. A single tap on the indicator does nothing |
 | Disconnect one assistant | Home → **Connected clients** → **Revoke** next to it |
 | Let a connected AI approve new AIs and revoke them | Home → **Protection & activity** → **AIs connect other AIs** (on for a new install; off on a phone that updated, until you turn it on), or `secondphone approve --by-ai on\|off` over the cable. The phone shows a notice each time ([details](security.md#approval-by-a-connected-ai)) |
+| Let AIs use the SecondPhone app itself | Home → **Protection & activity** → **AIs use SecondPhone's screen** (off by default, [what it means](#ais-on-secondphones-own-screen)) |
 | Disconnect everything | Home → **Connected clients** → **Revoke All** |
 | Keep the AI out of an app | Home → **Protection & activity** → **Protected apps** → **Change** and pick the apps. **Protect sensitive apps** above it must stay on (it is by default) |
 | See what an assistant did | Home → **Protection & activity** → **Recent activity** → **View** |
@@ -31,7 +32,7 @@ The AI is stopped the moment you press **Pause**, before the phone asks **Pause 
 - A tap that was already on its way when you pressed can still land, also on another phone. If text had just gone in, the AI is told that it did and that nothing was submitted.
 - **Resume** in the notification ends the pause it was shown for, not a later one. A button shows what it does: **Pause** on Home never resumes, even if it is a moment behind.
 - If the phone cannot save the pause (storage full), it is paused all the same, and the question, Home and the notifications say that a restart may end it. The warning goes once it is saved after all.
-- An AI cannot answer the question or press **Resume** in the notification. `secondphone pause` over the cable asks nothing.
+- An AI cannot answer the question or press **Resume** in the notification, also where AIs may use SecondPhone's screen. `secondphone pause` over the cable asks nothing.
 
 Resume on the phone, or with `secondphone resume [--serial SERIAL]` over adb. An assistant cannot resume it unless you switch on **Resume by an AI** on the phone (off by default); then one with control access can call `phone_resume`. Resuming restores access for all connected assistants and is recorded in Recent activity. When an AI or the cable resumed it, the phone also shows a notification.
 
@@ -39,13 +40,28 @@ While paused, `setup` stops and asks you to resume first, and `doctor` reports *
 
 Uninstalling SecondPhone or clearing its data ends all access and starts over. The phone's address comes from a key kept in the app's storage, so a later install gets a new address and every assistant has to be connected again. To stop for a while, use **Pause**.
 
+## AIs on SecondPhone's own screen
+
+An AI uses every app you have not protected, except SecondPhone itself. If it should also scroll, tap and type here, switch on **AIs use SecondPhone's screen**. The phone tells you the risk in one sentence, and your tap on **Turn on** opens it. The setting stays through updates; you or an AI can switch it off at any time. On Android 9 and 10 your own screenshots are blocked while it is on and a pairing code is up.
+
+**The risk:** an AI that is tricked, for example by text on a web page, could approve a stranger's AI, take apps off your protected list or clear Recent activity. Leave it off on a phone where that matters more than the convenience.
+
+What stays closed while it is on:
+
+- **The pairing code and the webhook's address and secret.** You still see the code on the phone; in a screenshot its place is black. The two webhook fields show dots, to you as well. An AI's tap on **Copy** next to the code does nothing.
+- **Pause.** While paused no AI reads or taps anything, and its tap from right before the pause does not press **Resume**.
+- **Two switches only your own hand turns on:** this one and **Resume by an AI**. An AI can switch them off.
+- **The hour of Hub calls: 1 hour after opening.** Neither an AI's tap nor its switching the limit on starts it, since it stands for you being there.
+
+On a phone behind a hub, that phone's own switch counts.
+
 ## Report a problem
 
 Settings → **Report a problem** shows the text of a public GitHub issue before anything opens. You can change or delete all of it. **Open GitHub** opens our form in the browser with that text filled in, and you post it yourself. The app never sends a report, an error or a log by itself.
 
 It fills in the app version, the phone model, the Android version and the name of the last error, from a fixed list of names. If the app crashed, it adds the kind of error, the place in our code, the version and the day; the phone keeps only that, not the error's message. It never fills in the phone's address, codes, tokens, the names of your AIs or apps, or anything from the screen or Recent activity's entries. If your own text looks like it holds an address, a code or a password, the app says so once; the decision is yours.
 
-You need a GitHub account. **Copy text** keeps the text for later or for another device; an AI that may use your phone can read the clipboard. A connected AI cannot open or read this window. Once the browser is open it is a page like any other: an AI that may use your phone can use it too, so pause first if one is at work.
+You need a GitHub account. **Copy text** keeps the text for later or for another device; an AI that may use your phone can read the clipboard. A connected AI cannot open or read this window, unless you let AIs use SecondPhone's screen. Once the browser is open it is a page like any other: an AI that may use your phone can use it too, so pause first if one is at work.
 
 ## What protects the phone
 

@@ -11,7 +11,7 @@ import org.json.JSONObject;
  */
 final class AgentSwitches {
     static final String[] NAMES = {"keep_screen_on", "control_indicator", "ai_connections", "ai_updates", "ai_resume",
-            "hub_updates", "hub_calls_limited"};
+            "hub_updates", "hub_calls_limited", "ai_own_screen"};
 
     private AgentSwitches() {
     }
@@ -24,6 +24,7 @@ final class AgentSwitches {
             case "ai_updates":
             case "ai_resume":
             case "hub_updates":
+            case "ai_own_screen":
                 return !on;
             case "control_indicator":
             case "hub_calls_limited":
@@ -55,6 +56,8 @@ final class AgentSwitches {
                 return Prefs.hubUpdatesEnabled(ctx);
             case "hub_calls_limited":
                 return Prefs.hubWindowEnabled(ctx);
+            case "ai_own_screen":
+                return Prefs.ownScreenOpen(ctx);
             default:
                 throw new IllegalArgumentException(name);
         }
@@ -85,6 +88,8 @@ final class AgentSwitches {
             case "hub_calls_limited":
                 HubWindow.limitedByAgent(ctx);
                 break;
+            case "ai_own_screen":
+                return Prefs.setOwnScreenOpen(ctx, on);
             default:
                 return false;
         }
@@ -107,6 +112,8 @@ final class AgentSwitches {
                 return R.string.hub_updates_title;
             case "hub_calls_limited":
                 return R.string.hub_window_title;
+            case "ai_own_screen":
+                return R.string.own_screen_title;
             default:
                 return R.string.activity_event_other;
         }

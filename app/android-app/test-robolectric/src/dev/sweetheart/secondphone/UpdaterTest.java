@@ -271,6 +271,78 @@ public class UpdaterTest {
         assertEquals("the owner's button does not wait", 1, sessions().size());
     }
 
+    /** Between the daily check and the moment the phone is idle a newer release, or a later time, may have come. */
+    @Test
+    public void theAutomaticModeLooksAgainBeforeItInstalls() throws Exception {
+        String later = "99.0.1", sha = FakeReleases.sha256(APK);
+        long tomorrow = System.currentTimeMillis() / 1000 + 86_400;
+        Runnable newer = () -> {
+            github.publish(later, APK);
+            github.approve(later, sha, false, tomorrow);
+        };
+        Runnable postponed = () -> github.approve(NEW, sha, false, tomorrow);
+        Runnable withdrawn = () -> github.location = UpdateRules.RELEASES + "/tag/v" + Updater.currentVersion(ctx);
+        Runnable offline = () -> github.location = null;
+        Runnable[] changes = {newer, postponed, withdrawn, offline};
+        Prefs.setUpdateMode(ctx, UpdateRules.MODE_AUTO);
+        screenOn(false);
+        for (boolean whileItDownloads : new boolean[] {false, true}) {
+            for (int i = 0; i < changes.length; i++) {
+                String which = i + (whileItDownloads ? " while it downloads" : " before it starts");
+                github.publish(NEW, APK);
+                check();
+                assertEquals(which, NEW, BridgeState.get().updateLatest);
+                github.asked.clear();
+                if (whileItDownloads) github.afterwards = changes[i];
+                else changes[i].run();
+                auto();
+                github.afterwards = () -> { };
+                assertEquals(which, 0, sessions().size());
+                assertEquals(which, UpdateRules.IDLE, BridgeState.get().updatePhase);
+                assertEquals(which, i == 3 ? UpdateRules.CHECK_FAILED : "", BridgeState.get().updateError);
+                assertEquals(which, whileItDownloads, github.asked.stream().anyMatch(u -> u.endsWith(".apk")));
+                github.asked.clear();
+                if (i < 3) auto();
+                assertFalse(which + ": not fetched again", github.asked.stream().anyMatch(u -> u.endsWith(".apk")));
+                assertEquals(which, i == 0 ? later : i == 2 ? "" : NEW, BridgeState.get().updateLatest);
+            }
+        }
+        github.publish(NEW, APK);
+        check();
+        auto();
+        assertHandedOver();
+    }
+
+    /** The version may change between the look at its time and the start. */
+    @Test
+    public void theAutomaticModeKeepsToTheTimeOfWhatItInstalls() throws Exception {
+        Prefs.setUpdateMode(ctx, UpdateRules.MODE_AUTO);
+        github.approve(NEW, FakeReleases.sha256(APK), false, System.currentTimeMillis() / 1000 + 86_400);
+        check();
+        github.asked.clear();
+        try {
+            ReflectionHelpers.callStaticMethod(Updater.class, "start", ReflectionHelpers.ClassParameter.from(Context.class, ctx),
+                    ReflectionHelpers.ClassParameter.from(Class.forName("dev.sweetheart.secondphone.Updater$Asking"), null),
+                    ReflectionHelpers.ClassParameter.from(boolean.class, true),
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+        } catch (RuntimeException refused) {
+            assertTrue(String.valueOf(refused.getCause()), refused.getCause() instanceof BridgeException);
+        }
+        TestApp.settle();
+        assertEquals(0, sessions().size());
+        assertTrue(github.asked.isEmpty());
+    }
+
+    /** The owner's button and an AI that may update take what was found, as before. */
+    @Test
+    public void onlyTheAutomaticModeWaitsForTheTime() throws Exception {
+        check();
+        github.afterwards = () -> github.approve(NEW, FakeReleases.sha256(APK), false, System.currentTimeMillis() / 1000 + 86_400);
+        Updater.start(ctx);
+        TestApp.settle();
+        assertHandedOver();
+    }
+
     @Test
     public void onlyTheAutomaticModeInstallsByItself() throws Exception {
         for (String mode : new String[] {UpdateRules.MODE_NOTIFY, UpdateRules.MODE_OFF}) {

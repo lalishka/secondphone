@@ -43,7 +43,7 @@ Every moving part lives inside one Android APK (`dev.sweetheart.secondphone`): a
 - **Security invariants (non-negotiable):**
   - No static credentials; OAuth 2.0 with PKCE S256 or Device Flow; `Revoke All` revokes 100% of remote access.
   - Persistent `Pause` kill switch (`KEY_PAUSED` / `DROIDPOD_PAUSED=1`).
-  - Pairing code never reaches remote clients (`IMPORTANT_FOR_ACCESSIBILITY_NO`, `PhoneAccessibilityService.ownSafe` redaction, `protected_ui` blocks remote screenshots/input on DroidPod screens, `setRecentsScreenshotEnabled(false)` on API 33+).
+  - Pairing code never reaches remote clients (`IMPORTANT_FOR_ACCESSIBILITY_NO`, `PhoneAccessibilityService.ownSafe` redaction, `protected_ui` blocks remote screenshots/input on DroidPod screens, `setRecentsScreenshotEnabled(false)` on API 33+; while the owner lets AIs use SecondPhone's screen, `SecretText` keeps the code out of every picture instead).
   - Webhook URL and signing secret use password-type masking and redaction, never logged.
   - Sensitive App Guard (`SensitiveApps.java`) on by default; the list starts empty and only the owner edits it on the phone.
   - No personal phone addresses, device serials, or non-English strings committed to repo files or screenshots.

@@ -105,10 +105,16 @@ public class HubWindowTest {
             Prefs.setHubWindow(TestApp.app(), true);
             Screen s = Screen.launch(new Transcript(tsfunnel));
             hubWindowRequests(tsfunnel);
-            ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", SystemClock.uptimeMillis());
+            AiInputs.Input input = AiInputs.begin(false);
             touch(s, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP);
-            assertEquals("just after an input", "", hubWindowRequests(tsfunnel));
+            assertEquals("during an input", "", hubWindowRequests(tsfunnel));
+            long at = SystemClock.uptimeMillis();
+            AiInputs.end(input, true);
             SystemClock.sleep(1_500L);
+            MotionEvent late = MotionEvent.obtain(at, at, MotionEvent.ACTION_UP, 5, 5, 0);
+            s.activity.dispatchTouchEvent(late);
+            late.recycle();
+            assertEquals("one that the screen got to late", "", hubWindowRequests(tsfunnel));
             touch(s, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP);
             assertEquals("later", HOUR, hubWindowRequests(tsfunnel));
         }

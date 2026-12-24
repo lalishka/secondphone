@@ -70,9 +70,9 @@ final class IntentTool {
         if (subject != null) r.extras.put(IntentPolicy.EXTRA_SUBJECT, subject);
 
         SensitiveApps protectedApps = protectedApps(ctx);
-        IntentPolicy.Verdict v = IntentPolicy.check(r, protectedApps);
+        IntentPolicy.Verdict v = IntentPolicy.check(r, protectedApps, Prefs.ownScreenOpen(ctx));
         if (!v.ok) {
-            if ("blocked_app".equals(v.code)) throw BridgeException.blockedApp(r.pkg);
+            if ("blocked_app".equals(v.code)) throw refused(ctx, r.pkg);
             throw BridgeException.notSent(v.code, v.message);
         }
 
@@ -126,7 +126,7 @@ final class IntentTool {
                 missingPermission = ai.permission;
                 continue;
             }
-            if (r.pkg == null && IntentPolicy.target(ai.packageName, protectedApps) != null) continue;
+            if (r.pkg == null && IntentPolicy.target(ai.packageName, protectedApps, Prefs.ownScreenOpen(ctx)) != null) continue;
             String name = r.pkg != null ? ai.name : ai.packageName + "/" + ai.name;
             if (!candidates.contains(name)) candidates.add(name);
             if (def != null && def.activityInfo != null && ai.packageName.equals(def.activityInfo.packageName)
@@ -217,16 +217,22 @@ final class IntentTool {
         }
         // Still the app that was in front before: the start went nowhere new.
         if (now != null && now.equals(previous)) return null;
-        String after = IntentPolicy.afterLaunch(target, now, protectedApps);
+        String after = IntentPolicy.afterLaunch(target, now, protectedApps, Prefs.ownScreenOpen(ax));
         if ("blocked_app".equals(after)) {
             // After a pause the screen is the owner's, whatever shows on it.
             boolean home = !PauseGate.stopped(ax);
             if (home) ax.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
             throw BridgeException.guarded("blocked_app",
-                    BridgeException.BLOCKED_APP_MESSAGE + (home ? " (SecondPhone went home.)" : ""))
+                    (BridgeService.PACKAGE.equals(now) ? BridgeException.ownScreenClosed(ax)
+                            : BridgeException.BLOCKED_APP_MESSAGE) + (home ? " (SecondPhone went home.)" : ""))
                     .put("outcome_detail", "sent_then_left");
         }
         return after;
+    }
+
+    /** The refusal of an app that no AI may start now: a protected one, or SecondPhone itself. */
+    static BridgeException refused(Context ctx, String pkg) {
+        return BridgeService.PACKAGE.equals(pkg) ? BridgeException.ownApp(ctx) : BridgeException.blockedApp(pkg);
     }
 
     /** How long the after-launch check waits for the start to show. */

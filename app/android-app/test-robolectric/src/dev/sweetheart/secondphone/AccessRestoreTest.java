@@ -286,9 +286,9 @@ public class AccessRestoreTest {
     }
 
     @Test public void reconnectsAServiceAndroidLeftInTheList() throws Exception {
-        connectsWhenListed();
-        // Listed from the start, so the thread connects it whether or not the list was written again.
         PhoneAccessibilityService.instance = null;
+        // Listed from the start, so the thread connects it whether or not the list was written again.
+        connectsWhenListed();
         String said = call("{}").optString("accessibility");
         assertTrue(said, said.equals("reconnected") || said.equals("on"));
         assertEquals(OTHER + ":" + OWN, list());

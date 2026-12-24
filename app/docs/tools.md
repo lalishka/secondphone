@@ -14,7 +14,7 @@ line per node.
 | `phone_screenshot` | Visual fallback for canvases, WebViews and images: a JPEG with optional `grid`, `grid_step`, `zoom` and `crop`. See [image coordinates](#image-coordinates). `wait_still` [waits for the picture to stop changing](#wait-until-the-picture-is-still) first. On Android 10 and older the user has to enable it first, as described below |
 | `phone_wait` | Wait up to 10 s for `text`, `text_gone` (optional `exact: true`), `package` and/or a node matching [selector](#selectors) keys (`desc`, `hint`, `text_regex`, `res_id`, `class`, `within`), then return the screen. Use instead of polling |
 | `phone_click` | Click by `node_id`, a [selector](#selectors), or `x`/`y` (`coord_space: "screenshot"` for image pixels); `long_click`, `double_click` and `return_screenshot`. Never delivered twice |
-| `phone_clipboard` | `{"action":"read"}` returns the first clipboard item's text. `{"action":"write","text":"hello"}` replaces the clipboard without pasting. Both require control access and an unlocked screen. Both are refused while DroidPod or a protected app is visible. |
+| `phone_clipboard` | `{"action":"read"}` returns the first clipboard item's text. `{"action":"write","text":"hello"}` replaces the clipboard without pasting. Both require control access and an unlocked screen. Both are refused while a protected app is visible, or DroidPod unless the owner switched on **AIs use SecondPhone's screen**. |
 | `phone_type` | Set the text of the focused field, of `node_id`, or of the field a `target` [selector](#selectors) names (any Unicode); `append`, `submit` (the field's IME action) |
 | `phone_scroll` | Scroll by `direction`, keep going `until_text` is visible (optional `exact: true`), or swipe between screen or [image coordinates](#image-coordinates) |
 | `phone_drag` | Press, optionally hold (`hold_ms`, default 500 ms for long-press drags; `0` for immediate slider/canvas drags), and drag between nodes, selectors, or screen/[image coordinates](#image-coordinates); `return_screenshot` |
@@ -292,7 +292,7 @@ that repeats further down (`OK`, a date, an amount) is kept. A row's `text` is i
   Rows that arrive meanwhile are kept and the list goes on. A list that shows no readable rows after the
   second look stops with `stopped_by: "no_progress"`; neither that nor `budget` sets `reached_end`.
 - Before every scroll it checks again that DroidPod is not paused, the same app is in front, and no
-  protected app or DroidPod's own screen is showing; whatever it finds stops the list there.
+  protected app or (unless the owner opened it to AIs) DroidPod's own screen is showing; whatever it finds stops the list there.
 - Rows matching `group_selector` are section headers such as dates: they are not returned, and the rows
   after one carry its text as `group`. This works with `item_res_id` too: headers between the items are
   collected along with them.
@@ -522,6 +522,7 @@ the owner did. An AI that another AI let in only reads the settings (`approved_b
 | `ai_resume` | off | Resume by an AI |
 | `hub_updates` | off | Updates through the hub (the owner turns it on over the cable) |
 | `hub_calls_limited` | on | Hub calls: 1 hour after opening. Through a hub this shuts the caller itself out |
+| `ai_own_screen` | off | AIs use SecondPhone's screen (0.4.18) |
 
 To move to another relay: call `relay_try`; call `get` until `relay.trial.state` is `ready` (certificates can take a few
 minutes); connect to `relay.trial.mcp_url` (a new sign-in) and call `get` there; then call `relay_confirm`, there or at the
@@ -613,7 +614,7 @@ it). How the app tells these apart: [security.md](../../docs/security.md#turning
 - **Clipboard:** `phone_clipboard` `read` returns what is on the clipboard, a copied password too. It is
   never written to the activity log, the journal or the app log. SecondPhone's own keys and text from a
   protected app are refused with `clipboard_protected`.
-- **Protections:** `blocked_app` and `blocked_notification` (the protected list), `protected_ui` (DroidPod's own screen) and, over
+- **Protections:** `blocked_app` and `blocked_notification` (the protected list), `protected_ui` (DroidPod's own screen, unless the owner switched on **AIs use SecondPhone's screen**; the message names the switch) and, over
   HTTP, `503 server_paused` are refusals by design. `phone_open_url` (and a script's `openUrl`) to
   DroidPod's own address is `protected_ui` too: an agent cannot open the owner pages on the phone. Each `hint` says how to move on; none of them can be
   switched off through MCP.

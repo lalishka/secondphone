@@ -563,6 +563,10 @@ final class Updater {
                 throw BridgeException.notSent(UpdateRules.NOT_APPROVED,
                         "The owner has not approved this release, or halted it.");
             }
+            // It may be another release than the one whose time autoIfDue looked at.
+            if (auto && System.currentTimeMillis() < approval.notBeforeMs) {
+                throw BridgeException.notSent(UpdateRules.NOT_APPROVED, "The time for installing this release by itself has not come.");
+            }
             next = new Job(ctx, version, clientId, approval, auto, ignoreReads);
             job = next;
             BridgeState.update(bs -> {
@@ -614,6 +618,7 @@ final class Updater {
             code = UpdateRules.BUSY;
             if (!ControlClient.beginUpdate(j.clientId, j.ignoreReads)) throw new Failure(UpdateRules.BUSY);
             j.gated = true;
+            if (j.auto) lookAgain(j);
             code = UpdateRules.DOWNLOAD_FAILED;
             File apk = new File(downloadDir(ctx), "droidpod.apk");
             String sha256 = download(j, apk);
@@ -632,6 +637,16 @@ final class Updater {
             deleteDownloads(ctx);
             if (awake != null && awake.isHeld()) awake.release();
         }
+    }
+
+    /**
+     * What the phone installs by itself was found up to a day ago. It has to be the latest release still, and its time
+     * must have come; if not, the job ends without an error and what was found now waits for its own time.
+     */
+    private static void lookAgain(Job j) throws Failure {
+        if (!check(j.ctx)) throw new Failure(UpdateRules.CHECK_FAILED);
+        Approval now = j.version.equals(BridgeState.get().updateLatest) ? keptApproval(j.ctx, j.version) : null;
+        if (now == null || System.currentTimeMillis() < now.notBeforeMs) throw new Failure("");
     }
 
     /** Fetches the APK into the app's private storage and returns its SHA-256, which matches the release's list. */
@@ -732,6 +747,7 @@ final class Updater {
             }
             if (!written.equals(sha256)) throw new Failure(UpdateRules.VERIFY_FAILED);
             j.session = id;
+            if (j.auto) lookAgain(j);
             // Waits for the input that is running, so it can still report what it did.
             RpcDispatcher.betweenInputs(() -> {
                 j.installingSince = SystemClock.elapsedRealtime();
@@ -745,7 +761,8 @@ final class Updater {
             } catch (IOException e) {
                 still = null;
             }
-            if (still == null || !still.holds(System.currentTimeMillis()) || !still.apkSha256.equals(sha256)) {
+            long now = System.currentTimeMillis();
+            if (still == null || !still.holds(now) || !still.apkSha256.equals(sha256) || j.auto && now < still.notBeforeMs) {
                 throw new Failure(UpdateRules.NOT_APPROVED);
             }
             ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).edit()
@@ -834,7 +851,7 @@ final class Updater {
                 .remove(Prefs.KEY_UPDATE_FROM).remove(Prefs.KEY_UPDATE_NOTES).apply();
         NotificationManager nm = (NotificationManager) j.ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(NOTIFICATION_ID);
-        Log.w(TAG, "update to " + j.version + " ended: " + code);
+        Log.w(TAG, "update to " + j.version + " ended: " + (code.isEmpty() ? "no longer due" : code));
     }
 
     private static void abandon(PackageInstaller installer, int session) {

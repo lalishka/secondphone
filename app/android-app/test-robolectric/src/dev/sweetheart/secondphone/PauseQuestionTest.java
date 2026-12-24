@@ -870,7 +870,7 @@ public class PauseQuestionTest {
 
     /** An AI's input of 80 ms, and when its touch went down. */
     private static long anAisTouch() {
-        AiInputs.Input input = AiInputs.begin();
+        AiInputs.Input input = AiInputs.begin(Prefs.ownScreenOpen(TestApp.app()));
         long at = SystemClock.uptimeMillis();
         later(80);
         ended(input);
@@ -972,7 +972,7 @@ public class PauseQuestionTest {
             for (long after : new long[] {-1, 0, 1, 250, 999}) {
                 for (long made : new long[] {-500, -1, 0, 40, 80, 300}) {
                     long from = SystemClock.uptimeMillis();
-                    AiInputs.Input input = AiInputs.begin();
+                    AiInputs.Input input = AiInputs.begin(Prefs.ownScreenOpen(TestApp.app()));
                     lock.lock();
                     later(80);
                     if (after >= 0) {

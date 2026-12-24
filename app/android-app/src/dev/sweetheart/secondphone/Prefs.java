@@ -300,6 +300,31 @@ final class Prefs {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_REMOTE_RESUME, enabled).apply();
     }
 
+    /** AIs may use SecondPhone's own screen like any other app's. Off by default. */
+    static final String KEY_OWN_SCREEN = "own_screen_ai";
+
+    /**
+     * Whether SecondPhone's own screen is open to AIs. What stays closed all the same: the pairing code and the
+     * webhook's values (redactOwnSecrets, SecretText), everything while paused, and the two switches that only the
+     * owner's hand turns on, this one and Resume by an AI (OwnerTap).
+     */
+    static boolean ownScreenOpen(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_OWN_SCREEN, false);
+    }
+
+    /**
+     * On only from the app's own screen (MainActivity.askOwnScreen), off also by an AI (AgentSwitches).
+     *
+     * @return false if it could not be written down; an on is then taken back
+     */
+    static boolean setOwnScreenOpen(Context ctx, boolean open) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        boolean saved = sp.edit().putBoolean(KEY_OWN_SCREEN, open).commit();
+        if (!saved && open) sp.edit().putBoolean(KEY_OWN_SCREEN, false).commit();
+        Log.i(TAG, "own_screen_ai=" + open + " saved=" + saved);
+        return saved;
+    }
+
     public static final String KEY_AGENT_CONNECTIONS = "agent_connections";
     /** A phone that updated: Home asks whether to turn it on, until the owner answers. */
     static final String KEY_CONNECTIONS_OFFER = "agent_connections_offer";

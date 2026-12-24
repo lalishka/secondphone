@@ -390,6 +390,11 @@
     <string name="hub_window_desc">Desactivado: siempre que el hub llame. Activado: abre SecondPhone y toca su pantalla para empezar la hora</string>
     <string name="remote_resume_title">Reanudar desde una IA</string>
     <string name="remote_resume_desc">Desactivado: la pausa solo termina aquí o por el cable USB</string>
+    <string name="own_screen_title">Las IA usan la pantalla de SecondPhone</string>
+    <string name="own_screen_desc">Desactivado: las IA no pueden tocar ni capturar esta app. Activado: la usan como cualquier otra, salvo para activar este interruptor o Reanudar desde una IA</string>
+    <string name="own_screen_risk">Una IA engañada podría aprobar la IA de un desconocido o quitar apps de tu lista de protegidas.</string>
+    <string name="toast_owner_only">Solo tú puedes activarlo, a mano en esta pantalla. Si fuiste tú, toca otra vez en un momento.</string>
+    <string name="toast_copy_owner_only">Las IA no pueden copiar el código. Si fuiste tú, toca otra vez en un momento.</string>
     <string name="agent_connections_title">Las IA conectan otras IA</string>
     <string name="agent_connections_desc">Activado: una IA conectada puede aprobar y revocar otras sin preguntar aquí. Recibes un aviso cada vez</string>
     <string name="connection_approved_title">Una IA conectó otra IA</string>
