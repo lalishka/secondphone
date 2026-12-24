@@ -40,6 +40,15 @@ final class ControlClient {
         });
     }
 
+    /** Pauses tsfunnel without asking first how it is; {@link #syncControl} puts right what has changed since. */
+    static void tellPaused() {
+        try {
+            control("POST", "/control/pause", new JSONObject().put("paused", true));
+        } catch (Exception e) {
+            // Not running. It is told the setting when it starts.
+        }
+    }
+
     /** Reads tsfunnel's state and makes its pause flag match the preference. */
     static void syncControl(Context ctx) {
         try {

@@ -174,6 +174,10 @@ final class RpcDispatcher {
                 if ("resume".equals(action)) {
                     PhoneAccessibilityService.rejectUnknownKeys(p, NO_KEYS, true, "phone_resume", null);
                     if (callerId.isEmpty()) throw BridgeException.notSent("insufficient_scope", "Missing caller.");
+                    if (PauseActivity.isAsking()) {
+                        throw BridgeException.guarded("paused",
+                                "The owner just pressed Pause and is being asked on the phone whether to stay paused.");
+                    }
                     BridgeService.resume(ctx, callerName(callerName, callerId));
                     result = new JSONObject().put("ok", true).put("paused", false).put("outcome", BridgeException.SENT);
                 } else {

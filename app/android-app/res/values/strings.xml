@@ -61,7 +61,7 @@
     <string name="action_dismiss">Dismiss</string>
 
     <string name="banner_paused_title">Paused</string>
-    <string name="banner_paused_detail">An AI with control can resume. Revoke to disconnect it.</string>
+    <string name="banner_paused_detail">Only you turn it back on: here, or from a computer on the USB cable.</string>
     <string name="banner_reconnecting_title">Offline</string>
     <string name="banner_live_title">Connected</string>
     <string name="banner_live_detail">%1$s · %2$s · TLS active</string>
@@ -247,7 +247,7 @@
     <string name="channel_alerts_desc">New AI connection approvals, connectivity and battery restrictions</string>
     <string name="status_starting">Starting…</string>
     <string name="status_standalone_starting">SecondPhone standalone starting...</string>
-    <string name="status_paused">Paused. Remote access can resume from a connected AI with control.</string>
+    <string name="status_paused">Paused. Remote access is off.</string>
     <string name="status_missing_binary">Missing libtsfunnel.so at %1$s</string>
     <string name="status_ts_stopped">Connection process stopped (%1$d). Restarting…</string>
     <string name="status_supervisor_error">Error: %1$s</string>
@@ -472,4 +472,27 @@
     <string name="connections_offer_desc">A connected AI could approve new AIs and revoke them, without a cable or a tap here. You get a notice each time. It is off now.</string>
     <string name="action_turn_on">Turn on</string>
     <string name="action_not_now">Not now</string>
+    <string name="pause_question_title">Pause SecondPhone?</string>
+    <string name="pause_question_now">The AI is stopped while you decide. Cancel lets it go on.</string>
+    <string name="pause_question_ends_here">If you pause, only you turn it back on: on this phone, or from a computer on its USB cable.</string>
+    <string name="pause_question_ends_ai">If you pause, a connected AI can still turn it back on: Resume by an AI is on.</string>
+    <string name="pause_question_yes">Pause</string>
+    <string name="notification_resume">Turn back on</string>
+    <string name="banner_paused_detail_ai">You or a connected AI can turn it back on: Resume by an AI is on.</string>
+    <string name="report_title">Report a problem</string>
+    <string name="report_desc">Write it as a public post on GitHub. You see and edit the text first. The app never sends anything by itself.</string>
+    <string name="report_public">This becomes a public post on GitHub that anyone can read. Only the text shown here is filled in, and you post it yourself. It needs a GitHub account.</string>
+    <string name="report_what">What happened?</string>
+    <string name="report_steps">Steps to reproduce</string>
+    <string name="report_version">SecondPhone version</string>
+    <string name="report_device">Phone model and Android version</string>
+    <string name="report_error">Last error name</string>
+    <string name="report_security">Is it a security problem? Do not write it here. Report it privately.</string>
+    <string name="report_security_open">Open the private report</string>
+    <string name="report_open">Open GitHub</string>
+    <string name="report_copy">Copy text</string>
+    <string name="report_clip">Problem report</string>
+    <string name="report_looks_private">Something here looks like an address, a code or a password. Anyone will be able to read it. Remove it, or tap Open GitHub again.</string>
+    <string name="report_too_long">The text is too long to fill in, so it was copied. Paste it on GitHub.</string>
+    <string name="report_no_browser">No browser could be opened, so the text was copied.</string>
 </resources>

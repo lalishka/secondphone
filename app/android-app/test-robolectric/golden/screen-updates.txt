@@ -159,6 +159,9 @@ Text "SecondPhone <version>"
 + LinearLayout tappable
 +   Text "System checks"
 +   Text "5/5 ready · Show"
++ Text "Report a problem"
++ Text "Write it as a public post on GitHub. You see and edit the text first. The app never sends anything by itself."
++ Button "Report a problem" plain tappable
 + Text "SecondPhone v<version> · OAuth 2.0 (PKCE S256) · Relay"
 > state: the update is in
   state updateLatest: "99.0.0" -> ""

@@ -165,7 +165,20 @@ public class BridgeService extends Service {
             if (paused) svc.controlOwner = "";
             svc.postStatus();
         }
-        ControlClient.controlPool.execute(() -> ControlClient.syncControl(app));
+        ControlClient.controlPool.execute(() -> {
+            // Told even if the owner has cancelled by now: what runs there ends with the press.
+            if (paused) ControlClient.tellPaused();
+            ControlClient.syncControl(app);
+        });
+    }
+
+    /**
+     * The owner pressed Pause. It is saved and everything stops first; the question that follows
+     * ({@link PauseActivity}) can only take it back.
+     */
+    static void pauseByOwner(Context ctx) {
+        setPaused(ctx, true);
+        PauseActivity.ask(ctx);
     }
 
     /** Only a state change posts a notice, even if adb and an MCP client race. */
@@ -363,10 +376,10 @@ public class BridgeService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // The notification targets this non-exported service. A stale tap can
-        // only pause, never resume.
+        // The notification targets this non-exported service, which pauses on a locked phone too. A stale tap
+        // can only pause, never resume: that is another button, with another target (PauseActivity).
         if (intent != null && ACTION_PAUSE.equals(intent.getAction())) {
-            if (!Prefs.isPaused(this)) setPaused(this, true);
+            if (!Prefs.isPaused(this)) pauseByOwner(this);
             return START_STICKY;
         }
         return START_STICKY;
@@ -526,6 +539,9 @@ public class BridgeService extends Service {
             PendingIntent pause = PendingIntent.getService(this, 0, stop,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             b.addAction(new Notification.Action.Builder(null, getString(R.string.notification_pause), pause).build());
+        } else {
+            b.addAction(new Notification.Action.Builder(null, getString(R.string.notification_resume),
+                    PauseActivity.resumeIntent(this)).build());
         }
         return b.setContentTitle(title)
                 .setOnlyAlertOnce(true)

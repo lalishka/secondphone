@@ -68,6 +68,9 @@ final class TestApp {
         ReflectionHelpers.setStaticField(Updater.class, "lastTryElapsed", -1L);
         // No test may reach GitHub.
         ReflectionHelpers.setStaticField(Updater.class, "net", new FakeReleases());
+        ReflectionHelpers.setStaticField(PauseActivity.class, "pressedAt", 0L);
+        ReflectionHelpers.setStaticField(PauseActivity.class, "openingUntil", 0L);
+        ReflectionHelpers.setStaticField(PauseActivity.class, "showing", false);
         LegacyScreenCapture.setBackendForTest(null);
         ReflectionHelpers.setStaticField(BridgeService.class, "lastAlertKey", "");
         ReflectionHelpers.setStaticField(BridgeService.class, "instance", null);
@@ -145,7 +148,8 @@ final class TestApp {
     private static final String[] ACTIVITY_THREADS = {
         "droidpod-revoke-one", "droidpod-revoke", "droidpod-pairing-unlock", "droidpod-webhook-test",
         "droidpod-script-policy", "droidpod-script-code", "droidpod-script-update", "droidpod-script-delete",
-        "droidpod-activity", "droidpod-activity-clear", "droidpod-guard-apps", "droidpod-phone-approval"
+        "droidpod-activity", "droidpod-activity-clear", "droidpod-guard-apps", "droidpod-phone-approval",
+        "droidpod-report"
     };
 
     /**

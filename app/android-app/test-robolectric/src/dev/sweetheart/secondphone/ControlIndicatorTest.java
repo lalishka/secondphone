@@ -149,7 +149,8 @@ public class ControlIndicatorTest {
         bridge.onStartCommand(intent, 0, 2);
         assertTrue(Prefs.isPaused(service));
         assertFalse(title().contains("Muse"));
-        assertTrue(notification().actions == null || notification().actions.length == 0);
+        assertEquals(1, notification().actions.length);
+        assertEquals("다시 켜기", notification().actions[0].title.toString());
     }
 
     private TextView showLabel() throws Exception {

@@ -61,7 +61,7 @@
     <string name="action_dismiss">关闭</string>
 
     <string name="banner_paused_title">已暂停</string>
-    <string name="banner_paused_detail">有控制权限的 AI 可以恢复。撤销授权即可断开。</string>
+    <string name="banner_paused_detail">只能由你重新开启：在这里，或通过 USB 数据线连接的电脑。</string>
     <string name="banner_reconnecting_title">离线</string>
     <string name="banner_live_title">已连接</string>
     <string name="banner_live_detail">%1$s · %2$s · TLS 已启用</string>
@@ -241,7 +241,7 @@
     <string name="channel_alerts_desc">新 AI 连接批准、连接状态和电池限制提醒</string>
     <string name="status_starting">正在启动…</string>
     <string name="status_standalone_starting">SecondPhone 独立模式正在启动…</string>
-    <string name="status_paused">已暂停。有控制权限的 AI 可以恢复访问。</string>
+    <string name="status_paused">已暂停。远程访问已关闭。</string>
     <string name="status_missing_binary">缺少 libtsfunnel.so，路径为 %1$s</string>
     <string name="status_ts_stopped">连接进程已停止（%1$d），正在重启…</string>
     <string name="status_supervisor_error">错误：%1$s</string>
@@ -429,4 +429,27 @@
     <string name="connections_offer_desc">开启后，已连接的 AI 无需数据线或在此点按，即可批准和撤销其他 AI。每次都会通知你。目前已关闭。</string>
     <string name="action_turn_on">开启</string>
     <string name="action_not_now">以后再说</string>
+    <string name="pause_question_title">要暂停 SecondPhone 吗？</string>
+    <string name="pause_question_now">在你决定期间，AI 已停止。点取消会让它继续。</string>
+    <string name="pause_question_ends_here">暂停后只能由你重新开启：在这台手机上，或通过 USB 数据线连接的电脑。</string>
+    <string name="pause_question_ends_ai">暂停后，已连接的 AI 仍可重新开启：“允许 AI 恢复”已打开。</string>
+    <string name="pause_question_yes">暂停</string>
+    <string name="notification_resume">重新开启</string>
+    <string name="banner_paused_detail_ai">你或已连接的 AI 可以重新开启：“允许 AI 恢复”已打开。</string>
+    <string name="report_title">报告问题</string>
+    <string name="report_desc">以公开帖子的形式写到 GitHub。你可以先查看并修改文字。应用不会自行发送任何内容。</string>
+    <string name="report_public">这会成为 GitHub 上任何人都能看到的公开帖子。只会填入这里显示的文字，并由你自己发布。需要 GitHub 账号。</string>
+    <string name="report_what">发生了什么？</string>
+    <string name="report_steps">重现步骤</string>
+    <string name="report_version">SecondPhone 版本</string>
+    <string name="report_device">手机型号和 Android 版本</string>
+    <string name="report_error">最近的错误名称</string>
+    <string name="report_security">是安全问题吗？请不要写在这里，请私下报告。</string>
+    <string name="report_security_open">打开私密报告</string>
+    <string name="report_open">打开 GitHub</string>
+    <string name="report_copy">复制文字</string>
+    <string name="report_clip">问题报告</string>
+    <string name="report_looks_private">这里有内容看起来像地址、代码或密码，任何人都能看到。请删除它，或再点一次“打开 GitHub”。</string>
+    <string name="report_too_long">文字太长，无法全部填入，已复制。请粘贴到 GitHub。</string>
+    <string name="report_no_browser">无法打开浏览器，文字已复制。</string>
 </resources>

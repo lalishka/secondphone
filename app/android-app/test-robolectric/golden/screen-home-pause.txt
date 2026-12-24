@@ -41,7 +41,8 @@ Text "SecondPhone <version>"
 > tap "Pause"
   state scriptsKnown: false -> true
   pref paused: null -> true
-  toast: "Paused. Remote access is off."
+  opens: .PauseActivity
+  sent to tsfunnel: POST /control/pause {"paused":true}
   sent to tsfunnel: GET /control/status
   sent to tsfunnel: POST /control/pause {"paused":true}
 == paused (changes)
@@ -50,7 +51,7 @@ Text "SecondPhone <version>"
 - Text "Relay · No clients paired yet · TLS active\nYou can unplug the USB cable. Keep the phone charged and online; unlock it once after a restart."
 - Button "Pause" plain tappable
 + Text "Paused"
-+ Text "An AI with control can resume. Revoke to disconnect it."
++ Text "Only you turn it back on: here, or from a computer on the USB cable."
 + Button "Resume" highlighted tappable
   ...
   Text "https://k7x2m.sp.log8.kr/mcp"
@@ -84,7 +85,7 @@ Text "SecondPhone <version>"
 == resumed (changes)
   Image desc="Settings" tappable
 - Text "Paused"
-- Text "An AI with control can resume. Revoke to disconnect it."
+- Text "Only you turn it back on: here, or from a computer on the USB cable."
 - Button "Resume" highlighted tappable
 + Text "Connected"
 + Text "Relay · No clients paired yet · TLS active\nYou can unplug the USB cable. Keep the phone charged and online; unlock it once after a restart."

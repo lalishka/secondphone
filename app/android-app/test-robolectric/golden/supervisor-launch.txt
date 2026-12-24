@@ -29,7 +29,7 @@
   state lastStatus: "Connection process stopped (7). Restarting…" -> "Connecting to relay…"
   pref paused: null -> true
   pref relay_addr: null -> relay.example.net:8443
-  status notification: "Paused. Remote access can resume from a connected AI with control."
+  status notification: "Paused. Remote access is off."
   given: RELAY_ADDR=relay.example.net:8443
   given: SECONDPHONE_PAUSED=1
   given: SECONDPHONE_AGENT_CONNECTIONS is not set

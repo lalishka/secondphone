@@ -16,6 +16,7 @@ public final class DroidPodApplication extends Application {
     @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
+        CrashNote.watch(this);
         // It has to see whether anything was saved before this version ran. Android opens the providers before
         // onCreate, and setup's first call to one (UpdateProvider) saves a setting on a phone that is new.
         initializeConnections(getSharedPreferences(Prefs.PREFS, MODE_PRIVATE), neverUpdated());

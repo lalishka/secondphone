@@ -55,6 +55,7 @@ final class AndroidStrings implements UiStrings {
             case ACTION_DISMISS: return R.string.action_dismiss;
             case BANNER_PAUSED_TITLE: return R.string.banner_paused_title;
             case BANNER_PAUSED_DETAIL: return R.string.banner_paused_detail;
+            case BANNER_PAUSED_DETAIL_AI: return R.string.banner_paused_detail_ai;
             case BANNER_RECONNECTING_TITLE: return R.string.banner_reconnecting_title;
             case BANNER_LIVE_TITLE: return R.string.banner_live_title;
             case BANNER_LIVE_DETAIL: return R.string.banner_live_detail;

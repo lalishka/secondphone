@@ -61,7 +61,7 @@
     <string name="action_dismiss">Descartar</string>
 
     <string name="banner_paused_title">En pausa</string>
-    <string name="banner_paused_detail">Una IA con control puede reanudar. Revócala para desconectarla.</string>
+    <string name="banner_paused_detail">Solo tú puedes reactivarlo: aquí o desde un ordenador con el cable USB.</string>
     <string name="banner_reconnecting_title">Sin conexión</string>
     <string name="banner_live_title">Conectado</string>
     <string name="banner_live_detail">%1$s · %2$s · TLS activo</string>
@@ -223,7 +223,7 @@
     <string name="channel_alerts_desc">Aprobaciones de nuevas conexiones de IA, conectividad y restricciones de batería</string>
     <string name="status_starting">Iniciando…</string>
     <string name="status_standalone_starting">Iniciando SecondPhone independiente…</string>
-    <string name="status_paused">En pausa. Una IA con control puede reanudar el acceso.</string>
+    <string name="status_paused">En pausa. El acceso remoto está apagado.</string>
     <string name="status_missing_binary">Falta libtsfunnel.so en %1$s</string>
     <string name="status_ts_stopped">El proceso de conexión se detuvo (%1$d). Reiniciando…</string>
     <string name="status_supervisor_error">Error: %1$s</string>
@@ -434,4 +434,27 @@
     <string name="connections_offer_desc">Una IA conectada podría aprobar nuevas IA y revocarlas, sin cable y sin tocar aquí. Recibirás un aviso cada vez. Ahora está desactivado.</string>
     <string name="action_turn_on">Activar</string>
     <string name="action_not_now">Ahora no</string>
+    <string name="pause_question_title">¿Pausar SecondPhone?</string>
+    <string name="pause_question_now">La IA está detenida mientras decides. Cancelar la deja continuar.</string>
+    <string name="pause_question_ends_here">Si pausas, solo tú puedes reactivarlo: en este teléfono o desde un ordenador con su cable USB.</string>
+    <string name="pause_question_ends_ai">Si pausas, una IA conectada aún puede reactivarlo: Reanudar desde una IA está activado.</string>
+    <string name="pause_question_yes">Pausar</string>
+    <string name="notification_resume">Reactivar</string>
+    <string name="banner_paused_detail_ai">Tú o una IA conectada podéis reactivarlo: Reanudar desde una IA está activado.</string>
+    <string name="report_title">Informar de un problema</string>
+    <string name="report_desc">Escríbelo como una publicación pública en GitHub. Antes ves y editas el texto. La app nunca envía nada por sí sola.</string>
+    <string name="report_public">Será una publicación pública en GitHub que cualquiera puede leer. Solo se rellena el texto que ves aquí, y la publicas tú. Necesitas una cuenta de GitHub.</string>
+    <string name="report_what">¿Qué ha pasado?</string>
+    <string name="report_steps">Pasos para reproducirlo</string>
+    <string name="report_version">Versión de SecondPhone</string>
+    <string name="report_device">Modelo del teléfono y versión de Android</string>
+    <string name="report_error">Nombre del último error</string>
+    <string name="report_security">¿Es un problema de seguridad? No lo escribas aquí. Infórmalo en privado.</string>
+    <string name="report_security_open">Abrir el informe privado</string>
+    <string name="report_open">Abrir GitHub</string>
+    <string name="report_copy">Copiar texto</string>
+    <string name="report_clip">Informe del problema</string>
+    <string name="report_looks_private">Algo aquí parece una dirección, un código o una contraseña. Cualquiera podrá leerlo. Quítalo o toca Abrir GitHub otra vez.</string>
+    <string name="report_too_long">El texto es demasiado largo para rellenarlo, así que se ha copiado. Pégalo en GitHub.</string>
+    <string name="report_no_browser">No se pudo abrir ningún navegador, así que se ha copiado el texto.</string>
 </resources>

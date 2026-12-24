@@ -226,6 +226,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
         overlayActionEnd(1);
     }
 
+    /** Puts the notification shade away, so that a window opened next is seen. */
+    void closeShade() {
+        if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+        else sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));
+    }
+
     static void releaseScreenHold() {
         PhoneAccessibilityService ax = instance;
         if (ax != null) ax.screenHold.cancel();

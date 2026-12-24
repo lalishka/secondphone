@@ -3,6 +3,7 @@
   state clientCount: -1 -> 0
   state scriptsKnown: false -> true
   pref paused: null -> true
+  sent to tsfunnel: POST /control/pause {"paused":true}
   sent to tsfunnel: GET /control/status
   sent to tsfunnel: POST /control/pause {"paused":true}
 > resume
@@ -12,10 +13,12 @@
 == pause and resume, the service running
 > pause
   pref paused: false -> true
-  status notification: "Paused. Remote access can resume from a connected AI with control."
+  status notification: "Paused. Remote access is off."
+  sent to tsfunnel: POST /control/pause {"paused":true}
   sent to tsfunnel: GET /control/status
   sent to tsfunnel: POST /control/pause {"paused":true}
 > pause again
+  sent to tsfunnel: POST /control/pause {"paused":true}
   sent to tsfunnel: GET /control/status
 > resume
   pref paused: true -> false

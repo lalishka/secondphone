@@ -38,7 +38,7 @@
   state funnelReady: true -> false
   state lastStatus: "Serving MCP through the relay." -> "Trying to reconnect to the relay…"
   state tsOnline: true -> false
-  status notification: "Paused. Remote access can resume from a connected AI with control."
+  status notification: "Paused. Remote access is off."
 > the user resumes; the next status shows again
   pref paused: true -> false
 > tsfunnel says: RELAY_READY

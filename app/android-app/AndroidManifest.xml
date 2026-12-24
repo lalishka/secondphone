@@ -96,6 +96,17 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
             android:theme="@style/SeeThrough" />
 
+        <!-- Asks the owner who pressed Pause whether to stay paused, over whatever
+             app is in front (see PauseActivity). Gone as soon as it is left. -->
+        <activity
+            android:name=".PauseActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/SeeThrough" />
+
         <activity
             android:name=".ClipboardActivity"
             android:exported="false"

@@ -61,7 +61,7 @@
     <string name="action_dismiss">닫기</string>
 
     <string name="banner_paused_title">일시정지</string>
-    <string name="banner_paused_detail">제어 권한이 있는 AI는 다시 켤 수 있어요. 막으려면 연결을 해제하세요.</string>
+    <string name="banner_paused_detail">이 폰에서 직접 다시 켜야 해요. USB로 연결한 컴퓨터에서도 켤 수 있어요.</string>
     <string name="banner_reconnecting_title">오프라인</string>
     <string name="banner_live_title">연결됨</string>
     <string name="banner_live_detail">%1$s · %2$s · TLS 암호화</string>
@@ -240,7 +240,7 @@
     <string name="channel_alerts_desc">새 AI 연결 승인, 연결 상태와 배터리 제한 알림</string>
     <string name="status_starting">시작 중…</string>
     <string name="status_standalone_starting">세컨폰 시작 중...</string>
-    <string name="status_paused">일시정지됨. 제어 권한이 있는 AI는 다시 켤 수 있어요.</string>
+    <string name="status_paused">일시정지됨. 원격 접근이 꺼졌습니다.</string>
     <string name="status_missing_binary">%1$s에 libtsfunnel.so가 없습니다</string>
     <string name="status_ts_stopped">연결 프로세스가 중지되었습니다(%1$d). 재시작 중…</string>
     <string name="status_supervisor_error">오류: %1$s</string>
@@ -462,4 +462,27 @@
     <string name="connections_offer_desc">켜면 연결된 AI 가 케이블이나 폰 조작 없이 새 AI 를 승인하고 해제해요. 할 때마다 알려 드려요. 지금은 꺼져 있어요.</string>
     <string name="action_turn_on">켜기</string>
     <string name="action_not_now">나중에</string>
+    <string name="pause_question_title">중지하시겠습니까?</string>
+    <string name="pause_question_now">지금 AI는 멈춰 있습니다. 취소하면 바로 이어 갑니다.</string>
+    <string name="pause_question_ends_here">멈추면 이 폰에서 직접 다시 켜야 합니다. USB로 연결한 컴퓨터에서도 켤 수 있습니다.</string>
+    <string name="pause_question_ends_ai">멈춰도 연결된 AI가 다시 켤 수 있습니다. AI 가 일시정지 풀기를 켜 두셨습니다.</string>
+    <string name="pause_question_yes">중지</string>
+    <string name="notification_resume">다시 켜기</string>
+    <string name="banner_paused_detail_ai">직접 켜거나 연결된 AI가 다시 켤 수 있어요. AI 가 일시정지 풀기가 켜져 있어요.</string>
+    <string name="report_title">문제 신고</string>
+    <string name="report_desc">GitHub에 공개 글로 알립니다. 올리기 전에 글을 보고 고칠 수 있어요. 앱이 저절로 보내는 것은 없어요.</string>
+    <string name="report_public">GitHub에 공개 글로 올라가 누구나 볼 수 있습니다. 여기 보이는 글만 채워지고, 올리는 것은 직접 하셔야 합니다. GitHub 계정이 필요합니다.</string>
+    <string name="report_what">무슨 일이 있었나요?</string>
+    <string name="report_steps">다시 일어나게 하는 방법</string>
+    <string name="report_version">SecondPhone 버전</string>
+    <string name="report_device">폰 기종과 안드로이드 버전</string>
+    <string name="report_error">마지막 오류 이름</string>
+    <string name="report_security">보안 문제인가요? 여기에 쓰지 말고 비공개로 신고해 주세요.</string>
+    <string name="report_security_open">비공개 신고 열기</string>
+    <string name="report_open">GitHub 열기</string>
+    <string name="report_copy">글 복사</string>
+    <string name="report_clip">문제 신고 글</string>
+    <string name="report_looks_private">주소나 코드, 암호처럼 보이는 글이 있습니다. 누구나 보게 됩니다. 지우거나, 그대로 괜찮으면 GitHub 열기를 한 번 더 누르세요.</string>
+    <string name="report_too_long">글이 길어 다 채울 수 없어 복사해 두었습니다. GitHub 칸에 붙여 넣으세요.</string>
+    <string name="report_no_browser">브라우저를 열 수 없어 글을 복사해 두었습니다.</string>
 </resources>

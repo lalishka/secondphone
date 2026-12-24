@@ -37,6 +37,29 @@ func contractRows(t *testing.T, name string, fields int) [][]string {
 	return rows
 }
 
+// The names the app may put into a problem report (res/raw/error_codes.txt, ProblemReport.java) are the ones the
+// activity log may carry, no more and no fewer. After a new code: ERROR_CODES_UPDATE=1 go test -run ErrorCodes .
+func TestErrorCodesMatchTheApp(t *testing.T) {
+	path := filepath.Join("..", "android-app", "res", "raw", "error_codes.txt")
+	var names []string
+	for c := range activityCodes {
+		if !regexp.MustCompile(`^[a-z][a-z0-9_]*$`).MatchString(c) {
+			t.Errorf("%q is not a plain name", c)
+		}
+		names = append(names, c)
+	}
+	sort.Strings(names)
+	want := strings.Join(names, "\n") + "\n"
+	if os.Getenv("ERROR_CODES_UPDATE") == "1" {
+		if err := os.WriteFile(path, []byte(want), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != want {
+		t.Errorf("%s does not match activityCodes (%v)", path, err)
+	}
+}
+
 func TestToolActionsMatchTheContract(t *testing.T) {
 	screens := map[string]screenUse{"none": screenNone, "read": screenRead, "control": screenControl}
 	inputs := map[string]bool{"yes": true, "no": false}

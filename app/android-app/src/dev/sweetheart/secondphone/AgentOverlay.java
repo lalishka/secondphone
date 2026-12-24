@@ -743,7 +743,7 @@ public final class AgentOverlay {
         label.setCompoundDrawables(mark, null, activityDot, null);
         label.setOnLongClickListener(v -> {
             if (visible && !suppressed && v.isShown() && !Prefs.isPaused(service)) {
-                BridgeService.setPaused(service, true);
+                BridgeService.pauseByOwner(service);
             }
             return true;
         });

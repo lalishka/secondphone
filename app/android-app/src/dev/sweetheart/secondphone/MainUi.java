@@ -83,6 +83,8 @@ final class MainUi {
         /** One snapshot for the whole pass, so the screen never mixes two states. */
         BridgeState st;
         boolean paused;
+        /** The owner lets a connected AI end a pause. */
+        boolean remoteResume;
         boolean notifOk;
         boolean accessOk;
         boolean listenerOk;
@@ -285,7 +287,8 @@ final class MainUi {
         if (paused) {
             ui.status = Status.PAUSED;
             ui.statusTitle = s.get(UiStrings.Key.BANNER_PAUSED_TITLE);
-            ui.statusDetail = s.get(UiStrings.Key.BANNER_PAUSED_DETAIL);
+            ui.statusDetail = s.get(in.remoteResume
+                    ? UiStrings.Key.BANNER_PAUSED_DETAIL_AI : UiStrings.Key.BANNER_PAUSED_DETAIL);
             ui.statusButton(s.get(UiStrings.Key.ACTION_RESUME), true, new Action(Act.TOGGLE_PAUSE));
         } else if (!st.tsOnline) {
             // A dropped relay clears funnelReady but keeps the public address.

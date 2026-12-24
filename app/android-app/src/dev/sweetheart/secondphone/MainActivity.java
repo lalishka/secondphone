@@ -17,6 +17,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -66,6 +67,10 @@ import android.widget.RadioGroup;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -207,6 +212,12 @@ public class MainActivity extends Activity {
     private LinearLayout relayChoices;
     /** The activity log, or the question before it is cleared. */
     private AlertDialog activityDialog;
+    /** The problem report while it is open, and its fields in the order of {@link #REPORT_LABELS}. */
+    private AlertDialog reportDialog;
+    private EditText[] reportFields;
+    private static final int[] REPORT_LABELS = {R.string.report_what, R.string.report_steps, R.string.report_version,
+        R.string.report_device, R.string.report_error};
+    private static final String STATE_REPORT = "report";
     /** The list of protected apps, while it is showing. */
     private AlertDialog guardAppsDialog;
     private TextView webhookBadge;
@@ -303,6 +314,15 @@ public class MainActivity extends Activity {
         setContentView(scroll);
         BridgeService.ensureStarted(this);
         updateUi();
+        String[] report = savedInstanceState == null ? null : savedInstanceState.getStringArray(STATE_REPORT);
+        if (report != null) showReport(report);
+    }
+
+    /** A report the owner is writing outlives a turn of the phone. */
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (reportDialog != null && reportDialog.isShowing()) out.putStringArray(STATE_REPORT, reportTexts());
     }
 
     /**
@@ -322,6 +342,7 @@ public class MainActivity extends Activity {
         if (isFinishing()) LegacyScreenCapture.cancelConsent(legacyConsentGen);
         if (activityDialog != null) activityDialog.dismiss();
         if (guardAppsDialog != null) guardAppsDialog.dismiss();
+        if (reportDialog != null) reportDialog.dismiss();
         if (updatePermissionDialog != null) updatePermissionDialog.dismiss();
         super.onDestroy();
         syncBackCallback(false);
@@ -949,7 +970,18 @@ public class MainActivity extends Activity {
         checksCard.addView(checksListBox);
         container.addView(checksCard, topMargin(14));
 
-        // 4) Version & security footer
+        // 4) Problem report
+        LinearLayout reportCard = card();
+        reportCard.addView(heading(R.string.report_title, 19));
+        TextView reportDesc = text(getString(R.string.report_desc), 14, secondary, false);
+        reportDesc.setLineSpacing(dp(2), 1f);
+        reportCard.addView(reportDesc, topMargin(4));
+        Button report = button(getString(R.string.report_title), false);
+        report.setOnClickListener(v -> showReport(null));
+        reportCard.addView(report, topMargin(12));
+        container.addView(reportCard, topMargin(14));
+
+        // 5) Version & security footer
         TextView footer = text(getString(R.string.relay_settings_footer, appVersionName()),
                 14, hintColor, false);
         footer.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1109,6 +1141,7 @@ public class MainActivity extends Activity {
         // One snapshot for the whole pass, so the screen never mixes two states.
         in.st = BridgeState.get();
         in.paused = Prefs.isPaused(this);
+        in.remoteResume = Prefs.remoteResumeEnabled(this);
 
         in.notifOk = notificationsAllowed();
         in.accessOk = PhoneAccessibilityService.instance != null;
@@ -1476,10 +1509,13 @@ public class MainActivity extends Activity {
     }
 
     private void togglePause() {
-        boolean pause = !Prefs.isPaused(this);
-        BridgeService.setPaused(this, pause);
+        if (Prefs.isPaused(this)) {
+            BridgeService.setPaused(this, false);
+            Toast.makeText(this, R.string.toast_resumed, Toast.LENGTH_SHORT).show();
+        } else {
+            BridgeService.pauseByOwner(this);
+        }
         updateUi();
-        Toast.makeText(this, pause ? R.string.toast_paused : R.string.toast_resumed, Toast.LENGTH_SHORT).show();
     }
 
     private void renderMissingChecks(List<MainUi.MissingCheck> checks) {
@@ -2032,6 +2068,182 @@ public class MainActivity extends Activity {
                 if (!isDestroyed()) updateUi();
             });
         }, "droidpod-activity-clear").start();
+    }
+
+    // ---- Problem report -----------------------------------------------------
+
+    /**
+     * Shows the text of a report before anything opens: all of it, to edit. The owner posts it on GitHub; the app
+     * sends nothing. See ProblemReport for what may be in it.
+     *
+     * @param texts what the fields held before the phone was turned, or null for a new report
+     */
+    private void showReport(String[] texts) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        // The owner's words and a name from the activity log: left out of what remote clients read, like the log.
+        box.setId(R.id.activity_log);
+        box.setPadding(dp(24), dp(8), dp(24), dp(8));
+        TextView note = text(getString(R.string.report_public), 14, secondary, false);
+        note.setLineSpacing(dp(2), 1f);
+        box.addView(note);
+
+        String[] filled = texts != null ? texts : new String[] {"", "", appVersionName(),
+            ProblemReport.device(Build.MODEL, Build.VERSION.RELEASE), CrashNote.last(this)};
+        EditText[] fields = new EditText[REPORT_LABELS.length];
+        for (int i = 0; i < fields.length; i++) {
+            box.addView(text(getString(REPORT_LABELS[i]), 14, secondary, true), topMargin(14));
+            EditText f = field("", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    | (i < 2 ? InputType.TYPE_TEXT_FLAG_CAP_SENTENCES : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+            f.setSingleLine(false);
+            f.setTypeface(Typeface.DEFAULT);
+            f.setImeOptions(EditorInfo.IME_ACTION_NONE);
+            f.setGravity(Gravity.TOP | Gravity.START);
+            if (i < 2) f.setMinLines(3);
+            f.setText(filled[i]);
+            f.setContentDescription(getString(REPORT_LABELS[i]));
+            box.addView(f, fieldParams());
+            fields[i] = f;
+        }
+        TextView warning = text(getString(R.string.report_looks_private), 14, danger, false);
+        warning.setLineSpacing(dp(2), 1f);
+        warning.setVisibility(View.GONE);
+        warning.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        TextView security = text(getString(R.string.report_security), 14, secondary, false);
+        security.setLineSpacing(dp(2), 1f);
+        box.addView(security, topMargin(14));
+        TextView openPrivate = inlineAction(getString(R.string.report_security_open), accent, true);
+        openPrivate.setOnClickListener(v -> openInBrowser(ProblemReport.PRIVATE_REPORT));
+        box.addView(openPrivate, topMargin(0, true));
+
+        ScrollView scrolled = new ScrollView(this);
+        scrolled.addView(box);
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(LinearLayout.VERTICAL);
+        all.addView(scrolled, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        // Outside the part that scrolls, so that it is seen next to the button it is about.
+        warning.setPadding(dp(24), dp(8), dp(24), 0);
+        all.addView(warning);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.report_title)
+                .setView(all)
+                .setNegativeButton(R.string.action_close, null)
+                .setNeutralButton(R.string.report_copy, null)
+                .setPositiveButton(R.string.report_open, null)
+                .create();
+        // A tap beside it must not throw away what was written.
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                | (Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                        : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE));
+        dialog.show();
+        if (Build.VERSION.SDK_INT >= 30) endAboveKeyboard(dialog.getWindow());
+        reportDialog = dialog;
+        reportFields = fields;
+        // Neither closes the dialog: the text is still wanted when GitHub asks for a sign-in first.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copyReport(report()));
+        String[] warnedAbout = {""};
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (maybeAnAisTap()) return;
+            ProblemReport r = report();
+            String now = r.text();
+            boolean warn = !now.equals(warnedAbout[0])
+                    && (ProblemReport.looksPrivate(now) || !now.equals(Prefs.redactOwnSecrets(now)));
+            warning.setVisibility(warn ? View.VISIBLE : View.GONE);
+            if (warn) {
+                warnedAbout[0] = now;
+                return;
+            }
+            if (r.tooLong()) {
+                copyReport(r);
+                Toast.makeText(this, R.string.report_too_long, Toast.LENGTH_LONG).show();
+            }
+            if (!openInBrowser(r.url())) copyReport(r);
+        });
+        if (texts == null) fillInLastError(dialog, fields[fields.length - 1]);
+    }
+
+    /** Puts the name of the last error in front of the crash that may be there, unless the owner was quicker. */
+    private void fillInLastError(AlertDialog dialog, EditText field) {
+        String crash = field.getText().toString();
+        new Thread(() -> {
+            String found = "";
+            try {
+                Set<String> known = errorNames();
+                for (ActivityLog.Entry e : ControlClient.activity()) {
+                    // The owner's own Pause is no error, and is what one presses when something is wrong.
+                    if ("paused".equals(e.errorCode)) continue;
+                    found = ProblemReport.knownName(e.errorCode, known);
+                    if (!found.isEmpty()) break;
+                }
+            } catch (Exception e) {
+                // tsfunnel does not answer; the report goes without a name.
+            }
+            String name = found;
+            runOnUiThread(() -> {
+                if (name.isEmpty() || !dialog.isShowing() || !crash.contentEquals(field.getText())) return;
+                field.setText(crash.isEmpty() ? name : name + "; " + crash);
+            });
+        }, "droidpod-report").start();
+    }
+
+    /** The error names that may be in a report: the ones tsfunnel lets into the activity log. */
+    private Set<String> errorNames() throws IOException {
+        Set<String> names = new HashSet<>();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(
+                getResources().openRawResource(R.raw.error_codes), StandardCharsets.UTF_8))) {
+            for (String line; (line = in.readLine()) != null; ) names.add(line);
+        }
+        return names;
+    }
+
+    private String[] reportTexts() {
+        String[] texts = new String[reportFields.length];
+        for (int i = 0; i < texts.length; i++) texts[i] = reportFields[i].getText().toString();
+        return texts;
+    }
+
+    private ProblemReport report() {
+        String[] texts = reportTexts();
+        ProblemReport r = new ProblemReport();
+        r.what = texts[0];
+        r.steps = texts[1];
+        r.version = texts[2];
+        r.device = texts[3];
+        r.error = texts[4];
+        return r;
+    }
+
+    private void copyReport(ProblemReport r) {
+        copy(getString(R.string.report_clip), r.text(), false);
+    }
+
+    /**
+     * Opens a page of our repository in the browser. Not in GitHub's own app, which also takes these links: the
+     * form's fields are filled in by the web page.
+     */
+    private boolean openInBrowser(String url) {
+        Intent page = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        ResolveInfo browser = getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE),
+                PackageManager.MATCH_DEFAULT_ONLY);
+        // "android" is the question which app to use; it comes up by itself then.
+        if (browser != null && !"android".equals(browser.activityInfo.packageName)) {
+            try {
+                startActivity(new Intent(page).setPackage(browser.activityInfo.packageName));
+                return true;
+            } catch (RuntimeException e) {
+                // Below, whatever else opens it.
+            }
+        }
+        try {
+            startActivity(page);
+            return true;
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.report_no_browser, Toast.LENGTH_LONG).show();
+            return false;
+        }
     }
 
     // ---- Scripts ------------------------------------------------------------
