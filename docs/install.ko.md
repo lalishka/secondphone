@@ -7,7 +7,7 @@
 [시작](../README.ko.md#설치-3단계) 단계를 자세히 적은 것입니다. USB 디버깅을 켠 폰을 꽂고:
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.16 setup --usb --agent claude
+npx -y github:sweetheart-dev/secondphone#v0.4.17 setup --usb --agent claude
 ```
 
 이 명령 하나가 아래를 다 합니다.
@@ -37,7 +37,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.16 setup --usb --agent claude
 
 메뉴 이름은 모델과 버전에 따라 다릅니다. 시스템 업데이트 때는 그래도 다시 시작합니다.
 
-이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx -y github:sweetheart-dev/secondphone#v0.4.16 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 합니다. 예외가 하나 있습니다. 세컨폰이 자기 접근성을 다시 켤 권한이 없으면 그 권한을 줍니다(아래 표).
+이 명령이 바꾸는 것 전부와 건너뛰거나 되돌리는 법은 [setup이 하는 일](#setup이-하는-일)에 있습니다. `npx -y github:sweetheart-dev/secondphone#v0.4.17 doctor`로 언제든 무엇이 되고 안 되는지 볼 수 있습니다. doctor는 읽기만 합니다. 예외가 하나 있습니다. 세컨폰이 자기 접근성을 다시 켤 권한이 없으면 그 권한을 줍니다(아래 표).
 
 > **USB 디버깅 켜는 법**
 >
@@ -71,7 +71,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.16 setup --usb --agent claude
 2. 컴퓨터에서 아래를 실행합니다.
 
    ```sh
-   npx -y github:sweetheart-dev/secondphone#v0.4.16 setup --wifi --agent claude
+   npx -y github:sweetheart-dev/secondphone#v0.4.17 setup --wifi --agent claude
    ```
 
 3. 터미널에 QR 코드가 뜹니다. 폰에서 **무선 디버깅** → **QR 코드로 기기 페어링**을 눌러 그 코드를 찍습니다.
@@ -98,7 +98,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.16 setup --usb --agent claude
 
 | 단계 | 일어나는 일 | 건너뛰기·되돌리기 |
 |---|---|---|
-| `npx github:sweetheart-dev/secondphone#v0.4.16` 실행 | npm이 이 저장소의 `v0.4.14` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
+| `npx github:sweetheart-dev/secondphone#v0.4.17` 실행 | npm이 이 저장소의 `v0.4.14` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
 | `adb` | `PATH`에 `adb`가 있으면 그대로 씁니다. 없으면 공식 Android Platform-Tools를 `dl.google.com`에서 받아 크기와 SHA-1을 확인한 뒤 `~/.secondphone/`에 풉니다. [adb에 대해](#adb에-대해) 참고 | `adb`를 직접 설치하세요. `~/.secondphone`을 삭제하면 지워집니다 |
 | 앱 | GitHub에 자기 버전의 릴리스(`--latest`면 최신 릴리스)를 물어 APK와 `SHA256SUMS.txt`를 받고, SHA-256이 맞고 **동시에** SecondPhone 릴리스 인증서(SHA-256 `e87b2d11…2290c923`, 전체 값은 [docs/security.md](security.md))로 서명된 APK만 설치합니다. 같거나 더 새 버전이 깔려 있으면 그대로 둡니다 | 직접 받은 파일은 `--apk 파일`. 앱을 삭제하면 지워집니다 |
 | 폰 상태 읽기 | 안드로이드 버전, CPU 종류, 앱의 패키지 상태, 접근성·알림 설정, 프로세스 목록, 알림 목록(SecondPhone 자신의 항목만 씁니다), SecondPhone 자신의 로그를 읽습니다. 아래의 MCP 주소 말고는 저장하거나 보내지 않습니다 | — |
