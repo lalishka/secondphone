@@ -24,13 +24,16 @@ Everything here is on the phone, in the SecondPhone app.
 
 The AI is stopped the moment you press **Pause**, before the phone asks **Pause SecondPhone?**
 
-- **Pause** keeps it stopped. **Cancel** lets the AI go on at once.
+- **Pause** keeps it stopped. **Cancel** lets the AI use the phone again.
 - Closing the question, leaving it, the screen going off, a crash or a restart all leave it paused.
 - On a locked phone there is no question: it just pauses. The same goes for the notification while the accessibility service is off. While paused, the notification has **Turn back on**; on a locked phone you unlock it first.
-- What was running ends when you press Pause, also after **Cancel**: a list of steps, a script, a call sent on to another phone, an update an AI started, a relay trial, a waiting approval over USB, and on Android 10 and older the permission to capture the screen. Nothing goes on by itself, since you may have changed the screen meanwhile. The AI is told to read the screen again and go on from there.
+- What was running ends when you press Pause, also after **Cancel**: a list of steps, the rest of several calls sent at once, a script, a call sent on to another phone, an update an AI started, a relay trial, a waiting approval over USB, and on Android 10 and older the permission to capture the screen. Nothing goes on by itself, since you may have changed the screen meanwhile. The AI is told to read the screen again and go on from there.
+- A tap that was already on its way when you pressed can still land, also on another phone. If text had just gone in, the AI is told that it did and that nothing was submitted.
+- **Turn back on** ends the pause it was shown for, not a later one. A button shows what it does: **Pause** on Home never resumes, even if it is a moment behind.
+- If the phone cannot save the pause (storage full), it is paused all the same, and the question, Home and the notification say that a restart may end it.
 - An AI cannot answer the question or press **Turn back on**. `secondphone pause` over the cable asks nothing.
 
-Resume on the phone, or with `secondphone resume [--serial SERIAL]` over adb. An assistant cannot resume it unless you switch on **Resume by an AI** on the phone (off by default); then one with control access can call `phone_resume`. Resuming restores access for all connected assistants. The phone shows a notification and records the activity.
+Resume on the phone, or with `secondphone resume [--serial SERIAL]` over adb. An assistant cannot resume it unless you switch on **Resume by an AI** on the phone (off by default); then one with control access can call `phone_resume`. Resuming restores access for all connected assistants and is recorded in Recent activity. When an AI or the cable resumed it, the phone also shows a notification.
 
 While paused, `setup` stops and asks you to resume first, and `doctor` reports **Paused**.
 
@@ -42,7 +45,7 @@ Settings → **Report a problem** shows the text of a public GitHub issue before
 
 It fills in the app version, the phone model, the Android version and the name of the last error, from a fixed list of names. If the app crashed, it adds the kind of error, the place in our code, the version and the day; the phone keeps only that, not the error's message. It never fills in the phone's address, codes, tokens, the names of your AIs or apps, or anything from the screen or Recent activity's entries. If your own text looks like it holds an address, a code or a password, the app says so once; the decision is yours.
 
-You need a GitHub account. **Copy text** keeps the text for later or for another device. A connected AI cannot open or read this window. Once the browser is open it is a page like any other: an AI that may use your phone can use it too, so pause first if one is at work.
+You need a GitHub account. **Copy text** keeps the text for later or for another device; an AI that may use your phone can read the clipboard. A connected AI cannot open or read this window. Once the browser is open it is a page like any other: an AI that may use your phone can use it too, so pause first if one is at work.
 
 ## What protects the phone
 
