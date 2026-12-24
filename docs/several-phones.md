@@ -24,7 +24,8 @@ npx -y github:sweetheart-dev/secondphone#v0.4.13 hub add --serial <phone> --hub-
 - `device` left out = the hub. `device: "mp1"` = mp1. Exact names only, no wildcard. `phone_list` shows the names.
 - The phone logs each call as "Muse via sp1". `phone_resume` never goes through a hub.
 - Only while you are around: on that phone, Home → **Protection & activity** → **Hub calls: 1 hour after opening**. Then it takes hub calls only for an hour after you open SecondPhone and tap its screen; switching it on opens the first hour. Off by default. It does nothing on the hub itself.
-- Pause on the hub stops the phones behind it too.
+- Pause on the hub soon stops the phones behind it too, also in the middle of a call. An input that was on its way by then can still go out: to stop a phone at once, press Pause on that phone.
+- If the hub loses its connection while KakaoTalk's share screen is open on another phone, that screen can stay open there.
 - Cut it off on the phone: Connected clients → "sp1 (hub)" → Revoke.
 - An AI that another AI let in on the hub reaches a phone behind it only while **AIs connect other AIs** is on there too. One you approved yourself is not affected.
 - Revoking an AI on the hub also deletes the scripts it saved on the phones behind it, and ends the connections it let in there. A phone that is off: once it is back.

@@ -320,13 +320,14 @@ AI in between, which is where most of the time goes.
   `{scroll, until}`, `{key}`, `{wait, ms}`, `{gone, ms}`, `{still, ms}`; 1 to 30 of them. The whole list is
   checked before the first step runs. `steps` and `code` cannot be combined.
 - **Checks.** A tap waits up to 4 s for its target, then until the target itself has come to rest
-  (`still_moving`); other things may go on moving. A check box, radio or switch must change (`no_effect`).
-  After typing, the field must show the text (`value_mismatch`, `value_unconfirmed`); a phone number or an
+  (`still_moving`); other things may go on moving. A check box, radio or switch must change (`no_effect`);
+  if its window closes on the tap, only a single choice from a list counts as made (`unconfirmed`).
+  After typing, the field must show the text (`value_mismatch`, `value_unconfirmed`, also when the app took the field away); a phone number or an
   amount that the field only sets out differently counts as the same. A keyboard that an earlier step opened,
   or that covers the target, is closed first; if that leaves the app, nothing is tapped (`app_changed`). A step
   that is not known to have worked ends the run.
 - **Answer.** `ok`, `done`, `of`, `outcome`, on a failure `stopped_at`, `error_code` and `step_sent` (whether that
-  step's input went out), then the screen as it is now. If the screen is one picture (a game, a map), a
+  step's input went out; `null` if nobody knows), then the screen as it is now. If the screen is one picture (a game, a map), a
   screenshot comes along. A step that names something there ends with `picture_only`: after about a second
   where a drawing is all a page has, otherwise after the whole wait, because the screen may still be loading.
 - **`expect`.** Looked for once the steps are done. If it is not found the answer is `ok: true,

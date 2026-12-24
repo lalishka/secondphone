@@ -68,7 +68,7 @@ Your own turns take most of the time. As soon as you know the next steps, send t
 | Step | Does |
 | --- | --- |
 | `{"open":"Shop"}` / `{"url":"https://…"}` | Opens an app or a link |
-| `{"tap":"Cart"}` | Waits up to 4 s for a text (or a selector object), lets it come to rest and taps it. A check box, radio or switch must change, else `no_effect` |
+| `{"tap":"Cart"}` | Waits up to 4 s for a text (or a selector object), lets it come to rest and taps it. A check box, radio or switch must change, else `no_effect`; if its window closes on the tap, only a single choice from a list counts as made, else `unconfirmed` |
 | `{"type":"Kim","into":"Name","enter":true}` | Types into the field with that hint, label, text or id; without `into`, into the focused field. The field must then show the text, else `value_mismatch` or `value_unconfirmed`. `enter` submits |
 | `{"scroll":"down","until":"Network"}` | One scroll, or on until the text is there |
 | `{"key":"back"}` | `back`, `home`, `recents` or a `phone_key` key |
@@ -76,7 +76,7 @@ Your own turns take most of the time. As soon as you know the next steps, send t
 | `{"still":true}` | Waits until the picture stops changing, else `not_still` |
 | `{"x":150,"y":400,"screenshot_id":"…"}` | Taps a place on that picture (without `screenshot_id`, screen pixels) |
 
-- All steps are checked before the first one runs. The first that is not known to have worked ends the run: `ok:false`, `done`, `of`, `stopped_at`, `error_code`, and the screen at that moment. Never send the steps before `stopped_at` again. With `step_sent:false` go on from `stopped_at`; with `step_sent:true` its input went out, so look at the screen before you do it again.
+- All steps are checked before the first one runs. The first that is not known to have worked ends the run: `ok:false`, `done`, `of`, `stopped_at`, `error_code`, and the screen at that moment. Never send the steps before `stopped_at` again. With `step_sent:false` go on from `stopped_at`; with `step_sent:true` its input went out, so look at the screen before you do it again; `step_sent:null` means nobody knows.
 - `picture_only` means the screen is a picture without names (game, map, canvas). It comes with a screenshot: tap by `x`,`y`. `ambiguous_selector` lists candidates; use the `target` of one.
 - `expect` is looked for at the end. `ok:true, expect:false` means every step was done and only that text was not found: judge by the screen, do not run the steps again. Pick a text the tree shows; the choice in a web page's select is not in it. `expect:null` means nobody could look (`expect_error`), not that it is missing.
 - `outcome:"unknown"` ends the run too, and so does a call that got no answer. Do not send the same steps again: compare the screen with `phone_status.last_actions` first.

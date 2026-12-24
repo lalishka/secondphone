@@ -94,13 +94,15 @@ The answer is the verdict, then the screen now, as a tool result shows it:
 ```
 
 - `ok` is about the steps. `expect: false` with `ok: true` means all steps were done and the text was not found; `expect: null` with `expect_error`, that nobody could look. `screen_error` says why there is no screen.
-- `step_sent` says whether step `stopped_at` had sent its input when the run ended. If so, look at the screen before doing it again.
-- `type` goes on only when the field shows the text. A number that the field only sets out differently (`010-1234-5678`, `12,000`) counts as the same. A password field is compared by length.
+- `step_sent` says whether step `stopped_at` had sent its input when the run ended. If so, look at the screen before doing it again. It is `null` with `outcome: "unknown"`.
+- `type` goes on only when the field it typed into shows the text; if the app takes that field away, it ends with `value_unconfirmed`. A number that the field only sets out differently (`010-1234-5678`, `12,000`, `5000원`) counts as the same; capitals or a cut-off text do not. A password field is compared by length.
+- A check box or switch whose window closes on the tap is `unconfirmed`; a radio button or an entry of a single-choice list counts as chosen.
+- `timeout_ms` counts from when the call arrives, the look at the steps beforehand included.
 - `wait` takes no `index`. Patterns, links, sizes and coordinates that can never work are refused before the first step.
-- Candidates of `ambiguous_selector` have a `target` to use in `tap` or `into`.
+- Candidates of `ambiguous_selector` have a `target` to use in `tap` or `into`; those of `no_focused_field` go in `into`.
 - With `outcome: "unknown"`, step `stopped_at` may have gone through. No step is ever sent twice by itself; do not send the same `steps` again before you have looked at the screen and `phone_status.last_actions`.
 - `picture_only` answers, and runs that end on a screen that is a picture, bring a screenshot and its `screenshot_id`, or `screenshot_error`.
-- Pause, protected apps, the approved scope and the time limit apply to each step as in `code`; after such a stop there is no screen.
+- Pause, protected apps, the approved scope and the time limit apply to each step as in `code`. After a stop by Pause, a protected app or a missing scope there is no screen; after the time limit there is, when it can still be read.
 - A phone older than 0.4.14 behind a hub refuses `steps` before doing anything; use `code` or single tools there.
 
 ## Example
