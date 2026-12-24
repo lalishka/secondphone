@@ -28,7 +28,8 @@ final class ProblemReport {
             // Only from where a word starts, or a long word is read again from each of its letters.
             + "|(?<![\\w.+-])[\\w.+-]++@[\\w-]+\\.\\w"
             + "|\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b"
-            + "|\\b[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){3,}"
+            + "|\\b[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){3}"
+            + "|(?<![\\w:])::[0-9a-f]{1,4}(?!\\w)"
             + "|(?<![\\w:])[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}::"
             // Our own tokens (tsfunnel's tokens.go), which by chance may hold no digit.
             + "|\\b[ar]t_[\\w-]{20,}"
@@ -78,7 +79,12 @@ final class ProblemReport {
     }
 
     static boolean looksPrivate(String text) {
-        return PRIVATE.matcher(text).find();
+        try {
+            return PRIVATE.matcher(text).find();
+        } catch (StackOverflowError e) {
+            // Android gives up on some very long texts. Nobody has checked this one, so the owner is asked to.
+            return true;
+        }
     }
 
     /** Whether something has to be left out of {@link #url}. */

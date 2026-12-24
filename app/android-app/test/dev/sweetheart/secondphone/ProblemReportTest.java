@@ -85,18 +85,18 @@ final class ProblemReportTest {
 
     private static void warnings() {
         for (String s : new String[] {
-            "k7x2m.sp.log8.kr", "see https://example.com/a", "192.168.0.12", "2001:db8:0:1::5", "fe80::1", "at_" + "aBcDeFgHiJkLmNoPqRsTuVwXyZaBcDeFgHiJkLmNoPq", "me@example.com",
+            "k7x2m.sp.log8.kr", "see https://example.com/a", "192.168.0.12", "2001:db8:0:1::5", "fe80::1", "::1", "[::1]:80", "::ffff:c0a8:1", "at_" + "aBcDeFgHiJkLmNoPqRsTuVwXyZaBcDeFgHiJkLmNoPq", "me@example.com",
             "code 123456", "123 456", "010-1234-5678", "Bearer 9f8a7b6c5d4e3f2a1b0c9d8e7f6a", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0"}) {
             Check.that(ProblemReport.looksPrivate(s), "looks private: " + s);
         }
         for (String s : new String[] {
             "", "버튼을 눌러도 반응이 없어요", "0.4.15", "SM-A156S, Android 16", "no_match",
             "NullPointerException at PhoneAccessibilityService.lambda$capture$12:1373 (0.4.15, 2026-12-24)",
-            "1. open the app 2. tap Pause at 12:30, 3 times"}) {
+            "1. open the app 2. tap Pause at 12:30, 3 times", "std::vector", "x :: y"}) {
             Check.that(!ProblemReport.looksPrivate(s), "does not look private: " + s);
         }
         // It runs on the screen's own thread: a long paste must not stop the app.
-        for (String s : new String[] {"a".repeat(200_000), "a.".repeat(100_000), "ab:".repeat(70_000).replace("ab:ab:", "ab:ab ")}) {
+        for (String s : new String[] {"a".repeat(200_000), "a.".repeat(100_000), "ab:".repeat(70_000).replace("ab:ab:", "ab:ab "), "ab:".repeat(65_000), "ab:ab:".repeat(100_000), "1.".repeat(100_000), "12 ".repeat(70_000)}) {
             long at = System.nanoTime();
             ProblemReport.looksPrivate(s);
             long ms = (System.nanoTime() - at) / 1_000_000;
