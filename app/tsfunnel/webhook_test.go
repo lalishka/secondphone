@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
@@ -332,7 +333,8 @@ func TestWebhookFailuresAreReportedWithoutLeaking(t *testing.T) {
 
 // The owner reads what kind of failure it was, and nothing of the address.
 func TestWebhookErrorsNameTheirKind(t *testing.T) {
-	const host = "private.example"
+	// The test server's certificate names it, so that only the trust is wrong, whichever a system checks first.
+	const host = "private.example.com"
 	tlsServer := httptest.NewTLSServer(http.NotFoundHandler())
 	defer tlsServer.Close()
 	plainServer := httptest.NewServer(http.NotFoundHandler())
@@ -342,7 +344,7 @@ func TestWebhookErrorsNameTheirKind(t *testing.T) {
 		dial := func(ctx context.Context, network, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, network, server)
 		}
-		_, err := (&http.Client{Transport: &http.Transport{DialContext: dial}}).Get("https://" + host + "/T0KEN")
+		_, err := (&http.Client{Transport: &http.Transport{DialContext: dial, TLSClientConfig: &tls.Config{RootCAs: x509.NewCertPool()}}}).Get("https://" + host + "/T0KEN")
 		return err
 	}
 	wrap := func(err error) error { return &url.Error{Op: "Post", URL: "https://" + host + "/T0KEN", Err: err} }
