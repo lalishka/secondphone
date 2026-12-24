@@ -866,10 +866,166 @@ public class PauseQuestionTest {
         }
     }
 
+    private static final int DOWN = android.view.MotionEvent.ACTION_DOWN, UP = android.view.MotionEvent.ACTION_UP;
+
+    /** An AI's input of 80 ms, and when its touch went down. */
+    private static long anAisTouch() {
+        AiInputs.Input input = AiInputs.begin();
+        long at = SystemClock.uptimeMillis();
+        later(80);
+        ended(input);
+        return at;
+    }
+
+    private static void ended(AiInputs.Input input) {
+        AiInputs.end(input, true);
+        ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", SystemClock.uptimeMillis());
+    }
+
+    /** The screen's thread does what waits for it. */
+    private static void run() {
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    /** A finger that went down at that time. The click it makes waits for the screen's thread. */
+    private static void touch(android.view.View v, long at, int... actions) {
+        for (int action : actions) {
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(at, Math.max(at, SystemClock.uptimeMillis()), action,
+                    Math.max(1, v.getWidth() / 2), Math.max(1, v.getHeight() / 2), 0);
+            v.dispatchTouchEvent(e);
+            e.recycle();
+        }
+    }
+
+    private static void key(android.view.View v, int code, int... actions) {
+        long at = SystemClock.uptimeMillis();
+        for (int action : actions) v.dispatchKeyEvent(new android.view.KeyEvent(at, at, action, code, 0));
+    }
+
+    private static boolean tool(android.view.View v) {
+        return v.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null);
+    }
+
+    private android.widget.Button cancelOfANewQuestion() {
+        BridgeService.setPaused(access, false);
+        BridgeService.pauseByOwner(access);
+        question();
+        run();
+        later(1_100);
+        assertTrue(paused());
+        return ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE);
+    }
+
+    /** The owner answers with a finger, a keyboard or an accessibility tool of their own. */
+    @Test
+    public void theOwnersOwnCancelCounts() throws Exception {
+        for (int how = 0; how < 3; how++) {
+            android.widget.Button cancel = cancelOfANewQuestion();
+            anAisTouch();
+            later(1_001);
+            if (how == 0) touch(cancel, SystemClock.uptimeMillis(), DOWN, UP);
+            else if (how == 1) key(cancel, android.view.KeyEvent.KEYCODE_ENTER, DOWN, UP);
+            else assertTrue(tool(cancel));
+            run();
+            assertFalse("way " + how, paused());
+        }
+    }
+
+    /** Whose a click is stays with it, whatever comes after it, and the owner's next one counts. */
+    @Test
+    public void aClickStaysWhoseItIs() throws Exception {
+        java.util.List<java.util.function.Consumer<android.view.View>> after = java.util.Arrays.asList(
+                v -> { },
+                v -> touch(v, SystemClock.uptimeMillis(), DOWN),
+                v -> touch(v, SystemClock.uptimeMillis(), DOWN, android.view.MotionEvent.ACTION_CANCEL),
+                v -> key(v, android.view.KeyEvent.KEYCODE_SHIFT_LEFT, DOWN),
+                v -> key(v, android.view.KeyEvent.KEYCODE_ENTER, DOWN, UP),
+                v -> tool(v));
+        for (int taps = 1; taps <= 2; taps++) {
+            android.widget.Button cancel = cancelOfANewQuestion();
+            // Android may give a touch the time at which it hands it on.
+            for (long handedOn : new long[] {-1, 0, 250, 900}) {
+                for (int i = 0; i < after.size(); i++) {
+                    long at = anAisTouch();
+                    if (handedOn >= 0) at = SystemClock.uptimeMillis() + handedOn;
+                    later(1_000);
+                    for (int n = 0; n < taps; n++) touch(cancel, at, DOWN, UP);
+                    later(5_000);
+                    after.get(i).accept(cancel);
+                    run();
+                    assertTrue(taps + " taps, " + handedOn + " ms, then " + i, paused());
+                    if (i == 1) touch(cancel, SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_CANCEL);
+                }
+            }
+            touch(cancel, SystemClock.uptimeMillis(), DOWN, UP);
+            run();
+            assertFalse("the owner's next one", paused());
+        }
+    }
+
+    /** While an input runs and for a second after it nothing counts as the owner's, however it was made. */
+    @Test
+    public void nothingCountsNearAnInput() throws Exception {
+        java.util.concurrent.locks.ReentrantLock lock = ReflectionHelpers.getStaticField(RpcDispatcher.class, "inputLock");
+        for (int how = 0; how < 4; how++) {
+            android.widget.Button cancel = cancelOfANewQuestion();
+            for (long after : new long[] {-1, 0, 1, 250, 999}) {
+                for (long made : new long[] {-500, -1, 0, 40, 80, 300}) {
+                    long from = SystemClock.uptimeMillis();
+                    AiInputs.Input input = AiInputs.begin();
+                    lock.lock();
+                    later(80);
+                    if (after >= 0) {
+                        ended(input);
+                        lock.unlock();
+                        later(after);
+                    }
+                    try {
+                        if (how == 0) touch(cancel, from + made, DOWN, UP);
+                        else if (how == 1) key(cancel, android.view.KeyEvent.KEYCODE_ENTER, DOWN, UP);
+                        else if (how == 2) tool(cancel);
+                        else cancel.performClick();
+                        run();
+                    } finally {
+                        if (after < 0) {
+                            ended(input);
+                            lock.unlock();
+                        }
+                    }
+                    assertTrue(after + " ms after, made at " + made + ", way " + how, paused());
+                    later(2_000);
+                }
+            }
+            touch(cancel, SystemClock.uptimeMillis(), DOWN, UP);
+            run();
+            assertFalse("the owner's next one, way " + how, paused());
+        }
+    }
+
     private static android.widget.Button homeButton(Screen s) {
         BridgeState.update(e -> { e.funnelReady = true; e.tsOnline = true; e.mcpUrl = "https://k7x2m.sp.log8.kr/mcp"; });
         s.refresh();
         return ReflectionHelpers.getField(s.activity, "statusActionBtn");
+    }
+
+    @Test
+    public void theHomeButtonResumesForTheOwner() throws Exception {
+        homeButton(Screen.launch(new Transcript()));
+        BridgeService.setPaused(access, true);
+        ActivityController<MainActivity> home = Robolectric.buildActivity(MainActivity.class).setup();
+        run();
+        android.widget.Button b = ReflectionHelpers.getField(home.get(), "statusActionBtn");
+        assertEquals("Resume", b.getText().toString());
+        assertTrue(b.isAttachedToWindow());
+        later(1_100);
+        touch(b, anAisTouch(), DOWN, UP);
+        later(5_000);
+        run();
+        assertTrue(paused());
+        touch(b, SystemClock.uptimeMillis(), DOWN, UP);
+        run();
+        assertFalse("the owner's own", paused());
+        home.pause().stop().destroy();
     }
 
     @Test

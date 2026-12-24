@@ -158,6 +158,8 @@ public class MainActivity extends Activity {
     private TextView statusTitle;
     private TextView statusDetail;
     private Button statusActionBtn;
+    /** Whose tap is on Pause / Resume. */
+    private OwnerTap statusTap;
     /** From the notification while paused: Home, whatever was open before. */
     static final String ACTION_HOME = "dev.sweetheart.secondphone.HOME";
     private LinearLayout warningBanner;
@@ -252,6 +254,7 @@ public class MainActivity extends Activity {
         // can capture the screen while the app switcher is open.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         else if (Build.VERSION.SDK_INT >= 30) secure(getWindow());
+        else leaveOutOfRecents();
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -324,6 +327,18 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         if (reportDialog != null && reportDialog.isShowing()) out.putStringArray(STATE_REPORT, reportTexts());
+    }
+
+    /**
+     * setRecentsScreenshotEnabled(false) on Android 9 and 10, by the name it had there before it became public. The
+     * owner's own screenshots work as before.
+     */
+    private void leaveOutOfRecents() {
+        try {
+            Activity.class.getMethod("setDisablePreviewScreenshots", boolean.class).invoke(this, true);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            android.util.Log.w("SecondPhone", "This phone has no setting for the recents picture", e);
+        }
     }
 
     /**
@@ -556,6 +571,7 @@ public class MainActivity extends Activity {
         statusBanner.addView(statusDetail, topMargin(4));
         statusActionBtn = button(getString(R.string.action_pause), false);
         statusActionBtn.setTag(null);
+        statusTap = OwnerTap.on(statusActionBtn);
         if (compactWidth()) {
             statusBanner.addView(statusActionBtn, topMargin(14));
         } else {
@@ -1517,7 +1533,11 @@ public class MainActivity extends Activity {
     }
 
     private void resume() {
-        if (PauseActivity.justPressed() || maybeAnAisTap()) return;
+        if (PauseActivity.justPressed()) return;
+        if (!statusTap.isOwners()) {
+            Toast.makeText(this, R.string.toast_ai_is_tapping, Toast.LENGTH_SHORT).show();
+            return;
+        }
         BridgeService.setPaused(this, false);
         Toast.makeText(this, R.string.toast_resumed, Toast.LENGTH_SHORT).show();
         updateUi();

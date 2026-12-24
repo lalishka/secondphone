@@ -62,6 +62,7 @@ final class TestApp {
         Prefs.closePairing(app());
         // An input of an earlier test must not make this one's taps look like an AI's.
         org.robolectric.util.ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", 0L);
+        AiInputs.clear();
         prefs().edit().clear().commit();
         BridgeState.update(TestApp::asAtFirstStart);
         ReflectionHelpers.setStaticField(Updater.class, "job", null);

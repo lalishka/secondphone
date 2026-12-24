@@ -28,7 +28,7 @@ function phone(replies, calls=[]) {
     if(a.includes('get secure enabled_notification_listeners'))return LISTENER;
     if(a.includes('get secure accessibility_enabled'))return '1';
     if(a==='dumpsys accessibility')return 'Bound services:{Service[id='+ACCESS+']}\nEnabled services:{}';
-    if(a.startsWith('dumpsys notification'))return 'Live notification listeners (1):\n '+LISTENER+'\n 1. x\nNotificationRecord(pkg='+PKG+' id=1)\n android.text=String (Serving MCP through the relay.)';
+    if(a.startsWith('dumpsys notification'))return 'Live notification listeners (1):\n '+LISTENER+'\n 1. x\nNotificationRecord(0x0b1c2d3e: pkg='+PKG+' user=UserHandle{0} id=1 tag=null)\n android.text=String (Serving MCP through the relay.)';
     if(a.startsWith('appops get'))return 'ACCESS_RESTRICTED_SETTINGS: allow';
     if(a==='dumpsys deviceidle whitelist')return 'user,'+PKG+',10123';
     return '';

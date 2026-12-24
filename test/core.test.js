@@ -31,10 +31,10 @@ test('relay events track readiness and accept self-hosted HTTPS URLs without cre
 });
 
 test('notification differentiates live and paused in English and Korean', () => {
-  assert.equal(parseNotificationStatus('NotificationRecord(pkg=dev.sweetheart.secondphone id=1)\n android.text=String (중계를 통해 MCP를 서비스하고 있습니다.)').live,true);
-  assert.equal(parseNotificationStatus('NotificationRecord(pkg=dev.sweetheart.secondphone id=1)\n android.text=String (Serving MCP through the relay.)').live,true);
-  assert.equal(parseNotificationStatus('NotificationRecord(pkg=dev.sweetheart.secondphone id=1)\n android.text=String (Paused. Remote access is off until you resume.)').paused,true);
-  assert.equal(parseNotificationStatus('NotificationRecord(pkg=other id=1)\n android.text=String (Serving MCP through the relay.)').live,false);
+  assert.equal(parseNotificationStatus('NotificationRecord(0x0b1c2d3e: pkg=dev.sweetheart.secondphone user=UserHandle{0} id=1 tag=null)\n android.text=String (중계를 통해 MCP를 서비스하고 있습니다.)').live,true);
+  assert.equal(parseNotificationStatus('NotificationRecord(0x0b1c2d3e: pkg=dev.sweetheart.secondphone user=UserHandle{0} id=1 tag=null)\n android.text=String (Serving MCP through the relay.)').live,true);
+  assert.equal(parseNotificationStatus('NotificationRecord(0x0b1c2d3e: pkg=dev.sweetheart.secondphone user=UserHandle{0} id=1 tag=null)\n android.text=String (Paused. Remote access is off until you resume.)').paused,true);
+  assert.equal(parseNotificationStatus('NotificationRecord(0x0b1c2d3e: pkg=other user=UserHandle{0} id=1 tag=null)\n android.text=String (Serving MCP through the relay.)').live,false);
 });
 
 test('only the status notification says whether the phone is paused', () => {
@@ -48,6 +48,27 @@ test('only the status notification says whether the phone is paused', () => {
   // The owner turned the everyday notification off: the other one is there only while paused.
   assert.deepEqual(parseNotificationStatus(notice+other),{live:false,paused:true,mode:undefined});
   assert.equal(parseNotificationStatus(other).paused,false);
+  // Only one that is up, for this user, from this very app.
+  const list='  Notification List:\n', queue='  Enqueued Notification List:\n';
+  assert.equal(parseNotificationStatus(list+notice).paused,true);
+  assert.equal(parseNotificationStatus(list+other+queue+notice).paused,false);
+  assert.equal(parseNotificationStatus(queue+notice+list+other).paused,false);
+  const work=notice.replace('UserHandle{0}','UserHandle{10}');
+  assert.equal(parseNotificationStatus(list+work).paused,false);
+  assert.equal(parseNotificationStatus(list+work,'10').paused,true);
+  assert.equal(parseNotificationStatus(list+notice,'10').paused,false);
+  assert.equal(parseNotificationStatus(list+notice.replaceAll('sweetheart.secondphone','sweetheart.secondphone.debug')).paused,false);
+  // A text of several lines can look like a title of Android's own.
+  const lines=one=>'    NotificationRecord(0x0b1c2d3f: pkg=com.example.notes user=UserHandle{0} id=3 tag=null importance=3)\n      android.text=String ('+one+')\n';
+  assert.equal(parseNotificationStatus(list+lines('Milk\n  Apples\n  Bread')+notice).paused,true);
+  // The same goes for the status notification.
+  const one=(who,body,pkg='dev.sweetheart.secondphone')=>'    NotificationRecord(0x0b1c2d3e: pkg='+pkg+' user=UserHandle{'+who+'} id=1 tag=null importance=2)\n      android.text=String ('+body+')\n';
+  assert.deepEqual(parseNotificationStatus(list+one(10,live)+notice),{live:false,paused:true,mode:undefined});
+  assert.deepEqual(parseNotificationStatus(list+one(0,live)+one(10,off)),{live:true,paused:false,mode:'Relay'});
+  assert.equal(parseNotificationStatus(list+one(0,live,'dev.sweetheart.secondphone.debug')+notice).paused,true);
+  assert.equal(parseNotificationStatus(list+notice+queue+one(0,live)).paused,true);
+  assert.equal(parseNotificationStatus(list+one(0,live)+queue+one(0,off)).live,true);
+  assert.equal(parseNotificationStatus((list+one(0,live)+queue+one(0,off)).replaceAll('\n','\r\n')).live,true);
 });
 
 test('APK checksum must match the exact requested file and downloaded bytes', () => {

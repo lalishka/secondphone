@@ -195,4 +195,26 @@ public class HomeScreenTest {
         int flags = a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE;
         assertEquals(android.os.Build.VERSION.SDK_INT < 33, flags != 0);
     }
+
+    /** Android 9 and 10 leave the picture out as well, and the owner's own screenshots work. */
+    @Test
+    @Config(sdk = {28, 29}, shadows = RecentsPicture.class)
+    public void android9And10LeaveTheRecentsPictureOut() throws Exception {
+        live();
+        RecentsPicture.off = null;
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).create().get();
+        assertEquals(Boolean.TRUE, RecentsPicture.off);
+        assertEquals(0, a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    /** Notes the call, which Robolectric does nothing with. */
+    @org.robolectric.annotation.Implements(android.app.Activity.class)
+    public static class RecentsPicture extends org.robolectric.shadows.ShadowActivity {
+        static Boolean off;
+
+        @org.robolectric.annotation.Implementation
+        protected void setDisablePreviewScreenshots(boolean disable) {
+            off = disable;
+        }
+    }
 }

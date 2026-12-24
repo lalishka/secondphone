@@ -76,7 +76,7 @@ final class RpcDispatcher {
     private static volatile String busyWith = "";
     /** When an input that may have reached the screen last ended, as an uptime; 0 for never. */
     private static volatile long lastInputEnd = 0L;
-    private static final long INPUT_SETTLE_MS = 1000L;
+    static final long INPUT_SETTLE_MS = 1000L;
     /** The client whose call last used the screen; the display hold and the indicator are that one's. */
     private static volatile String screenCaller = "";
 
@@ -168,6 +168,7 @@ final class RpcDispatcher {
                     "SecondPhone is installing an update and is about to restart.").toJson(true);
         }
         JournalEntry entry = journalBegin(action, p);
+        AiInputs.Input input = AiInputs.begin();
         JSONObject result = null;
         boolean overlayStarted = false;
         boolean provisional = false;
@@ -206,9 +207,9 @@ final class RpcDispatcher {
                     hold.checkWindow(null);
                 }
             }
-            if (result == null || !BridgeException.NOT_SENT.equals(result.optString("outcome"))) {
-                lastInputEnd = SystemClock.uptimeMillis();
-            }
+            boolean maybeSent = result == null || !BridgeException.NOT_SENT.equals(result.optString("outcome"));
+            if (maybeSent) lastInputEnd = SystemClock.uptimeMillis();
+            AiInputs.end(input, maybeSent);
             busyWith = "";
             inputLock.unlock();
         }

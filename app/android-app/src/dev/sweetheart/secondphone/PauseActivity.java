@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.widget.Button;
 import android.widget.Toast;
 import java.util.Collections;
 import java.util.HashSet;
@@ -25,7 +26,8 @@ import java.util.Set;
  * <p>It also carries the notification's Resume: an activity, so that a locked phone asks for the owner first.
  *
  * <p>An AI answers neither. While paused no input goes out, SecondPhone's own windows take none anyway, and a tap
- * that was already on its way is ignored ({@link RpcDispatcher#inputJustRan}).
+ * that was already on its way is ignored: on Cancel by {@link OwnerTap}, on the notification's Resume, which Android
+ * opens without saying who tapped, by {@link RpcDispatcher#inputJustRan}.
  */
 public final class PauseActivity extends Activity {
     static final String ACTION_RESUME = "dev.sweetheart.secondphone.RESUME";
@@ -156,8 +158,13 @@ public final class PauseActivity extends Activity {
                 .setOnCancelListener(d -> stayPaused())
                 .show();
         // Set here, because the builder's own listener would close the window on a tap that does not count.
-        question.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
-            if (anAisTap()) return;
+        Button cancel = question.getButton(AlertDialog.BUTTON_NEGATIVE);
+        OwnerTap tap = OwnerTap.on(cancel);
+        cancel.setOnClickListener(v -> {
+            if (!tap.isOwners()) {
+                sayAnAiIsTapping();
+                return;
+            }
             resume();
             finishAndRemoveTask();
         });
@@ -203,8 +210,12 @@ public final class PauseActivity extends Activity {
 
     private boolean anAisTap() {
         if (!RpcDispatcher.inputJustRan()) return false;
-        Toast.makeText(getApplicationContext(), R.string.toast_ai_is_tapping, Toast.LENGTH_SHORT).show();
+        sayAnAiIsTapping();
         return true;
+    }
+
+    private void sayAnAiIsTapping() {
+        Toast.makeText(getApplicationContext(), R.string.toast_ai_is_tapping, Toast.LENGTH_SHORT).show();
     }
 
     @Override

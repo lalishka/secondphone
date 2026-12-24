@@ -1,0 +1,1 @@
+Safer Pause: SecondPhone checks more carefully who tapped Cancel or Resume. On Android 9 and 10 it now asks Android to hide its preview in Recents.
