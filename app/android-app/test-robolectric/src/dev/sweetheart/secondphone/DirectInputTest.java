@@ -603,4 +603,55 @@ public class DirectInputTest {
         assertEquals(1, connection.writes);
         assertEquals(0, connection.submits);
     }
+
+    /** Pause, and Cancel right after it: what the request had left to do is over either way. */
+    private void pauseAnd(boolean cancel) {
+        BridgeService.pauseByOwner(a.service);
+        if (cancel) BridgeService.setPaused(a.service, false);
+    }
+
+    @Test public void aPauseWhileTheTextGoesInStopsEnter() throws Exception {
+        for (boolean cancel : new boolean[] {false, true}) {
+            BridgeService.setPaused(a.service, false);
+            Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus();
+            field.info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER);
+            a.clear().app("Editor", field);
+            int[] enters = {0};
+            shadowOf(field.info).setOnPerformActionListener((action, args) -> {
+                if (action == AccessibilityNodeInfo.ACTION_SET_TEXT) {
+                    field.text("draft");
+                    pauseAnd(cancel);
+                } else if (action == AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()) {
+                    enters[0]++;
+                }
+                return true;
+            });
+            request = new JSONObject().put("text", "draft").put("submit", true).put("return_tree", false)
+                    .put("target", new JSONObject().put("class", "EditText"));
+            JSONObject r = typeWithClock();
+            assertEquals(0, enters[0]);
+            assertEquals(r.toString(), "paused", r.getString("error_code"));
+            assertFalse(r.optBoolean("submit_sent"));
+            // The text did go in: nobody is told to send it again.
+            assertEquals("sent", r.getString("outcome"));
+        }
+    }
+
+    @Test public void aPauseWhileTheFieldGetsTheFocusStopsTheClick() throws Exception {
+        for (boolean cancel : new boolean[] {false, true}) {
+            BridgeService.setPaused(a.service, false);
+            Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit();
+            a.clear().app("Editor", field);
+            int[] clicks = {0};
+            shadowOf(field.info).setOnPerformActionListener((action, args) -> {
+                if (action == AccessibilityNodeInfo.ACTION_FOCUS) pauseAnd(cancel);
+                else clicks[0]++;
+                return false;
+            });
+            request = new JSONObject().put("text", "draft").put("return_tree", false)
+                    .put("target", new JSONObject().put("class", "EditText"));
+            assertEquals("paused", typeWithClock().getString("error_code"));
+            assertEquals(0, clicks[0]);
+        }
+    }
 }

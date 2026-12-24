@@ -296,7 +296,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private void recheckScreen() throws BridgeException {
-        if (Prefs.isPaused(this)) {
+        if (PauseGate.stopped(this)) {
             clearScreenshots();
             throw BridgeException.guarded("paused", "SecondPhone is paused on the phone.");
         }
@@ -755,7 +755,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * left. Where a vendor's system does not let an app show over the lock
      * screen, Android is never asked, so this swipes it up as a person would.
      */
-    boolean openLockScreen() {
+    boolean openLockScreen() throws BridgeException {
         if (LockScreen.dismiss(this)) return true;
         if (!canSwipeLockScreen()) return !LockScreen.isShowing(this);
         int[] size = screenSize();
@@ -1376,7 +1376,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AgentOverlay.Hidden hidden = ov != null ? ov.suppressForScreenshot(true) : null;
         try {
             soft = LegacyScreenCapture.capture(this, () -> {
-                if (Prefs.isPaused(this)) {
+                if (PauseGate.stopped(this)) {
                     throw BridgeException.guarded("paused", "SecondPhone is paused on the phone.");
                 }
                 guardScreen(true);
@@ -2445,14 +2445,21 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private enum Gesture { COMPLETED, CANCELLED, REJECTED, TIMEOUT }
 
-    private Gesture runGesture(Path path, long durationMs) {
+    /** Every press of an AI on a view goes through here. */
+    private boolean press(AccessibilityNodeInfo node, int action, Bundle args) throws BridgeException {
+        PauseGate.check(this);
+        return node.performAction(action, args);
+    }
+
+    private Gesture runGesture(Path path, long durationMs) throws BridgeException {
         GestureDescription gd = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, durationMs))
                 .build();
         return runGesture(gd, durationMs);
     }
 
-    private Gesture runGesture(GestureDescription gd, long totalDurationMs) {
+    private Gesture runGesture(GestureDescription gd, long totalDurationMs) throws BridgeException {
+        PauseGate.check(this);
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<Gesture> result = new AtomicReference<>(Gesture.TIMEOUT);
         boolean dispatched = dispatchGesture(gd, new GestureResultCallback() {
@@ -2501,13 +2508,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static final long DOUBLE_TAP_GAP_MS = 80;
     private static final long DOUBLE_TAP_TOTAL_MS = DOUBLE_TAP_STROKE_MS * 2 + DOUBLE_TAP_GAP_MS;
 
-    private Gesture tap(int x, int y, boolean longPress) {
+    private Gesture tap(int x, int y, boolean longPress) throws BridgeException {
         Path p = new Path();
         p.moveTo(x, y);
         return runGesture(p, longPress ? LONG_PRESS_MS : TAP_MS);
     }
 
-    private Gesture doubleTap(int x, int y) {
+    private Gesture doubleTap(int x, int y) throws BridgeException {
         Path p1 = new Path();
         p1.moveTo(x, y);
         Path p2 = new Path();
@@ -2520,7 +2527,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         return runGesture(gd, DOUBLE_TAP_TOTAL_MS);
     }
 
-    private Gesture swipe(int x1, int y1, int x2, int y2, long durationMs) {
+    private Gesture swipe(int x1, int y1, int x2, int y2, long durationMs) throws BridgeException {
         Path p = new Path();
         p.moveTo(x1, y1);
         p.lineTo(x2, y2);
@@ -2557,11 +2564,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AtomicReference<Gesture> result = new AtomicReference<>(Gesture.TIMEOUT);
         AtomicReference<BridgeException> abortError = new AtomicReference<>();
         cursorPress(x1, y1, holdMs);
+        Long pause = PauseGate.number();
+        PauseGate.check(this);
         boolean dispatched = dispatchGesture(holdGd, new GestureResultCallback() {
             @Override
             public void onCompleted(GestureDescription gestureDescription) {
                 if (expired.get()) return;
-                String stop = stepStop();
+                String stop = PauseGate.stopped(PhoneAccessibilityService.this, pause) ? "paused" : stepStop();
                 if (stop != null) {
                     BridgeException ex = BridgeException.unknown(stop,
                             "The drag stopped before moving because the phone state changed (" + stop
@@ -2634,7 +2643,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private Gesture pinchGesture(int f1x1, int f1y1, int f1x2, int f1y2,
-            int f2x1, int f2y1, int f2x2, int f2y2, long durationMs) {
+            int f2x1, int f2y1, int f2x2, int f2y2, long durationMs) throws BridgeException {
         Path p1 = new Path();
         p1.moveTo(f1x1, f1y1);
         p1.lineTo(f1x2, f1y2);
@@ -3217,9 +3226,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
         long at = now();
         if (!preferGesture && actionable != null) {
             cursorPressNode(target, longClick);
-            boolean ok = actionable.performAction(longClick
+            boolean ok = press(actionable, longClick
                     ? AccessibilityNodeInfo.ACTION_LONG_CLICK
-                    : AccessibilityNodeInfo.ACTION_CLICK);
+                    : AccessibilityNodeInfo.ACTION_CLICK, null);
             long took = now() - at;
             if (ok) {
                 out.put("outcome", BridgeException.SENT);
@@ -3257,9 +3266,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (preferGesture && actionable != null) {
             cursorPressNode(target, longClick);
             at = now();
-            boolean ok = actionable.performAction(longClick
+            boolean ok = press(actionable, longClick
                     ? AccessibilityNodeInfo.ACTION_LONG_CLICK
-                    : AccessibilityNodeInfo.ACTION_CLICK);
+                    : AccessibilityNodeInfo.ACTION_CLICK, null);
             long took = now() - at;
             if (ok) {
                 out.put("outcome", BridgeException.SENT);
@@ -3533,14 +3542,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * it is clicked and a real EditText from then on, and the virtual one
      * refuses text for good.
      */
-    private AccessibilityNodeInfo focusField(AccessibilityNodeInfo field) {
+    private AccessibilityNodeInfo focusField(AccessibilityNodeInfo field) throws BridgeException {
         String pkg = str(field.getPackageName()), id = str(field.getViewIdResourceName()), cls = str(field.getClassName());
         int windowId = field.getWindowId();
         Rect place = new Rect();
         field.getBoundsInScreen(place);
-        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        press(field, AccessibilityNodeInfo.ACTION_FOCUS, null);
         if (waitFocused(field, 300)) return field;
-        field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        press(field, AccessibilityNodeInfo.ACTION_CLICK, null);
         long end = now() + 400;
         while (true) {
             boolean gone = !field.refresh() || !field.isEditable();
@@ -3704,7 +3713,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             Bundle args = new Bundle();
             args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, finalText);
             at = now();
-            boolean ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            boolean ok = press(target, AccessibilityNodeInfo.ACTION_SET_TEXT, args);
             long took = now() - at;
             String method = "set_text";
             if (!ok) {
@@ -3813,19 +3822,19 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         ? "" : realText(target);
                 at = now();
                 boolean ok;
-                if ("ime_enter".equals(method)) {
-                    ok = target.performAction(AccessibilityAction.ACTION_IME_ENTER.getId());
-                } else {
-                    try {
+                try {
+                    if ("ime_enter".equals(method)) {
+                        ok = press(target, AccessibilityAction.ACTION_IME_ENTER.getId(), null);
+                    } else {
                         checkEditor(ime, target.getWindowId(), target, deadline, true);
-                    } catch (BridgeException ex) {
-                        if (text == null) throw ex;
-                        return out.put("error_code", ex.code).put("error", ex.getMessage())
-                                .put("submit_sent", false).put("submit_reason", ex.code);
+                        ok = true;
                     }
-                    ime.submit();
-                    ok = true;
+                } catch (BridgeException ex) {
+                    if (text == null) throw ex;
+                    return out.put("error_code", ex.code).put("error", ex.getMessage())
+                            .put("submit_sent", false).put("submit_reason", ex.code);
                 }
+                if (!"ime_enter".equals(method)) ime.submit();
                 long took = now() - at;
                 if (!ok && took > SLOW_ACTION_MS) {
                     throw BridgeException.unknown("action_timeout",
@@ -4028,7 +4037,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             if (action != 0) {
                 aimCursorAt(node, false, waitForCursor);
                 long at = now();
-                boolean ok = node.performAction(action);
+                boolean ok = press(node, action, null);
                 long took = now() - at;
                 if (ok) cursorNudgeNode(node, dir);
                 if (!ok && took > SLOW_ACTION_MS) {
@@ -4656,7 +4665,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         String stoppedMsg = null;
         try {
             while (true) {
-                if (Prefs.isPaused(this)) {
+                if (PauseGate.stopped(this)) {
                     stoppedBy = "paused";
                     break;
                 }
@@ -4847,7 +4856,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
 
         // Checked once more before anything read leaves the phone.
-        if (Prefs.isPaused(this)) stoppedBy = "paused";
+        if (PauseGate.stopped(this)) stoppedBy = "paused";
         // The rows were read from the list's own app before any change; what
         // came up after them is never captured (see return_tree below).
         String endStop = "paused".equals(stoppedBy) ? null : listStop(startPkg);
@@ -4909,14 +4918,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * own screen is showing.
      */
     private String listStop(String startPkg) {
-        if (Prefs.isPaused(this)) return "paused";
+        if (PauseGate.stopped(this)) return "paused";
         if (!eq(foregroundPackage(), startPkg)) return "app_changed";
         return stepStop();
     }
 
     /** Why the next input of a loop must not go out (paused, locked, a protected screen), or null. */
     private String stepStop() {
-        if (Prefs.isPaused(this)) return "paused";
+        if (PauseGate.stopped(this)) return "paused";
         try {
             guardInput(false);
             guardScreen(true);
@@ -5350,6 +5359,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     }
                 }
                 at = now();
+                if (sent == 0) PauseGate.check(this);
                 if (!performGlobalAction(dpadAction)) {
                     if (sent == 0) {
                         throw BridgeException.notSent("global_action_failed",
@@ -5554,6 +5564,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (!isScreenOn()) throw BridgeException.notSent("screen_off", "The screen is off.");
         Snapshot before = snapshot();
         long at = now();
+        PauseGate.check(this);
         if (!performGlobalAction(code)) {
             throw BridgeException.notSent("global_action_failed", "The system refused the " + a + " action.");
         }
@@ -5571,6 +5582,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private JSONObject lockPhone() throws Exception {
         // Nothing that keeps or marks the screen for an agent belongs on a locked phone.
         screenHold.cancel();
+        PauseGate.check(this);
         if (!performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)) {
             throw BridgeException.notSent("global_action_failed", "The system refused the lock action.");
         }

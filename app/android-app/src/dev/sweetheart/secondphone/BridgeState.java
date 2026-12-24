@@ -130,6 +130,8 @@ final class BridgeState {
     final String updatePhase;
     /** How much of it has been downloaded, 0 to 100. */
     final int updatePercent;
+    /** Paused, but the storage did not take it: a restart may end the pause. */
+    final boolean pauseUnsaved;
     /** Why the last update ended without replacing the app: one of the codes in {@link UpdateRules}, or empty. */
     final String updateError;
 
@@ -166,6 +168,7 @@ final class BridgeState {
         updateCheckFailed = e.updateCheckFailed;
         updatePhase = e.updatePhase;
         updatePercent = e.updatePercent;
+        pauseUnsaved = e.pauseUnsaved;
         updateError = e.updateError;
     }
 
@@ -203,6 +206,7 @@ final class BridgeState {
         boolean updateCheckFailed = false;
         String updatePhase = UpdateRules.IDLE;
         int updatePercent = 0;
+        boolean pauseUnsaved = false;
         String updateError = "";
 
         private Editor() {
@@ -241,6 +245,7 @@ final class BridgeState {
             updateCheckFailed = s.updateCheckFailed;
             updatePhase = s.updatePhase;
             updatePercent = s.updatePercent;
+            pauseUnsaved = s.pauseUnsaved;
             updateError = s.updateError;
         }
     }

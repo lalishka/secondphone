@@ -22,6 +22,15 @@ final class ControlClient {
         t.setDaemon(true);
         return t;
     });
+    /** The pause goes its own way: a status answer that takes seconds must not hold it up. */
+    private static final ExecutorService pausePool = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "droidpod-pause");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final int PAUSE_TRIES = 3;
+    /** Held while tsfunnel is told whether to pause, so an older answer never lands after a newer one. */
+    private static final Object pauseOrder = new Object();
     private static final AtomicBoolean controlSyncQueued = new AtomicBoolean();
     /** Tracks the last delivery already described in BridgeState; reset on locale change. */
     private static volatile long webhookLastAt = -1;
@@ -40,26 +49,44 @@ final class ControlClient {
         });
     }
 
-    /** Pauses tsfunnel without asking first how it is; {@link #syncControl} puts right what has changed since. */
-    static void tellPaused() {
-        try {
-            control("POST", "/control/pause", new JSONObject().put("paused", true));
-        } catch (Exception e) {
-            // Not running. It is told the setting when it starts.
-        }
+    /**
+     * Pauses tsfunnel without asking first how it is. It is told even if the owner has cancelled by now: what runs
+     * there ends with the press. {@link #syncControl} then puts right what has changed since.
+     */
+    static void tellPaused(Context app) {
+        pausePool.execute(() -> {
+            for (int i = 0; i < PAUSE_TRIES; i++) {
+                try {
+                    synchronized (pauseOrder) {
+                        control("POST", "/control/pause", new JSONObject().put("paused", true));
+                    }
+                    break;
+                } catch (Exception e) {
+                    // Perhaps not running; it is told the setting when it starts.
+                    if (i + 1 < PAUSE_TRIES) BridgeService.sleepMs(100);
+                }
+            }
+            controlPool.execute(() -> syncControl(app));
+        });
     }
 
     /** Reads tsfunnel's state and makes its pause flag match the preference. */
     static void syncControl(Context ctx) {
         try {
             JSONObject st = control("GET", "/control/status", null);
-            boolean want = Prefs.isPaused(ctx);
-            if (st.optBoolean("paused", false) != want) {
-                control("POST", "/control/pause", new JSONObject().put("paused", want));
+            synchronized (pauseOrder) {
+                boolean want = Prefs.isPaused(ctx);
+                if (st.optBoolean("paused", false) != want) {
+                    control("POST", "/control/pause", new JSONObject().put("paused", want));
+                }
             }
             boolean hub = Prefs.hubUpdatesEnabled(ctx);
             if (st.optBoolean("hub_updates", true) != hub) {
                 control("POST", "/control/update", new JSONObject().put("action", "policy").put("hub_updates", hub));
+            }
+            boolean resume = Prefs.remoteResumeEnabled(ctx);
+            if (st.optBoolean("remote_resume", resume) != resume) {
+                control("POST", "/control/remote-resume", new JSONObject().put("allow", resume));
             }
             boolean byAi = Prefs.agentConnectionsEnabled(ctx);
             if (st.optBoolean("agent_connections", false) != byAi) {
@@ -230,7 +257,7 @@ final class ControlClient {
      * Tells tsfunnel the hub window switch; open starts its hour now. Runs on
      * the control thread; a failure is only logged, the next opening repeats it.
      */
-    /** Tells tsfunnel the owner's Resume by an AI switch. A failure is only logged; opening the app repeats it. */
+    /** Tells tsfunnel the owner's Resume by an AI switch. A failure is only logged; {@link #syncControl} repeats it. */
     public static void setRemoteResume(boolean allow) {
         controlPool.execute(() -> {
             try {

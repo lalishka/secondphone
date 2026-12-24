@@ -167,6 +167,7 @@ final class IntentTool {
         String previous = ax.foregroundPackage();
         long started = SystemClock.uptimeMillis();
         try {
+            PauseGate.check(ctx);
             ctx.startActivity(intent);
         } catch (ActivityNotFoundException e) {
             throw BridgeException.notSent("no_handler", "No activity in this app takes that intent.");
@@ -218,9 +219,11 @@ final class IntentTool {
         if (now != null && now.equals(previous)) return null;
         String after = IntentPolicy.afterLaunch(target, now, protectedApps);
         if ("blocked_app".equals(after)) {
-            ax.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+            // After a pause the screen is the owner's, whatever shows on it.
+            boolean home = !PauseGate.stopped(ax);
+            if (home) ax.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
             throw BridgeException.guarded("blocked_app",
-                    BridgeException.BLOCKED_APP_MESSAGE + " (SecondPhone went home.)")
+                    BridgeException.BLOCKED_APP_MESSAGE + (home ? " (SecondPhone went home.)" : ""))
                     .put("outcome_detail", "sent_then_left");
         }
         return after;

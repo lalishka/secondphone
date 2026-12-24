@@ -55,6 +55,8 @@ public class HomeScreenTest {
                 e.funnelReady = true;
                 e.mcpUrl = MCP;
             }).show("paused and live");
+            // Sooner it would be the second tap of a double tap on Pause.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1_100));
             s.tap("Resume").show("resumed");
             Golden.check("screen-home-pause", log.text());
         }
@@ -99,7 +101,7 @@ public class HomeScreenTest {
         TestApp.backgroundLimits(false, true);
         assertLimits(false, "exempt");
         TestApp.allow(true, false, false, true);
-        assertLimits(false, "on");
+        assertLimits(false, "unknown");
     }
 
     private static void assertLimits(boolean restricted, String pauseIfUnused) throws Exception {

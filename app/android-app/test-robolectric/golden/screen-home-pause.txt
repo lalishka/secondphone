@@ -40,8 +40,9 @@ Text "View" tappable
 Text "SecondPhone <version>"
 > tap "Pause"
   state scriptsKnown: false -> true
+  pref pause_number: null -> 1
   pref paused: null -> true
-  opens: .PauseActivity
+  opens: .PauseActivity pause=1
   sent to tsfunnel: POST /control/pause {"paused":true}
   sent to tsfunnel: GET /control/status
   sent to tsfunnel: POST /control/pause {"paused":true}

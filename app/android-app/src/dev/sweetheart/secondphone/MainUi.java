@@ -23,8 +23,9 @@ final class MainUi {
 
     /** What a tap does. */
     enum Act {
-        /** Pause or resume. */
-        TOGGLE_PAUSE,
+        /** Two, not a switch: a button that is a moment behind does what it says, never the opposite. */
+        PAUSE,
+        RESUME,
         /** Open {@link Action#url}, a link written into the app. */
         OPEN_WEB,
         /** Go to Settings with the system checks unfolded. */
@@ -289,14 +290,15 @@ final class MainUi {
             ui.statusTitle = s.get(UiStrings.Key.BANNER_PAUSED_TITLE);
             ui.statusDetail = s.get(in.remoteResume
                     ? UiStrings.Key.BANNER_PAUSED_DETAIL_AI : UiStrings.Key.BANNER_PAUSED_DETAIL);
-            ui.statusButton(s.get(UiStrings.Key.ACTION_RESUME), true, new Action(Act.TOGGLE_PAUSE));
+            if (st.pauseUnsaved) ui.statusDetail += "\n" + s.get(UiStrings.Key.PAUSE_NOT_SAVED);
+            ui.statusButton(s.get(UiStrings.Key.ACTION_RESUME), true, new Action(Act.RESUME));
         } else if (!st.tsOnline) {
             // A dropped relay clears funnelReady but keeps the public address.
             // The cached address does not mean the listener can be reached.
             ui.status = Status.OFFLINE;
             ui.statusTitle = s.get(UiStrings.Key.BANNER_RECONNECTING_TITLE);
             ui.statusDetail = s.get(UiStrings.Key.RELAY_OFFLINE);
-            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
+            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.PAUSE));
         } else if (live) {
             ui.status = Status.CONNECTED;
             ui.statusTitle = s.get(UiStrings.Key.BANNER_LIVE_TITLE);
@@ -307,7 +309,7 @@ final class MainUi {
             if (done == flags.length) {
                 ui.statusDetail += "\n" + s.get(UiStrings.Key.STANDALONE_READY);
             }
-            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
+            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.PAUSE));
         } else if (st.certProvisioning) {
             if (!st.certError.isEmpty()) {
                 ui.status = Status.RETRYING;
@@ -318,14 +320,14 @@ final class MainUi {
                 ui.statusTitle = s.get(UiStrings.Key.BANNER_CERT_TITLE);
                 ui.statusDetail = certWait(s.get(UiStrings.Key.TS_STEP_SUB_CERT_PREFIX), st.certProvisioningSince, in.elapsedNow, s);
             }
-            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
+            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.PAUSE));
         } else {
             ui.status = Status.WAITING;
             ui.statusTitle = s.get(!st.mcpUrl.isEmpty()
                     ? UiStrings.Key.BANNER_STARTING_LISTENER_TITLE
                     : UiStrings.Key.RELAY_CONNECTING);
             ui.statusDetail = lastStatus;
-            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.TOGGLE_PAUSE));
+            ui.statusButton(s.get(UiStrings.Key.ACTION_PAUSE), false, new Action(Act.PAUSE));
         }
 
         // Home warning banner when one or more permissions drop, or Android

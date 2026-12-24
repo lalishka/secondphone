@@ -42,6 +42,7 @@ public final class ClipboardActivity extends Activity {
     private boolean handled;
 
     static JSONObject write(Context ctx, String text) throws Exception {
+        PauseGate.check(ctx);
         ClipData clip = ClipData.newPlainText("SecondPhone", text);
         try {
             ctx.getSystemService(ClipboardManager.class).setPrimaryClip(clip);

@@ -430,10 +430,11 @@
     <string name="action_turn_on">开启</string>
     <string name="action_not_now">以后再说</string>
     <string name="pause_question_title">要暂停 SecondPhone 吗？</string>
-    <string name="pause_question_now">在你决定期间，AI 已停止。点取消会让它继续。</string>
+    <string name="pause_question_now">在你决定期间，AI 已停止。点取消后，AI 可以再次使用手机。</string>
     <string name="pause_question_ends_here">暂停后只能由你重新开启：在这台手机上，或通过 USB 数据线连接的电脑。</string>
     <string name="pause_question_ends_ai">暂停后，已连接的 AI 仍可重新开启：“允许 AI 恢复”已打开。</string>
     <string name="pause_question_yes">暂停</string>
+    <string name="pause_not_saved">这次暂停未能保存。重启手机后，SecondPhone 可能会重新开启。请检查可用存储空间。</string>
     <string name="notification_resume">重新开启</string>
     <string name="banner_paused_detail_ai">你或已连接的 AI 可以重新开启：“允许 AI 恢复”已打开。</string>
     <string name="report_title">报告问题</string>

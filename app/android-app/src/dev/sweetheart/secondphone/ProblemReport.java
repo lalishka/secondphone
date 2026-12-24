@@ -25,9 +25,13 @@ final class ProblemReport {
     /** What an address, a code or a password looks like. Only a hint: nobody can tell for sure from outside. */
     private static final Pattern PRIVATE = Pattern.compile(
             "://|\\bwww\\.|\\.log8\\.kr"
-            + "|[\\w.+-]+@[\\w-]+\\.\\w"
+            // Only from where a word starts, or a long word is read again from each of its letters.
+            + "|(?<![\\w.+-])[\\w.+-]++@[\\w-]+\\.\\w"
             + "|\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b"
             + "|\\b[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){3,}"
+            + "|(?<![\\w:])[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}::"
+            // Our own tokens (tsfunnel's tokens.go), which by chance may hold no digit.
+            + "|\\b[ar]t_[\\w-]{20,}"
             + "|(?<!\\d)\\d{3}[ -]?\\d{3}(?!\\d)"
             + "|(?<!\\d)\\d{2,3}[ -]?\\d{3,4}[ -]?\\d{4}(?!\\d)"
             // A token: long, with both letters and digits in it.

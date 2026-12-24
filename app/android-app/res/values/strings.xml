@@ -473,10 +473,11 @@
     <string name="action_turn_on">Turn on</string>
     <string name="action_not_now">Not now</string>
     <string name="pause_question_title">Pause SecondPhone?</string>
-    <string name="pause_question_now">The AI is stopped while you decide. Cancel lets it go on.</string>
+    <string name="pause_question_now">The AI is stopped while you decide. Cancel lets the AI use the phone again.</string>
     <string name="pause_question_ends_here">If you pause, only you turn it back on: on this phone, or from a computer on its USB cable.</string>
     <string name="pause_question_ends_ai">If you pause, a connected AI can still turn it back on: Resume by an AI is on.</string>
     <string name="pause_question_yes">Pause</string>
+    <string name="pause_not_saved">This pause could not be saved. Restarting the phone may turn SecondPhone back on. Check the free storage.</string>
     <string name="notification_resume">Turn back on</string>
     <string name="banner_paused_detail_ai">You or a connected AI can turn it back on: Resume by an AI is on.</string>
     <string name="report_title">Report a problem</string>

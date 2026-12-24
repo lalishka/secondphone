@@ -70,7 +70,7 @@ final class TestApp {
         ReflectionHelpers.setStaticField(Updater.class, "net", new FakeReleases());
         ReflectionHelpers.setStaticField(PauseActivity.class, "pressedAt", 0L);
         ReflectionHelpers.setStaticField(PauseActivity.class, "openingUntil", 0L);
-        ReflectionHelpers.setStaticField(PauseActivity.class, "showing", false);
+        ReflectionHelpers.<Collection<?>>getStaticField(PauseActivity.class, "showing").clear();
         LegacyScreenCapture.setBackendForTest(null);
         ReflectionHelpers.setStaticField(BridgeService.class, "lastAlertKey", "");
         ReflectionHelpers.setStaticField(BridgeService.class, "instance", null);
@@ -180,8 +180,8 @@ final class TestApp {
             }
         }
         shadowOf(Looper.getMainLooper()).idle();
-        for (String pool : new String[] {"controlPool", "webhookPool", "updatePool"}) {
-            Class<?> owner = pool.equals("controlPool") ? ControlClient.class
+        for (String pool : new String[] {"pausePool", "controlPool", "webhookPool", "updatePool"}) {
+            Class<?> owner = pool.equals("controlPool") || pool.equals("pausePool") ? ControlClient.class
                     : pool.equals("webhookPool") ? Webhooks.class : Updater.class;
             ExecutorService executor = ReflectionHelpers.getStaticField(owner, pool);
             try {

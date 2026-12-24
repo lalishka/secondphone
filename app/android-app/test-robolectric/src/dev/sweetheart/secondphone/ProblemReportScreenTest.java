@@ -137,6 +137,20 @@ public class ProblemReportScreenTest {
         assertTrue("the text stays, for a browser that is not signed in", dialog().isShowing());
     }
 
+    /** A tap an AI sent just before the window came up can land on any of its buttons. */
+    @Test
+    public void anAisTapPressesNothing() {
+        open();
+        ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", android.os.SystemClock.uptimeMillis());
+        for (int b : new int[] {AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE}) press(b);
+        for (TextView t : all(TextView.class)) {
+            if (t.getText().toString().equals(TestApp.app().getString(R.string.report_security_open))) t.performClick();
+        }
+        assertNull(opened());
+        assertNull(clipboard());
+        assertTrue(dialog().isShowing());
+    }
+
     @Test
     public void nothingIsSentWithoutATap() {
         Screen s = open();

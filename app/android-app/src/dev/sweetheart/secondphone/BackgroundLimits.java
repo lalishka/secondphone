@@ -19,8 +19,9 @@ final class BackgroundLimits {
 
     /**
      * Android 12 and newer pause an app nobody has used for months, and take its permissions: "off" where that is
-     * switched off for SecondPhone, "exempt" where Android passes over it anyway, "on" where it could happen, ""
-     * on older versions.
+     * switched off for SecondPhone, "exempt" where Android passes over it anyway, "" on older
+     * versions. "unknown" is the rest: it can happen, unless Android passes over SecondPhone for a reason it does not
+     * tell, such as having installed an app itself (its own update).
      *
      * <p>Android passes over every app whose accessibility service or notification access is on (HibernationPolicy
      * and ServiceLiveData in its PermissionController). The app's own answer, isAutoRevokeWhitelisted, knows only
@@ -30,6 +31,6 @@ final class BackgroundLimits {
     static String pauseIfUnused(Context ctx, boolean serviceOn) {
         if (Build.VERSION.SDK_INT < 31) return "";
         if (ctx.getPackageManager().isAutoRevokeWhitelisted()) return "off";
-        return serviceOn ? "exempt" : "on";
+        return serviceOn ? "exempt" : "unknown";
     }
 }

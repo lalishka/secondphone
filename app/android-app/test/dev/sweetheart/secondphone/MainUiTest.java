@@ -70,7 +70,7 @@ final class MainUiTest {
         in.paused = true;
         ui = MainUi.of(in);
         Check.eq("Paused", ui.statusTitle, "pause has priority");
-        Check.that(ui.statusPrimary && ui.statusRun.act == MainUi.Act.TOGGLE_PAUSE, "and puts Resume forward");
+        Check.that(ui.statusPrimary && ui.statusRun.act == MainUi.Act.RESUME, "and puts Resume forward");
         in.paused = false;
         in.st = BridgeState.update(bs -> TsEvents.apply(bs, "RELAY_ONLINE", 0, UiStrings.english()));
         Check.that(!MainUi.of(in).live, "wait for the certificate before showing connected");

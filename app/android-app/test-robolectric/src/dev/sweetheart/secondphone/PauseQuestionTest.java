@@ -117,7 +117,7 @@ public class PauseQuestionTest {
             s.refresh();
             opened();
             tsfunnel.takeRequests();
-            ReflectionHelpers.callInstanceMethod(s.activity, "togglePause");
+            ReflectionHelpers.<android.widget.Button>getField(s.activity, "statusActionBtn").performClick();
             assertTrue("saved before the question comes up", paused());
             assertEquals("paused", ai("click").getString("error_code"));
             assertTrue(opened());
@@ -214,6 +214,7 @@ public class PauseQuestionTest {
     @Test
     public void aQuestionThatNeverCameUpDoesNotBlockTheSwitch() throws Exception {
         BridgeService.pauseByOwner(access);
+        Prefs.setRemoteResume(access, true);
         later(3_100);
         assertTrue(ai("resume").getBoolean("ok"));
     }
@@ -293,5 +294,180 @@ public class PauseQuestionTest {
             assertEquals(message, !ai, message.contains("only you"));
             c.pause().stop().destroy();
         }
+    }
+
+    /** The pause must not wait behind an ordinary question to tsfunnel, which can take seconds. */
+    @Test
+    public void tsfunnelHearsOfThePauseWhileItOwesAnAnswer() throws Exception {
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel().status("{\"paused\":false,\"client_count\":0,\"clients\":[]}")
+                .answer("/control/pause", 200, "{\"ok\":true}")) {
+            tsfunnel.hold("/control/status");
+            ControlClient.pollControl(access);
+            tsfunnel.awaitHeld();
+            BridgeService.pauseByOwner(access);
+            String sent = "";
+            for (int i = 0; i < 100 && !sent.contains("/control/pause {\"paused\":true}"); i++) {
+                Thread.sleep(20);
+                sent += tsfunnel.takeRequests();
+            }
+            assertTrue(sent, sent.contains("/control/pause {\"paused\":true}"));
+            tsfunnel.release();
+            TestApp.settle();
+        }
+    }
+
+    /** An AI that may resume tries at the very moment the window is being opened. */
+    @Test
+    public void anAiDoesNotSlipInBeforeTheWindow() throws Exception {
+        Prefs.setRemoteResume(access, true);
+        String[] answer = {""};
+        android.app.Activity slow = new android.app.Activity() {
+            @Override public String getPackageName() { return TestApp.app().getPackageName(); }
+            @Override public android.content.Context getApplicationContext() { return TestApp.app(); }
+            @Override public Object getSystemService(String name) { return TestApp.app().getSystemService(name); }
+            @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+                return TestApp.app().getSharedPreferences(name, mode);
+            }
+            @Override public void startActivity(Intent i) {
+                try {
+                    answer[0] = ai("resume").optString("error_code");
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            }
+        };
+        BridgeService.pauseByOwner(slow);
+        assertEquals("paused", answer[0]);
+        assertTrue(paused());
+    }
+
+    /** Another window of the same activity comes and goes; the one on screen still asks. */
+    @Test
+    public void onlyItsOwnEndEndsTheAsking() throws Exception {
+        Prefs.setRemoteResume(access, true);
+        BridgeService.pauseByOwner(access);
+        ActivityController<PauseActivity> first = question();
+        first.pause();
+        ActivityController<PauseActivity> second = question();
+        first.stop().destroy();
+        later(4_500);
+        assertEquals("paused", ai("resume").getString("error_code"));
+
+        ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", SystemClock.uptimeMillis());
+        Intent turnOn = shadowOf(notification().actions[0].actionIntent).getSavedIntent();
+        Robolectric.buildActivity(PauseActivity.class, turnOn).create().destroy();
+        assertEquals("a refused Turn back on", "paused", ai("resume").getString("error_code"));
+        second.pause().stop().destroy();
+        assertTrue(paused());
+    }
+
+    /** The owner's switch counts here, even if tsfunnel did not hear that it is off. */
+    @Test
+    public void theAppItselfKeepsTheResumeSwitch() throws Exception {
+        BridgeService.setPaused(access, true);
+        assertEquals("resume_on_phone", ai("resume").getString("error_code"));
+        assertTrue(paused());
+
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel()
+                .status("{\"paused\":true,\"remote_resume\":true,\"client_count\":0,\"clients\":[]}")
+                .answer("/control/remote-resume", 200, "{\"ok\":true}")) {
+            ControlClient.pollControl(access);
+            TestApp.settle();
+            String sent = tsfunnel.takeRequests();
+            assertTrue(sent, sent.contains("/control/remote-resume {\"allow\":false}"));
+        }
+    }
+
+    private static android.widget.Button homeButton(Screen s) {
+        BridgeState.update(e -> { e.funnelReady = true; e.tsOnline = true; e.mcpUrl = "https://k7x2m.sp.log8.kr/mcp"; });
+        s.refresh();
+        return ReflectionHelpers.getField(s.activity, "statusActionBtn");
+    }
+
+    @Test
+    public void theHomeButtonDoesWhatItSays() throws Exception {
+        android.widget.Button b = homeButton(Screen.launch(new Transcript()));
+        assertEquals("Pause", b.getText().toString());
+        // Paused over the cable a moment ago: the button still says Pause.
+        BridgeService.setPaused(access, true);
+        b.performClick();
+        assertTrue(paused());
+
+        assertEquals("Resume", b.getText().toString());
+        b.performClick();
+        assertTrue("the second tap of a double tap", paused());
+        later(1_100);
+        ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", SystemClock.uptimeMillis());
+        b.performClick();
+        assertTrue("an AI's tap that was on its way", paused());
+        later(1_100);
+        b.performClick();
+        assertFalse(paused());
+
+        // And the other way round: it still says Resume, and the cable has ended the pause.
+        BridgeService.setPaused(access, true);
+        b = homeButton(Screen.launch(new Transcript()));
+        assertEquals("Resume", b.getText().toString());
+        BridgeService.setPaused(access, false);
+        b.performClick();
+        assertFalse(paused());
+    }
+
+    @Test
+    public void turnBackOnEndsOnlyItsOwnPause() throws Exception {
+        BridgeService.setPaused(access, true);
+        shadowOf(Looper.getMainLooper()).idle();
+        PendingIntent old = notification().actions[0].actionIntent;
+        BridgeService.setPaused(access, false);
+        BridgeService.setPaused(access, true);
+        shadowOf(Looper.getMainLooper()).idle();
+        later(1_800);
+        Robolectric.buildActivity(PauseActivity.class, shadowOf(old).getSavedIntent()).setup();
+        assertTrue(paused());
+        tapNotification();
+        assertFalse(paused());
+    }
+
+    @Test
+    public void turnBackOnWaitsForTheUnlock() {
+        KeyguardManager keyguard = TestApp.app().getSystemService(KeyguardManager.class);
+        BridgeService.setPaused(access, true);
+        shadowOf(Looper.getMainLooper()).idle();
+        shadowOf(keyguard).setKeyguardLocked(true);
+        shadowOf(keyguard).setIsDeviceLocked(true);
+        tapNotification();
+        assertTrue(paused());
+        shadowOf(keyguard).setIsDeviceLocked(false);
+        shadowOf(keyguard).setKeyguardLocked(false);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse("the owner unlocked it", paused());
+    }
+
+    /** The storage is full. The pause holds, and the owner hears what a restart would do to it. */
+    @Test
+    public void aPauseThatCannotBeSavedSaysSo() {
+        android.content.SharedPreferences p = TestApp.prefs();
+        java.io.File disk = ReflectionHelpers.getField(p, "mFile");
+        java.io.File backup = ReflectionHelpers.getField(p, "mBackupFile");
+        String warning = TestApp.app().getString(R.string.pause_not_saved);
+        ReflectionHelpers.setField(p, "mFile", new java.io.File(disk, "cannot-write"));
+        ReflectionHelpers.setField(p, "mBackupFile", new java.io.File(disk, "cannot-backup"));
+        try {
+            BridgeService.pauseByOwner(access);
+            assertTrue(paused());
+            question();
+            String message = shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getMessage().toString();
+            assertTrue(message, message.contains(warning));
+            String text = notification().extras.getString(Notification.EXTRA_TEXT);
+            assertTrue(text, text.contains(warning));
+        } finally {
+            ReflectionHelpers.setField(p, "mFile", disk);
+            ReflectionHelpers.setField(p, "mBackupFile", backup);
+        }
+        // There is room again, and the next pause is saved.
+        BridgeService.setPaused(access, false);
+        BridgeService.setPaused(access, true);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(notification().extras.getString(Notification.EXTRA_TEXT).contains(warning));
     }
 }

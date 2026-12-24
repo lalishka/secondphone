@@ -42,6 +42,7 @@ interface UiStrings {
         BANNER_PAUSED_TITLE("banner_paused_title"),
         BANNER_PAUSED_DETAIL("banner_paused_detail"),
         BANNER_PAUSED_DETAIL_AI("banner_paused_detail_ai"),
+        PAUSE_NOT_SAVED("pause_not_saved"),
         BANNER_RECONNECTING_TITLE("banner_reconnecting_title"),
         BANNER_LIVE_TITLE("banner_live_title"),
         BANNER_LIVE_DETAIL("banner_live_detail"),

@@ -1371,8 +1371,10 @@ public class MainActivity extends Activity {
         if (action == null) return null;
         String url = action.url;
         switch (action.act) {
-            case TOGGLE_PAUSE:
-                return this::togglePause;
+            case PAUSE:
+                return this::pause;
+            case RESUME:
+                return this::resume;
             case OPEN_WEB:
                 return () -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)), null);
             case SHOW_CHECKS:
@@ -1441,8 +1443,7 @@ public class MainActivity extends Activity {
     }
 
     private String appVersionName() {
-        String v = Updater.currentVersion(this);
-        return v.isEmpty() ? "0.8.1" : v;
+        return Updater.currentVersion(this);
     }
 
     // ---- Actions ----------------------------------------------------------
@@ -1500,13 +1501,15 @@ public class MainActivity extends Activity {
                 new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()));
     }
 
-    private void togglePause() {
-        if (Prefs.isPaused(this)) {
-            BridgeService.setPaused(this, false);
-            Toast.makeText(this, R.string.toast_resumed, Toast.LENGTH_SHORT).show();
-        } else {
-            BridgeService.pauseByOwner(this);
-        }
+    private void pause() {
+        BridgeService.pauseByOwner(this);
+        updateUi();
+    }
+
+    private void resume() {
+        if (PauseActivity.justPressed() || maybeAnAisTap()) return;
+        BridgeService.setPaused(this, false);
+        Toast.makeText(this, R.string.toast_resumed, Toast.LENGTH_SHORT).show();
         updateUi();
     }
 
@@ -2105,7 +2108,9 @@ public class MainActivity extends Activity {
         security.setLineSpacing(dp(2), 1f);
         box.addView(security, topMargin(14));
         TextView openPrivate = inlineAction(getString(R.string.report_security_open), accent, true);
-        openPrivate.setOnClickListener(v -> openInBrowser(ProblemReport.PRIVATE_REPORT));
+        openPrivate.setOnClickListener(v -> {
+            if (!maybeAnAisTap()) openInBrowser(ProblemReport.PRIVATE_REPORT);
+        });
         box.addView(openPrivate, topMargin(0, true));
 
         ScrollView scrolled = new ScrollView(this);
@@ -2124,6 +2129,7 @@ public class MainActivity extends Activity {
                 .setNeutralButton(R.string.report_copy, null)
                 .setPositiveButton(R.string.report_open, null)
                 .create();
+        if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 33) secure(dialog.getWindow());
         // A tap beside it must not throw away what was written.
         dialog.setCanceledOnTouchOutside(false);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
@@ -2134,7 +2140,12 @@ public class MainActivity extends Activity {
         reportDialog = dialog;
         reportFields = fields;
         // Neither closes the dialog: the text is still wanted when GitHub asks for a sign-in first.
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copyReport(report()));
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            if (!maybeAnAisTap()) copyReport(report());
+        });
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
+            if (!maybeAnAisTap()) dialog.dismiss();
+        });
         String[] warnedAbout = {""};
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (maybeAnAisTap()) return;

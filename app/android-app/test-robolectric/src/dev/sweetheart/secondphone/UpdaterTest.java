@@ -676,4 +676,24 @@ public class UpdaterTest {
         for (int i = 0; i < 2000 && !c.holds(); i++) Thread.sleep(10);
         assertTrue(c.holds());
     }
+
+    /** The last thing before Android gets the file is a look at the approval, which can take a while. */
+    @Test public void aPauseDuringTheLastLookKeepsAnAisUpdateFromAndroid() throws Exception {
+        for (boolean cancel : new boolean[] {false, true}) {
+            ReflectionHelpers.setStaticField(Updater.class, "net", new Updater.Net() {
+                @Override public String latestRelease() throws java.io.IOException { return github.latestRelease(); }
+                @Override public Updater.Download open(String url) {
+                    if (url.endsWith(UpdateRules.APPROVAL_FILE) && Updater.installing()) {
+                        BridgeService.setPaused(ctx, true);
+                        if (cancel) BridgeService.setPaused(ctx, false);
+                    }
+                    return github.open(url);
+                }
+            });
+            assertEquals("sent", call().optString("outcome"));
+            TestApp.settle();
+            assertEquals(0, sessions().size());
+            BridgeService.setPaused(ctx, false);
+        }
+    }
 }

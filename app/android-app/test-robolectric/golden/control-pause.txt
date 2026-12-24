@@ -2,6 +2,7 @@
 > pause
   state clientCount: -1 -> 0
   state scriptsKnown: false -> true
+  pref pause_number: null -> 1
   pref paused: null -> true
   sent to tsfunnel: POST /control/pause {"paused":true}
   sent to tsfunnel: GET /control/status
@@ -12,6 +13,7 @@
   sent to tsfunnel: POST /control/pause {"paused":false}
 == pause and resume, the service running
 > pause
+  pref pause_number: 1 -> 2
   pref paused: false -> true
   status notification: "Paused. Remote access is off."
   sent to tsfunnel: POST /control/pause {"paused":true}

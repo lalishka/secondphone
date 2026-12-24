@@ -98,6 +98,15 @@ final class RpcDispatcher {
      * can tell "nothing happened" from "something may have happened".
      */
     JSONObject dispatch(String action, JSONObject p, long deadline, String callerName, long leaseTtlMs) {
+        PauseGate.enter(ctx);
+        try {
+            return run(action, p, deadline, callerName, leaseTtlMs);
+        } finally {
+            PauseGate.leave();
+        }
+    }
+
+    private JSONObject run(String action, JSONObject p, long deadline, String callerName, long leaseTtlMs) {
         boolean mutating = MUTATING.contains(action);
         boolean showOverlay = OVERLAY_ACTIONS.contains(action);
         String callerId = p.optString(PARAM_CALLER_ID, "");
@@ -174,11 +183,7 @@ final class RpcDispatcher {
                 if ("resume".equals(action)) {
                     PhoneAccessibilityService.rejectUnknownKeys(p, NO_KEYS, true, "phone_resume", null);
                     if (callerId.isEmpty()) throw BridgeException.notSent("insufficient_scope", "Missing caller.");
-                    if (PauseActivity.isAsking()) {
-                        throw BridgeException.guarded("paused",
-                                "The owner just pressed Pause and is being asked on the phone whether to stay paused.");
-                    }
-                    BridgeService.resume(ctx, callerName(callerName, callerId));
+                    BridgeService.resumeByAi(ctx, callerName(callerName, callerId));
                     result = new JSONObject().put("ok", true).put("paused", false).put("outcome", BridgeException.SENT);
                 } else {
                     result = dispatchInner(action, p, deadline);
@@ -820,7 +825,7 @@ final class RpcDispatcher {
         PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
         boolean open = ax != null ? ax.openLockScreen() : LockScreen.dismiss(ctx);
         // That can take seconds, and the owner may have paused SecondPhone meanwhile.
-        if (Prefs.isPaused(ctx)) throw BridgeException.guarded("paused", "SecondPhone is paused on the phone.");
+        PauseGate.check(ctx);
         if (!open) throw LockScreen.refusal(ctx);
     }
 
@@ -921,6 +926,7 @@ final class RpcDispatcher {
         long started = SystemClock.uptimeMillis();
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
+            PauseGate.check(ctx);
             ctx.startActivity(launch);
         } catch (RuntimeException e) {
             throw BridgeException.notSent("launch_failed", String.valueOf(e.getMessage()));
@@ -1016,6 +1022,7 @@ final class RpcDispatcher {
         String previous = ax != null ? ax.foregroundPackage() : null;
         long started = SystemClock.uptimeMillis();
         try {
+            PauseGate.check(ctx);
             ctx.startActivity(view);
         } catch (ActivityNotFoundException e) {
             throw BridgeException.notSent("no_handler", "No app on the phone opens " + scheme + ": links.");

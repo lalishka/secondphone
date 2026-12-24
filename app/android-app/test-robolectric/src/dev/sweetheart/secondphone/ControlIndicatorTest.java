@@ -57,6 +57,7 @@ public class ControlIndicatorTest {
     }
 
     @Test public void remoteResumeIsAttributedAndIdempotent() throws Exception {
+        Prefs.setRemoteResume(service, true);
         BridgeService.setPaused(service, true);
         JSONObject params = new JSONObject().put(RpcDispatcher.PARAM_CALLER_ID, "owner-id");
         assertEquals("invalid_args", rpc.dispatch("resume", new JSONObject(params.toString()).put("caller_name", "fake"),

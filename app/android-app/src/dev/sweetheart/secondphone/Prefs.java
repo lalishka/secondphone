@@ -28,6 +28,8 @@ final class Prefs {
     public static final String KEY_PAIRING_CODE = "pairing_code";
     /** Persistent pause. A control grant can resume, never change protection or restore a grant. */
     public static final String KEY_PAUSED = "paused";
+    /** Goes up by one with each pause. */
+    static final String KEY_PAUSE_NUMBER = "pause_number";
     /** Sensitive App Guard, on unless the user turns it off. */
     public static final String KEY_SENSITIVE_GUARD = "sensitive_guard";
     /** The owner's protected apps, as {@link SensitiveApps#of} reads them. */
@@ -201,6 +203,18 @@ final class Prefs {
 
     public static boolean isPaused(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAUSED, false);
+    }
+
+    /** The number of the latest pause, over or not. */
+    static long pauseNumber(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_PAUSE_NUMBER, 0L);
+    }
+
+    /** False when it holds only until the app's process ends: the storage took neither try. */
+    static boolean setPaused(Context ctx, boolean paused) {
+        SharedPreferences.Editor e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, paused);
+        if (paused && !isPaused(ctx)) e.putLong(KEY_PAUSE_NUMBER, pauseNumber(ctx) + 1);
+        return e.commit() || flush(ctx);
     }
 
     public static boolean sensitiveGuardEnabled(Context ctx) {

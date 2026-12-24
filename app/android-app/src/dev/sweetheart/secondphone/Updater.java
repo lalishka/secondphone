@@ -588,7 +588,10 @@ final class Updater {
         // Read after that: a job that starts meanwhile is either seen here, or sees it.
         Job j = job;
         if (j == null || j.clientId == null || (clientId != null && !clientId.equals(j.clientId))) return;
-        j.cancelled = true;
+        // Not while install() hands the file to Android: it either sees this, or was first.
+        synchronized (j) {
+            j.cancelled = true;
+        }
         if (j.confirm != null) {
             abandon(j.ctx.getPackageManager().getPackageInstaller(), j.session);
             finish(j, UpdateRules.CANCELLED);
@@ -697,6 +700,13 @@ final class Updater {
         return out;
     }
 
+    /** Whether the one who started it, or the owner by a pause or a switch, has ended it since. */
+    private static boolean calledOff(Job j) {
+        Context ctx = j.ctx;
+        return j.cancelled || (j.clientId != null && (Prefs.isPaused(ctx) || !Prefs.agentUpdatesEnabled(ctx)))
+                || (j.auto && (Prefs.isPaused(ctx) || !UpdateRules.MODE_AUTO.equals(Prefs.updateMode(ctx))));
+    }
+
     private static void install(Job j, File apk, String sha256) throws Exception {
         Context ctx = j.ctx;
         PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
@@ -727,11 +737,7 @@ final class Updater {
                 j.installingSince = SystemClock.elapsedRealtime();
                 BridgeState.update(bs -> bs.updatePhase = UpdateRules.INSTALLING);
             });
-            // The last look before the point of no return.
-            if (j.cancelled || (j.clientId != null && (Prefs.isPaused(ctx) || !Prefs.agentUpdatesEnabled(ctx)))
-                    || (j.auto && (Prefs.isPaused(ctx) || !UpdateRules.MODE_AUTO.equals(Prefs.updateMode(ctx))))) {
-                throw new Failure(UpdateRules.CANCELLED);
-            }
+            if (calledOff(j)) throw new Failure(UpdateRules.CANCELLED);
             // The approval is read again: a halt signed since the check stops it here.
             Approval still;
             try {
@@ -748,8 +754,12 @@ final class Updater {
             Intent result = new Intent(ctx, UpdateReceiver.class).setPackage(ctx.getPackageName());
             // Android fills in the result, which an immutable one would not let it do.
             int mutable = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
-            session.commit(PendingIntent.getBroadcast(ctx, id, result,
-                    PendingIntent.FLAG_UPDATE_CURRENT | mutable).getIntentSender());
+            PendingIntent answer = PendingIntent.getBroadcast(ctx, id, result, PendingIntent.FLAG_UPDATE_CURRENT | mutable);
+            // The last look before the point of no return. The approval above can have taken its time.
+            synchronized (j) {
+                if (calledOff(j)) throw new Failure(UpdateRules.CANCELLED);
+                session.commit(answer.getIntentSender());
+            }
             committed = true;
         } finally {
             if (!committed) abandon(installer, id);
