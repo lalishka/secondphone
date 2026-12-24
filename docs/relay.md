@@ -122,6 +122,23 @@ Do not delete that project later: Google then ends the relay's account, and thos
 
 Google takes [100 orders an hour](https://docs.cloud.google.com/certificate-manager/docs/quotas) from one project. The relay stays below that: 50 an hour for new certificates and 30 an hour kept for renewals, so a rush of new phones does not hold up a renewal. New certificates are also limited to 3 an hour per IP, and a phone to 5 orders a day. An order that failed because of an outage at Google does not count for the phone.
 
+### Files and the month's traffic
+
+Files that AIs move with `phone_file` pass through the relay unless the computer is on the phone's Wi-Fi. A hosting plan often has a monthly amount, and [Lightsail counts what comes in and what goes out](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-data-transfer-allowance.html), so a 1 GB file uses 2 GB of it.
+
+With `-files-off-file /etc/secondphone-relay/files-off`, phones start no new file through the relay while that file exists. Make it to stop files, remove it to allow them; no restart. Phones ask at `https://relay.<domain>/files` (`on` or `off`) before a new transfer and keep the answer for a minute. Files already on their way finish. Nothing else changes: AIs go on working the phones, and files on the same Wi-Fi still go. If a phone cannot read the page, or the relay is older, files are allowed.
+
+**Stop by itself at a monthly amount.** `relay/deploy/files-month.sh` adds up what the server received and sent and, at 800 GB, makes `files-off.month` next to your own `files-off`. It takes that one away in the next month and never touches yours. A restart of the server does not lose the sum. `deploy.sh` does not install it; once, on the server:
+
+```sh
+sudo install -D -m 755 files-month.sh /usr/local/lib/secondphone-relay/files-month.sh
+sudo install -m 644 secondphone-files-month.service secondphone-files-month.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now secondphone-files-month.timer
+```
+
+Another amount: `LIMIT_GB=400` in `/etc/secondphone-relay/files-month.env`. It counts from the day you install it, so in the first month set it lower by what the server has used already. AWS says that the allowance resets every month but not at which hour. The script uses the calendar month in UTC; the distance between 800 and the plan's 1,024 GB is there for that too.
+
 Limits and abuse handling (defaults are in brackets):
 
 | Flag | What it does |
@@ -132,6 +149,7 @@ Limits and abuse handling (defaults are in brackets):
 | `-registrations-per-ip-hour` [10] | New device keys accepted from one IP per hour |
 | `-idle` [2m] | Close a forwarded connection after this long with no bytes |
 | `-deny-file` | Blocked device IDs, one per line. Reloaded on `SIGHUP` and every 30 s; denied phones are cut off at once |
+| `-files-off-file` [off] | [Stops new file transfers](#files-and-the-months-traffic) while it exists; everything else goes on |
 | `-second-ca-file` [off], `-google-key-file` | The [second certificate authority](#certificate-limits). Its limits are fixed |
 | `-abuse-email`, `-security-email` | Contacts on the page at `https://sp.example.com` and in its `/.well-known/security.txt` |
 
