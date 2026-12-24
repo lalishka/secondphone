@@ -55,13 +55,13 @@
 
     <!-- Home Status Hero Banner -->
     <string name="action_pause">暂停</string>
-    <string name="action_resume">继续</string>
+    <string name="action_resume">恢复</string>
     <string name="action_checks">检查</string>
     <string name="action_open">打开</string>
     <string name="action_dismiss">关闭</string>
 
     <string name="banner_paused_title">已暂停</string>
-    <string name="banner_paused_detail">只能由你重新开启：在这里，或通过 USB 数据线连接的电脑。</string>
+    <string name="banner_paused_detail">只能由你恢复：在这里，或通过 USB 数据线连接的电脑。</string>
     <string name="banner_reconnecting_title">离线</string>
     <string name="banner_live_title">已连接</string>
     <string name="banner_live_detail">%1$s · %2$s · TLS 已启用</string>
@@ -132,8 +132,7 @@
     </plurals>
     <string name="guard_apps_refused">无法保护：%1$s 会出现在所有屏幕上</string>
     <string name="overlay_title">操控指示器</string>
-    <string name="notification_pause">暂停</string>
-    <string name="remote_resume">%1$s 已重新开启 SecondPhone。</string>
+    <string name="remote_resume">%1$s 已恢复 SecondPhone。</string>
     <string name="overlay_desc">AI 控制时显示边框和光标。长按标签可暂停。</string>
     <string name="overlay_controlling">%1$s 正在操控</string>
     <string name="overlay_default_agent">智能体</string>
@@ -157,7 +156,7 @@
     <string name="webhook_badge_paused">已暂停</string>
     <string name="webhook_status_testing">正在发送测试…</string>
     <string name="webhook_status_off">已关闭。添加 URL 后，新通知到达时即会推送。</string>
-    <string name="webhook_status_paused_idle">已暂停。在你继续之前，通知不会被推送。</string>
+    <string name="webhook_status_paused_idle">已暂停。在你恢复之前，通知不会被推送。</string>
     <string name="webhook_status_active_idle">已启用。尚未发送任何通知。</string>
     <string name="webhook_status_paused_last">已暂停 · %1$s</string>
     <string name="webhook_delivery_test_ok">上次测试：%1$d OK</string>
@@ -219,7 +218,7 @@
     <string name="toast_overlay_on">操控指示器已启用。</string>
     <string name="toast_overlay_off">操控指示器已隐藏。</string>
     <string name="toast_paused">已暂停。远程访问已关闭。</string>
-    <string name="toast_resumed">已继续。已连接的客户端可再次访问这台手机。</string>
+    <string name="toast_resumed">已恢复。已连接的客户端可再次访问这台手机。</string>
     <string name="toast_client_revoked">已撤销 %1$s。</string>
     <string name="toast_client_already_revoked">%1$s 此前已被撤销。</string>
     <string name="toast_revoke_unreachable">无法连接到服务器，未撤销任何客户端；请稍后重试。</string>
@@ -364,6 +363,8 @@
     <string name="update_permission_title">安装更新的权限</string>
     <string name="update_permission_desc">需要在 Android 中允许 SecondPhone 安装应用。SecondPhone 只安装自身的更新。</string>
     <string name="dialog_update_permission_message">首次更新需要在 Android 中允许 SecondPhone 安装应用。SecondPhone 只安装自身的更新。请在下一页面中开启，然后返回并再次点按「更新」。</string>
+    <string name="channel_paused_name">SecondPhone 已暂停</string>
+    <string name="channel_paused_desc">SecondPhone 暂停期间显示，带有“恢复”按钮。不会发出声音。</string>
     <string name="channel_updates_name">SecondPhone 更新</string>
     <string name="channel_updates_desc">SecondPhone 新版本和更新完成通知</string>
     <string name="update_available_body">打开 SecondPhone 进行更新。</string>
@@ -431,12 +432,11 @@
     <string name="action_not_now">以后再说</string>
     <string name="pause_question_title">要暂停 SecondPhone 吗？</string>
     <string name="pause_question_now">在你决定期间，AI 已停止。点取消后，AI 可以再次使用手机。</string>
-    <string name="pause_question_ends_here">暂停后只能由你重新开启：在这台手机上，或通过 USB 数据线连接的电脑。</string>
-    <string name="pause_question_ends_ai">暂停后，已连接的 AI 仍可重新开启：“允许 AI 恢复”已打开。</string>
+    <string name="pause_question_ends_here">暂停后只能由你恢复：在这台手机上，或通过 USB 数据线连接的电脑。</string>
+    <string name="pause_question_ends_ai">暂停后，已连接的 AI 仍可恢复：“允许 AI 恢复”已打开。</string>
     <string name="pause_question_yes">暂停</string>
-    <string name="pause_not_saved">这次暂停未能保存。重启手机后，SecondPhone 可能会重新开启。请检查可用存储空间。</string>
-    <string name="notification_resume">重新开启</string>
-    <string name="banner_paused_detail_ai">你或已连接的 AI 可以重新开启：“允许 AI 恢复”已打开。</string>
+    <string name="pause_not_saved">这次暂停未能保存。重启手机后，暂停可能会结束。请检查可用存储空间。</string>
+    <string name="banner_paused_detail_ai">你或已连接的 AI 可以恢复：“允许 AI 恢复”已打开。</string>
     <string name="report_title">报告问题</string>
     <string name="report_desc">以公开帖子的形式写到 GitHub。你可以先查看并修改文字。应用不会自行发送任何内容。</string>
     <string name="report_public">这会成为 GitHub 上任何人都能看到的公开帖子。只会填入这里显示的文字，并由你自己发布。需要 GitHub 账号。</string>

@@ -20,7 +20,7 @@ import java.util.Set;
  * up ({@link BridgeService#pauseByOwner}) and only Cancel changes that: closing it, leaving it, the screen going
  * off or the app dying all leave the phone paused, with nothing else to keep.
  *
- * <p>It also carries the notification's Turn back on: an activity, so that a locked phone asks for the owner first.
+ * <p>It also carries the notification's Resume: an activity, so that a locked phone asks for the owner first.
  *
  * <p>An AI answers neither. While paused no input goes out, SecondPhone's own windows take none anyway, and a tap
  * that was already on its way is ignored ({@link RpcDispatcher#inputJustRan}).
@@ -29,7 +29,7 @@ public final class PauseActivity extends Activity {
     static final String ACTION_RESUME = "dev.sweetheart.secondphone.RESUME";
     /** How long the window may take to come up; after that it is taken not to have. */
     private static final long OPENING_MS = 3000L;
-    /** The second tap of a double tap on the notification's Pause would land on Turn back on. */
+    /** The second tap of a double tap on the notification's Pause would land on Resume. */
     private static final long DOUBLE_TAP_MS = 1000L;
 
     /** Uptimes: when the owner last pressed Pause, and until when its window is on its way; 0 for not. */
@@ -45,7 +45,7 @@ public final class PauseActivity extends Activity {
     private AlertDialog question;
     /** The pause this window is about ({@link Prefs#pauseNumber}). It ends no other. */
     private long pause;
-    /** Turn back on was pressed on a locked phone. */
+    /** Resume was pressed on a locked phone. */
     private boolean locked;
 
     /**
@@ -96,7 +96,7 @@ public final class PauseActivity extends Activity {
         return waiting || !showing.isEmpty() || SystemClock.uptimeMillis() < openingUntil;
     }
 
-    /** Turn back on, for the pause of now. The number is in the address too, or Android would hand it to older buttons. */
+    /** Resume, for the pause of now. The number is in the address too, or Android would hand it to older buttons. */
     static PendingIntent resumeIntent(Context ctx) {
         long number = Prefs.pauseNumber(ctx);
         return PendingIntent.getActivity(ctx, 0, new Intent(ctx, PauseActivity.class).setAction(ACTION_RESUME)

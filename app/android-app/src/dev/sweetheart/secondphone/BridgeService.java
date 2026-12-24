@@ -48,6 +48,8 @@ public class BridgeService extends Service {
     private static final String ACTION_PAUSE = "dev.sweetheart.secondphone.PAUSE";
     public static final String CHANNEL_ID = "droidpod_channel";
     public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
+    /** The same notification while paused: makes no sound, but is not folded away with the silent ones. */
+    static final String PAUSED_CHANNEL_ID = "droidpod_paused";
     private static final int ALERT_NOTIFICATION_ID = 2;
     private static final int PAIRING_NOTIFICATION_ID = 4;
     private static final int RESUME_NOTIFICATION_ID = 5;
@@ -614,6 +616,13 @@ public class BridgeService extends Service {
                     ALERT_CHANNEL_ID, getString(R.string.channel_alerts_name), NotificationManager.IMPORTANCE_DEFAULT);
             alerts.setDescription(getString(R.string.channel_alerts_desc));
             nm.createNotificationChannel(alerts);
+            // Android decides by the importance where a notification goes, whether or not it has a sound.
+            NotificationChannel paused = new NotificationChannel(
+                    PAUSED_CHANNEL_ID, getString(R.string.channel_paused_name), NotificationManager.IMPORTANCE_DEFAULT);
+            paused.setDescription(getString(R.string.channel_paused_desc));
+            paused.setSound(null, null);
+            paused.enableVibration(false);
+            nm.createNotificationChannel(paused);
             Updater.createChannel(this, nm);
         }
     }
@@ -622,6 +631,13 @@ public class BridgeService extends Service {
         Intent open = new Intent(ctx, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(ctx, 0, open,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** Opens Home, where Resume is. It ends no pause by itself. */
+    private static PendingIntent showResumeIntent(Context ctx) {
+        return PendingIntent.getActivity(ctx, 0, new Intent(ctx, MainActivity.class).setAction(MainActivity.ACTION_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
@@ -634,10 +650,10 @@ public class BridgeService extends Service {
     }
 
     private Notification buildNotification(String text) {
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(this, CHANNEL_ID)
-                : new Notification.Builder(this);
         boolean paused = Prefs.isPaused(this);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, paused ? PAUSED_CHANNEL_ID : CHANNEL_ID)
+                : new Notification.Builder(this);
         if (paused && BridgeState.get().pauseUnsaved) text += "\n" + getString(R.string.pause_not_saved);
         String owner = controlOwner;
         String title = paused || owner.isEmpty() ? getString(R.string.app_name)
@@ -646,9 +662,9 @@ public class BridgeService extends Service {
             Intent stop = new Intent(this, BridgeService.class).setAction(ACTION_PAUSE);
             PendingIntent pause = PendingIntent.getService(this, 0, stop,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            b.addAction(new Notification.Action.Builder(null, getString(R.string.notification_pause), pause).build());
+            b.addAction(new Notification.Action.Builder(null, getString(R.string.action_pause), pause).build());
         } else {
-            b.addAction(new Notification.Action.Builder(null, getString(R.string.notification_resume),
+            b.addAction(new Notification.Action.Builder(null, getString(R.string.action_resume),
                     PauseActivity.resumeIntent(this)).build());
         }
         return b.setContentTitle(title)
@@ -656,7 +672,7 @@ public class BridgeService extends Service {
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setSmallIcon(R.drawable.ic_stat_secondphone)
-                .setContentIntent(launchMainIntent(this))
+                .setContentIntent(paused ? showResumeIntent(this) : launchMainIntent(this))
                 .setOngoing(true)
                 .build();
     }

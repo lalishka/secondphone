@@ -20,7 +20,7 @@
   "btn_decline": "拒绝",
   "footer_pkce": "OAuth 2.0 · PKCE S256 · 设备端直连 TLS",
   "footer_device": "OAuth 2.0 · 设备流程 · 设备端直连 TLS",
-  "err_paused": "SecondPhone 当前已在手机上暂停。打开 SecondPhone 应用并点按「继续」，以重新允许连接。",
+  "err_paused": "SecondPhone 当前已在手机上暂停。打开 SecondPhone 应用并点按「恢复」，以重新允许连接。",
   "err_body_unreadable": "无法读取此请求。请返回你要连接的应用并重新开始。",
   "err_client_unregistered": "此客户端未在 SecondPhone 中注册。请从你的 MCP 客户端中移除 SecondPhone 服务器，重新添加后再试。",
   "err_redirect_not_registered": "此请求将返回到客户端未注册的地址，因此无法批准。",

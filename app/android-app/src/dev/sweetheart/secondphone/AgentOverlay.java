@@ -1342,7 +1342,7 @@ public final class AgentOverlay {
                     formatted, labelPaint, maxText, TextUtils.TruncateAt.END).toString();
             pauseLabel.setText(text);
             pauseLabel.setContentDescription(service.getString(R.string.overlay_controlling, shownOwner)
-                    + " · " + service.getString(R.string.notification_pause));
+                    + " · " + service.getString(R.string.action_pause));
             float width = fixed + (float) Math.ceil(labelPaint.measureText(text)) + dp(2);
             float height = Math.max(dp(28), pauseLabel.getLineHeight() + dp(6));
             float left = (w - width) / 2f;

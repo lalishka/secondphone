@@ -140,7 +140,7 @@ public class ControlIndicatorTest {
         Notification n = notification();
         assertEquals("Muse 제어 중", title());
         assertEquals(1, n.actions.length);
-        assertEquals("멈추기", n.actions[0].title.toString());
+        assertEquals("일시정지", n.actions[0].title.toString());
         PendingIntent pi = n.actions[0].actionIntent;
         Intent intent = shadowOf(pi).getSavedIntent();
         assertTrue(pi.isImmutable());
@@ -151,7 +151,7 @@ public class ControlIndicatorTest {
         assertTrue(Prefs.isPaused(service));
         assertFalse(title().contains("Muse"));
         assertEquals(1, notification().actions.length);
-        assertEquals("다시 켜기", notification().actions[0].title.toString());
+        assertEquals("재개", notification().actions[0].title.toString());
     }
 
     private TextView showLabel() throws Exception {

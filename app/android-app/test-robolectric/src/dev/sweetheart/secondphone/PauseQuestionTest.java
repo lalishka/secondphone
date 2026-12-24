@@ -228,7 +228,7 @@ public class PauseQuestionTest {
         tapNotification();
         assertTrue(paused());
         assertTrue(opened());
-        assertEquals("Turn back on", notification().actions[0].title.toString());
+        assertEquals("Resume", notification().actions[0].title.toString());
         // Through an activity, so that a locked phone asks for the owner first.
         assertTrue(shadowOf(notification().actions[0].actionIntent).isActivity());
         assertTrue(notification().actions[0].actionIntent.isImmutable());
@@ -245,6 +245,53 @@ public class PauseQuestionTest {
         assertEquals("Pause", notification().actions[0].title.toString());
     }
 
+    /** While paused the notification stands out without a sound, in the place of the everyday one. */
+    @Test
+    public void thePausedNotificationStandsOutAndTheEverydayOneComesBack() {
+        NotificationManager nm = TestApp.app().getSystemService(NotificationManager.class);
+        ReflectionHelpers.callInstanceMethod(bridge, "createChannel");
+        bridge.startForeground(1, notification());
+        BridgeService.setPaused(access, true);
+        android.app.NotificationChannel paused = nm.getNotificationChannel(notification().getChannelId());
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, paused.getImportance());
+        assertNull(paused.getSound());
+        assertFalse(paused.shouldVibrate());
+        assertEquals("one notification, not two", 1, nm.getActiveNotifications().length);
+        assertFalse(shadowOf(bridge).isForegroundStopped());
+
+        BridgeService.setPaused(access, false);
+        assertEquals(BridgeService.CHANNEL_ID, notification().getChannelId());
+        assertEquals(NotificationManager.IMPORTANCE_LOW,
+                nm.getNotificationChannel(BridgeService.CHANNEL_ID).getImportance());
+        assertEquals(1, nm.getActiveNotifications().length);
+        assertFalse(shadowOf(bridge).isForegroundStopped());
+    }
+
+    /** A tap on the notification itself leads to Home, where Resume is, from wherever the app was left. */
+    @Test
+    public void aTapOnThePausedNotificationShowsResumeAndEndsNothing() throws Exception {
+        Screen s = Screen.launch(new Transcript());
+        BridgeState.update(e -> { e.funnelReady = true; e.mcpUrl = "https://k7x2m.sp.log8.kr/mcp"; });
+        ReflectionHelpers.callInstanceMethod(s.activity, "selectTab",
+                ReflectionHelpers.ClassParameter.from(int.class, ReflectionHelpers.getStaticField(MainUi.class, "TAB_SETTINGS")));
+        android.widget.Button resume = ReflectionHelpers.getField(s.activity, "statusActionBtn");
+        android.view.View home = ReflectionHelpers.getField(s.activity, "homeContainer");
+        assertEquals(android.view.View.GONE, home.getVisibility());
+        BridgeService.setPaused(access, true);
+        Intent tap = shadowOf(notification().contentIntent).getSavedIntent();
+        assertEquals(MainActivity.class.getName(), tap.getComponent().getClassName());
+        s.activity.onNewIntent(tap);
+        s.refresh();
+        assertEquals(android.view.View.VISIBLE, home.getVisibility());
+        assertEquals(android.view.View.VISIBLE, resume.getVisibility());
+        assertEquals("Resume", resume.getText().toString());
+        assertTrue(paused());
+
+        BridgeService.setPaused(access, false);
+        assertFalse("the everyday one opens the app as it was left",
+                tap.filterEquals(shadowOf(notification().contentIntent).getSavedIntent()));
+    }
+
     @Test
     public void withoutAPlaceForTheWindowItJustPauses() {
         KeyguardManager keyguard = TestApp.app().getSystemService(KeyguardManager.class);
@@ -252,7 +299,7 @@ public class PauseQuestionTest {
         tapNotification();
         assertTrue(paused());
         assertFalse("not over the lock screen", opened());
-        assertEquals("Turn back on", notification().actions[0].title.toString());
+        assertEquals("Resume", notification().actions[0].title.toString());
         shadowOf(keyguard).setKeyguardLocked(false);
 
         BridgeService.setPaused(access, false);
@@ -491,7 +538,7 @@ public class PauseQuestionTest {
             later(3_100);
             assertFalse("the mark goes", PauseActivity.isAsking());
             tapNotification();
-            assertFalse("Turn back on", paused());
+            assertFalse("the notification", paused());
 
             BridgeService.pauseByOwner(access);
             BridgeService.resume(access, "adb");
@@ -547,7 +594,7 @@ public class PauseQuestionTest {
         ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", SystemClock.uptimeMillis());
         Intent turnOn = shadowOf(notification().actions[0].actionIntent).getSavedIntent();
         Robolectric.buildActivity(PauseActivity.class, turnOn).create().destroy();
-        assertEquals("a refused Turn back on", "paused", ai("resume").getString("error_code"));
+        assertEquals("a refused Resume", "paused", ai("resume").getString("error_code"));
         second.pause().stop().destroy();
         assertTrue(paused());
     }

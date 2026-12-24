@@ -61,7 +61,7 @@
     <string name="action_dismiss">닫기</string>
 
     <string name="banner_paused_title">일시정지</string>
-    <string name="banner_paused_detail">이 폰에서 직접 다시 켜야 해요. USB로 연결한 컴퓨터에서도 켤 수 있어요.</string>
+    <string name="banner_paused_detail">이 폰에서 직접 재개해야 해요. USB로 연결한 컴퓨터에서도 재개할 수 있어요.</string>
     <string name="banner_reconnecting_title">오프라인</string>
     <string name="banner_live_title">연결됨</string>
     <string name="banner_live_detail">%1$s · %2$s · TLS 암호화</string>
@@ -131,8 +131,7 @@
     </plurals>
     <string name="guard_apps_refused">보호할 수 없음: 모든 화면에 나오는 앱(%1$s)</string>
     <string name="overlay_title">제어 표시기</string>
-    <string name="notification_pause">멈추기</string>
-    <string name="remote_resume">%1$s이(가) 세컨폰을 다시 켰어요</string>
+    <string name="remote_resume">%1$s이(가) 세컨폰을 재개했어요</string>
     <string name="overlay_desc">AI가 제어할 때 테두리와 커서를 보여요. 이름을 길게 누르면 멈춰요.</string>
     <string name="overlay_controlling">%1$s 제어 중</string>
     <string name="overlay_default_agent">에이전트</string>
@@ -361,6 +360,8 @@
     <string name="update_permission_title">업데이트 설치 권한</string>
     <string name="update_permission_desc">Android에서 세컨폰의 앱 설치를 허용해야 합니다. 세컨폰은 자신의 업데이트만 설치합니다.</string>
     <string name="dialog_update_permission_message">처음 한 번은 Android에서 세컨폰의 앱 설치를 허용해야 합니다. 세컨폰은 자신의 업데이트만 설치합니다. 다음 화면에서 허용한 뒤 돌아와 업데이트를 다시 누르세요.</string>
+    <string name="channel_paused_name">세컨폰 일시정지</string>
+    <string name="channel_paused_desc">일시정지한 동안 재개 단추와 함께 보입니다. 소리는 나지 않습니다.</string>
     <string name="channel_updates_name">세컨폰 업데이트</string>
     <string name="channel_updates_desc">세컨폰 새 버전과 업데이트 완료 알림</string>
     <string name="update_available_body">세컨폰을 열어 업데이트하세요.</string>
@@ -413,8 +414,8 @@
     <string name="toast_phone_approval_gone">이 요청은 더 이상 기다리지 않습니다. 브라우저에서 다시 시작하세요.</string>
     <string name="hub_window_title">허브 호출: 앱 연 뒤 1시간만</string>
     <string name="hub_window_desc">끄면 허브가 부를 때마다 받아요. 켜면 SecondPhone 을 열고 화면을 한 번 눌러야 1시간이 시작돼요</string>
-    <string name="remote_resume_title">AI 가 일시정지 풀기</string>
-    <string name="remote_resume_desc">끄면 여기서나 USB 케이블로만 풀려요</string>
+    <string name="remote_resume_title">AI 가 재개하기</string>
+    <string name="remote_resume_desc">끄면 여기서나 USB 케이블로만 재개돼요</string>
     <string name="agent_connections_title">AI 가 다른 AI 연결하기</string>
     <string name="agent_connections_desc">켜면 연결된 AI 가 새 AI 를 승인하고 해제해요. 여기서 다시 묻지 않고, 할 때마다 알려 드려요</string>
     <string name="connection_approved_title">AI가 다른 AI를 연결했어요</string>
@@ -462,14 +463,13 @@
     <string name="connections_offer_desc">켜면 연결된 AI 가 케이블이나 폰 조작 없이 새 AI 를 승인하고 해제해요. 할 때마다 알려 드려요. 지금은 꺼져 있어요.</string>
     <string name="action_turn_on">켜기</string>
     <string name="action_not_now">나중에</string>
-    <string name="pause_question_title">중지하시겠습니까?</string>
+    <string name="pause_question_title">일시정지하시겠습니까?</string>
     <string name="pause_question_now">지금 AI는 멈춰 있습니다. 취소하면 AI가 다시 쓸 수 있습니다.</string>
-    <string name="pause_question_ends_here">멈추면 이 폰에서 직접 다시 켜야 합니다. USB로 연결한 컴퓨터에서도 켤 수 있습니다.</string>
-    <string name="pause_question_ends_ai">멈춰도 연결된 AI가 다시 켤 수 있습니다. AI 가 일시정지 풀기를 켜 두셨습니다.</string>
-    <string name="pause_question_yes">중지</string>
-    <string name="pause_not_saved">이 일시정지를 저장하지 못했습니다. 폰을 다시 켜면 풀릴 수 있습니다. 저장 공간을 확인하세요.</string>
-    <string name="notification_resume">다시 켜기</string>
-    <string name="banner_paused_detail_ai">직접 켜거나 연결된 AI가 다시 켤 수 있어요. AI 가 일시정지 풀기가 켜져 있어요.</string>
+    <string name="pause_question_ends_here">일시정지하면 이 폰에서 직접 재개해야 합니다. USB로 연결한 컴퓨터에서도 재개할 수 있습니다.</string>
+    <string name="pause_question_ends_ai">일시정지해도 연결된 AI가 재개할 수 있습니다. AI 가 재개하기를 켜 두셨습니다.</string>
+    <string name="pause_question_yes">일시정지</string>
+    <string name="pause_not_saved">이 일시정지를 저장하지 못했습니다. 폰을 껐다 켜면 풀릴 수 있습니다. 저장 공간을 확인하세요.</string>
+    <string name="banner_paused_detail_ai">직접 재개하거나 연결된 AI가 재개할 수 있어요. AI 가 재개하기가 켜져 있어요.</string>
     <string name="report_title">문제 신고</string>
     <string name="report_desc">GitHub에 공개 글로 알립니다. 올리기 전에 글을 보고 고칠 수 있어요. 앱이 저절로 보내는 것은 없어요.</string>
     <string name="report_public">GitHub에 공개 글로 올라가 누구나 볼 수 있습니다. 여기 보이는 글만 채워지고, 올리는 것은 직접 하셔야 합니다. GitHub 계정이 필요합니다.</string>

@@ -158,6 +158,8 @@ public class MainActivity extends Activity {
     private TextView statusTitle;
     private TextView statusDetail;
     private Button statusActionBtn;
+    /** From the notification while paused: Home, whatever was open before. */
+    static final String ACTION_HOME = "dev.sweetheart.secondphone.HOME";
     private LinearLayout warningBanner;
     private TextView warningText;
     private Button warningActionBtn;
@@ -419,6 +421,14 @@ public class MainActivity extends Activity {
     private boolean compactWidth() {
         android.content.res.Configuration config = getResources().getConfiguration();
         return config.screenWidthDp < 360 || config.fontScale > 1.15f;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (!ACTION_HOME.equals(intent.getAction())) return;
+        selectTab(TAB_HOME);
+        scroll.scrollTo(0, 0);
     }
 
     private void selectTab(int tab) {

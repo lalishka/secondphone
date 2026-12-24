@@ -61,7 +61,7 @@
     <string name="action_dismiss">Descartar</string>
 
     <string name="banner_paused_title">En pausa</string>
-    <string name="banner_paused_detail">Solo tú puedes reactivarlo: aquí o desde un ordenador con el cable USB.</string>
+    <string name="banner_paused_detail">Solo tú puedes reanudarlo: aquí o desde un ordenador con el cable USB.</string>
     <string name="banner_reconnecting_title">Sin conexión</string>
     <string name="banner_live_title">Conectado</string>
     <string name="banner_live_detail">%1$s · %2$s · TLS activo</string>
@@ -137,8 +137,7 @@
     <string name="keep_screen_on_title">Mantener pantalla encendida al controlar</string>
     <string name="keep_screen_on_detail">Mantiene encendida una pantalla desbloqueada hasta 30 segundos después de cada acción de control. Leer no lo extiende. Pausar la libera de inmediato.</string>
     <string name="overlay_title">Indicador de control</string>
-    <string name="notification_pause">Pausar</string>
-    <string name="remote_resume">%1$s ha reactivado SecondPhone.</string>
+    <string name="remote_resume">%1$s ha reanudado SecondPhone.</string>
     <string name="overlay_desc">Borde y cursor mientras una IA controla. Mantén pulsada la etiqueta para pausar.</string>
     <string name="overlay_controlling">%1$s tiene el control</string>
     <string name="overlay_default_agent">Agente</string>
@@ -369,6 +368,8 @@
     <string name="update_permission_title">Permiso para instalar actualizaciones</string>
     <string name="update_permission_desc">Android tiene que permitir que SecondPhone instale apps. SecondPhone solo instala sus propias actualizaciones.</string>
     <string name="dialog_update_permission_message">La primera vez, Android tiene que permitir que SecondPhone instale apps. SecondPhone solo instala sus propias actualizaciones. Actívalo en la siguiente pantalla, vuelve y toca Actualizar otra vez.</string>
+    <string name="channel_paused_name">SecondPhone en pausa</string>
+    <string name="channel_paused_desc">Se muestra mientras SecondPhone está en pausa, con Reanudar. No suena.</string>
     <string name="channel_updates_name">Actualizaciones de SecondPhone</string>
     <string name="channel_updates_desc">Versiones nuevas de SecondPhone y actualizaciones terminadas</string>
     <string name="update_available_body">Abre SecondPhone para actualizarlo.</string>
@@ -436,12 +437,11 @@
     <string name="action_not_now">Ahora no</string>
     <string name="pause_question_title">¿Pausar SecondPhone?</string>
     <string name="pause_question_now">La IA está detenida mientras decides. Si cancelas, la IA puede volver a usar el teléfono.</string>
-    <string name="pause_question_ends_here">Si pausas, solo tú puedes reactivarlo: en este teléfono o desde un ordenador con su cable USB.</string>
-    <string name="pause_question_ends_ai">Si pausas, una IA conectada aún puede reactivarlo: Reanudar desde una IA está activado.</string>
+    <string name="pause_question_ends_here">Si pausas, solo tú puedes reanudarlo: en este teléfono o desde un ordenador con su cable USB.</string>
+    <string name="pause_question_ends_ai">Si pausas, una IA conectada aún puede reanudarlo: Reanudar desde una IA está activado.</string>
     <string name="pause_question_yes">Pausar</string>
-    <string name="pause_not_saved">No se pudo guardar esta pausa. Si reinicias el teléfono, SecondPhone puede volver a activarse. Revisa el espacio libre.</string>
-    <string name="notification_resume">Reactivar</string>
-    <string name="banner_paused_detail_ai">Tú o una IA conectada podéis reactivarlo: Reanudar desde una IA está activado.</string>
+    <string name="pause_not_saved">No se pudo guardar esta pausa. Si reinicias el teléfono, la pausa puede terminar. Revisa el espacio libre.</string>
+    <string name="banner_paused_detail_ai">Tú o una IA conectada podéis reanudarlo: Reanudar desde una IA está activado.</string>
     <string name="report_title">Informar de un problema</string>
     <string name="report_desc">Escríbelo como una publicación pública en GitHub. Antes ves y editas el texto. La app nunca envía nada por sí sola.</string>
     <string name="report_public">Será una publicación pública en GitHub que cualquiera puede leer. Solo se rellena el texto que ves aquí, y la publicas tú. Necesitas una cuenta de GitHub.</string>
