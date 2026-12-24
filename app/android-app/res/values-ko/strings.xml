@@ -260,6 +260,7 @@
     <string name="activity_desc">에이전트가 이 폰에서 한 일을 확인합니다</string>
     <string name="activity_last">마지막: %1$s · %2$s</string>
     <string name="action_view">보기</string>
+    <string name="action_hide">숨기기</string>
     <string name="action_clear">지우기</string>
     <string name="action_close">닫기</string>
     <string name="activity_empty">아직 활동이 없습니다.</string>
@@ -348,7 +349,7 @@
     <string name="update_mode_off">끔</string>
     <string name="update_mode_notify">알려 주면 내가 누름</string>
     <string name="update_mode_auto">자동 (권장)</string>
-    <string name="update_mode_desc">자동은 세컨폰 관리자가 승인한 새 버전을 나온 지 하루 뒤, 폰이 쉬고 있을 때(화면 꺼짐이나 충전 중) 설치하고 끝난 뒤 알려 줍니다. 에이전트가 일하는 도중에는 설치하지 않습니다. 보안 수정이 손대지 않아도 들어옵니다. 끔은 GitHub에 묻지도 않습니다.</string>
+    <string name="update_mode_desc">자동은 세컨폰 관리자가 승인한 새 버전을 승인 하루 뒤부터 폰이 쉬고 있을 때(화면 꺼짐이나 충전 중) 설치하고 끝난 뒤 알려 줍니다. 에이전트가 일하는 도중에는 설치하지 않습니다. 보안 수정이 손대지 않아도 들어옵니다. 끔은 GitHub에 묻지도 않습니다.</string>
     <string name="update_mode_title">업데이트</string>
     <string name="action_update">업데이트</string>
     <string name="action_continue">계속</string>
@@ -420,7 +421,7 @@
     <string name="remote_resume_desc">끄면 여기서나 USB 케이블로만 재개돼요</string>
     <string name="own_screen_title">AI 가 세컨폰 화면도 조작</string>
     <string name="own_screen_desc">끄면 AI 가 이 앱을 누르거나 찍지 못해요. 켜면 다른 앱처럼 쓰지만, 이 스위치와 AI 가 재개하기는 켤 수 없어요</string>
-    <string name="own_screen_risk">속은 AI 가 모르는 AI 를 승인하거나 보호하는 앱을 목록에서 뺄 수 있어요.</string>
+    <string name="own_screen_risk">속은 AI 가 모르는 AI 를 승인하거나, 보호하는 앱을 목록에서 빼거나, 앱 보호를 아예 끌 수 있어요.</string>
     <string name="toast_owner_only">이건 주인이 이 화면에서 손으로만 켤 수 있어요. 직접 누르셨다면 잠시 뒤 다시 누르세요.</string>
     <string name="toast_copy_owner_only">AI 는 코드를 복사할 수 없어요. 직접 누르셨다면 잠시 뒤 다시 누르세요.</string>
     <string name="agent_connections_title">AI 가 다른 AI 연결하기</string>

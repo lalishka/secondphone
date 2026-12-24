@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -14,8 +15,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
+	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -273,16 +277,16 @@ func TestWebhookFailuresAreReportedWithoutLeaking(t *testing.T) {
 	// The receiver cannot be reached at all.
 	rig.respond = nil
 	rig.app.webhooks.directDial = func(context.Context, string, string) (net.Conn, error) {
-		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: &os.SyscallError{Syscall: "connect", Err: syscall.ECONNREFUSED}}
 	}
 	_, out = rig.post(t, map[string]any{"url": secretURL, "secret": "SIGNING-SECRET", "event": "test", "wait": true})
-	if errText, _ := out["error"].(string); out["ok"] != false || out["status"] != float64(0) || !strings.Contains(errText, "connection refused") {
+	if errText, _ := out["error"].(string); out["ok"] != false || out["status"] != float64(0) || errText != "the server refused the connection" {
 		t.Errorf("unreachable: body %v", out)
 	}
 
 	// The host does not resolve.
 	_, out = rig.post(t, map[string]any{"url": "http://nowhere.example/T0KEN-in-path", "event": "test", "wait": true})
-	if errText, _ := out["error"].(string); out["ok"] != false || !strings.Contains(errText, "no such host") {
+	if errText, _ := out["error"].(string); out["ok"] != false || errText != "the server name was not found" {
 		t.Errorf("unresolvable: body %v", out)
 	}
 
@@ -313,7 +317,7 @@ func TestWebhookFailuresAreReportedWithoutLeaking(t *testing.T) {
 	logMu.Lock()
 	logged := logs.String()
 	logMu.Unlock()
-	for _, private := range []string{"T0KEN-in-path", "T0KEN-in-query", "SIGNING-SECRET", "PRIVATE-NOTIFICATION-TEXT", "Lunch at noon"} {
+	for _, private := range []string{"T0KEN-in-path", "T0KEN-in-query", "SIGNING-SECRET", "PRIVATE-NOTIFICATION-TEXT", "Lunch at noon", "hooks.example", "nowhere.example"} {
 		if strings.Contains(logged, private) {
 			t.Errorf("the log leaks %q:\n%s", private, logged)
 		}
@@ -321,8 +325,54 @@ func TestWebhookFailuresAreReportedWithoutLeaking(t *testing.T) {
 			t.Errorf("control status leaks %q: %s", private, raw)
 		}
 	}
-	if !strings.Contains(logged, "[Webhook] test -> hooks.example failed") {
-		t.Errorf("failures should be logged by host:\n%s", logged)
+	if !strings.Contains(logged, "[Webhook] test failed: status=0 the server name was not found") {
+		t.Errorf("failures should be logged by kind:\n%s", logged)
+	}
+}
+
+// The owner reads what kind of failure it was, and nothing of the address.
+func TestWebhookErrorsNameTheirKind(t *testing.T) {
+	const host = "private.example"
+	tlsServer := httptest.NewTLSServer(http.NotFoundHandler())
+	defer tlsServer.Close()
+	plainServer := httptest.NewServer(http.NotFoundHandler())
+	defer plainServer.Close()
+	tlsServer.Config.ErrorLog = log.New(io.Discard, "", 0)
+	get := func(server string) error {
+		dial := func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, server)
+		}
+		_, err := (&http.Client{Transport: &http.Transport{DialContext: dial}}).Get("https://" + host + "/T0KEN")
+		return err
+	}
+	wrap := func(err error) error { return &url.Error{Op: "Post", URL: "https://" + host + "/T0KEN", Err: err} }
+	dial := func(err error) error {
+		return wrap(&net.OpError{Op: "dial", Net: "tcp", Addr: &net.TCPAddr{IP: net.ParseIP("203.0.113.9"), Port: 443}, Err: err})
+	}
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{wrap(&net.DNSError{Err: "no such host", Name: host, Server: "9.9.9.9", IsNotFound: true}), "the server name was not found"},
+		{wrap(&net.DNSError{Err: "server misbehaving", Name: host}), "the server name could not be looked up"},
+		{wrap(&net.DNSError{Err: "i/o timeout", Name: host, IsTimeout: true}), "timed out after 8s"},
+		{wrap(context.DeadlineExceeded), "timed out after 8s"},
+		{context.DeadlineExceeded, "timed out after 8s"},
+		{dial(syscall.ECONNREFUSED), "the server refused the connection"},
+		{dial(syscall.EHOSTUNREACH), "there is no route to the server"},
+		{dial(syscall.ENETUNREACH), "there is no route to the server"},
+		{dial(syscall.ECONNRESET), "the connection failed"},
+		{wrap(errors.New("something about " + host)), "the connection failed"},
+		{wrap(x509.HostnameError{Certificate: &x509.Certificate{DNSNames: []string{host}}, Host: host}), "the server's certificate is not valid for this address"},
+		{get(tlsServer.Listener.Addr().String()), "the server's certificate is not trusted"},
+		{get(plainServer.Listener.Addr().String()), "the server does not answer with HTTPS"},
+		{wrap(errWebhookTailnet), errWebhookTailnet.Error()},
+		{wrap(errWebhookTarget), errWebhookTarget.Error()},
+		{wrap(errWebhookNotPublic), errWebhookNotPublic.Error()},
+	} {
+		if got := webhookErrText(c.err); got != c.want {
+			t.Errorf("%v: %q, want %q", c.err, got, c.want)
+		}
 	}
 }
 

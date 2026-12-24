@@ -263,6 +263,7 @@
     <string name="activity_desc">查看代理在此手机上做了什么</string>
     <string name="activity_last">上次：%1$s · %2$s</string>
     <string name="action_view">查看</string>
+    <string name="action_hide">隐藏</string>
     <string name="action_clear">清除</string>
     <string name="action_close">关闭</string>
     <string name="activity_empty">暂无活动。</string>
@@ -351,7 +352,7 @@
     <string name="update_mode_off">关闭</string>
     <string name="update_mode_notify">通知我，由我点更新</string>
     <string name="update_mode_auto">自动（推荐）</string>
-    <string name="update_mode_desc">自动：在 SecondPhone 维护者批准的新版本发布一天后，于手机空闲时（屏幕关闭或正在充电）安装，绝不在代理执行任务时安装，完成后通知你。安全修复无需你操作即可送达。关闭：从不询问 GitHub。</string>
+    <string name="update_mode_desc">自动：从 SecondPhone 维护者批准新版本一天后起，于手机空闲时（屏幕关闭或正在充电）安装，绝不在代理执行任务时安装，完成后通知你。安全修复无需你操作即可送达。关闭：从不询问 GitHub。</string>
     <string name="update_mode_title">更新</string>
     <string name="action_update">更新</string>
     <string name="action_continue">继续</string>
@@ -387,7 +388,7 @@
     <string name="remote_resume_desc">关闭时：只能在这里或通过 USB 数据线恢复</string>
     <string name="own_screen_title">允许 AI 操作 SecondPhone 界面</string>
     <string name="own_screen_desc">关闭时：AI 不能点击或截取本应用。开启时：可像其他应用一样使用，但不能开启此开关或“允许 AI 恢复”</string>
-    <string name="own_screen_risk">受骗的 AI 可能会批准陌生人的 AI，或把应用移出受保护列表。</string>
+    <string name="own_screen_risk">受骗的 AI 可能会批准陌生人的 AI，把应用移出受保护列表，或完全关闭应用保护。</string>
     <string name="toast_owner_only">只有你能在此界面亲手开启。如果刚才是你点的，请稍后再点一次。</string>
     <string name="toast_copy_owner_only">AI 不能复制配对码。如果刚才是你点的，请稍后再点一次。</string>
     <string name="agent_connections_title">允许 AI 连接其他 AI</string>

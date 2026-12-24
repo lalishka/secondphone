@@ -12,7 +12,8 @@ automation does not have to poll `phone_notifications`. Set it up under **Settin
 - **Apps** (optional). A comma-separated list of package names, such as `com.whatsapp, com.kakao.talk`;
   an entry ending in `.*` covers everything below it. Blank means every app that Sensitive App Guard allows.
 - **Save** stores the three fields. **Send Test** saves them too, sends a `test` event and shows the
-  receiver's answer in the status line (`Last test: 200 OK`, or the error).
+  receiver's answer in the status line (`Last test: 200 OK`, or what kind of failure it was: the server name was not found, the connection
+  failed, it timed out, the certificate, or the HTTP status).
 
 **Where a delivery can go.** The phone sends it directly to the URL, not through the relay. The host has to be
 an IP address or a full name with a dot in it. An address on the phone's own network works while the phone is
@@ -80,4 +81,5 @@ outside your own network: the body is the content of your notifications.
 The webhook URL and the signing secret are settings of the phone's owner: a connected MCP client can neither
 read nor change them, since DroidPod's own screen is off limits to remote input and both fields are masked
 in its screen tree. If the owner switches on **AIs use SecondPhone's screen**, an AI can write into the fields, but
-still reads neither: they show dots only. Neither is written to the device log.
+still reads neither: they show dots only. Neither is written to the device log,
+and a failed delivery names the kind of failure, not the address.

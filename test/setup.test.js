@@ -396,6 +396,16 @@ test('setup --fix stops only the automation that keeps holding the service off',
   const two=[];
   await assert.rejects(setupOf(slowPhone(two,{owner:()=>[4321,4322]}),{fix:true},wait),e=>/PID 4321/.test(e.message)&&/PID 4322/.test(e.message)&&/More than one/.test(e.message)&&!/--fix/.test(e.message));
   assert.deepEqual(kills(two),[]);
+  // One that stayed, and others in the last look before the stop: the last list counts, and it is the one that is named.
+  for(const last of [[4321,4322],[4322]]){
+    const late=[];
+    let looks=0;
+    const phone=slowPhone(late,{owner:()=>4321}), shell=phone.shell;
+    phone.shell=(args,options)=>args.join(' ')==='ps -A -o PID,ARGS'&&options===undefined&&++looks
+      ?'  PID ARGS\n'+last.map(p=>' '+p+' app_process / com.android.commands.uiautomator.Launcher dump').join('\n'):shell(args,options);
+    await assert.rejects(setupOf(phone,{fix:true},wait),e=>looks===1&&(last.length===1||/PID 4321/.test(e.message)&&/PID 4322/.test(e.message)&&/More than one/.test(e.message)));
+    assert.deepEqual(kills(late),[]);
+  }
   // One that ends by itself: waited for, with or without --fix.
   for(const fix of [true,false]){
     const short=[];

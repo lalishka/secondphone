@@ -149,7 +149,7 @@ SHA-256  E8:7B:2D:11:D3:71:19:35:31:18:EC:86:B1:F1:5B:22:DD:37:23:69:69:FA:54:85
 
 ## Updates
 
-`setup` turns on **Automatic** updates (Settings → **Updates**). A new version installs only when the release signature (CI) and the maintainer's separate approval both check out, a day after it is out, while the phone is idle or charging, and never in the middle of an agent's task. A notification then says what changed.
+`setup` turns on **Automatic** updates (Settings → **Updates**). A new version installs only when the release signature (CI) and the maintainer's separate approval both check out, from a day after the approval, while the phone is idle or charging, and never in the middle of an agent's task. A notification then says what changed.
 
 - **Why automatic:** the phone is reachable through the relay, so a security fix should not wait for someone to remember it.
 - **Turn it off:** Settings → **Updates** → **Off**, or `secondphone update --mode off` over the cable. **Tell me, I tap Update** is the middle way.

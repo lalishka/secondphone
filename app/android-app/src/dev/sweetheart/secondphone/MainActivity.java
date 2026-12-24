@@ -206,6 +206,9 @@ public class MainActivity extends Activity {
     private Switch ownScreenSwitch;
     /** The code while AIs may look at this screen. */
     private SecretText codeMasked;
+    private TextView viewCodeLink;
+    /** Android 9 and 10: the owner looks at the masked code now. */
+    private boolean codeUnfolded;
     /** The question before AIs may use this screen, while it is showing. */
     private AlertDialog ownScreenDialog;
     /** Only on a phone that updated, until its owner answers. */
@@ -784,6 +787,13 @@ public class MainActivity extends Activity {
             updateUi();
             Toast.makeText(this, R.string.toast_code_rotated, Toast.LENGTH_SHORT).show();
         });
+        viewCodeLink = fieldAction(R.string.pairing_code_label, R.string.action_view, false);
+        viewCodeLink.setVisibility(View.GONE);
+        viewCodeLink.setOnClickListener(v -> {
+            codeUnfolded = !codeUnfolded;
+            updateUi();
+        });
+        codeHeader.addView(viewCodeLink, wrap());
         codeHeader.addView(copyCodeLink, wrap());
         connectCard.addView(codeHeader);
 
@@ -1416,8 +1426,17 @@ public class MainActivity extends Activity {
         boolean masked = masked();
         setText(codeText, hasCode && !masked ? ui.codeText : "");
         codeText.setVisibility(hasCode && !masked ? View.VISIBLE : View.GONE);
-        codeMasked.setText(hasCode && masked ? ui.codeText : "");
-        codeMasked.setVisibility(hasCode && masked ? View.VISIBLE : View.GONE);
+        // Before Android 11 one secure surface blocks every picture of the screen, also the owner's: up only on request.
+        boolean folds = Build.VERSION.SDK_INT < 30 && hasCode && masked;
+        if (!folds) codeUnfolded = false;
+        boolean showMasked = hasCode && masked && (!folds || codeUnfolded);
+        codeMasked.setText(showMasked ? ui.codeText : "");
+        codeMasked.setVisibility(showMasked ? View.VISIBLE : View.GONE);
+        viewCodeLink.setVisibility(folds ? View.VISIBLE : View.GONE);
+        if (folds) {
+            setText(viewCodeLink, getString(codeUnfolded ? R.string.action_hide : R.string.action_view));
+            viewCodeLink.setContentDescription(getString(R.string.pairing_code_label) + " · " + viewCodeLink.getText());
+        }
         copyCodeLink.setVisibility(hasCode ? View.VISIBLE : View.GONE);
         regenCodeLink.setVisibility(canOpen && !hasCode ? View.VISIBLE : View.GONE);
         if (ui.pairingLockText != null) {

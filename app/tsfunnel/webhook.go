@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -18,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 )
@@ -27,11 +30,10 @@ import (
 // to POST /control/webhook; this process only sends it.
 
 const (
-	webhookTimeout     = 8 * time.Second
-	webhookQueueSize   = 64
-	webhookWorkers     = 2
-	webhookMaxRequest  = 256 << 10
-	webhookMaxErrorLen = 160
+	webhookTimeout    = 8 * time.Second
+	webhookQueueSize  = 64
+	webhookWorkers    = 2
+	webhookMaxRequest = 256 << 10
 
 	eventNotification = "notification"
 	eventTest         = "test"
@@ -45,8 +47,10 @@ var (
 )
 
 var (
-	errWebhookTarget  = errors.New("loopback and unspecified addresses are not allowed")
-	errWebhookTailnet = errors.New("Tailscale addresses are not supported")
+	errWebhookTarget    = errors.New("loopback and unspecified addresses are not allowed")
+	errWebhookTailnet   = errors.New("Tailscale addresses are not supported")
+	errWebhookNotPublic = errors.New("the server name is not a public one")
+	errWebhookNoAddress = errors.New("the server name has no address")
 )
 
 // webhookNotification is the notification half of a delivery, as the app
@@ -81,8 +85,8 @@ type webhookJob struct {
 	body   []byte
 }
 
-// webhookResult is what became of one delivery. It never holds the URL, the
-// secret or the payload, so it is safe to log and to show in the app.
+// webhookResult is what became of one delivery. It never holds the URL or any
+// part of it, the secret or the payload, so it is safe to log and to show in the app.
 type webhookResult struct {
 	Event  string `json:"event"`
 	OK     bool   `json:"ok"`
@@ -203,14 +207,14 @@ func (s *webhookSender) resolveTarget(ctx context.Context, host string) ([]netip
 	}
 
 	if !strings.Contains(host, ".") {
-		return nil, errors.New("the webhook host is not a public name")
+		return nil, errWebhookNotPublic
 	}
 	addrs, err := s.resolve(ctx, host)
 	if err != nil {
 		return nil, err
 	}
 	if len(addrs) == 0 {
-		return nil, errors.New("the webhook host did not resolve to any address")
+		return nil, errWebhookNoAddress
 	}
 	out := make([]netip.Addr, 0, len(addrs))
 	for _, ip := range addrs {
@@ -281,20 +285,41 @@ func webhookBody(req webhookRequest, now time.Time) ([]byte, error) {
 	return nil, errors.New("event must be \"notification\" or \"test\"")
 }
 
-// webhookErrText describes a failed delivery without the URL: a webhook URL
-// often carries a token in its path or query, and this text is logged.
+// webhookErrText says what kind of failure a delivery met, in words the owner
+// can act on. Never the error's own text: that can hold parts of the URL, and
+// this one is logged and shown on the screen.
 func webhookErrText(err error) string {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		if ue.Timeout() {
-			return "timed out after " + webhookTimeout.String()
+	for _, own := range []error{errWebhookTarget, errWebhookTailnet, errWebhookNotPublic, errWebhookNoAddress} {
+		if errors.Is(err, own) {
+			return own.Error()
 		}
-		err = ue.Err
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
+	var (
+		timeout  net.Error
+		dns      *net.DNSError
+		hostname x509.HostnameError
+		cert     *tls.CertificateVerificationError
+	)
+	switch {
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &timeout) && timeout.Timeout():
 		return "timed out after " + webhookTimeout.String()
+	case errors.As(err, &dns):
+		if dns.IsNotFound {
+			return "the server name was not found"
+		}
+		return "the server name could not be looked up"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "the server refused the connection"
+	case errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
+		return "there is no route to the server"
+	case errors.As(err, &hostname):
+		return "the server's certificate is not valid for this address"
+	case errors.As(err, &cert):
+		return "the server's certificate is not trusted"
+	case errors.Is(err, http.ErrSchemeMismatch):
+		return "the server does not answer with HTTPS"
 	}
-	return clipText(err.Error(), webhookMaxErrorLen)
+	return "the connection failed"
 }
 
 // clipText cuts s to at most max bytes without splitting a character, and
@@ -314,10 +339,8 @@ func clipText(s string, max int) string {
 // a webhook that cannot be reached must not disturb anything else.
 func (s *webhookSender) deliver(ctx context.Context, job webhookJob) webhookResult {
 	res := webhookResult{Event: job.event, At: s.now().Unix()}
-	host := ""
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, job.url, bytes.NewReader(job.body))
 	if err == nil {
-		host = req.URL.Hostname()
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("User-Agent", "DroidPod/"+serverVersion)
 		req.Header.Set("X-DroidPod-Event", job.event)
@@ -347,11 +370,11 @@ func (s *webhookSender) deliver(ctx context.Context, job webhookJob) webhookResu
 		s.status.Failed++
 	}
 	s.mu.Unlock()
-	// Host and outcome only: no path, no secret, no notification content.
+	// The outcome only: no address, no secret, no notification content.
 	if res.OK {
-		log.Printf("[Webhook] %s -> %s: %d", job.event, host, res.Status)
+		log.Printf("[Webhook] %s: %d", job.event, res.Status)
 	} else {
-		log.Printf("[Webhook] %s -> %s failed: status=%d %s", job.event, host, res.Status, res.Error)
+		log.Printf("[Webhook] %s failed: status=%d %s", job.event, res.Status, res.Error)
 	}
 	return res
 }

@@ -58,7 +58,8 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   only on the phone: there is no tool for it, and screen trees leave the list out unless AIs may use SecondPhone's screen.
 - **Recents screen.** DroidPod's window is kept out of the app switcher's thumbnails, unless the owner switched on
   **AIs use SecondPhone's screen**. On Android 11 and 12 this also blocks your own screenshots of the DroidPod app.
-  With the switch on, Android 9 and 10 block your own screenshots while a pairing code is up; an AI's picture leaves only the code black.
+  With the switch on, Android 9 and 10 keep a pairing code folded until **View** is tapped, and block your own
+  screenshots until **Hide**; an AI's picture leaves only the code black.
 - **Clipboard.** Clients with control access, including existing ones, can read and replace clipboard text.
   On Android 10 and later a read briefly moves focus to DroidPod and may dismiss the keyboard.
   Empty or non-text clips return `clipboard_unavailable`. Sensitive clips, Tailscale keys containing `tskey-`, an auth key saved by an older version, DroidPod secrets and recognized

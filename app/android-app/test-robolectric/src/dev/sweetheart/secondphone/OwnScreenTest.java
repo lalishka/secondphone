@@ -544,7 +544,8 @@ public class OwnScreenTest {
                     idle(5000);
                     assertTrue("it opens after all, " + when, open());
                     assertEquals(when, "[code ] now ", display.atOpening);
-                    assertEquals("123 456", ReflectionHelpers.getField(ReflectionHelpers.getField(c.get(), "codeMasked"), "text"));
+                    assertEquals(android.os.Build.VERSION.SDK_INT < 30 ? "" : "123 456",
+                            ReflectionHelpers.getField(ReflectionHelpers.getField(c.get(), "codeMasked"), "text"));
                     c.pause().stop().destroy();
                 }
             }
@@ -568,6 +569,46 @@ public class OwnScreenTest {
 
     private static String text(MainActivity m, String field) {
         return ReflectionHelpers.<TextView>getField(m, field).getText().toString();
+    }
+
+    /** There, one secure surface keeps the owner from every picture of the screen, so it is up only while they look. */
+    @Test @Config(sdk = {28, 29, 30, 33}) public void oldAndroidsShowTheMaskedCodeOnlyWhenAsked() {
+        boolean folds = android.os.Build.VERSION.SDK_INT < 30;
+        TestApp.openPairingFixture();
+        BridgeState.update(e -> e.mcpUrl = "https://phone.example/mcp");
+        Screen s = homeInItsWindow();
+        View masked = field(s, "codeMasked");
+        TextView view = field(s, "viewCodeLink"), plain = field(s, "codeText");
+        assertEquals("closed: the code is simply there", "123 456", plain.getText().toString());
+        assertEquals(View.GONE, view.getVisibility());
+
+        Prefs.setOwnScreenOpen(TestApp.app(), true);
+        s.refresh();
+        assertEquals("", plain.getText().toString());
+        assertEquals(folds ? View.GONE : View.VISIBLE, masked.getVisibility());
+        assertEquals(folds ? "" : "123 456", ReflectionHelpers.getField(masked, "text"));
+        assertEquals(folds ? View.VISIBLE : View.GONE, view.getVisibility());
+        if (!folds) return;
+
+        // An AI may press it as well: it gets the same black surface as everywhere.
+        clickByAi(view);
+        assertEquals("", plain.getText().toString());
+        assertEquals(View.VISIBLE, masked.getVisibility());
+        assertEquals("123 456", ReflectionHelpers.getField(masked, "text"));
+        assertEquals(TestApp.app().getString(R.string.action_hide), view.getText().toString());
+        byHand(view);
+        assertEquals(View.GONE, masked.getVisibility());
+        assertEquals("", ReflectionHelpers.getField(masked, "text"));
+        assertEquals(TestApp.app().getString(R.string.action_view), view.getText().toString());
+
+        byHand(view);
+        Prefs.setOwnScreenOpen(TestApp.app(), false);
+        s.refresh();
+        assertEquals("123 456", plain.getText().toString());
+        assertEquals(View.GONE, view.getVisibility());
+        Prefs.setOwnScreenOpen(TestApp.app(), true);
+        s.refresh();
+        assertEquals("folded anew", View.GONE, masked.getVisibility());
     }
 
     /** An app that starts with the switch on never shows the code unmasked, and an update keeps the switch. */

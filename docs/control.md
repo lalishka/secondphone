@@ -42,9 +42,9 @@ Uninstalling SecondPhone or clearing its data ends all access and starts over. T
 
 ## AIs on SecondPhone's own screen
 
-An AI uses every app you have not protected, except SecondPhone itself. If it should also scroll, tap and type here, switch on **AIs use SecondPhone's screen**. The phone tells you the risk in one sentence, and your tap on **Turn on** opens it. The setting stays through updates; you or an AI can switch it off at any time. On Android 9 and 10 your own screenshots are blocked while it is on and a pairing code is up.
+An AI uses every app you have not protected, except SecondPhone itself. If it should also scroll, tap and type here, switch on **AIs use SecondPhone's screen**. The phone tells you the risk in one sentence, and your tap on **Turn on** opens it. The setting stays through updates; you or an AI can switch it off at any time. On Android 9 and 10 the pairing code then stays folded until you tap **View**; your own screenshots work again after **Hide**.
 
-**The risk:** an AI that is tricked, for example by text on a web page, could approve a stranger's AI, take apps off your protected list or clear Recent activity. Leave it off on a phone where that matters more than the convenience.
+**The risk:** an AI that is tricked, for example by text on a web page, could approve a stranger's AI, take apps off your protected list, switch their protection off altogether or clear Recent activity. Leave it off on a phone where that matters more than the convenience.
 
 What stays closed while it is on:
 

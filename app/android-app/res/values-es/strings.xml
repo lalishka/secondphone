@@ -267,6 +267,7 @@
     <string name="activity_desc">Consulta qué hizo cada agente en este teléfono</string>
     <string name="activity_last">Última: %1$s · %2$s</string>
     <string name="action_view">Ver</string>
+    <string name="action_hide">Ocultar</string>
     <string name="action_clear">Borrar</string>
     <string name="action_close">Cerrar</string>
     <string name="activity_empty">Aún no hay actividad.</string>
@@ -356,7 +357,7 @@
     <string name="update_mode_off">Desactivado</string>
     <string name="update_mode_notify">Avísame y yo toco Actualizar</string>
     <string name="update_mode_auto">Automático (recomendado)</string>
-    <string name="update_mode_desc">Automático instala una versión nueva aprobada por el responsable de SecondPhone: un día después de publicarse, con el teléfono en reposo (pantalla apagada o cargando), nunca en mitad de una tarea de un agente, y te avisa después. Las correcciones de seguridad te llegan sin hacer nada. Desactivado nunca consulta GitHub.</string>
+    <string name="update_mode_desc">Automático instala una versión nueva aprobada por el responsable de SecondPhone: a partir de un día después de la aprobación, con el teléfono en reposo (pantalla apagada o cargando), nunca en mitad de una tarea de un agente, y te avisa después. Las correcciones de seguridad te llegan sin hacer nada. Desactivado nunca consulta GitHub.</string>
     <string name="update_mode_title">Actualizaciones</string>
     <string name="action_update">Actualizar</string>
     <string name="action_continue">Continuar</string>
@@ -392,7 +393,7 @@
     <string name="remote_resume_desc">Desactivado: la pausa solo termina aquí o por el cable USB</string>
     <string name="own_screen_title">Las IA usan la pantalla de SecondPhone</string>
     <string name="own_screen_desc">Desactivado: las IA no pueden tocar ni capturar esta app. Activado: la usan como cualquier otra, salvo para activar este interruptor o Reanudar desde una IA</string>
-    <string name="own_screen_risk">Una IA engañada podría aprobar la IA de un desconocido o quitar apps de tu lista de protegidas.</string>
+    <string name="own_screen_risk">Una IA engañada podría aprobar la IA de un desconocido, quitar apps de tu lista de protegidas o desactivar del todo su protección.</string>
     <string name="toast_owner_only">Solo tú puedes activarlo, a mano en esta pantalla. Si fuiste tú, toca otra vez en un momento.</string>
     <string name="toast_copy_owner_only">Las IA no pueden copiar el código. Si fuiste tú, toca otra vez en un momento.</string>
     <string name="agent_connections_title">Las IA conectan otras IA</string>

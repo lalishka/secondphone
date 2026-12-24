@@ -278,6 +278,7 @@
     <string name="activity_desc">See which agent did what on this phone</string>
     <string name="activity_last">Last: %1$s · %2$s</string>
     <string name="action_view">View</string>
+    <string name="action_hide">Hide</string>
     <string name="action_clear">Clear</string>
     <string name="action_close">Close</string>
     <string name="activity_empty">No activity yet.</string>
@@ -367,7 +368,7 @@
     <string name="update_mode_off">Off</string>
     <string name="update_mode_notify">Tell me, I tap Update</string>
     <string name="update_mode_auto">Automatic (recommended)</string>
-    <string name="update_mode_desc">Automatic installs a new version that the SecondPhone maintainer approved: a day after it is out, while the phone is idle (screen off or charging), never in the middle of an agent task, and tells you afterwards. Security fixes reach you with nothing to do. Off never asks GitHub.</string>
+    <string name="update_mode_desc">Automatic installs a new version that the SecondPhone maintainer approved: from a day after the approval, while the phone is idle (screen off or charging), never in the middle of an agent task, and tells you afterwards. Security fixes reach you with nothing to do. Off never asks GitHub.</string>
     <string name="update_mode_title">Updates</string>
     <string name="action_update">Update</string>
     <string name="action_continue">Continue</string>
@@ -430,7 +431,7 @@
     <string name="remote_resume_desc">Off: a pause ends only here or over the USB cable</string>
     <string name="own_screen_title">AIs use SecondPhone\'s screen</string>
     <string name="own_screen_desc">Off: AIs can\'t tap or capture this app. On: they use it like any other app, except to turn this switch or Resume by an AI on</string>
-    <string name="own_screen_risk">An AI that is tricked could approve a stranger\'s AI or take apps off your protected list.</string>
+    <string name="own_screen_risk">An AI that is tricked could approve a stranger\'s AI, take apps off your protected list or switch their protection off altogether.</string>
     <string name="toast_owner_only">Only you can turn this on, by hand on this screen. If that was you, tap again in a moment.</string>
     <string name="toast_copy_owner_only">AIs can\'t copy the code. If that was you, tap again in a moment.</string>
     <string name="agent_connections_title">AIs connect other AIs</string>
