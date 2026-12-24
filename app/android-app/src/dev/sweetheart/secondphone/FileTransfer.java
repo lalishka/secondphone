@@ -125,8 +125,8 @@ final class FileTransfer {
         out.put("sdk", Build.VERSION.SDK_INT);
         out.put("notices", BridgeService.canNotice(ctx));
         ConnectivityManager cm = ctx.getSystemService(ConnectivityManager.class);
-        out.put("metered", cm.isActiveNetworkMetered());
         Network network = cm.getActiveNetwork();
+        out.put("metered", network != null && cm.isActiveNetworkMetered());
         NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
         LinkProperties link = network == null ? null : cm.getLinkProperties(network);
         if (caps != null && link != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
