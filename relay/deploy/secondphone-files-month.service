@@ -1,0 +1,8 @@
+[Unit]
+Description=Stop file transfers through the SecondPhone relay at a monthly amount
+
+[Service]
+Type=oneshot
+# LIMIT_GB=800 and the paths can be changed here: received and sent together.
+EnvironmentFile=-/etc/secondphone-relay/files-month.env
+ExecStart=/usr/local/lib/secondphone-relay/files-month.sh
