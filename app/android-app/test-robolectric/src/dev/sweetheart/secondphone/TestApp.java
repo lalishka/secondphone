@@ -69,7 +69,9 @@ final class TestApp {
         // No test may reach GitHub.
         ReflectionHelpers.setStaticField(Updater.class, "net", new FakeReleases());
         ReflectionHelpers.setStaticField(PauseActivity.class, "pressedAt", 0L);
-        ReflectionHelpers.setStaticField(PauseActivity.class, "openingUntil", 0L);
+        ReflectionHelpers.setStaticField(PauseActivity.class, "saving", null);
+        ReflectionHelpers.setStaticField(PauseActivity.class, "opening", null);
+        ReflectionHelpers.setStaticField(Prefs.class, "unsavedPause", null);
         ReflectionHelpers.<Collection<?>>getStaticField(PauseActivity.class, "showing").clear();
         LegacyScreenCapture.setBackendForTest(null);
         ReflectionHelpers.setStaticField(BridgeService.class, "lastAlertKey", "");
@@ -180,9 +182,10 @@ final class TestApp {
             }
         }
         shadowOf(Looper.getMainLooper()).idle();
-        for (String pool : new String[] {"pausePool", "controlPool", "webhookPool", "updatePool"}) {
+        for (String pool : new String[] {"pausePool", "controlPool", "webhookPool", "updatePool", "pauseSaver"}) {
             Class<?> owner = pool.equals("controlPool") || pool.equals("pausePool") ? ControlClient.class
-                    : pool.equals("webhookPool") ? Webhooks.class : Updater.class;
+                    : pool.equals("webhookPool") ? Webhooks.class
+                    : pool.equals("pauseSaver") ? BridgeService.class : Updater.class;
             ExecutorService executor = ReflectionHelpers.getStaticField(owner, pool);
             try {
                 executor.submit(() -> { }).get(20, TimeUnit.SECONDS);

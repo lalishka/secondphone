@@ -27,6 +27,7 @@ public final class DroidPodApplication extends Application {
         super.onCreate();
         // Run before any service, even when Android starts us without an activity.
         initializePreferences(getSharedPreferences(Prefs.PREFS, MODE_PRIVATE));
+        BridgeService.clearPausedNotice(this);
     }
 
     /** Whether this very install is the first one: Android keeps both times, and an update moves only the second. */

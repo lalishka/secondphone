@@ -39,7 +39,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 
 public class BridgeService extends Service {
@@ -48,13 +47,17 @@ public class BridgeService extends Service {
     private static final String ACTION_PAUSE = "dev.sweetheart.secondphone.PAUSE";
     public static final String CHANNEL_ID = "droidpod_channel";
     public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
-    /** The same notification while paused: makes no sound, but is not folded away with the silent ones. */
+    /** For the notification that is added while paused: makes no sound, but is not folded away with the silent ones. */
     static final String PAUSED_CHANNEL_ID = "droidpod_paused";
     private static final int ALERT_NOTIFICATION_ID = 2;
     private static final int PAIRING_NOTIFICATION_ID = 4;
     private static final int RESUME_NOTIFICATION_ID = 5;
     static final int CONNECTION_NOTIFICATION_ID = 6;
     static final int CONNECTIONS_OFFER_NOTIFICATION_ID = 7;
+    /** Not the status notification in another channel: with one of the two channels off, the old state would stay. */
+    private static final int PAUSED_NOTIFICATION_ID = 8;
+    /** Held while looking at the pause and showing it, so that the later look is also the later notification. */
+    private static final Object NOTICES = new Object();
     static final int LOCAL_RPC_PORT = 19787;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
     static final int LOCAL_CONTROL_PORT = 19788;
@@ -183,18 +186,13 @@ public class BridgeService extends Service {
         Log.i(TAG, "paused=" + paused);
     }
 
-    /** Until this is saved it counts as unsaved; a save that comes through late puts that right. */
+    /** Waits for the save, but not for long; one that comes through later takes the warning back. */
     private static void savePause(Context app) {
-        AtomicBoolean done = new AtomicBoolean();
-        AtomicBoolean late = new AtomicBoolean();
         Future<?> save = pauseSaver.submit(() -> {
             boolean saved = Prefs.savePause(app);
-            synchronized (done) {
-                done.set(true);
-                boolean unsaved = !saved && Prefs.isPaused(app);
-                BridgeState.update(bs -> bs.pauseUnsaved = unsaved);
-            }
-            if (late.get()) refreshNotification();
+            if (!warnUnsaved(app, !saved)) return;
+            refreshNotification();
+            PauseActivity.refreshWarning();
         });
         Future<?> before = lateSave;
         try {
@@ -207,11 +205,21 @@ public class BridgeService extends Service {
         } catch (ExecutionException e) {
             Log.w(TAG, "could not save the pause: " + e.getCause().getClass().getSimpleName());
         }
-        synchronized (done) {
-            late.set(true);
-            if (done.get()) return;
-            boolean unsaved = Prefs.isPaused(app);
-            BridgeState.update(bs -> bs.pauseUnsaved = unsaved);
+        warnUnsaved(app, true);
+    }
+
+    /**
+     * Sets or takes back the warning that a restart may end this pause. It is about the latest pause only: a save
+     * that came through does not take it back when another pause has begun since and waits for its own.
+     *
+     * @return whether that changed anything
+     */
+    private static boolean warnUnsaved(Context app, boolean late) {
+        synchronized (NOTICES) {
+            boolean before = BridgeState.get().pauseUnsaved;
+            boolean now = Prefs.pauseUnsaved() && Prefs.isPaused(app) && (late || before);
+            if (now != before) BridgeState.update(bs -> bs.pauseUnsaved = now);
+            return now != before;
         }
     }
 
@@ -231,6 +239,14 @@ public class BridgeService extends Service {
             if (paused) svc.controlOwner = "";
             svc.postStatus();
         }
+        if (!paused) clearPausedNotice(app);
+    }
+
+    /** Takes down what says that SecondPhone is paused, unless it is. An earlier run of the app can have left it. */
+    static void clearPausedNotice(Context ctx) {
+        synchronized (NOTICES) {
+            if (!Prefs.isPaused(ctx)) ctx.getSystemService(NotificationManager.class).cancel(PAUSED_NOTIFICATION_ID);
+        }
     }
 
     /**
@@ -238,15 +254,16 @@ public class BridgeService extends Service {
      * ({@link PauseActivity}) can only take it back.
      */
     static void pauseByOwner(Context ctx) {
+        Object press = new Object();
         try {
             synchronized (BridgeService.class) {
                 // Before the pause can be seen: an AI that may resume must not get in between.
-                PauseActivity.willAsk();
+                PauseActivity.willAsk(press);
                 switchPause(ctx, true);
             }
             settlePause(ctx, true);
         } finally {
-            PauseActivity.ask(ctx);
+            PauseActivity.ask(ctx, press);
         }
     }
 
@@ -387,7 +404,7 @@ public class BridgeService extends Service {
         super.onCreate();
         ControlClient.prepare();
         createChannel();
-        Notification notif = buildNotification(getString(R.string.status_standalone_starting));
+        Notification notif = buildNotification(CHANNEL_ID, getString(R.string.status_standalone_starting));
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
@@ -649,10 +666,10 @@ public class BridgeService extends Service {
         svc.postStatus();
     }
 
-    private Notification buildNotification(String text) {
+    private Notification buildNotification(String channel, String text) {
         boolean paused = Prefs.isPaused(this);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(this, paused ? PAUSED_CHANNEL_ID : CHANNEL_ID)
+                ? new Notification.Builder(this, channel)
                 : new Notification.Builder(this);
         if (paused && BridgeState.get().pauseUnsaved) text += "\n" + getString(R.string.pause_not_saved);
         String owner = controlOwner;
@@ -725,13 +742,23 @@ public class BridgeService extends Service {
         postStatus();
     }
 
-    /** Shows the current status, or the pause notice while paused, in the ongoing notification. */
+    /**
+     * Shows the current status in the ongoing notification, and while paused also the one that stands out. Both can
+     * resume, because the owner may have turned off either channel.
+     */
     private void postStatus() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) {
             String status = BridgeState.get().lastStatus;
             if ("Starting…".equals(status)) status = getString(R.string.status_starting);
-            nm.notify(1, buildNotification(Prefs.isPaused(this) ? getString(R.string.status_paused) : status));
+            synchronized (NOTICES) {
+                if (!Prefs.isPaused(this)) {
+                    nm.notify(1, buildNotification(CHANNEL_ID, status));
+                } else {
+                    nm.notify(1, buildNotification(CHANNEL_ID, getString(R.string.status_paused)));
+                    nm.notify(PAUSED_NOTIFICATION_ID, buildNotification(PAUSED_CHANNEL_ID, getString(R.string.status_paused)));
+                }
+            }
         }
     }
 

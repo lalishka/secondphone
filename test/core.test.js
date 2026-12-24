@@ -37,6 +37,17 @@ test('notification differentiates live and paused in English and Korean', () => 
   assert.equal(parseNotificationStatus('NotificationRecord(pkg=other id=1)\n android.text=String (Serving MCP through the relay.)').live,false);
 });
 
+test('only the status notification says whether the phone is paused', () => {
+  const record=(id,channel,text)=>'    NotificationRecord(0x0b1c2d3e: pkg=dev.sweetheart.secondphone user=UserHandle{0} id='+id+' tag=null importance=3 key=0|dev.sweetheart.secondphone|'+id+'|null|10234: Notification(channel='+channel+'))\n      android.text=String ('+text+')\n';
+  const live='Serving MCP through the relay.', off='Paused. Remote access is off.';
+  const status=text=>record(1,'droidpod_channel',text), notice=record(8,'droidpod_paused',off), other=record(12,'droidpod_alerts',off);
+  for(const input of [notice+status(live)+other,status(live)+notice,other+status(live)]){
+    assert.deepEqual(parseNotificationStatus(input),{live:true,paused:false,mode:'Relay'});
+  }
+  for(const input of [notice+status(off),status(off)+notice,status(off)])assert.equal(parseNotificationStatus(input).paused,true);
+  assert.equal(parseNotificationStatus(notice).live,false);
+});
+
 test('APK checksum must match the exact requested file and downloaded bytes', () => {
   const sum='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
   assert.equal(verifyChecksum(Buffer.from('abc'), sum+'  secondphone-v0.8.1.apk\n','secondphone-v0.8.1.apk'),true);

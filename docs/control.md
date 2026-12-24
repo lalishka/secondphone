@@ -26,11 +26,11 @@ The AI is stopped the moment you press **Pause**, before the phone asks **Pause 
 
 - **Pause** keeps it stopped. **Cancel** lets the AI use the phone again.
 - Closing the question, leaving it, the screen going off, a crash or a restart all leave it paused.
-- On a locked phone there is no question: it just pauses. The same goes for the notification while the accessibility service is off. While paused, the notification makes no sound but stands out from the silent ones. Press **Resume** in it, or tap the notification to open Home, where **Resume** is; the tap alone ends nothing. On a locked phone you unlock it first.
+- On a locked phone there is no question: it just pauses. The same goes for the notification while the accessibility service is off. While paused there is a second notification, which makes no sound but stands out from the silent ones. Press **Resume** in either, or tap one to open Home, where **Resume** is; the tap alone ends nothing. On a locked phone you unlock it first.
 - What was running ends when you press Pause, also after **Cancel**: a list of steps, the rest of several calls sent at once, a script, a call sent on to another phone, an update an AI started, a relay trial, a waiting approval over USB, and on Android 10 and older the permission to capture the screen. Nothing goes on by itself, since you may have changed the screen meanwhile. The AI is told to read the screen again and go on from there.
 - A tap that was already on its way when you pressed can still land, also on another phone. If text had just gone in, the AI is told that it did and that nothing was submitted.
 - **Resume** in the notification ends the pause it was shown for, not a later one. A button shows what it does: **Pause** on Home never resumes, even if it is a moment behind.
-- If the phone cannot save the pause (storage full), it is paused all the same, and the question, Home and the notification say that a restart may end it.
+- If the phone cannot save the pause (storage full), it is paused all the same, and the question, Home and the notifications say that a restart may end it. The warning goes once it is saved after all.
 - An AI cannot answer the question or press **Resume** in the notification. `secondphone pause` over the cable asks nothing.
 
 Resume on the phone, or with `secondphone resume [--serial SERIAL]` over adb. An assistant cannot resume it unless you switch on **Resume by an AI** on the phone (off by default); then one with control access can call `phone_resume`. Resuming restores access for all connected assistants and is recorded in Recent activity. When an AI or the cable resumed it, the phone also shows a notification.

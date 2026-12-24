@@ -84,8 +84,18 @@ public class PauseQuestionTest {
                 SystemClock.uptimeMillis() + 3000, "Claude", 0);
     }
 
+    /** The one that is always there. */
     private Notification notification() {
         return shadowOf(TestApp.app().getSystemService(NotificationManager.class)).getNotification(1);
+    }
+
+    /** The one that stands out while paused; null when there is none. */
+    private static Notification pausedNotice() {
+        return shadowOf(TestApp.app().getSystemService(NotificationManager.class)).getNotification(8);
+    }
+
+    private static String textOf(Notification n) {
+        return n.extras.getCharSequence(Notification.EXTRA_TEXT).toString();
     }
 
     /** A tap on the notification's button, as Android delivers it. */
@@ -110,6 +120,13 @@ public class PauseQuestionTest {
 
     private static void later(long ms) {
         ShadowSystemClock.advanceBy(Duration.ofMillis(ms));
+    }
+
+    /** The time a window has to come up passes, and the screen's thread sees it pass. */
+    private static void noWindowComes() {
+        shadowOf(Looper.getMainLooper()).idle();
+        later(3_100);
+        shadowOf(Looper.getMainLooper()).idle();
     }
 
     @Test
@@ -219,7 +236,7 @@ public class PauseQuestionTest {
     public void aQuestionThatNeverCameUpDoesNotBlockTheSwitch() throws Exception {
         BridgeService.pauseByOwner(access);
         Prefs.setRemoteResume(access, true);
-        later(3_100);
+        noWindowComes();
         assertTrue(ai("resume").getBoolean("ok"));
     }
 
@@ -245,26 +262,88 @@ public class PauseQuestionTest {
         assertEquals("Pause", notification().actions[0].title.toString());
     }
 
-    /** While paused the notification stands out without a sound, in the place of the everyday one. */
+    /** While paused a second notification stands out without a sound; the everyday one stays where it is. */
     @Test
-    public void thePausedNotificationStandsOutAndTheEverydayOneComesBack() {
+    public void thePausedNotificationStandsOutAndGoesWithThePause() {
         NotificationManager nm = TestApp.app().getSystemService(NotificationManager.class);
         ReflectionHelpers.callInstanceMethod(bridge, "createChannel");
         bridge.startForeground(1, notification());
+        assertNull(pausedNotice());
         BridgeService.setPaused(access, true);
-        android.app.NotificationChannel paused = nm.getNotificationChannel(notification().getChannelId());
+        android.app.NotificationChannel paused = nm.getNotificationChannel(pausedNotice().getChannelId());
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, paused.getImportance());
         assertNull(paused.getSound());
         assertFalse(paused.shouldVibrate());
-        assertEquals("one notification, not two", 1, nm.getActiveNotifications().length);
-        assertFalse(shadowOf(bridge).isForegroundStopped());
-
-        BridgeService.setPaused(access, false);
         assertEquals(BridgeService.CHANNEL_ID, notification().getChannelId());
         assertEquals(NotificationManager.IMPORTANCE_LOW,
                 nm.getNotificationChannel(BridgeService.CHANNEL_ID).getImportance());
+        for (Notification n : new Notification[] {notification(), pausedNotice()}) {
+            assertTrue(textOf(n).startsWith("Paused."));
+            assertEquals("Resume", n.actions[0].title.toString());
+        }
+
+        BridgeService.setPaused(access, false);
+        assertNull(pausedNotice());
+        assertEquals("Listening", textOf(notification()));
+        assertEquals("Pause", notification().actions[0].title.toString());
         assertEquals(1, nm.getActiveNotifications().length);
         assertFalse(shadowOf(bridge).isForegroundStopped());
+    }
+
+    /** Android drops what comes for a channel the owner turned off, and leaves what was there before. */
+    @org.robolectric.annotation.Implements(NotificationManager.class)
+    public static class OneChannelOff extends org.robolectric.shadows.ShadowNotificationManager {
+        static String off = "";
+
+        @Override
+        @org.robolectric.annotation.Implementation
+        protected void notify(String tag, int id, Notification n) {
+            if (!off.equals(n.getChannelId())) super.notify(tag, id, n);
+        }
+    }
+
+    @Test
+    @Config(sdk = {28, 35}, shadows = OneChannelOff.class)
+    public void withOneChannelOffNothingOldIsLeft() {
+        NotificationManager nm = TestApp.app().getSystemService(NotificationManager.class);
+        ReflectionHelpers.callInstanceMethod(bridge, "createChannel");
+        try {
+            OneChannelOff.off = BridgeService.PAUSED_CHANNEL_ID;
+            tapNotification();
+            assertTrue(paused());
+            assertTrue(textOf(notification()).startsWith("Paused."));
+            noWindowComes();
+            tapNotification();
+            assertFalse("the everyday one resumes too", paused());
+            assertEquals("Listening", textOf(notification()));
+
+            OneChannelOff.off = BridgeService.CHANNEL_ID;
+            nm.cancel(1); // Android takes down what is in a channel that is turned off.
+            BridgeService.setPaused(access, true);
+            assertTrue(textOf(pausedNotice()).startsWith("Paused."));
+            BridgeService.setPaused(access, false);
+            bridge.updateStatus("Ready again");
+            assertEquals("nothing says paused any more", 0, nm.getActiveNotifications().length);
+        } finally {
+            OneChannelOff.off = "";
+        }
+    }
+
+    /** The app can die with the notice on display, and the pause can end while the service is not running. */
+    @Test
+    public void theNoticeOfAnEarlierRunGoes() {
+        BridgeService.setPaused(access, true);
+        Notification old = pausedNotice();
+        assertNotNull(old);
+        TestApp.app().onCreate();
+        assertNotNull("still paused", pausedNotice());
+        TestApp.running(null);
+        BridgeService.setPaused(access, false);
+        assertNull(pausedNotice());
+
+        TestApp.app().getSystemService(NotificationManager.class).notify(8, old);
+        TestApp.app().onCreate();
+        assertNull(pausedNotice());
     }
 
     /** A tap on the notification itself leads to Home, where Resume is, from wherever the app was left. */
@@ -278,7 +357,8 @@ public class PauseQuestionTest {
         android.view.View home = ReflectionHelpers.getField(s.activity, "homeContainer");
         assertEquals(android.view.View.GONE, home.getVisibility());
         BridgeService.setPaused(access, true);
-        Intent tap = shadowOf(notification().contentIntent).getSavedIntent();
+        Intent tap = shadowOf(pausedNotice().contentIntent).getSavedIntent();
+        assertTrue(tap.filterEquals(shadowOf(notification().contentIntent).getSavedIntent()));
         assertEquals(MainActivity.class.getName(), tap.getComponent().getClassName());
         s.activity.onNewIntent(tap);
         s.refresh();
@@ -421,9 +501,9 @@ public class PauseQuestionTest {
             }));
             cancel.join(20_000);
             assertTrue(paused());
-            assertTrue("on disk too", Prefs.flush(access));
-            assertFalse(BridgeState.get().pauseUnsaved);
             TestApp.settle();
+            assertTrue("on disk too", TestApp.prefs().getBoolean(Prefs.KEY_PAUSED, false) && Prefs.flush(access));
+            assertFalse(BridgeState.get().pauseUnsaved);
         }
     }
 
@@ -515,7 +595,7 @@ public class PauseQuestionTest {
         assertTrue(paused());
         assertTrue(opened());
         assertTrue(PauseActivity.isAsking());
-        later(3_100);
+        noWindowComes();
         assertFalse("a window that never came up", PauseActivity.isAsking());
         assertTrue(ai("resume").getBoolean("ok"));
     }
@@ -535,7 +615,7 @@ public class PauseQuestionTest {
             window.pause().stop().destroy();
 
             BridgeService.pauseByOwner(access);
-            later(3_100);
+            noWindowComes();
             assertFalse("the mark goes", PauseActivity.isAsking());
             tapNotification();
             assertFalse("the notification", paused());
@@ -558,6 +638,170 @@ public class PauseQuestionTest {
         TestApp.settle();
     }
 
+    /** Hands a tap to the service through Android's own code, which waits for the app's writes before it goes on. */
+    private void deliver(Intent press) throws Exception {
+        Class<?> type = Class.forName("android.app.ActivityThread");
+        Object thread = type.getMethod("currentActivityThread").invoke(null);
+        android.os.IBinder token = new android.os.Binder();
+        ReflectionHelpers.<java.util.Map<Object, Object>>getField(thread, "mServices").put(token, bridge);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            Object made = ReflectionHelpers.callConstructor(Class.forName("android.app.ActivityThread$CreateServiceData"));
+            ReflectionHelpers.setField(made, "info", new android.content.pm.ServiceInfo());
+            ReflectionHelpers.setField(made, "token", token);
+            ReflectionHelpers.<java.util.Map<Object, Object>>getField(thread, "mServicesData").put(token, made);
+        }
+        Class<?> argsType = Class.forName("android.app.ActivityThread$ServiceArgsData");
+        Object args = ReflectionHelpers.callConstructor(argsType);
+        ReflectionHelpers.setField(args, "token", token);
+        ReflectionHelpers.setField(args, "args", press);
+        ReflectionHelpers.setField(args, "startId", 1);
+        java.lang.reflect.Method handle = type.getDeclaredMethod("handleServiceArgs", argsType);
+        handle.setAccessible(true);
+        handle.invoke(thread, args);
+        ReflectionHelpers.<java.util.Map<Object, Object>>getField(thread, "mServices").remove(token);
+    }
+
+    private static boolean waitsForWrites(Thread t) {
+        for (StackTraceElement e : t.getStackTrace()) {
+            if (e.getClassName().equals("android.app.QueuedWork") && e.getMethodName().contains("waitToFinish")) return true;
+        }
+        return false;
+    }
+
+    /** Another setting is still being written: Android holds up the screen's thread, and with it the question. */
+    @Test
+    @Config(sdk = {28, 35}, shadows = AndroidApply.class)
+    public void theQuestionsTimeStartsWhenItCanOpen() throws Exception {
+        Prefs.setRemoteResume(access, true);
+        TestApp.settle();
+        Intent press = shadowOf(notification().actions[0].actionIntent).getSavedIntent();
+        Thread screen = Thread.currentThread();
+        CountDownLatch free = busyStorage();
+        TestApp.prefs().edit().putBoolean("another_setting", true).apply();
+        FutureTask<String> tries = new FutureTask<>(() -> {
+            try {
+                for (int i = 0; i < 400 && !waitsForWrites(screen); i++) Thread.sleep(20);
+                if (!waitsForWrites(screen)) return "Android did not wait";
+                later(10_000);
+                return ai("resume").optString("error_code", "it was let through");
+            } finally {
+                free.countDown();
+            }
+        });
+        new Thread(tries).start();
+        deliver(press);
+        assertEquals("paused", tries.get(20, TimeUnit.SECONDS));
+        assertTrue(paused());
+        assertTrue(opened());
+        assertTrue("its own time starts now", PauseActivity.isAsking());
+        noWindowComes();
+        assertFalse(PauseActivity.isAsking());
+        TestApp.settle();
+    }
+
+    /** The pause itself is no write that Android would hold up the screen's thread for. */
+    @Test
+    @Config(sdk = {28, 35}, shadows = AndroidApply.class)
+    public void aSlowSaveOfThePauseDoesNotHoldUpTheScreen() throws Exception {
+        TestApp.settle();
+        assertTrue(Prefs.flush(access));
+        Intent press = shadowOf(notification().actions[0].actionIntent).getSavedIntent();
+        CountDownLatch free = busyStorage();
+        try {
+            long start = System.nanoTime();
+            deliver(press);
+            assertTrue("free after the app's own 4 seconds", System.nanoTime() - start < 7_000_000_000L);
+            assertTrue(paused());
+            assertTrue(opened());
+            noWindowComes();
+            tapNotification();
+            assertFalse("the owner can resume", paused());
+        } finally {
+            free.countDown();
+        }
+        TestApp.settle();
+        assertFalse(TestApp.prefs().getBoolean(Prefs.KEY_PAUSED, true));
+    }
+
+    /** What is on disk, read as a new run of the app would. Not while it is being written: reading puts back the backup. */
+    private static boolean pausedOnDisk() throws Exception {
+        android.content.SharedPreferences p = TestApp.prefs();
+        java.lang.reflect.Constructor<?> read = p.getClass().getDeclaredConstructor(java.io.File.class, int.class);
+        read.setAccessible(true);
+        return ((android.content.SharedPreferences) read.newInstance(ReflectionHelpers.<java.io.File>getField(p, "mFile"), 0))
+                .getBoolean(Prefs.KEY_PAUSED, false);
+    }
+
+    private static void awaitSaver() throws Exception {
+        ReflectionHelpers.<java.util.concurrent.ExecutorService>getStaticField(BridgeService.class, "pauseSaver")
+                .submit(() -> { }).get(20, TimeUnit.SECONDS);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    /** The end of the last pause is saved at last. That says nothing about the pause that has begun since. */
+    @Test
+    @Config(shadows = AndroidApply.class)
+    public void anOlderSaveLeavesTheWarningOfTheNewPause() throws Exception {
+        String warning = access.getString(R.string.pause_not_saved);
+        BridgeService.setPaused(access, true);
+        awaitSaver();
+        assertTrue(Prefs.flush(access));
+        CountDownLatch free = busyStorage();
+        CountDownLatch others = new CountDownLatch(1);
+        try {
+            BridgeService.setPaused(access, false);
+            // What the storage does after that, before it gets to the new pause.
+            Runnable slow = () -> {
+                try {
+                    others.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            };
+            Class.forName("android.app.QueuedWork").getMethod("queue", Runnable.class, boolean.class).invoke(null, slow, false);
+            TestApp.prefs().edit().putBoolean("another_setting", true).apply();
+            BridgeService.setPaused(access, true);
+            assertTrue(textOf(notification()).contains(warning));
+            free.countDown();
+            Thread.sleep(800);
+            assertFalse("the new pause is not on disk", pausedOnDisk());
+            assertTrue(BridgeState.get().pauseUnsaved);
+            assertTrue(textOf(notification()).contains(warning));
+            assertTrue(textOf(pausedNotice()).contains(warning));
+        } finally {
+            free.countDown();
+            others.countDown();
+        }
+        awaitSaver();
+        assertTrue(pausedOnDisk());
+        assertFalse(BridgeState.get().pauseUnsaved);
+        assertFalse(textOf(notification()).contains(warning));
+        assertFalse(textOf(pausedNotice()).contains(warning));
+    }
+
+    @Test
+    @Config(sdk = {28, 35}, shadows = AndroidApply.class)
+    public void theOpenQuestionStopsWarningOnceItIsSaved() throws Exception {
+        String warning = access.getString(R.string.pause_not_saved);
+        CountDownLatch free = busyStorage();
+        ActivityController<PauseActivity> c;
+        try {
+            BridgeService.pauseByOwner(access);
+            c = question();
+            assertTrue(shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getMessage().toString().contains(warning));
+        } finally {
+            free.countDown();
+        }
+        awaitSaver();
+        assertTrue(paused());
+        String now = shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getMessage().toString();
+        assertFalse(now, now.contains(warning));
+        assertTrue(now, now.contains("only you"));
+        press(AlertDialog.BUTTON_NEGATIVE);
+        assertFalse(paused());
+        c.pause().stop().destroy();
+    }
+
     @Test
     public void anErrorOnTheWayLeavesNoMark() throws Exception {
         Prefs.setRemoteResume(access, true);
@@ -574,7 +818,7 @@ public class PauseQuestionTest {
         } catch (IllegalStateException expected) {
             assertTrue(paused());
         }
-        later(3_100);
+        noWindowComes();
         assertFalse(PauseActivity.isAsking());
         assertTrue(ai("resume").getBoolean("ok"));
     }

@@ -201,25 +201,64 @@ final class Prefs {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().commit();
     }
 
+    /**
+     * The latest pause or its end, from the press until it is on disk; null when the file says the same. Kept apart
+     * from the file, because Android holds up the screen's thread for every apply() that is not written yet.
+     */
+    private static volatile Pause unsavedPause;
+
+    private static final class Pause {
+        final boolean on;
+        final long number;
+
+        Pause(boolean on, long number) {
+            this.on = on;
+            this.number = number;
+        }
+    }
+
     public static boolean isPaused(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAUSED, false);
+        Pause now = unsavedPause;
+        return now != null ? now.on : ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAUSED, false);
     }
 
     /** The number of the latest pause, over or not. */
     static long pauseNumber(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_PAUSE_NUMBER, 0L);
+        Pause now = unsavedPause;
+        return now != null ? now.number : ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_PAUSE_NUMBER, 0L);
     }
 
-    /** Counts at once for every reader in the app. {@link #savePause} waits until it is on disk too. */
-    static void setPaused(Context ctx, boolean paused) {
-        SharedPreferences.Editor e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, paused);
-        if (paused && !isPaused(ctx)) e.putLong(KEY_PAUSE_NUMBER, pauseNumber(ctx) + 1);
-        e.apply();
+    /** Counts at once for every reader in the app. {@link #savePause} must follow, on a thread that may wait. */
+    static synchronized void setPaused(Context ctx, boolean paused) {
+        long number = pauseNumber(ctx);
+        unsavedPause = new Pause(paused, paused && !isPaused(ctx) ? number + 1 : number);
     }
 
-    /** False when the pause holds only until the app's process ends: the storage took neither try. */
+    /** Whether the latest pause or its end holds only until the app's process ends. */
+    static boolean pauseUnsaved() {
+        return unsavedPause != null;
+    }
+
+    /**
+     * Writes the latest pause or its end, also one that comes while an earlier one is being written.
+     *
+     * @return false when the storage took neither try
+     */
     static boolean savePause(Context ctx) {
-        return flush(ctx) || flush(ctx);
+        for (Pause p; (p = unsavedPause) != null; ) {
+            boolean saved = write(ctx, p) || write(ctx, p);
+            synchronized (Prefs.class) {
+                if (unsavedPause != p) continue;
+                if (!saved) return false;
+                unsavedPause = null;
+            }
+        }
+        return true;
+    }
+
+    private static boolean write(Context ctx, Pause p) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_PAUSED, p.on).putLong(KEY_PAUSE_NUMBER, p.number).commit();
     }
 
     public static boolean sensitiveGuardEnabled(Context ctx) {

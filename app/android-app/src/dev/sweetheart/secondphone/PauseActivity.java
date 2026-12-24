@@ -8,6 +8,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,11 +34,12 @@ public final class PauseActivity extends Activity {
     /** The second tap of a double tap on the notification's Pause would land on Resume. */
     private static final long DOUBLE_TAP_MS = 1000L;
 
-    /** Uptimes: when the owner last pressed Pause, and until when its window is on its way; 0 for not. */
+    /** Uptime when the owner last pressed Pause; 0 for not. */
     private static volatile long pressedAt;
-    private static volatile long openingUntil;
-    /** Pause was pressed and is being saved; its question opens after that, however long it takes. */
-    private static volatile boolean waiting;
+    /** The press that is being saved; its question opens after that, however long it takes. Null for none. */
+    private static volatile Object saving;
+    /** The press whose window is on its way. Null for none. */
+    private static volatile Object opening;
     /** The questions that are on screen. */
     private static final Set<PauseActivity> showing = Collections.synchronizedSet(new HashSet<>());
 
@@ -50,18 +53,34 @@ public final class PauseActivity extends Activity {
 
     /**
      * The question comes up as soon as the pause is saved. Said before the pause is, so that no AI ends the pause in
-     * between. {@link #ask} must follow, whatever happens: only that takes it back.
+     * between. {@link #ask} must follow with the same press, whatever happens: only that takes it back.
      */
-    static void willAsk() {
-        waiting = true;
+    static void willAsk(Object press) {
+        saving = press;
     }
 
     /** Opens the question, where there is a place for it. Without one the phone just stays paused. */
-    static void ask(Context from) {
+    static void ask(Context from, Object press) {
         pressedAt = SystemClock.uptimeMillis();
-        openingUntil = pressedAt + OPENING_MS;
-        waiting = false;
-        if (!open(from)) openingUntil = 0L;
+        opening = press;
+        if (saving == press) saving = null;
+        if (!open(from)) {
+            opening = null;
+            return;
+        }
+        // Android may hold up this thread once more before the window can come up (for writes of other settings).
+        // So the time starts when it is free again, and ends on it too: after the window, if that came first.
+        Handler screen = new Handler(Looper.getMainLooper());
+        screen.post(() -> screen.postDelayed(() -> {
+            if (opening == press) opening = null;
+        }, OPENING_MS));
+    }
+
+    /** The pause was saved after all, or was not: the open question says what holds now. */
+    static void refreshWarning() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            for (PauseActivity a : showing.toArray(new PauseActivity[0])) a.question.setMessage(a.message());
+        });
     }
 
     private static boolean open(Context from) {
@@ -93,7 +112,7 @@ public final class PauseActivity extends Activity {
 
     /** Whether the owner is being asked now. Until there is an answer, no AI ends the pause (phone_resume). */
     static boolean isAsking() {
-        return waiting || !showing.isEmpty() || SystemClock.uptimeMillis() < openingUntil;
+        return saving != null || opening != null || !showing.isEmpty();
     }
 
     /** Resume, for the pause of now. The number is in the address too, or Android would hand it to older buttons. */
@@ -131,9 +150,7 @@ public final class PauseActivity extends Activity {
         }
         question = new AlertDialog.Builder(this, R.style.Dialog)
                 .setTitle(R.string.pause_question_title)
-                .setMessage(getString(R.string.pause_question_now) + "\n\n" + getString(Prefs.remoteResumeEnabled(this)
-                        ? R.string.pause_question_ends_ai : R.string.pause_question_ends_here)
-                        + (BridgeState.get().pauseUnsaved ? "\n\n" + getString(R.string.pause_not_saved) : ""))
+                .setMessage(message())
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.pause_question_yes, (d, which) -> d.cancel())
                 .setOnCancelListener(d -> stayPaused())
@@ -144,6 +161,12 @@ public final class PauseActivity extends Activity {
             resume();
             finishAndRemoveTask();
         });
+    }
+
+    private String message() {
+        return getString(R.string.pause_question_now) + "\n\n" + getString(Prefs.remoteResumeEnabled(this)
+                ? R.string.pause_question_ends_ai : R.string.pause_question_ends_here)
+                + (BridgeState.get().pauseUnsaved ? "\n\n" + getString(R.string.pause_not_saved) : "");
     }
 
     private void stayPaused() {
@@ -189,7 +212,7 @@ public final class PauseActivity extends Activity {
         super.onStart();
         if (question == null) return;
         showing.add(this);
-        openingUntil = 0L;
+        opening = null;
     }
 
     @Override
