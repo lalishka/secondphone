@@ -100,6 +100,7 @@ func (a *App) setPaused(paused bool) bool {
 	if paused {
 		a.pauses.Add(1)
 		a.cancelForwards()
+		a.files.endRun("", "paused", pausedMessage)
 		a.mu.Lock()
 		a.endUsbArmLocked()
 		a.agentWindowUntil, a.hubInvite = time.Time{}, nil

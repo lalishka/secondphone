@@ -47,6 +47,13 @@ func (l *screenLease) endUpdate() {
 	l.updatingUntil = time.Time{}
 }
 
+// updateWait is how long screen work stays stopped for an update, or 0.
+func (l *screenLease) updateWait() time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return min(l.updatingLocked(l.now()), time.Minute)
+}
+
 // updatingLocked reports how long screen work stays stopped, 0 when it is not.
 func (l *screenLease) updatingLocked(now time.Time) time.Duration {
 	if l.updatingUntil.IsZero() || !now.Before(l.updatingUntil) {
@@ -76,6 +83,11 @@ func (a *App) controlUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	switch body.Action {
 	case "begin":
+		// The restart would lose a file on its way.
+		if a.files.busy() {
+			writeControlJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": "file"})
+			return
+		}
 		if reason := a.lease.beginUpdate(body.ExceptClient, body.IgnoreReads, a.now().Add(updateGateLength)); reason != "" {
 			writeControlJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": reason})
 			return

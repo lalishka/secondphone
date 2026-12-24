@@ -37,10 +37,10 @@ final class RpcDispatcher {
     static final String PARAM_CALLER_ID = "_caller_id";
     private static final Set<String> MUTATING = new HashSet<>(Arrays.asList(
             "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action", "open_app", "open_url",
-            "intent", "reply_notification", "read_list", "update", "resume", "restore_access"));
+            "intent", "reply_notification", "read_list", "update", "resume", "restore_access", "file_pick", "file_save_as"));
     private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
             "get_tree", "screenshot", "wait", "wait_still", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
-            "open_app", "open_url", "intent", "read_list", "update"));
+            "open_app", "open_url", "intent", "read_list", "update", "file_pick", "file_save_as"));
 
     /** Actions that capture or touch whatever is on screen right now. */
     private static final Set<String> SCREEN_INPUTS = new HashSet<>(Arrays.asList(
@@ -134,6 +134,14 @@ final class RpcDispatcher {
             } catch (Exception e) {
                 Log.w(TAG, "apply setting: " + e.getClass().getSimpleName());
                 return BridgeException.failed("internal_error", "The setting was not changed.").toJson(false);
+            }
+        }
+        // tsfunnel ended a file transfer, which a Pause does too: its window closes.
+        if ("file_drop".equals(action)) {
+            try {
+                return FileTransfer.drop(ctx, p);
+            } catch (Exception e) {
+                return BridgeException.failed("internal_error", "The window was not closed.").toJson(false);
             }
         }
         // Go answers paused status without reading the phone. Keep that data
@@ -548,6 +556,23 @@ final class RpcDispatcher {
             return new JSONObject().put("updates", Prefs.updateMode(ctx)).put("switches", AgentSwitches.read(ctx));
         }
 
+        // The steps of phone_file; tsfunnel holds the address and the bytes (FileTransfer).
+        switch (action) {
+            case "file_prepare":
+                return FileTransfer.prepare(ctx);
+            case "file_awake":
+                return FileTransfer.awake(ctx);
+            case "file_save":
+                return FileTransfer.save(ctx, p);
+            case "file_picked":
+                return FileTransfer.picked(ctx, p);
+            case "file_notice":
+                return new JSONObject().put("ok", BridgeService.noticeFile(ctx, p.optString("name", ""),
+                        AgentOverlay.sanitizeOwner(ctx, callerName(p.optString("by", ""), p.optString(PARAM_CALLER_ID, "")))));
+            default:
+                break;
+        }
+
         PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
 
         if ("status".equals(action)) {
@@ -661,6 +686,11 @@ final class RpcDispatcher {
         if ("open_app".equals(action)) {
             PhoneAccessibilityService.rejectUnknownKeys(p, OPEN_APP_KEYS, true, "phone_open_app", null);
             return openApp(p, deadline);
+        }
+
+        if ("file_pick".equals(action) || "file_save_as".equals(action)) {
+            requireUsableScreen();
+            return FileTransfer.openWindow(ctx, p, "file_save_as".equals(action), Math.min(deadline, SystemClock.uptimeMillis() + 5000L));
         }
 
         if ("open_url".equals(action)) {

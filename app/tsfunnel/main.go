@@ -137,6 +137,8 @@ type App struct {
 	hubURL    func(host string) string
 	// relay is the relay in use and the one an AI tries (relay_trial.go).
 	relay relayRuntime
+	// files are the files on their way to and from the phone (files.go).
+	files *fileStore
 }
 
 func randomB64(n int) string {
@@ -208,6 +210,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a.pairingCode = a.fetchPairingCode
 	a.webhooks = newWebhookSender(a.isPaused)
 	a.lease = newScreenLease(func() time.Time { return a.now() })
+	a.files = newFileStore(a, stateDir)
 	a.net = newNetworkManager(os.Getenv("ANDROID_IFACES"), os.Getenv("ANDROID_DEFAULT_IFACE"))
 	// Like the app's switch: on unless the owner turned it off (owner decision 2026-12-22).
 	a.hubUpdates.Store(true)
@@ -338,6 +341,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/mcp":
 		if a.handleMCP(w, r) {
+			return
+		}
+	default:
+		if strings.HasPrefix(r.URL.Path, filePrefix) && a.files.serve(w, r, true) {
 			return
 		}
 	}

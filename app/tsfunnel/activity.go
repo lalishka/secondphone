@@ -73,6 +73,8 @@ const (
 	activityHubJoined       = "hub_joined"
 	activityPhoneAdded      = "phone_added"
 	activityPhoneRemoved    = "phone_removed"
+	activityFileIn          = "file_in"
+	activityFileOut         = "file_out"
 )
 
 // activityTempFull is the detail of a temporary elevation to full scripting.
@@ -83,7 +85,8 @@ const activityTempFull = "temp_full"
 var activityDetails = map[string][]string{
 	activityCall: {"list", "get", "save", "delete", "open", "approve", "decline", "revoke", // the phone_scripts or phone_connections action
 		"script", "updates", "switch", "relay_try", "relay_confirm", "relay_cancel", // or the phone_settings one
-		"allow", "add", "remove"}, // or the phone_hub one
+		"allow", "add", "remove", // or the phone_hub one
+		"send", "status", "cancel"}, // or the phone_file one
 	activityPaired:          {"read", "control"},
 	activityPairingFailed:   nil,
 	activityPairingLocked:   nil,
@@ -109,6 +112,9 @@ var activityDetails = map[string][]string{
 	activityHubJoined:    nil,
 	activityPhoneAdded:   nil,
 	activityPhoneRemoved: nil,
+	// A file that reached the phone, and one that began to leave it: how big, never its name.
+	activityFileIn:  nil,
+	activityFileOut: nil,
 }
 
 // How a call ended: the outcome of an input, or ok / failed for a call where
@@ -197,6 +203,8 @@ type activityEntry struct {
 	// phone_connections, or changed the setting, through phone_settings; ""
 	// when the owner did.
 	By string `json:"by,omitempty"`
+	// Bytes is the size of a file that came or went.
+	Bytes int64 `json:"bytes,omitempty"`
 }
 
 // quiet reports whether the entry stands for something that changed nothing
@@ -312,6 +320,10 @@ func sanitizeActivity(e activityEntry) (activityEntry, bool) {
 	} else {
 		e.Tool, e.Result, e.ErrorCode, e.Steps, e.DurationMS = "", "", "", 0, 0
 	}
+	if e.Kind != activityFileIn && e.Kind != activityFileOut {
+		e.Bytes = 0
+	}
+	e.Bytes = max(e.Bytes, 0)
 	e.Steps = max(e.Steps, 0)
 	e.DurationMS = max(e.DurationMS, 0)
 	e.Count = max(e.Count, 1)
@@ -376,8 +388,8 @@ func (l *activityLog) groupOf(e activityEntry) *activityGroup {
 	switch {
 	case e.Kind == activityCall && e.quiet():
 		return &l.reads
-	case e.Kind == activityCall:
-		return &l.inputs
+	case e.Kind == activityCall, e.Kind == activityFileIn, e.Kind == activityFileOut:
+		return &l.inputs // files can be moved at will, so they never push out an access change
 	case e.quiet():
 		return &l.guesses
 	}
@@ -707,7 +719,7 @@ func (a *App) startCall(ctx context.Context, name string, args map[string]any) (
 		if _, known := toolActions[name]; !known {
 			e.ErrorCode = "unknown_tool"
 		}
-		if name == "phone_scripts" || name == "phone_connections" || name == "phone_settings" || name == "phone_hub" {
+		if name == "phone_scripts" || name == "phone_connections" || name == "phone_settings" || name == "phone_hub" || name == "phone_file" {
 			e.Detail = optString(args, "action")
 		}
 		a.activity.add(e)

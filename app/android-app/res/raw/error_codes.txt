@@ -29,6 +29,7 @@ component_not_allowed
 connections_off
 device_locked
 duplicate_suspected
+file_too_big
 gesture_cancelled
 gesture_rejected
 gesture_timeout
@@ -73,6 +74,7 @@ not_scrollable
 not_still
 not_visible
 not_waiting
+notice_needed
 notification_changed
 notification_gone
 notification_listener_disabled
@@ -87,6 +89,9 @@ own_connection
 owner_only
 paused
 permission_needed
+pick_cancelled
+pick_not_allowed
+picked_by_owner
 picture_only
 protected_ui
 reached_end
@@ -105,6 +110,7 @@ restore_permission_missing
 restore_unconfirmed
 revoke_not_saved
 revoked
+save_failed
 scheme_blocked
 screen_off
 screenshot_consent
@@ -124,13 +130,20 @@ script_timeout
 server_paused
 set_text_failed
 setting_not_saved
+sha256_mismatch
 stale_node
 stale_screenshot
 still_moving
+storage_full
 submit_not_sent
 too_many_changes
 too_many_outputs
+too_many_transfers
 too_many_tries
+transfer_day_full
+transfer_ended
+transfer_expired
+transfer_not_found
 unconfirmed
 unknown_action
 unknown_tool

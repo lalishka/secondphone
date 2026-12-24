@@ -1,0 +1,874 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// Files to and from the phone (phone_file, files_tool.go). The bytes do not
+// pass through MCP: the phone makes an address that is good for one file, once,
+// and the AI's computer puts the file there, or takes it, with curl. The rules,
+// and why each is there, are in docs/security.md ("Files"):
+//
+//   - An address is a random 256-bit secret kept in memory only. A wrong, used
+//     or ended one is answered like any page that does not exist.
+//   - It is good for the file it was made for: the size and SHA-256 are fixed
+//     before the first byte, and a file that differs is not saved.
+//   - Pause, Revoke and Revoke All end every transfer they concern at once.
+//   - Nothing leaves the phone before the owner's notice is up.
+//   - Transfers have limits of their own. Full or broken, they take nothing
+//     from /mcp, approvals, the hub or updates.
+
+// The limits of phone_file, all in one place.
+const (
+	fileMaxSize   int64 = 1 << 30 // one file
+	fileMaxDay    int64 = 2 << 30 // through the relay in 24 hours, both ways together
+	fileMaxMoving       = 2       // at once
+	fileMaxCall         = 10      // files in one call
+	fileMaxOpen         = 20      // addresses open at once
+	fileSpare     int64 = 500 << 20
+
+	// This many wrong addresses in a minute are answered at once, further
+	// ones later and later. fileMaxSlow is how many may wait for that.
+	fileFreeTries = 10
+	fileSlowStep  = 500 * time.Millisecond
+	fileMaxSlow   = 8
+	// wifiDoorConns is how many connections the door on the Wi-Fi takes.
+	wifiDoorConns = 8
+)
+
+type fileLimits struct {
+	start time.Duration // to begin, or to go on after a cut
+	life  time.Duration // of one transfer
+	idle  time.Duration // without a byte
+}
+
+// The states of a transfer. The last four are its end.
+const (
+	filePicking     = "picking"     // out: the picker is open on the phone
+	fileReady       = "ready"       // out: may be taken
+	fileWaiting     = "waiting"     // in: nothing arrived yet
+	fileMoving      = "moving"      // bytes are on their way
+	fileInterrupted = "interrupted" // goes on where it stopped
+	fileSaving      = "saving"      // in: all of it is here
+	fileArrived     = "arrived"     // in, Android 9: a person or the AI chooses where to save
+	fileSaved       = "saved"
+	fileTaken       = "taken"
+	fileFailed      = "failed"
+	fileCancelled   = "cancelled"
+)
+
+type transfer struct {
+	id, owner string // owner is the client
+	run       string // what Revoke ends it by (runID)
+	caller    rpcCaller
+	out       bool // from the phone
+	name      string
+	size      int64
+	sha       string
+	base      string // the phone's address through the relay
+	key       string // of the index: the hash of secret
+	secret    string
+	sdk       int
+	metered   bool
+	wifiIP    string
+
+	state     string
+	over      bool
+	code, msg string // why it failed
+	folder    string
+	done      int64 // bytes here, or sent
+	noticed   bool  // the owner's notice is up
+	deadline  time.Time
+	lifeEnd   time.Time
+	conn      *fileConn
+}
+
+// fileConn is the one connection that moves a transfer's bytes.
+type fileConn struct {
+	cut   func()
+	cutBy bool
+	// own: the bytes are through and this connection only has its answer to
+	// write, which the end of the transfer does not cut.
+	own   bool
+	relay bool
+	left  int64
+	gone  chan struct{}
+}
+
+type fileStore struct {
+	app    *App
+	dir    string
+	limits fileLimits
+
+	mu       sync.Mutex
+	byID     map[string]*transfer
+	bySecret map[string]*transfer
+	moving   int
+	sweeping bool
+	hours    map[int64]int64 // relay bytes by hour since 1970
+	dayPath  string
+
+	tries     int
+	triesFrom time.Time
+	slow      int
+
+	host string
+	tls  *tls.Config
+	door *wifiDoor
+}
+
+func newFileStore(a *App, stateDir string) *fileStore {
+	f := &fileStore{app: a, dir: filepath.Join(stateDir, "transfers"), dayPath: filepath.Join(stateDir, "files-day.json"),
+		limits: fileLimits{start: 10 * time.Minute, life: time.Hour, idle: 30 * time.Second},
+		byID:   map[string]*transfer{}, bySecret: map[string]*transfer{}, hours: map[int64]int64{}}
+	// Whatever a transfer left when the process ended belongs to nobody now.
+	_ = os.RemoveAll(f.dir)
+	if err := os.MkdirAll(f.dir, 0700); err != nil {
+		log.Printf("[Files] no room for transfers: %v", err)
+	}
+	if raw, err := os.ReadFile(f.dayPath); err == nil {
+		_ = json.Unmarshal(raw, &f.hours)
+	}
+	if f.hours == nil {
+		f.hours = map[int64]int64{}
+	}
+	return f
+}
+
+func fileKey(secret string) string {
+	sum := sha256.Sum256([]byte(secret))
+	return hex.EncodeToString(sum[:])
+}
+
+func (f *fileStore) path(t *transfer) string { return filepath.Join(f.dir, t.id) }
+
+// ---- how much passed the relay --------------------------------------------
+
+func (f *fileStore) spend(n int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hours[f.app.now().Unix()/3600] += n
+}
+
+func (f *fileStore) usedToday() int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.usedLocked()
+}
+
+func (f *fileStore) usedLocked() int64 {
+	from := f.app.now().Unix()/3600 - 24
+	var used int64
+	for h, n := range f.hours {
+		if h <= from {
+			delete(f.hours, h)
+			continue
+		}
+		used += n
+	}
+	return used
+}
+
+// saveDay keeps the count over a restart.
+func (f *fileStore) saveDay() {
+	f.mu.Lock()
+	raw, _ := json.Marshal(f.hours)
+	f.mu.Unlock()
+	if err := writeFileAtomic(f.dayPath, raw); err != nil {
+		log.Printf("[Files] the day's amount could not be written: %v", err)
+	}
+}
+
+// ---- the life of a transfer -----------------------------------------------
+
+// add opens the transfers, all or none. It returns the refusal.
+func (f *fileStore) add(ts []*transfer) *phoneError {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	open := 0
+	for _, t := range f.byID {
+		if !t.over {
+			open++
+		}
+	}
+	if open+len(ts) > fileMaxOpen {
+		return &phoneError{outcomeNotSent, "too_many_transfers", "Too many files are open at once."}
+	}
+	now := f.app.now()
+	for _, t := range ts {
+		t.id = "f" + hex.EncodeToString(randomBytes(8))
+		t.secret = randomB64(32)
+		t.key = fileKey(t.secret)
+		t.deadline, t.lifeEnd = now.Add(f.limits.start), now.Add(f.limits.life)
+		f.byID[t.id], f.bySecret[t.key] = t, t
+	}
+	if !f.sweeping {
+		f.sweeping = true
+		go f.sweep()
+	}
+	return nil
+}
+
+// sweep ends what ran out of time and forgets what is long over. It runs only
+// while there is something to look after.
+func (f *fileStore) sweep() {
+	for {
+		time.Sleep(2 * time.Second)
+		f.mu.Lock()
+		now := f.app.now()
+		for id, t := range f.byID {
+			switch {
+			case t.over && now.After(t.lifeEnd):
+				delete(f.byID, id)
+			case !t.over && (now.After(t.lifeEnd) || t.conn == nil && now.After(t.deadline)):
+				f.endLocked(t, fileFailed, "transfer_expired", "The address ran out of time.")
+			}
+		}
+		if len(f.byID) == 0 {
+			f.sweeping = false
+			f.mu.Unlock()
+			return
+		}
+		f.mu.Unlock()
+	}
+}
+
+// endLocked is the only end of a transfer: its address stops, its connection
+// is cut and what is left of the file goes.
+func (f *fileStore) endLocked(t *transfer, state, code, msg string) {
+	if t.over {
+		return
+	}
+	picking := t.state == filePicking || t.state == fileArrived
+	t.over, t.state, t.code, t.msg = true, state, code, msg
+	t.secret = ""
+	delete(f.bySecret, t.key)
+	if t.conn != nil && !t.conn.own {
+		t.conn.cut()
+	}
+	_ = os.Remove(f.path(t))
+	if picking {
+		id, caller := t.id, t.caller
+		go func() { // the app closes its window; under Pause it does so by itself
+			_, _ = f.app.callPhoneRPCWithMeta(context.Background(), "file_drop", map[string]any{"file": id}, caller, 0)
+		}()
+	}
+	for _, o := range f.byID {
+		if !o.over {
+			return
+		}
+	}
+	if f.door != nil {
+		go f.door.close()
+		f.door = nil
+	}
+}
+
+func (f *fileStore) own(c *fileConn) {
+	f.mu.Lock()
+	c.own = true
+	f.mu.Unlock()
+}
+
+func (f *fileStore) end(t *transfer, state, code, msg string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.endLocked(t, state, code, msg)
+}
+
+// endRun ends the transfers of one client (runID), or all for "". It takes no
+// other lock: Revoke may hold App.mu.
+func (f *fileStore) endRun(run, code, msg string) {
+	if f == nil {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, t := range f.byID {
+		if run == "" || t.run == run {
+			f.endLocked(t, fileFailed, code, msg)
+		}
+	}
+}
+
+// find is the caller's own transfer.
+func (f *fileStore) find(id string, caller rpcCaller) *transfer {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if t := f.byID[id]; t != nil && t.owner == caller.ClientID && t.run == caller.runID() {
+		return t
+	}
+	return nil
+}
+
+// busy says that bytes are on their way, which an update waits for.
+func (f *fileStore) busy() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.moving > 0
+}
+
+// ---- the address ----------------------------------------------------------
+
+const filePrefix = "/file/"
+
+// serve answers /file/<secret>. It reports false, having written nothing, for
+// whatever must look like a page that does not exist.
+func (f *fileStore) serve(w http.ResponseWriter, r *http.Request, relay bool) bool {
+	secret := strings.TrimPrefix(r.URL.Path, filePrefix)
+	f.mu.Lock()
+	t := f.bySecret[fileKey(secret)]
+	if t != nil && (t.out && (r.Method != http.MethodGet || t.state == filePicking) || !t.out && r.Method != http.MethodPut) {
+		t = nil
+	}
+	f.mu.Unlock()
+	if t == nil {
+		f.slowDown(r.Context())
+		return false
+	}
+	h := w.Header()
+	h.Set("Connection", "close")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	if t.out {
+		return f.give(w, r, t, relay)
+	}
+	return f.take(w, r, t, relay)
+}
+
+// slowDown holds back the answer to wrong addresses that keep coming. Only a
+// few wait at a time, so that they never fill the phone's connections.
+func (f *fileStore) slowDown(ctx context.Context) {
+	f.mu.Lock()
+	now := time.Now()
+	if now.Sub(f.triesFrom) > time.Minute {
+		f.tries, f.triesFrom = 0, now
+	}
+	f.tries++
+	late := min(f.tries-fileFreeTries, 6)
+	if late <= 0 || f.slow >= fileMaxSlow {
+		f.mu.Unlock()
+		return
+	}
+	f.slow++
+	f.mu.Unlock()
+	select {
+	case <-time.After(time.Duration(late) * fileSlowStep):
+	case <-ctx.Done():
+	}
+	f.mu.Lock()
+	f.slow--
+	f.mu.Unlock()
+}
+
+type fileRefusal struct {
+	status int
+	code   string
+	more   map[string]any
+}
+
+func (r *fileRefusal) write(w http.ResponseWriter) {
+	if r.status == http.StatusServiceUnavailable {
+		w.Header().Set("Retry-After", "10")
+	}
+	out := map[string]any{"error": r.code}
+	for k, v := range r.more {
+		out[k] = v
+	}
+	fileJSON(w, r.status, out)
+}
+
+// fileJSON is writeJSON without the CORS headers: no web page reads this.
+func fileJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// begin makes this connection the one that moves t. A newer one takes over
+// from one that hangs: after a cut the phone may not know yet that it is dead.
+func (f *fileStore) begin(ctx context.Context, w http.ResponseWriter, t *transfer, relay bool, left int64) (*fileConn, *fileRefusal) {
+	rc := http.NewResponseController(w)
+	c := &fileConn{relay: relay, left: left, gone: make(chan struct{})}
+	c.cut = func() {
+		c.cutBy = true
+		past := time.Unix(1, 0)
+		_ = rc.SetReadDeadline(past)
+		_ = rc.SetWriteDeadline(past)
+	}
+	for {
+		f.mu.Lock()
+		if t.over {
+			f.mu.Unlock()
+			return nil, nil
+		}
+		if t.state == fileSaving || t.state == fileArrived {
+			f.mu.Unlock()
+			return nil, &fileRefusal{status: http.StatusConflict, code: "already_here"}
+		}
+		if old := t.conn; old != nil {
+			old.cut()
+			f.mu.Unlock()
+			select {
+			case <-old.gone:
+				continue
+			case <-ctx.Done():
+				return nil, nil
+			}
+		}
+		if relay {
+			coming := left
+			for _, o := range f.byID {
+				if o.conn != nil && o.conn.relay {
+					coming += o.conn.left
+				}
+			}
+			if f.usedLocked()+coming > fileMaxDay {
+				f.mu.Unlock()
+				return nil, &fileRefusal{status: http.StatusServiceUnavailable, code: "transfer_day_full"}
+			}
+		}
+		if f.moving >= fileMaxMoving {
+			f.mu.Unlock()
+			return nil, &fileRefusal{status: http.StatusServiceUnavailable, code: "too_many_transfers"}
+		}
+		f.moving++
+		t.conn, t.state = c, fileMoving
+		f.mu.Unlock()
+		go f.keepAwake(c, t.caller)
+		return c, nil
+	}
+}
+
+// finish takes the connection off t; a transfer that is not over waits for
+// the next one.
+func (f *fileStore) finish(t *transfer, c *fileConn) {
+	f.mu.Lock()
+	t.conn = nil
+	f.moving--
+	t.deadline = f.app.now().Add(f.limits.start)
+	if t.state == fileMoving {
+		switch {
+		case t.out:
+			t.state = fileReady
+		case t.done > 0:
+			t.state = fileInterrupted
+		default:
+			t.state = fileWaiting
+		}
+	}
+	close(c.gone)
+	f.mu.Unlock()
+	if c.relay {
+		f.saveDay()
+	}
+}
+
+// keepAwake asks the app to keep the processor on while c moves bytes with
+// the screen off. Each request lasts longer than the pause between two.
+func (f *fileStore) keepAwake(c *fileConn, caller rpcCaller) {
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_, _ = f.app.callPhoneRPCWithMeta(ctx, "file_awake", nil, caller, 0)
+		cancel()
+		select {
+		case <-c.gone:
+			return
+		case <-time.After(30 * time.Second):
+		}
+	}
+}
+
+// moved notes n more bytes and gives the connection time for the next ones.
+// It reports false once the connection was cut.
+func (f *fileStore) moved(t *transfer, c *fileConn, set func(time.Time) error, at, n int64) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if c.relay && n > 0 {
+		f.hours[f.app.now().Unix()/3600] += n
+	}
+	c.left -= n
+	if c.cutBy {
+		return false
+	}
+	t.done = at
+	_ = set(time.Now().Add(f.limits.idle))
+	return true
+}
+
+// take receives a file, or the rest of one, and has the app save it.
+func (f *fileStore) take(w http.ResponseWriter, r *http.Request, t *transfer, relay bool) bool {
+	from := int64(0)
+	if raw := r.Header.Get("Content-Range"); raw != "" {
+		var ok bool
+		if from, ok = contentRangeStart(raw, t.size); !ok {
+			(&fileRefusal{status: http.StatusBadRequest, code: "bad_range"}).write(w)
+			return true
+		}
+	}
+	if r.ContentLength != t.size-from {
+		(&fileRefusal{status: http.StatusBadRequest, code: "wrong_size"}).write(w)
+		return true
+	}
+	c, no := f.begin(r.Context(), w, t, relay, t.size-from)
+	if no != nil {
+		no.write(w)
+		return true
+	}
+	if c == nil {
+		return false
+	}
+	defer f.finish(t, c)
+	if done := f.doneOf(t); from > done {
+		(&fileRefusal{status: http.StatusConflict, code: "bad_range", more: map[string]any{"received": done}}).write(w)
+		return true
+	}
+	err := f.receive(w, r, t, c, from)
+	f.mu.Lock()
+	if t.over {
+		f.mu.Unlock()
+		return false
+	}
+	c.own = true
+	if err != nil {
+		if errors.Is(err, unix.ENOSPC) {
+			f.endLocked(t, fileFailed, "storage_full", "The phone ran out of storage.")
+		}
+		f.mu.Unlock()
+		(&fileRefusal{status: http.StatusRequestTimeout, code: "interrupted"}).write(w)
+		return true
+	}
+	t.state = fileSaving
+	f.mu.Unlock()
+	_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
+
+	if sum, err := hashFile(f.path(t)); err != nil || sum != t.sha {
+		f.end(t, fileFailed, "sha256_mismatch", "The bytes that arrived are not the file that was announced. Nothing was saved.")
+		(&fileRefusal{status: http.StatusUnprocessableEntity, code: "sha256_mismatch"}).write(w)
+		return true
+	}
+	if t.sdk > 0 && t.sdk < 29 {
+		f.mu.Lock()
+		if t.over {
+			f.mu.Unlock()
+			return false
+		}
+		t.state = fileArrived
+		f.mu.Unlock()
+		fileJSON(w, http.StatusOK, map[string]any{"state": fileArrived, "name": t.name, "next": fileSaveNext})
+		return true
+	}
+	if pe := f.save(t); pe != nil {
+		f.end(t, fileFailed, pe.Code, pe.Msg)
+		(&fileRefusal{status: http.StatusInternalServerError, code: pe.Code}).write(w)
+		return true
+	}
+	fileJSON(w, http.StatusOK, map[string]any{"state": fileSaved, "name": t.name, "folder": t.folder})
+	return true
+}
+
+func (f *fileStore) doneOf(t *transfer) int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return t.done
+}
+
+func (f *fileStore) receive(w http.ResponseWriter, r *http.Request, t *transfer, c *fileConn, from int64) error {
+	file, err := os.OpenFile(f.path(t), os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	if err := file.Truncate(from); err != nil {
+		return err
+	}
+	if _, err := file.Seek(from, io.SeekStart); err != nil {
+		return err
+	}
+	// Pause may have come after begin: endLocked has removed the file by then,
+	// or does so later.
+	set := http.NewResponseController(w).SetReadDeadline
+	if !f.moved(t, c, set, from, 0) {
+		_ = os.Remove(file.Name())
+		return net.ErrClosed
+	}
+	buf := make([]byte, 256<<10)
+	for at := from; at < t.size; {
+		n, err := r.Body.Read(buf)
+		if n > 0 {
+			if _, werr := file.Write(buf[:n]); werr != nil {
+				return werr
+			}
+			at += int64(n)
+			if !f.moved(t, c, set, at, int64(n)) {
+				return net.ErrClosed
+			}
+		}
+		if err != nil && at < t.size {
+			return err
+		}
+	}
+	return file.Close()
+}
+
+// contentRangeStart reads "bytes 4-9/10", what curl -C sends: the rest of the
+// file, up to its end.
+func contentRangeStart(raw string, size int64) (int64, bool) {
+	span, total, ok := strings.Cut(strings.TrimPrefix(raw, "bytes "), "/")
+	first, last, ok2 := strings.Cut(span, "-")
+	a, err := strconv.ParseInt(first, 10, 64)
+	b, err2 := strconv.ParseInt(last, 10, 64)
+	return a, ok && ok2 && err == nil && err2 == nil && total == strconv.FormatInt(size, 10) && a >= 0 && a <= b && b == size-1
+}
+
+func hashFile(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	h := sha256.New()
+	if _, err := io.CopyBuffer(h, file, make([]byte, 256<<10)); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// save has the app put the file where the gallery and Files show it. A large
+// one is copied for longer than one call lasts, so the app is asked again
+// until it says how it went.
+func (f *fileStore) save(t *transfer) *phoneError {
+	kind, mime := fileKind(f.path(t), t.name)
+	ctx, untrack := f.app.trackRun(context.Background(), t.run)
+	defer untrack()
+	params := map[string]any{"file": t.id, "name": t.name, "kind": kind, "mime": mime}
+	for end := time.Now().Add(5 * time.Minute); time.Now().Before(end); {
+		out, pe := f.app.askFiles(ctx, "file_save", params, t.caller)
+		if pe != nil {
+			return pe
+		}
+		if out["saved"] == true {
+			f.mu.Lock()
+			t.name, t.folder = optString(out, "name"), optString(out, "folder")
+			f.endLocked(t, fileSaved, "", "")
+			f.mu.Unlock()
+			f.note(t, activityFileIn)
+			return nil
+		}
+		f.mu.Lock()
+		over := t.over
+		f.mu.Unlock()
+		if over {
+			return &phoneError{outcomeNotSent, "transfer_ended", "The transfer was ended."}
+		}
+	}
+	return &phoneError{outcomeUnknown, "save_failed", "The phone did not finish saving the file."}
+}
+
+func (f *fileStore) note(t *transfer, kind string) {
+	f.app.activity.add(activityEntry{Kind: kind, ClientID: t.caller.ClientID, ClientName: t.caller.ClientName, Bytes: t.size})
+}
+
+// askFiles calls the app; what it refuses comes back as the error.
+func (a *App) askFiles(ctx context.Context, action string, params map[string]any, caller rpcCaller) (map[string]any, *phoneError) {
+	raw, err := a.callPhoneRPCWithMeta(ctx, action, params, caller, 0)
+	if err != nil {
+		var pe *phoneError
+		if !errors.As(err, &pe) {
+			pe = &phoneError{outcomeUnknown, "bridge_error", err.Error()}
+		}
+		return nil, pe
+	}
+	var out map[string]any
+	if json.Unmarshal(raw, &out) != nil || out == nil {
+		return nil, &phoneError{outcomeUnknown, "bridge_bad_response", "phone bridge sent an unreadable answer"}
+	}
+	if code := optString(out, "error_code"); code != "" && out["state"] == nil {
+		return nil, &phoneError{outcomeNotSent, code, optString(out, "error")}
+	}
+	return out, nil
+}
+
+// give sends a file, or the part of one that is asked for. The first byte
+// waits for the owner's notice, and the last one ends the address.
+func (f *fileStore) give(w http.ResponseWriter, r *http.Request, t *transfer, relay bool) bool {
+	from, to, ok := int64(0), t.size-1, true
+	partial := r.Header.Get("Range")
+	if partial != "" {
+		if from, to, ok = rangeOf(partial, t.size); !ok {
+			w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(t.size, 10))
+			(&fileRefusal{status: http.StatusRequestedRangeNotSatisfiable, code: "bad_range"}).write(w)
+			return true
+		}
+	}
+	c, no := f.begin(r.Context(), w, t, relay, to-from+1)
+	if no != nil {
+		no.write(w)
+		return true
+	}
+	if c == nil {
+		return false
+	}
+	defer f.finish(t, c)
+	file, err := os.Open(f.path(t))
+	if err != nil {
+		f.own(c)
+		f.end(t, fileFailed, "transfer_ended", "The file is no longer there.")
+		return false
+	}
+	defer file.Close()
+	if _, err := file.Seek(from, io.SeekStart); err != nil {
+		return false
+	}
+	if !t.noticed { // only the one connection of t reads or writes this
+		out, pe := f.app.askFiles(r.Context(), "file_notice", map[string]any{"name": t.name, "by": t.caller.displayName()}, t.caller)
+		if pe != nil || out["ok"] != true {
+			(&fileRefusal{status: http.StatusServiceUnavailable, code: "no_notice"}).write(w)
+			return true
+		}
+		t.noticed = true
+		f.note(t, activityFileOut)
+	}
+	set := http.NewResponseController(w).SetWriteDeadline
+	if !f.moved(t, c, set, from, 0) {
+		return false
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/octet-stream")
+	h.Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(t.name))
+	h.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	h.Set("Accept-Ranges", "bytes")
+	h.Set("Content-Length", strconv.FormatInt(to-from+1, 10))
+	status := http.StatusOK
+	if partial != "" {
+		h.Set("Content-Range", "bytes "+strconv.FormatInt(from, 10)+"-"+strconv.FormatInt(to, 10)+"/"+strconv.FormatInt(t.size, 10))
+		status = http.StatusPartialContent
+	}
+	w.WriteHeader(status)
+	buf := make([]byte, 256<<10)
+	for at := from; at <= to; {
+		n, err := file.Read(buf[:min(int64(len(buf)), to-at+1)])
+		if n == 0 || err != nil && err != io.EOF {
+			return true
+		}
+		if _, err := w.Write(buf[:n]); err != nil {
+			return true
+		}
+		at += int64(n)
+		if !f.moved(t, c, set, at, int64(n)) {
+			return true
+		}
+	}
+	if http.NewResponseController(w).Flush() == nil && to == t.size-1 {
+		f.own(c)
+		f.end(t, fileTaken, "", "")
+	}
+	return true
+}
+
+// rangeOf reads one range, "bytes=4-" or "bytes=4-9".
+func rangeOf(raw string, size int64) (from, to int64, ok bool) {
+	first, last, dash := strings.Cut(strings.TrimPrefix(raw, "bytes="), "-")
+	from, err := strconv.ParseInt(first, 10, 64)
+	if !dash || err != nil || from < 0 || from >= size {
+		return 0, 0, false
+	}
+	to = size - 1
+	if last != "" {
+		n, err := strconv.ParseInt(last, 10, 64)
+		if err != nil || n < from {
+			return 0, 0, false
+		}
+		to = min(to, n)
+	}
+	return from, to, true
+}
+
+// ---- the door on the Wi-Fi -------------------------------------------------
+
+// wifiDoor lets a computer on the same Wi-Fi bring or take a file without the
+// relay. It is open only while there is a transfer, answers only to the
+// phone's own name with the phone's own certificate, and knows only /file/.
+type wifiDoor struct {
+	ip, port string
+	srv      *http.Server
+}
+
+func (d *wifiDoor) close() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if d.srv.Shutdown(ctx) != nil {
+		_ = d.srv.Close()
+	}
+}
+
+// setTLS gives the door the phone's name and certificate, once it has them.
+func (f *fileStore) setTLS(host string, cfg *tls.Config) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.host, f.tls = host, cfg
+}
+
+// openDoor returns the port of the door at ip, or "" when there is none: then
+// files go through the relay only.
+func (f *fileStore) openDoor(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || !addr.Is4() || !(addr.IsPrivate() || addr.IsLoopback()) {
+		return "" // a public address would open the door to the internet
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.tls == nil {
+		return ""
+	}
+	if f.door != nil {
+		if f.door.ip == ip {
+			return f.door.port
+		}
+		go f.door.close()
+		f.door = nil
+	}
+	ln, err := net.Listen("tcp4", net.JoinHostPort(ip, "0"))
+	if err != nil {
+		log.Print("[Files] no door on the Wi-Fi; files go through the relay")
+		return ""
+	}
+	host, cfg := f.host, f.tls.Clone()
+	cfg.NextProtos = []string{"http/1.1"}
+	inner := cfg.Clone()
+	cfg.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		if !strings.EqualFold(hello.ServerName, host) {
+			return nil, errors.New("not this phone's name")
+		}
+		return inner, nil
+	}
+	srv := newPublicServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, filePrefix) || !f.serve(w, r, false) {
+			writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found", "path": r.URL.Path})
+		}
+	}))
+	srv.ErrorLog = log.New(io.Discard, "", 0)
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	f.door = &wifiDoor{ip: ip, port: port, srv: srv}
+	go func() { _ = srv.Serve(limitListener(tls.NewListener(ln, cfg), wifiDoorConns)) }()
+	return port
+}

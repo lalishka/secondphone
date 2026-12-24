@@ -61,6 +61,11 @@ public class ContractTest {
         }
         // A script step without a tool of its own: it watches the screen for seconds, so the owner sees it.
         onScreen.add("wait_still");
+        // The two steps of phone_file that open a window; tsfunnel runs the tool itself.
+        for (String window : new String[]{"file_pick", "file_save_as"}) {
+            inputs.add(window);
+            onScreen.add(window);
+        }
         assertEquals("the actions the app treats as inputs (RpcDispatcher.MUTATING)", inputs, new TreeSet<>(mutating));
         assertEquals("the actions the app shows the control indicator for (RpcDispatcher.OVERLAY_ACTIONS)",
                 onScreen, new TreeSet<>(overlay));

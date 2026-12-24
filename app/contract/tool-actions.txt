@@ -43,3 +43,4 @@ phone_list | - | no | none
 phone_connections | - | yes | none
 phone_settings | - | yes | none
 phone_hub | - | yes | none
+phone_file | - | yes | none

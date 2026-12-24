@@ -107,6 +107,16 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
             android:theme="@style/SeeThrough" />
 
+        <!-- Holds Android's file picker for phone_file (see FilePickActivity).
+             No noHistory: Android would drop the picker's answer. -->
+        <activity
+            android:name=".FilePickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|keyboard|keyboardHidden|navigation|fontScale|locale|layoutDirection"
+            android:theme="@style/SeeThrough" />
+
         <activity
             android:name=".ClipboardActivity"
             android:exported="false"

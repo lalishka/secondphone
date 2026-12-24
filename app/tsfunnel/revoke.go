@@ -49,6 +49,7 @@ func (a *App) cancelRuns(clientID string) int {
 }
 
 func (a *App) cancelRunsWithCause(clientID string, cause error) int {
+	a.files.endRun(clientID, "revoked", cause.Error())
 	a.runsMu.Lock()
 	defer a.runsMu.Unlock()
 	n := 0

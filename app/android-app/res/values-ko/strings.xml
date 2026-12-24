@@ -452,11 +452,16 @@
     <string name="setting_switch_off_by">%1$s이(가) 껐어요: %2$s</string>
     <string name="hub_updates_title">허브를 통한 업데이트</string>
     <string name="activity_tool_hub">허브와 폰 연결</string>
+    <string name="activity_tool_file">파일 옮기기</string>
     <string name="activity_event_switch_on">켜짐: %1$s</string>
     <string name="activity_event_switch_off">꺼짐: %1$s</string>
     <string name="activity_event_hub_joined">이 폰을 허브에 추가</string>
     <string name="activity_event_phone_added">이 허브에 폰 추가</string>
     <string name="activity_event_phone_removed">이 허브에서 폰 제거</string>
+    <string name="activity_event_file_in">파일이 이 폰에 들어옴</string>
+    <string name="activity_event_file_out">AI가 이 폰의 파일을 가져감</string>
+    <string name="file_notice_title">AI가 이 폰의 파일을 가져가고 있습니다</string>
+    <string name="file_notice_body">%1$s: %2$s</string>
     <string name="hub_phone_added_title">AI가 이 허브에 폰을 추가했어요</string>
     <string name="hub_phone_removed_title">AI가 이 허브에서 폰을 뺐어요</string>
     <string name="hub_joined_title">AI가 이 폰을 허브에 추가했어요</string>

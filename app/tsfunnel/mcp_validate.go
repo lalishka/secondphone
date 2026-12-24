@@ -54,6 +54,7 @@ var (
 		"phone_connections": keySet("action", "request", "number", "client_id"),
 		"phone_settings":    keySet("action", "name", "enabled", "mode", "relay"),
 		"phone_hub":         keySet("action", "address", "name"),
+		"phone_file":        keySet("action", "files", "id"),
 	}
 
 	stillKeys          = keySet("timeout_ms", "quiet_ms", "region", "tolerance")
@@ -363,6 +364,8 @@ func validateLocalToolArgs(toolName string, args map[string]any) string {
 		return checkSettingArgs(args)
 	case "phone_hub":
 		return checkHubArgs(args)
+	case "phone_file":
+		return checkFileArgs(args)
 	case "phone_scripts":
 		action, ok, msg := checkEnum(args, "action", "list", "get", "save", "delete")
 		if msg != "" {

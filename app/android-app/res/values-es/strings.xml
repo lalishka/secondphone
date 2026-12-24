@@ -424,11 +424,16 @@
     <string name="setting_switch_off_by">%1$s desactivó: %2$s</string>
     <string name="hub_updates_title">Actualizaciones a través del hub</string>
     <string name="activity_tool_hub">Hub y teléfonos</string>
+    <string name="activity_tool_file">Mover un archivo</string>
     <string name="activity_event_switch_on">Activado: %1$s</string>
     <string name="activity_event_switch_off">Desactivado: %1$s</string>
     <string name="activity_event_hub_joined">Este teléfono se añadió a un hub</string>
     <string name="activity_event_phone_added">Teléfono añadido a este hub</string>
     <string name="activity_event_phone_removed">Teléfono quitado de este hub</string>
+    <string name="activity_event_file_in">Llegó un archivo a este teléfono</string>
+    <string name="activity_event_file_out">Una IA se llevó un archivo de este teléfono</string>
+    <string name="file_notice_title">Una IA se está llevando un archivo de este teléfono</string>
+    <string name="file_notice_body">%1$s: %2$s</string>
     <string name="hub_phone_added_title">Una IA añadió un teléfono a este hub</string>
     <string name="hub_phone_removed_title">Una IA quitó un teléfono de este hub</string>
     <string name="hub_joined_title">Una IA añadió este teléfono a un hub</string>

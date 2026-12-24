@@ -276,6 +276,7 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 	// The connection limiter wraps TLS connections, so net/http does not
 	// negotiate HTTP/2 automatically. Keep HTTP/1.1 and the ACME challenge.
 	tlsCfg.NextProtos = []string{"http/1.1", acme.ALPNProto}
+	app.files.setTLS(host, tlsCfg)
 	public := limitListener(tls.NewListener(l, tlsCfg), maxPublicConns)
 	defer public.Close()
 	go func() { lifecycle.errors <- newPublicServer(app).Serve(public) }()

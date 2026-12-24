@@ -1123,7 +1123,7 @@ func addDeviceProp(tools []map[string]any) {
 }
 
 func init() {
-	mcpTools = append(mcpTools, connectionsTool, settingsTool, hubTool, phoneListTool)
+	mcpTools = append(mcpTools, connectionsTool, settingsTool, hubTool, fileTool, phoneListTool)
 	addDeviceProp(mcpTools)
 	addDeviceProp(kakaoTools)
 }

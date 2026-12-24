@@ -1,0 +1,607 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// filePhone is tsfunnel with an app behind it that saves and picks files.
+type filePhone struct {
+	t   *testing.T
+	app *App
+	srv *httptest.Server
+	tok string
+
+	mu      sync.Mutex
+	saved   map[string]string // name -> content, as the app would put it in the gallery
+	notices []map[string]any
+	picked  map[string]any // what the app says about the pick
+	answer  map[string]map[string]any
+}
+
+func sha(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
+func newFilePhone(t *testing.T) *filePhone {
+	t.Helper()
+	p := &filePhone{t: t, saved: map[string]string{}, answer: map[string]map[string]any{}}
+	p.app = newBridgeApp(t, p.bridge)
+	p.srv = httptest.NewServer(p.app)
+	t.Cleanup(p.srv.Close)
+	p.app.publicBase = p.srv.URL
+	p.tok = tokenFor(p.app, "driver")
+	return p
+}
+
+func (p *filePhone) bridge(req bridgeRequest) any {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if out, ok := p.answer[req.Action]; ok {
+		return out
+	}
+	switch req.Action {
+	case "file_prepare":
+		return map[string]any{"free": int64(20 << 30), "metered": false, "sdk": 35}
+	case "file_save":
+		raw, _ := os.ReadFile(filepath.Join(p.app.files.dir, optString(req.Params, "file")))
+		name := optString(req.Params, "name")
+		p.saved[name] = string(raw)
+		return map[string]any{"saved": true, "name": name, "folder": "Pictures/SecondPhone"}
+	case "file_picked":
+		return p.picked
+	case "file_notice":
+		p.notices = append(p.notices, req.Params)
+		return map[string]any{"ok": true}
+	case "status":
+		return map[string]any{"model": "test"}
+	}
+	return map[string]any{"outcome": outcomeSent, "ok": true}
+}
+
+func (p *filePhone) say(action string, out map[string]any) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.answer[action] = out
+}
+
+func (p *filePhone) savedAs(name string) (string, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s, ok := p.saved[name]
+	return s, ok
+}
+
+// file calls phone_file over /mcp, as an AI does.
+func (p *filePhone) file(args map[string]any) map[string]any {
+	p.t.Helper()
+	code, raw := postMCPBody(p.t, p.srv, p.tok, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": "phone_file", "arguments": args}})
+	var resp struct {
+		Result struct {
+			Content []struct{ Text string } `json:"content"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil || len(resp.Result.Content) == 0 {
+		p.t.Fatalf("phone_file %v: %d %s", args["action"], code, raw)
+	}
+	return decode(p.t, resp.Result.Content[0].Text)
+}
+
+func fileArg(name, content string) map[string]any {
+	return map[string]any{"name": name, "size": len(content), "sha256": sha(content)}
+}
+
+// send asks for an address for one file and returns its id and address.
+func (p *filePhone) send(name, content string) (id, addr string) {
+	p.t.Helper()
+	out := p.file(map[string]any{"action": "send", "files": []any{fileArg(name, content)}})
+	files, _ := out["files"].([]any)
+	if len(files) != 1 {
+		p.t.Fatalf("send: %v", out)
+	}
+	f := files[0].(map[string]any)
+	return f["id"].(string), relayAddressIn(p.t, f["command"].(string))
+}
+
+// relayAddressIn is the last address in a command, the one through the relay.
+func relayAddressIn(t *testing.T, command string) string {
+	t.Helper()
+	parts := strings.Split(command, "\"")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if strings.HasPrefix(parts[i], "http") {
+			return parts[i]
+		}
+	}
+	t.Fatalf("no address in %q", command)
+	return ""
+}
+
+func (p *filePhone) do(method, addr, body string, header ...string) (int, http.Header, string) {
+	p.t.Helper()
+	req, err := http.NewRequest(method, addr, strings.NewReader(body))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, resp.Header, string(raw)
+}
+
+func (p *filePhone) temps() []string {
+	entries, _ := os.ReadDir(p.app.files.dir)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+// eventually waits for something another goroutine does.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if ok() {
+			return
+		}
+	}
+	t.Fatalf("never happened: %s", what)
+}
+
+func TestFileToThePhone(t *testing.T) {
+	p := newFilePhone(t)
+	id, addr := p.send("../../사진 1.jpg", "picture")
+	if code, _, body := p.do(http.MethodPut, addr, "picture"); code != 200 || decode(t, body)["name"] != "사진 1.jpg" {
+		t.Fatalf("PUT: %d %s", code, body)
+	}
+	if got, _ := p.savedAs("사진 1.jpg"); got != "picture" {
+		t.Fatalf("saved %q", got)
+	}
+	if st := p.file(map[string]any{"action": "status", "id": id}); st["state"] != "saved" || st["folder"] != "Pictures/SecondPhone" {
+		t.Fatalf("status: %v", st)
+	}
+	if left := p.temps(); len(left) != 0 {
+		t.Fatalf("temporary files left: %v", left)
+	}
+	// Over, unknown, the wrong method and no such route all read the same.
+	_, fresh := p.send("a.jpg", "other")
+	base := p.srv.URL
+	for _, c := range [][2]string{{"PUT", addr}, {"GET", addr}, {"GET", fresh}, {"POST", fresh}, {"DELETE", fresh},
+		{"PUT", base + "/file/" + strings.Repeat("A", 43)}, {"GET", base + "/file/"}, {"GET", base + "/nothing"}} {
+		code, _, body := p.do(c[0], c[1], "")
+		if u, _ := url.Parse(c[1]); code != 404 || body != fmt.Sprintf("{\"error\":\"not_found\",\"path\":%q}\n", u.Path) {
+			t.Errorf("%s %s: %d %s", c[0], c[1][len(base):min(len(c[1]), len(base)+7)], code, body)
+		}
+	}
+	for _, e := range p.app.activity.list() {
+		if e.Kind == activityFileIn {
+			if e.Bytes != 7 || e.ClientID != "driver" {
+				t.Fatalf("activity: %+v", e)
+			}
+			return
+		}
+	}
+	t.Fatal("Recent activity does not show the file")
+}
+
+func TestFileThatIsNotTheOneAnnouncedIsNotSaved(t *testing.T) {
+	p := newFilePhone(t)
+	id, addr := p.send("a.jpg", "picture")
+	if code, _, _ := p.do(http.MethodPut, addr, "longer picture"); code != 400 {
+		t.Fatalf("another size: %d", code)
+	}
+	if code, _, _ := p.do(http.MethodPut, addr, "Picture"); code != 422 {
+		t.Fatalf("other bytes: %d", code)
+	}
+	// It is over, so the second half of the command does not send it all again.
+	if code, _, _ := p.do(http.MethodPut, addr, "picture"); code != 404 {
+		t.Fatalf("after other bytes: %d", code)
+	}
+	if st := p.file(map[string]any{"action": "status", "id": id}); st["error_code"] != "sha256_mismatch" {
+		t.Fatalf("status: %v", st)
+	}
+	if len(p.saved) != 0 || len(p.temps()) != 0 {
+		t.Fatalf("saved %v, left %v", p.saved, p.temps())
+	}
+}
+
+// upload opens a connection that sends only the first part of content.
+func (p *filePhone) upload(addr, content string, part int) net.Conn {
+	p.t.Helper()
+	u, _ := url.Parse(addr)
+	c, err := net.Dial("tcp", u.Host)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	p.t.Cleanup(func() { c.Close() })
+	fmt.Fprintf(c, "PUT %s HTTP/1.1\r\nHost: %s\r\nContent-Length: %d\r\n\r\n%s", u.Path, u.Host, len(content), content[:part])
+	return c
+}
+
+func (p *filePhone) received(id string) float64 {
+	n, _ := p.file(map[string]any{"action": "status", "id": id})["received"].(float64)
+	return n
+}
+
+func TestFileGoesOnWhereItStopped(t *testing.T) {
+	p := newFilePhone(t)
+	const content = "0123456789"
+	id, addr := p.send("a.mp4", content)
+	c := p.upload(addr, content, 4)
+	eventually(t, "4 bytes arrive", func() bool { return p.received(id) == 4 })
+	c.Close()
+	eventually(t, "the phone notices", func() bool {
+		return p.file(map[string]any{"action": "status", "id": id})["state"] == "interrupted"
+	})
+	st := p.file(map[string]any{"action": "status", "id": id})
+	if cmd := st["command"].(string); !strings.Contains(cmd, "-C 4 ") || relayAddressIn(t, cmd) != addr {
+		t.Fatalf("command to go on: %s", cmd)
+	}
+	if code, _, body := p.do(http.MethodPut, addr, content[6:], "Content-Range", "bytes 6-9/10"); code != 409 || decode(t, body)["received"] != 4.0 {
+		t.Fatalf("a gap: %d %s", code, body)
+	}
+	if code, _, body := p.do(http.MethodPut, addr, content[4:], "Content-Range", "bytes 4-9/10"); code != 200 {
+		t.Fatalf("the rest: %d %s", code, body)
+	}
+	if got, _ := p.savedAs("a.mp4"); got != content {
+		t.Fatalf("saved %q", got)
+	}
+}
+
+func TestFileThatStallsIsCutAndANewConnectionTakesOver(t *testing.T) {
+	p := newFilePhone(t)
+	p.app.files.limits.idle = 150 * time.Millisecond
+	id, addr := p.send("a.mp4", "0123456789")
+	p.upload(addr, "0123456789", 4)
+	eventually(t, "the stalled connection is cut", func() bool {
+		return p.file(map[string]any{"action": "status", "id": id})["state"] == "interrupted"
+	})
+	p.app.files.limits.idle = time.Minute
+	p.upload(addr, "0123456789", 3)
+	eventually(t, "3 bytes arrive", func() bool { return p.received(id) == 3 })
+	if code, _, _ := p.do(http.MethodPut, addr, "0123456789"); code != 200 {
+		t.Fatalf("a connection that hangs kept the next one out: %d", code)
+	}
+}
+
+// Pause, Revoke and Revoke All end a transfer where it stands, and nothing of it stays.
+func TestFileEndsWithTheAccessItCameFrom(t *testing.T) {
+	for name, end := range map[string]func(a *App){
+		"pause":            func(a *App) { a.setPaused(true) },
+		"pause and cancel": pauseAndCancel,
+		"revoke":           func(a *App) { a.revokeClient("driver") },
+		"revoke all":       func(a *App) { a.revokeAll() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newFilePhone(t)
+			_, waiting := p.send("b.jpg", "picture")
+			id, addr := p.send("a.mp4", "0123456789")
+			c := p.upload(addr, "0123456789", 4)
+			eventually(t, "4 bytes arrive", func() bool { return p.received(id) == 4 })
+			end(p.app)
+			_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
+			if _, err := io.ReadAll(c); err != nil {
+				t.Fatalf("the connection stayed open: %v", err)
+			}
+			for _, a := range []string{addr, waiting} {
+				if code, _, _ := p.do(http.MethodPut, a, "picture"); code != 404 {
+					t.Errorf("an address still answers: %d", code)
+				}
+			}
+			eventually(t, "the temporary file goes", func() bool { return len(p.temps()) == 0 })
+			if len(p.saved) != 0 {
+				t.Fatalf("saved %v", p.saved)
+			}
+		})
+	}
+}
+
+// pick lets the app say that the AI chose a file with this name and content.
+func (p *filePhone) pick(name, content string) (id string) {
+	p.t.Helper()
+	out := p.file(map[string]any{"action": "get"})
+	id, _ = out["id"].(string)
+	if id == "" || out["outcome"] != outcomeSent {
+		p.t.Fatalf("get: %v", out)
+	}
+	if err := os.WriteFile(filepath.Join(p.app.files.dir, id), []byte(content), 0600); err != nil {
+		p.t.Fatal(err)
+	}
+	p.mu.Lock()
+	p.picked = map[string]any{"state": "ready", "name": name, "size": len(content), "sha256": sha(content)}
+	p.mu.Unlock()
+	return id
+}
+
+func TestFileFromThePhone(t *testing.T) {
+	p := newFilePhone(t)
+	const page = "<script>steal()</script>"
+	id := p.pick(`x'; rm -rf ~; '.html`, page)
+	st := p.file(map[string]any{"action": "status", "id": id})
+	cmd, _ := st["command"].(string)
+	if st["state"] != "ready" || st["sha256"] != sha(page) || strings.Contains(cmd, "rm -rf") {
+		t.Fatalf("status: %v", st)
+	}
+	addr := relayAddressIn(t, cmd)
+
+	// Nothing leaves before the owner's notice is up.
+	p.say("file_notice", map[string]any{"ok": false})
+	if code, _, body := p.do(http.MethodGet, addr, ""); code != 503 || strings.Contains(body, "steal") {
+		t.Fatalf("without a notice: %d %s", code, body)
+	}
+	p.mu.Lock()
+	delete(p.answer, "file_notice")
+	p.mu.Unlock()
+
+	code, h, body := p.do(http.MethodGet, addr, "", "Range", "bytes=0-9")
+	if code != 206 || body != page[:10] || h.Get("Content-Range") != fmt.Sprintf("bytes 0-9/%d", len(page)) {
+		t.Fatalf("a part: %d %q %v", code, body, h)
+	}
+	// The phone's own approval pages live at this address: a page from a file never runs there.
+	if h.Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(h.Get("Content-Disposition"), "attachment") ||
+		h.Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(h.Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("headers: %v", h)
+	}
+	if code, _, body = p.do(http.MethodGet, addr, "", "Range", "bytes=10-"); code != 206 || body != page[10:] {
+		t.Fatalf("the rest: %d %q", code, body)
+	}
+	if code, _, _ = p.do(http.MethodGet, addr, ""); code != 404 {
+		t.Fatalf("a second time: %d", code)
+	}
+	if st = p.file(map[string]any{"action": "status", "id": id}); st["state"] != "taken" || len(p.temps()) != 0 {
+		t.Fatalf("afterwards: %v, left %v", st, p.temps())
+	}
+	if len(p.notices) != 1 || optString(p.notices[0], "name") == "" {
+		t.Fatalf("notices: %v", p.notices)
+	}
+	var out int
+	for _, e := range p.app.activity.list() {
+		if e.Kind == activityFileOut {
+			out += e.Count
+		}
+	}
+	if out != 1 {
+		t.Fatalf("Recent activity shows %d files taken, want 1", out)
+	}
+}
+
+func TestFileTheOwnerPickedStays(t *testing.T) {
+	p := newFilePhone(t)
+	id := p.pick("a.jpg", "private")
+	p.mu.Lock()
+	p.picked = map[string]any{"state": "refused", "error_code": "picked_by_owner", "error": "x"}
+	p.mu.Unlock()
+	st := p.file(map[string]any{"action": "status", "id": id})
+	if st["error_code"] != "picked_by_owner" || st["command"] != nil {
+		t.Fatalf("status: %v", st)
+	}
+}
+
+func TestFileRefusals(t *testing.T) {
+	big := map[string]any{"name": "a.mp4", "size": fileMaxSize + 1, "sha256": sha("")}
+	eleven := make([]any, 11)
+	for i := range eleven {
+		eleven[i] = fileArg("a.jpg", "x")
+	}
+	for name, c := range map[string]struct {
+		args  map[string]any
+		setup func(p *filePhone)
+		code  string
+	}{
+		"too big":        {map[string]any{"action": "send", "files": []any{big}}, nil, "file_too_big"},
+		"too many":       {map[string]any{"action": "send", "files": eleven}, nil, "invalid_args"},
+		"no hash":        {map[string]any{"action": "send", "files": []any{map[string]any{"name": "a", "size": 1}}}, nil, "invalid_args"},
+		"empty":          {map[string]any{"action": "send", "files": []any{fileArg("a", "")}}, nil, "invalid_args"},
+		"another's id":   {map[string]any{"action": "status", "id": "f0000000000000000"}, nil, "transfer_not_found"},
+		"a path to read": {map[string]any{"action": "get", "path": "/sdcard/x"}, nil, "invalid_args"},
+		"storage": {map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}, func(p *filePhone) {
+			p.say("file_prepare", map[string]any{"free": 1 << 20, "sdk": 35})
+		}, "storage_full"},
+		"today's amount": {map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}, func(p *filePhone) {
+			p.app.files.spend(fileMaxDay)
+		}, "transfer_day_full"},
+		"notices are off": {map[string]any{"action": "get"}, func(p *filePhone) {
+			p.say("file_prepare", map[string]any{"free": int64(20 << 30), "sdk": 35, "notices": false})
+		}, "notice_needed"},
+		"an update": {map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}, func(p *filePhone) {
+			p.app.lease.beginUpdate("", true, p.app.now().Add(time.Minute))
+		}, "updating"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newFilePhone(t)
+			if c.setup != nil {
+				c.setup(p)
+			}
+			if out := p.file(c.args); out["error_code"] != c.code || out["outcome"] != outcomeNotSent {
+				t.Fatalf("got %v, want %s", out, c.code)
+			}
+		})
+	}
+	p := newFilePhone(t)
+	if text, isErr := callTool(t, p.app, clientContext("reader", scopeRead), "phone_file", map[string]any{"action": "get"}); !isErr || !strings.Contains(text, "insufficient_scope") {
+		t.Fatalf("a read-only connection: %s", text)
+	}
+	// One AI does not see or stop another's transfer.
+	id, _ := p.send("a.jpg", "x")
+	if text, _ := callTool(t, p.app, clientContext("other", scopeFull), "phone_file", map[string]any{"action": "cancel", "id": id}); !strings.Contains(text, "transfer_not_found") {
+		t.Fatalf("another AI's transfer: %s", text)
+	}
+}
+
+// Files never take anything from the connection that works the phone: full in every way, only files are refused.
+func TestFilesNeverHoldUpTheRest(t *testing.T) {
+	p := newFilePhone(t)
+	const content = "0123456789"
+	var ids []string
+	for range fileMaxMoving {
+		id, addr := p.send("a.mp4", content)
+		p.upload(addr, content, 4)
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
+		eventually(t, "bytes arrive", func() bool { return p.received(id) == 4 })
+	}
+	_, third := p.send("b.jpg", "x")
+	if code, h, _ := p.do(http.MethodPut, third, "x"); code != 503 || h.Get("Retry-After") == "" {
+		t.Fatalf("a third at once: %d", code)
+	}
+	p.app.files.spend(fileMaxDay)
+	if out := p.file(map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}); out["error_code"] != "transfer_day_full" {
+		t.Fatalf("over the day's amount: %v", out)
+	}
+	for range 20 {
+		start := time.Now()
+		code, raw := postMCPBody(t, p.srv, p.tok, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+			"params": map[string]any{"name": "phone_click", "arguments": map[string]any{"x": 1, "y": 1}}})
+		if code != 200 || !strings.Contains(string(raw), outcomeSent) || time.Since(start) > time.Second {
+			t.Fatalf("a tap while files move: %d in %v: %s", code, time.Since(start), raw)
+		}
+	}
+	if code, _, _ := p.do(http.MethodGet, p.srv.URL+"/health", ""); code != 200 {
+		t.Fatalf("health: %d", code)
+	}
+	// An update waits for files that are on their way.
+	w := httptest.NewRecorder()
+	p.app.controlUpdate(w, httptest.NewRequest(http.MethodPost, "/control/update", strings.NewReader(`{"action":"begin"}`)))
+	if !strings.Contains(w.Body.String(), `"ok":false`) {
+		t.Fatalf("an update in the middle of a file: %s", w.Body)
+	}
+}
+
+func TestWrongFileAddressesAreAnsweredSlowly(t *testing.T) {
+	p := newFilePhone(t)
+	start := time.Now()
+	for i := range fileFreeTries + 2 {
+		p.do(http.MethodGet, fmt.Sprintf("%s/file/%043d", p.srv.URL, i), "")
+	}
+	if d := time.Since(start); d < fileSlowStep {
+		t.Fatalf("%d wrong tries took %v", fileFreeTries+2, d)
+	}
+	_, addr := p.send("a.jpg", "x")
+	start = time.Now()
+	if code, _, _ := p.do(http.MethodPut, addr, "x"); code != 200 || time.Since(start) > fileSlowStep/2 {
+		t.Fatalf("the right one: %d in %v", code, time.Since(start))
+	}
+}
+
+func TestFileThroughAHubGoesStraightToThatPhone(t *testing.T) {
+	f := newHubFixture(t, true)
+	f.onTarget = func(r bridgeRequest) any {
+		switch r.Action {
+		case "file_prepare":
+			return map[string]any{"free": int64(20 << 30), "sdk": 35}
+		case "file_save":
+			return map[string]any{"saved": true, "name": "a.jpg", "folder": "Pictures/SecondPhone"}
+		}
+		return nil
+	}
+	text, isErr := callTool(t, f.hub, asCaller(fullCaller), "phone_file",
+		map[string]any{"action": "send", "device": "mp1", "files": []any{fileArg("a.jpg", "x")}})
+	if isErr {
+		t.Fatalf("send: %s", text)
+	}
+	file := decode(t, text)["files"].([]any)[0].(map[string]any)
+	addr := relayAddressIn(t, file["command"].(string))
+	put := func(host string) int {
+		u, _ := url.Parse(addr)
+		w := httptest.NewRecorder()
+		app := map[string]*App{f.hubHost: f.hub, f.targetHost: f.target}[host]
+		app.ServeHTTP(w, httptest.NewRequest(http.MethodPut, u.Path, strings.NewReader("x")))
+		return w.Code
+	}
+	if u, _ := url.Parse(addr); u.Host != f.targetHost {
+		t.Fatalf("the address is not the other phone's")
+	}
+	if code := put(f.hubHost); code != 404 {
+		t.Fatalf("the hub takes the file itself: %d", code)
+	}
+	// Taking the hub off that phone ends it.
+	if _, _, err := f.target.unpinHub(hubKeyID(f.hub.hubPublicKey())); err != nil {
+		t.Fatal(err)
+	}
+	if code := put(f.targetHost); code != 404 {
+		t.Fatalf("after the hub was taken off: %d", code)
+	}
+}
+
+// The door on the Wi-Fi is open only while there is a file, only under the phone's name, and only for files.
+func TestWifiDoorTakesFilesOnly(t *testing.T) {
+	p := newFilePhone(t)
+	const host = "abc.sp.example.net"
+	p.app.publicBase = "https://" + host
+	cert := httptest.NewTLSServer(nil)
+	defer cert.Close()
+	p.app.files.setTLS(host, &tls.Config{Certificates: cert.TLS.Certificates})
+	p.say("file_prepare", map[string]any{"free": int64(20 << 30), "sdk": 35, "wifi_ip": "127.0.0.1"})
+
+	out := p.file(map[string]any{"action": "send", "files": []any{fileArg("a.jpg", "x")}})
+	cmd := out["files"].([]any)[0].(map[string]any)["command"].(string)
+	direct, relay, both := strings.Cut(cmd, " || ")
+	_, rest, resolved := strings.Cut(direct, "--resolve "+host+":")
+	port, _, _ := strings.Cut(rest, ":")
+	if !both || !resolved || !strings.Contains(rest, ":127.0.0.1 ") || strings.Contains(relay, "--resolve") {
+		t.Fatalf("command: %s", cmd)
+	}
+	u, _ := url.Parse(relayAddressIn(t, relay))
+	door := "127.0.0.1:" + port
+	call := func(name, method, path, body string) (int, error) {
+		c := &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{DisableKeepAlives: true,
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true, ServerName: name},
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "tcp", door)
+			}}}
+		req, _ := http.NewRequest(method, "https://"+host+path, bytes.NewReader([]byte(body)))
+		resp, err := c.Do(req)
+		if err != nil {
+			return 0, err
+		}
+		resp.Body.Close()
+		return resp.StatusCode, nil
+	}
+	if _, err := call("other.example.net", http.MethodPut, u.Path, "x"); err == nil {
+		t.Error("the door answers to another name")
+	}
+	for _, path := range []string{"/", "/health", "/mcp", "/oauth/authorize", "/oauth/register", "/.well-known/oauth-protected-resource"} {
+		if code, err := call(host, http.MethodPost, path, "{}"); err != nil || code != 404 {
+			t.Errorf("%s on the door: %d %v", path, code, err)
+		}
+	}
+	if code, err := call(host, http.MethodPut, u.Path, "x"); err != nil || code != 200 {
+		t.Fatalf("a file: %d %v", code, err)
+	}
+	// Bytes that did not pass the relay do not count for the day.
+	if used := p.app.files.usedToday(); used != 0 {
+		t.Errorf("the relay's day counts %d bytes that never passed it", used)
+	}
+	eventually(t, "the door closes", func() bool {
+		c, err := net.DialTimeout("tcp", door, time.Second)
+		if err == nil {
+			c.Close()
+		}
+		return err != nil
+	})
+}

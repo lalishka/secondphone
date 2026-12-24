@@ -419,11 +419,16 @@
     <string name="setting_switch_off_by">%1$s 关闭了：%2$s</string>
     <string name="hub_updates_title">通过中心更新</string>
     <string name="activity_tool_hub">中心与手机</string>
+    <string name="activity_tool_file">传输文件</string>
     <string name="activity_event_switch_on">已开启：%1$s</string>
     <string name="activity_event_switch_off">已关闭：%1$s</string>
     <string name="activity_event_hub_joined">此手机已加入中心</string>
     <string name="activity_event_phone_added">手机已加入此中心</string>
     <string name="activity_event_phone_removed">手机已从此中心移除</string>
+    <string name="activity_event_file_in">有文件存入此手机</string>
+    <string name="activity_event_file_out">AI 取走了此手机中的文件</string>
+    <string name="file_notice_title">AI 正在取走此手机中的文件</string>
+    <string name="file_notice_body">%1$s：%2$s</string>
     <string name="hub_phone_added_title">AI 将一部手机加入了此中心</string>
     <string name="hub_phone_removed_title">AI 从此中心移除了一部手机</string>
     <string name="hub_joined_title">AI 将此手机加入了一个中心</string>

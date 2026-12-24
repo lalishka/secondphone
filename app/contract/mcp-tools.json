@@ -1459,6 +1459,72 @@
       },
       {
         "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true,
+          "readOnlyHint": false
+        },
+        "description": "Move files between your computer and the phone without a cable: photos, videos, PDFs, any file. It needs a computer where you can run a command (curl). send: give name, size in bytes and sha256 of each file; run the command it returns for each, with your file's path. The file then is in the phone's gallery (Pictures or Movies, folder SecondPhone) or in Download/SecondPhone. get: opens the phone's file picker; choose one file there with phone_click, then call status until it is ready and run its command. The user gets a notice. Take only what the user asked for. status: how a transfer is going and, after a cut, the command to go on. cancel ends one. save: only when status says arrived (Android 9). The commands are for sh; in PowerShell run the parts around || one after the other. An address works once, for that file only: never show or store it.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "send",
+                "get",
+                "status",
+                "cancel",
+                "save"
+              ],
+              "type": "string"
+            },
+            "device": {
+              "description": "Phone name from phone_list. Omit for this phone (the default). Another phone is used only when named exactly; no wildcards.",
+              "type": "string"
+            },
+            "files": {
+              "description": "For send.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "File name with its extension.",
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "description": "64 hex digits.",
+                    "type": "string"
+                  },
+                  "size": {
+                    "description": "Bytes.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name",
+                  "size",
+                  "sha256"
+                ],
+                "type": "object"
+              },
+              "maxItems": 10,
+              "minItems": 1,
+              "type": "array"
+            },
+            "id": {
+              "description": "For status, cancel and save.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        "name": "phone_file"
+      },
+      {
+        "annotations": {
           "openWorldHint": false,
           "readOnlyHint": true
         },

@@ -94,6 +94,9 @@ func routeLabel(path string) string {
 		"/.well-known/oauth-authorization-server", "/.well-known/openid-configuration":
 		return path
 	}
+	if strings.HasPrefix(path, filePrefix) {
+		return filePrefix // the rest is the secret
+	}
 	return "(other)"
 }
 

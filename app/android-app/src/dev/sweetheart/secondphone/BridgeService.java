@@ -56,6 +56,7 @@ public class BridgeService extends Service {
     static final int CONNECTIONS_OFFER_NOTIFICATION_ID = 7;
     /** Not the status notification in another channel: with one of the two channels off, the old state would stay. */
     private static final int PAUSED_NOTIFICATION_ID = 8;
+    static final int FILE_NOTIFICATION_ID = 9;
     /** Held while looking at the pause and showing it, so that the later look is also the later notification. */
     private static final Object NOTICES = new Object();
     static final int LOCAL_RPC_PORT = 19787;
@@ -344,6 +345,41 @@ public class BridgeService extends Service {
             ctx.getSystemService(NotificationManager.class).notify(tag, CONNECTION_NOTIFICATION_ID, notice);
         } catch (SecurityException e) {
             Log.w(TAG, "Connection notification permission unavailable");
+        }
+    }
+
+    /** Whether a notice from here would show: a file leaves the phone only with one. */
+    static boolean canNotice(Context ctx) {
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        NotificationChannel alerts = nm.getNotificationChannel(ALERT_CHANNEL_ID);
+        return nm.areNotificationsEnabled() && (alerts == null || alerts.getImportance() != NotificationManager.IMPORTANCE_NONE);
+    }
+
+    /** An AI begins to take a file. The lock screen says so without the file's name. False when it cannot show. */
+    static boolean noticeFile(Context ctx, String file, String by) {
+        if (!canNotice(ctx)) return false;
+        String title = ctx.getString(R.string.file_notice_title);
+        String body = ctx.getString(R.string.file_notice_body, by, DisplayText.name(file));
+        Notification locked = new Notification.Builder(ctx, ALERT_CHANNEL_ID)
+                .setContentTitle(title)
+                .setContentText(by)
+                .setSmallIcon(R.drawable.ic_stat_secondphone).build();
+        Notification notice = new Notification.Builder(ctx, ALERT_CHANNEL_ID)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setSmallIcon(R.drawable.ic_stat_secondphone)
+                .setContentIntent(launchMainIntent(ctx))
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(locked)
+                .setAutoCancel(true).build();
+        try {
+            // A tag for each: a second file does not hide the first.
+            ctx.getSystemService(NotificationManager.class).notify("file-" + SystemClock.elapsedRealtimeNanos(), FILE_NOTIFICATION_ID, notice);
+            return true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "File notification: " + e.getClass().getSimpleName());
+            return false;
         }
     }
 

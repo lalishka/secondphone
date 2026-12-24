@@ -1,6 +1,7 @@
 package dev.sweetheart.secondphone;
 
 import android.content.Context;
+import android.text.format.Formatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -21,6 +22,8 @@ final class ActivityLog {
         final String tool;
         final String script;
         final int steps;
+        /** The size of a file that came or went. */
+        final long bytes;
         final String result;
         final String errorCode;
         final String detail;
@@ -37,6 +40,7 @@ final class ActivityLog {
             tool = o.optString("tool", "");
             script = o.optString("script", "");
             steps = o.optInt("steps", 0);
+            bytes = o.optLong("bytes", 0L);
             result = o.optString("result", "");
             errorCode = o.optString("error_code", "");
             detail = o.optString("detail", "");
@@ -91,6 +95,7 @@ final class ActivityLog {
         if (e.steps > 0) {
             out.append(" · ").append(ctx.getResources().getQuantityString(R.plurals.activity_steps, e.steps, e.steps));
         }
+        if (e.bytes > 0) out.append(" · ").append(Formatter.formatShortFileSize(ctx, e.bytes));
         if (!e.errorCode.isEmpty()) out.append(" (").append(e.errorCode).append(')');
         return out.toString();
     }
@@ -140,6 +145,8 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_tool_connections);
             case "phone_hub":
                 return ctx.getString(R.string.activity_tool_hub);
+            case "phone_file":
+                return ctx.getString(R.string.activity_tool_file);
             case "phone_settings":
                 return ctx.getString(R.string.activity_tool_settings);
             case "phone_update":
@@ -209,6 +216,10 @@ final class ActivityLog {
                 return ctx.getString(R.string.activity_event_phone_added);
             case "phone_removed":
                 return ctx.getString(R.string.activity_event_phone_removed);
+            case "file_in":
+                return ctx.getString(R.string.activity_event_file_in);
+            case "file_out":
+                return ctx.getString(R.string.activity_event_file_out);
             case "relay_changed":
                 return ctx.getString(R.string.activity_event_relay);
             default:
