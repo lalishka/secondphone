@@ -77,7 +77,7 @@
 
     <!-- Home Warning Banner -->
     <string name="warning_setup_incomplete">Setup incomplete · %1$d/5 ready</string>
-    <string name="warning_background_limited">Android may stop SecondPhone while nobody uses it. Plug in the cable and run secondphone update, or tap Open: set Battery to Unrestricted and turn off pausing the app when unused.</string>
+    <string name="warning_background_restricted">Battery is set to Restricted for SecondPhone, so Android may stop it in the background. Tap Open and choose Unrestricted under Battery.</string>
 
     <!-- Home Connect Card -->
     <string name="pairing_code_label">Pairing code</string>

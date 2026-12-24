@@ -575,6 +575,9 @@ final class RpcDispatcher {
                 out.put("notification_listener_granted", true);
             }
             out.put("battery_optimization_ignored", batteryOptIgnored);
+            out.put("background_restricted", BackgroundLimits.restricted(ctx));
+            String unused = BackgroundLimits.pauseIfUnused(ctx, accessibilityEnabled || notifListenerGranted);
+            if (!unused.isEmpty()) out.put("pause_if_unused", unused);
             out.put("power_save_mode", st.powerSaveMode);
             out.put("background_data_restricted", st.backgroundDataRestricted);
             out.put("post_notifications_granted", postNotifsGranted);

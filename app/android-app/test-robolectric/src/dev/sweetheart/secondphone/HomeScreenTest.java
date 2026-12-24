@@ -1,6 +1,8 @@
 package dev.sweetheart.secondphone;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.os.SystemClock;
 import java.util.Arrays;
@@ -56,6 +58,54 @@ public class HomeScreenTest {
             s.tap("Resume").show("resumed");
             Golden.check("screen-home-pause", log.text());
         }
+    }
+
+    /**
+     * Android never pauses an app as unused while its accessibility service or notification access is on. Its switch
+     * for that is then off and greyed out, although the app reads that it is not exempt: nothing to warn about, and
+     * nothing the owner could do.
+     */
+    @Test
+    public void onlyWhatTheOwnerCanChangeIsAWarning() throws Exception {
+        live();
+        try (FakeTsfunnel tsfunnel = new FakeTsfunnel().status(STATUS_NO_CLIENTS)) {
+            Transcript log = new Transcript(tsfunnel);
+            Screen s = Screen.launch(log);
+            TestApp.backgroundLimits(false, true);
+            s.refresh();
+            String home = ScreenDump.of(s.activity);
+            assertFalse(home, home.contains("Android may stop") || home.contains("unused"));
+
+            TestApp.backgroundLimits(true, true);
+            s.refresh();
+            home = ScreenDump.of(s.activity);
+            assertTrue(home, home.contains("Battery is set to Restricted") && home.contains("choose Unrestricted"));
+            assertFalse("only what is on", home.contains("unused"));
+            s.tap("Open");
+            assertTrue("straight to the battery page: " + log.text(),
+                    log.text().contains("opens: android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL package:"));
+
+            TestApp.backgroundLimits(false, false);
+            s.refresh();
+            assertFalse(ScreenDump.of(s.activity).contains("Restricted"));
+        }
+    }
+
+    /** Two values, since only one of them stops a phone in use. */
+    @Test
+    public void statusTellsTheTwoBackgroundLimitsApart() throws Exception {
+        TestApp.backgroundLimits(true, false);
+        assertLimits(true, "off");
+        TestApp.backgroundLimits(false, true);
+        assertLimits(false, "exempt");
+        TestApp.allow(true, false, false, true);
+        assertLimits(false, "on");
+    }
+
+    private static void assertLimits(boolean restricted, String pauseIfUnused) throws Exception {
+        org.json.JSONObject status = new Bridge(new Transcript()).dispatch("status", "{}");
+        assertEquals(status.toString(), restricted, status.getBoolean("background_restricted"));
+        assertEquals(pauseIfUnused, status.getString("pause_if_unused"));
     }
 
     @Test

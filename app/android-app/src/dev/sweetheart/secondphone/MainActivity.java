@@ -8,7 +8,6 @@ import static dev.sweetheart.secondphone.MainUi.TODO;
 import android.Manifest;
 import android.annotation.TargetApi;
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.content.ClipData;
@@ -1149,7 +1148,7 @@ public class MainActivity extends Activity {
         in.listenerGranted = NotificationBridgeService.isGranted(this);
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         in.batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
-        in.backgroundLimited = backgroundLimited();
+        in.backgroundRestricted = BackgroundLimits.restricted(this);
         BridgeService.refreshPowerAndDataState(this);
 
         in.setupCompletedOnce = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE)
@@ -1172,16 +1171,6 @@ public class MainActivity extends Activity {
         in.lastUpdatedTime = lastUpdate > 0L ? formatDateTime(lastUpdate) : "";
         in.strings = AndroidStrings.of(this);
         return in;
-    }
-
-    /**
-     * What setup and update lift over the cable (lib/background.js). The app cannot: Android lets only the
-     * owner or the adb shell change these, so Home says it.
-     */
-    private boolean backgroundLimited() {
-        ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-        return am != null && am.isBackgroundRestricted()
-                || Build.VERSION.SDK_INT >= 31 && !getPackageManager().isAutoRevokeWhitelisted();
     }
 
     /** Draws what {@link MainUi} worked out. */
@@ -1399,8 +1388,11 @@ public class MainActivity extends Activity {
                 return () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null);
             case REQUEST_BATTERY:
                 return this::requestBatteryExemption;
-            case OPEN_APP_INFO:
-                return () -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()), null);
+            case OPEN_BATTERY_PAGE:
+                // One screen past App info. Not in the SDK, but Settings exports it (Android 12 source; opened from
+                // the app on a Galaxy with Android 13). Elsewhere App info, with Battery on it.
+                return () -> open(new Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", packageUri()),
+                        new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()));
             case DISMISS_KILL_NOTICE:
                 return () -> {
                     BridgeService.dismissBackgroundKillNotice(this);

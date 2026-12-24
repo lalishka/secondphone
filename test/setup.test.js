@@ -237,6 +237,23 @@ function restorePhone(calls,refuses=false){
   return d;
 }
 
+test('doctor reports Restricted, not the pause of unused apps, which passes over a phone whose services are on', async () => {
+  const saved=globalThis.fetch;
+  globalThis.fetch=fakeFetch([]);
+  try{
+    /** @param {string} op @param {string} mode */
+    const row=async(op,mode)=>{
+      const d=readyPhone([]), shell=d.shell;
+      d.shell=args=>args[0]==='appops'&&args.at(-1)===op?op+': '+mode:shell(args);
+      return (await doctor(d,{url:URL_MCP})).checks.find(c=>c.name==='Background use');
+    };
+    assert.deepEqual(await row('AUTO_REVOKE_PERMISSIONS_IF_UNUSED','default'),{name:'Background use',ok:true,detail:'Allowed'});
+    const limited=await row('RUN_ANY_IN_BACKGROUND','ignore');
+    assert.equal(limited.ok,false);
+    assert.match(limited.detail,/Restricted.*Battery.*Unrestricted.*secondphone update/);
+  }finally{globalThis.fetch=saved;}
+});
+
 test('setup and doctor grant what turning accessibility back on needs, and a refusal stops neither', async () => {
   const saved=globalThis.fetch, dir=mkdtempSync(join(tmpdir(),'secondphone-restore-')), xdg=process.env.XDG_CONFIG_HOME;
   globalThis.fetch=fakeFetch([]);

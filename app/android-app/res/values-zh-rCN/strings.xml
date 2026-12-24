@@ -76,7 +76,7 @@
 
     <!-- Home Warning Banner -->
     <string name="warning_setup_incomplete">设置未完成 · 已完成 %1$d/5</string>
-    <string name="warning_background_limited">无人使用时，Android 可能会停止 SecondPhone。请连接数据线并运行 secondphone update，或点按“打开”：将电池设为“无限制”，并关闭未使用时暂停应用的设置。</string>
+    <string name="warning_background_restricted">SecondPhone 的电池设置为“受限”，Android 可能会在后台停止它。请点按“打开”，在“电池”中选择“无限制”。</string>
 
     <!-- Home Connect Card -->
     <string name="pairing_code_label">配对码</string>

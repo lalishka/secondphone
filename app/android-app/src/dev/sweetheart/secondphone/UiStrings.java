@@ -60,7 +60,7 @@ interface UiStrings {
         RELAY_SETUP_PROMPT("relay_setup_prompt"),
         STATUS_STARTING("status_starting"),
         WARNING_SETUP_INCOMPLETE("warning_setup_incomplete"),
-        WARNING_BACKGROUND_LIMITED("warning_background_limited"),
+        WARNING_BACKGROUND_RESTRICTED("warning_background_restricted"),
         PAIRING_RESET_REQUIRED("pairing_reset_required"),
         PAIRING_LOCK_LESS_THAN_MINUTE("pairing_lock_less_than_minute"),
         MCP_URL_PLACEHOLDER("mcp_url_placeholder"),

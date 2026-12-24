@@ -77,7 +77,7 @@
 
     <!-- Home Warning Banner -->
     <string name="warning_setup_incomplete">Configuración incompleta · %1$d/5 listos</string>
-    <string name="warning_background_limited">Android puede detener SecondPhone mientras nadie lo usa. Conecta el cable y ejecuta secondphone update, o toca Abrir: pon Batería en Sin restricciones y desactiva la pausa de la app cuando no se usa.</string>
+    <string name="warning_background_restricted">La batería de SecondPhone está en Restringida, así que Android puede detenerlo en segundo plano. Toca Abrir y elige Sin restricciones en Batería.</string>
 
     <!-- Home Connect Card -->
     <string name="pairing_code_label">Código de emparejamiento</string>
