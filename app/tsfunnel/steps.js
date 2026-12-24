@@ -94,12 +94,16 @@ function closeKeyboard(known) {
   return true;
 }
 
-// The one field a label, hint, description or id names, as {to: its target, was: the text in it, when
-// that can be seen}. A field called just that goes before those that only contain it; between several
+// The one field a label, hint, description or id names, as {to: its target, id: its node_id, was: the
+// text in it, when that can be seen, looks: what it is known by}. A field called just that goes before those that only contain it; between several
 // of a kind nothing is chosen.
 function field(t) {
   var byName = typeof t === "string", ways = byName ? ["hint", "desc", "text", "res_id"] : [""];
-  function inside(m) { return m.password || typeof m.text !== "string" ? undefined : m.text; }
+  function found(to, f, more) {
+    var m = f.m;
+    return {to: to, id: m.node_id, was: m.password || typeof m.text !== "string" ? undefined : m.text,
+      looks: JSON.stringify([f.way, !!f.exact, m.hint, m.desc, m.res_id, m["class"], more])};
+  }
   function same(a) { return String(a || "").trim().toLowerCase() === t.trim().toLowerCase(); }
   for (var n = 0; n < 9; n++) {
     var any = [], seen = {}, reads = {};
@@ -109,7 +113,7 @@ function field(t) {
       matches(q).filter(function (m) { return m.editable; }).forEach(function (m, at) {
         var id = m.node_id === undefined ? way + at : m.node_id;
         if (!seen[id]) {
-          seen[id] = {m: m, target: merge(q, {index: at})};
+          seen[id] = {m: m, way: way, target: merge(q, {index: at})};
           any.push(seen[id]);
           if (m.node_id !== undefined) reads[Math.floor(m.node_id / 1000)] = true;
         }
@@ -118,10 +122,13 @@ function field(t) {
     });
     // The phone read the screen anew in between: the same field has two numbers now. Look again.
     if (Object.keys(reads).length > 1 && n < 8) { sleep(100); continue; }
-    if (!byName && any.length) return {to: {target: t}, was: any.length === 1 ? inside(any[0].m) : undefined};
+    if (!byName && any.length) {
+      var one = any[t.index === undefined ? 0 : t.index];
+      return one && (any.length === 1 || t.index !== undefined) ? found({target: t}, one, any.length) : {to: {target: t}};
+    }
     var exact = any.filter(function (f) { return f.exact; });
     if (exact.length) any = exact;
-    if (any.length === 1) return {to: {node_id: any[0].m.node_id}, was: inside(any[0].m)};
+    if (any.length === 1) return found({node_id: any[0].m.node_id}, any[0]);
     if (any.length > 1) {
       fail("ambiguous_selector", any.length + " fields match", any.slice(0, 8).map(function (f) { return merge(f.m, {target: f.target}); }));
     }
@@ -149,18 +156,22 @@ function entered(text, r) {
 }
 
 // Types into the field t names. A page that has just come up gives its fields new numbers, or does not
-// take a text yet: the phone says not_sent, and the field is looked for again where it was. After a
-// refusal by the field itself only once, and only if it is seen to hold what it held before.
+// take a text yet: the phone says not_sent, and the same field is looked for again where it was. If
+// what is there now is not seen to be that field, the first answer stands. After a refusal by the field
+// itself this happens only once, and only if it is seen to hold what it held before.
 function typeInto(t, what) {
-  for (var n = 0, refused = false, was; ; n++) {
-    var f = field(t);
-    if (refused && (was === undefined || f.was !== was)) throw refused;
-    try { return type(merge(merge(merge(what, f.to), FAST), inPlace())); }
+  var f = field(t), looks = f.looks, to = f.to, first, refused = false, was;
+  for (var n = 0; ; n++) {
+    try { return type(merge(merge(merge(what, to), FAST), inPlace())); }
     catch (e) {
       if (e.outcome !== "not_sent" || n >= 4 || e.code !== "stale_node" && (e.code !== "set_text_failed" || refused)) throw e;
-      if (e.code === "set_text_failed") { refused = e; was = f.was; }
-      sleep(250);
+      first = first || e;
+      if (e.code === "set_text_failed") { refused = true; was = f.was; }
     }
+    sleep(250);
+    try { f = field(t); } catch (e) { throw e.code === "app_changed" ? e : first; }
+    if (!looks || f.looks !== looks || f.id === undefined || refused && (was === undefined || f.was !== was)) throw first;
+    to = {node_id: f.id};
   }
 }
 

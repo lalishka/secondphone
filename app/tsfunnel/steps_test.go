@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -583,6 +584,80 @@ func TestStepsTypeOnAPageThatJustCameUp(t *testing.T) {
 				t.Errorf("%d attempts, %v: %s", types.Load(), b.list(), text)
 			}
 		})
+	}
+}
+
+// The field that is looked for again must be seen to be the one that was chosen first.
+func TestStepsTypeAgainOnlyIntoTheSameField(t *testing.T) {
+	field := func(more ...any) map[string]any {
+		f := step("class", "EditText", "editable", true, "text", "", "hint", "Name", "desc", "", "res_id", "a:id/n", "bounds", []any{0, 0, 9, 9})
+		for i := 0; i < len(more); i += 2 {
+			f[more[i].(string)] = more[i+1]
+		}
+		return f
+	}
+	company := field("hint", "Company Name")
+	for _, c := range []struct {
+		name          string
+		into          any
+		before, after []map[string]any
+		types         int
+	}{
+		{"the same one", "Name", []map[string]any{field()}, []map[string]any{field()}, 2},
+		{"the same one, elsewhere by now", "Name", []map[string]any{field()}, []map[string]any{field("bounds", []any{0, 50, 9, 59})}, 2},
+		{"one that only contains the name", "Name", []map[string]any{field(), company}, []map[string]any{company}, 1},
+		{"the name is its description now", "Name", []map[string]any{field()}, []map[string]any{field("hint", "", "desc", "Name")}, 1},
+		{"another id", "Name", []map[string]any{field()}, []map[string]any{field("res_id", "a:id/other")}, 1},
+		{"another description", "Name", []map[string]any{field()}, []map[string]any{field("desc", "of the company")}, 1},
+		{"another class", "Name", []map[string]any{field()}, []map[string]any{field("class", "AutoCompleteTextView")}, 1},
+		{"two by now", "Name", []map[string]any{field()}, []map[string]any{field(), field("res_id", "a:id/other")}, 1},
+		{"a selector, the same one", step("hint", "Name"), []map[string]any{field()}, []map[string]any{field()}, 2},
+		{"a selector, another one", step("hint", "Name"), []map[string]any{field()}, []map[string]any{company}, 1},
+		{"an index, the same one", step("hint", "Name", "index", 1), []map[string]any{field("res_id", "a:id/1"), field()}, []map[string]any{field("res_id", "a:id/1"), field()}, 2},
+		{"an index, one is gone", step("hint", "Name", "index", 1), []map[string]any{field("res_id", "a:id/1"), field()}, []map[string]any{field()}, 1},
+		{"an index, another order", step("hint", "Name", "index", 0), []map[string]any{field("res_id", "a:id/1"), field()}, []map[string]any{field(), field("res_id", "a:id/1")}, 1},
+		{"an index, one of three", step("hint", "Name", "index", 0), []map[string]any{field(), field()}, []map[string]any{field(), field(), field()}, 1},
+	} {
+		for _, code := range []string{"stale_node", "set_text_failed"} {
+			t.Run(c.name+", "+code, func(t *testing.T) {
+				t.Parallel()
+				var types atomic.Int32
+				s := stepScreen{texts: []string{"A"}}
+				app, b := newScriptApp(t, s.answer(func(req bridgeRequest) any {
+					switch req.Action {
+					case "type":
+						if types.Add(1) == 1 {
+							return step("outcome", outcomeNotSent, "error_code", code, "error", "x")
+						}
+					case "find":
+						now := c.before
+						if types.Load() > 0 {
+							now = c.after
+						}
+						ms := []any{}
+						for at, f := range now {
+							for _, k := range []string{"hint", "desc", "text", "res_id"} {
+								if q, _ := req.Params[k].(string); q != "" && strings.Contains(f[k].(string), q) {
+									m := maps.Clone(f)
+									m["node_id"] = 1001 + int(types.Load())*1000 + at
+									ms = append(ms, m)
+								}
+							}
+						}
+						return step("package", "app.one", "window", 5, "count", len(ms), "matches", ms)
+					}
+					return nil
+				}))
+				out, text, _, _ := runSteps(t, app, fullCaller, step("steps", []any{step("type", "demo", "into", c.into)}))
+				var want any
+				if c.types == 1 {
+					want = code
+				}
+				if out["error_code"] != want || int(types.Load()) != c.types {
+					t.Errorf("%d attempts, want %d, %v: %s", types.Load(), c.types, b.list(), text)
+				}
+			})
+		}
 	}
 }
 
