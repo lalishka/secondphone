@@ -94,10 +94,12 @@ function closeKeyboard(known) {
   return true;
 }
 
-// The one field a label, hint, description or id names. A field called just that goes before those
-// that only contain it; between several of a kind nothing is chosen.
+// The one field a label, hint, description or id names, as {to: its target, was: the text in it, when
+// that can be seen}. A field called just that goes before those that only contain it; between several
+// of a kind nothing is chosen.
 function field(t) {
   var byName = typeof t === "string", ways = byName ? ["hint", "desc", "text", "res_id"] : [""];
+  function inside(m) { return m.password || typeof m.text !== "string" ? undefined : m.text; }
   function same(a) { return String(a || "").trim().toLowerCase() === t.trim().toLowerCase(); }
   for (var n = 0; n < 9; n++) {
     var any = [], seen = {}, reads = {};
@@ -116,10 +118,10 @@ function field(t) {
     });
     // The phone read the screen anew in between: the same field has two numbers now. Look again.
     if (Object.keys(reads).length > 1 && n < 8) { sleep(100); continue; }
-    if (!byName && any.length) return {target: t};
+    if (!byName && any.length) return {to: {target: t}, was: any.length === 1 ? inside(any[0].m) : undefined};
     var exact = any.filter(function (f) { return f.exact; });
     if (exact.length) any = exact;
-    if (any.length === 1) return {node_id: any[0].m.node_id};
+    if (any.length === 1) return {to: {node_id: any[0].m.node_id}, was: inside(any[0].m)};
     if (any.length > 1) {
       fail("ambiguous_selector", any.length + " fields match", any.slice(0, 8).map(function (f) { return merge(f.m, {target: f.target}); }));
     }
@@ -144,6 +146,22 @@ function entered(text, r) {
   if (r.value_matches === true) return;
   if (typeof r.value !== "string") fail("value_unconfirmed", "the text was typed, but the field does not show whether it is in");
   if (!setOut(text, r.value)) fail("value_mismatch", "the field shows another text than the one typed");
+}
+
+// Types into the field t names. A page that has just come up gives its fields new numbers, or does not
+// take a text yet: the phone says not_sent, and the field is looked for again where it was. After a
+// refusal by the field itself only once, and only if it is seen to hold what it held before.
+function typeInto(t, what) {
+  for (var n = 0, refused = false, was; ; n++) {
+    var f = field(t);
+    if (refused && (was === undefined || f.was !== was)) throw refused;
+    try { return type(merge(merge(merge(what, f.to), FAST), inPlace())); }
+    catch (e) {
+      if (e.outcome !== "not_sent" || n >= 4 || e.code !== "stale_node" && (e.code !== "set_text_failed" || refused)) throw e;
+      if (e.code === "set_text_failed") { refused = e; was = f.was; }
+      sleep(250);
+    }
+  }
 }
 
 function tap(t) {
@@ -173,8 +191,8 @@ function run(s) {
   } else if (s.x !== undefined) {
     click(merge({x: s.x, y: s.y}, merge(s.screenshot_id ? {coord_space: "screenshot", screenshot_id: s.screenshot_id} : {}, FAST)));
   } else if (s.type !== undefined) {
-    var into = s.into === undefined ? {} : field(s.into);
-    r = type(merge(merge(merge({text: s.type, submit: !!s.enter}, into), FAST), inPlace()));
+    var what = {text: s.type, submit: !!s.enter};
+    r = s.into === undefined ? type(merge(what, FAST)) : typeInto(s.into, what);
     entered(s.type, r);
     typed = !s.enter;
     typedIn = base.app || app;
@@ -192,10 +210,10 @@ function run(s) {
   } else {
     if (waitStill({timeout_ms: s.ms || 4000}).settled !== true) fail("not_still", "the screen kept moving");
   }
-  // These are there to leave the app, and a tap at a place or a key may do so too: what was typed
-  // before says nothing about the app the next step is in.
+  // These are there to leave the app, and a tap at a place may do so too: what was typed before says
+  // nothing about the app the next step is in. An editing key and Enter are not.
   if (s.open !== undefined || s.url !== undefined || /^(back|home|recents)$/.test(s.key)) typed = false;
-  if (!typed || s.x !== undefined || s.key !== undefined) typedIn = "";
+  if (!typed || s.x !== undefined) typedIn = "";
 }
 
 // Candidates as the answer can use them: their node_ids belong to a screen that is read again after this.
@@ -207,13 +225,13 @@ function usable(list, t) {
     return q;
   }
   function placed(q, c) {
-    var target;
+    var at = [];
     try {
-      find(q, {settle: "none"}).matches.filter(function (m) { return m.editable; }).forEach(function (m, at) {
-        if (String(m.bounds) === String(c.bounds)) target = merge(q, {index: at});
+      find(q, {settle: "none"}).matches.filter(function (m) { return m.editable; }).forEach(function (m, n) {
+        if (String(m.bounds) === String(c.bounds)) at.push(n);
       });
     } catch (e) {}
-    return target;
+    return at.length === 1 ? merge(q, {index: at[0]}) : null;
   }
   return list.map(function (c, at) {
     if (c.node_id === undefined && t === undefined) return c;   // apps

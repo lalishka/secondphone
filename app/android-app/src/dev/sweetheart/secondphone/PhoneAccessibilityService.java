@@ -303,35 +303,38 @@ public class PhoneAccessibilityService extends AccessibilityService {
         node.getBoundsInScreen(r);
         int[] size = screenSize();
         if (!r.intersect(0, 0, size[0], size[1]) || r.width() < 4 || r.height() < 4) return null;
-        Rect page = pageBounds(node);
-        if (page != null && (!r.intersect(page) || r.width() < 4 || r.height() < 4)) return null;
-        return r;
+        r.bottom = Math.min(r.bottom, pageEnd(node));
+        return r.height() < 4 ? null : r;
     }
 
     /**
-     * Where the web page a DOM node belongs to is on screen, or null for a node that is not in a
-     * page or whose page reports no size. With the keyboard open, Chrome shrinks the page to what
-     * is left above its own bar over the keyboard and goes on reporting the items below as visible,
-     * with bounds that reach under that bar. The bar is in Chrome's own window, so
+     * How far down the web page a DOM node belongs to can be touched while a keyboard is open. Chrome
+     * ends the page above its own bar over the keyboard then, and goes on reporting the items below as
+     * visible, with bounds that reach under that bar. The bar is in Chrome's own window, so
      * {@link #rejectIfCovered}, which compares windows, does not see it.
+     *
+     * Only an end right above the keyboard is believed. Without one, a page that was scrolled can be
+     * said to end far too high up, with free items below.
      */
-    private static Rect pageBounds(AccessibilityNodeInfo node) {
-        Rect shown = null;
+    private int pageEnd(AccessibilityNodeInfo node) {
+        Rect ime = imeBounds(windowsSafe());
+        if (ime == null) return Integer.MAX_VALUE;
+        float bar = KEYBOARD_BAR_DP * getResources().getDisplayMetrics().density;
         AccessibilityNodeInfo cur = node.getParent();
         for (int up = 0; up < PAGE_DEPTH && cur != null; up++) {
             if (isWebPage(cur)) {
                 cur.refresh(); // a page grows back when the keyboard closes; an old size would refuse a free item
                 Rect b = new Rect();
                 cur.getBoundsInScreen(b);
-                if (b.width() >= 4 && b.height() >= 4) {
-                    if (shown == null) shown = b;
-                    else if (!shown.intersect(b)) return new Rect(); // a frame scrolled out of its page
-                }
+                if (b.height() >= 4 && b.bottom <= ime.top && ime.top - b.bottom <= bar) return b.bottom;
             }
             cur = cur.getParent();
         }
-        return shown;
+        return Integer.MAX_VALUE;
     }
+
+    /** The most a browser puts between its page and the keyboard; Chrome's bar takes 48. */
+    private static final int KEYBOARD_BAR_DP = 80;
 
     /** How far up a node looks for the page it is in. */
     private static final int PAGE_DEPTH = 60;
@@ -349,13 +352,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (!r.intersect(0, 0, size[0], size[1]) || r.width() < 4 || r.height() < 4) {
             return BridgeException.notSent("not_visible", what + " is off screen.").withScreen();
         }
-        boolean keyboard = imeBounds(windowsSafe()) != null;
-        return BridgeException.notSent("obscured", what + (keyboard
-                        ? " is under the keyboard or the bar on top of it."
-                        : " is outside the part of the page that is on screen."))
-                .put("hint", keyboard
-                        ? "Close the keyboard with phone_global_action back, then retry."
-                        : "Scroll it into view, then retry.")
+        return BridgeException.notSent("obscured", what + " is under the keyboard or the bar on top of it.")
+                .put("hint", "Close the keyboard with phone_global_action back, then retry.")
                 .withScreen();
     }
 

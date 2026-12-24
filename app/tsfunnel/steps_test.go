@@ -253,6 +253,16 @@ func TestStepsStopAtWhatIsNotConfirmed(t *testing.T) {
 			}
 			return nil
 		}, "no_focused_field", false},
+		{"two fields with the same hint in one place", send("type", "abc"), func(req bridgeRequest) any {
+			a, b := name("hint", 11), name("hint", 11)
+			if req.Action == "type" {
+				return step("outcome", outcomeNotSent, "error_code", "no_focused_field", "error", "x", "candidates", []any{a, b})
+			}
+			if req.Params["hint"] == "Name" {
+				return find(a, b)(req)
+			}
+			return nil
+		}, "no_focused_field", false},
 		{"an amount gets its commas", send("type", "12000"), typed("value", "₩12,000", "value_matches", false), nil, nil},
 		{"an amount of another size", send("type", "1000"), typed("value", "10.00", "value_matches", false), "value_mismatch", true},
 		{"an amount with a comma for the point", send("type", "1000"), typed("value", "10,00", "value_matches", false), "value_mismatch", true},
@@ -322,7 +332,11 @@ func TestStepsStopAtWhatIsNotConfirmed(t *testing.T) {
 			if strings.Contains(hint, "node_id") {
 				t.Errorf("hint: %s", hint)
 			}
-			if (c.code == "ambiguous_selector" || c.code == "no_focused_field") && len(list(out["candidates"])) != 2 {
+			want := 2
+			if strings.HasSuffix(c.name, "the same hint in one place") {
+				want = 0 // nothing tells them apart
+			}
+			if (c.code == "ambiguous_selector" || c.code == "no_focused_field") && len(list(out["candidates"])) != want {
 				t.Errorf("candidates: %v", out["candidates"])
 			}
 		})
@@ -478,6 +492,95 @@ func TestStepsGoOnInTheAppAStepOpened(t *testing.T) {
 				if want := map[string]float64{"type": 5, "click": 6}[a]; want != 0 && p["x"] == nil && (p["careful"] != true || p["in_window"] != want) {
 					t.Errorf("%s went out with %v", a, p)
 				}
+			}
+		})
+	}
+}
+
+// An editing key, or Enter, is no way to another app: what was typed still says which app comes next.
+func TestStepsKeepTheirAppAcrossEditingKeys(t *testing.T) {
+	for _, k := range []string{"backspace", "dpad_left", "select_all", "enter"} {
+		t.Run(k, func(t *testing.T) {
+			t.Parallel()
+			for _, leaves := range []bool{true, false} {
+				var left atomic.Bool
+				where := func() map[string]any {
+					if left.Load() {
+						return step("package", "app.two", "window", 6, "ime_visible", true)
+					}
+					return step("package", "app.one", "window", 5, "ime_visible", true)
+				}
+				s := stepScreen{texts: []string{"A"}}
+				app, b := newScriptApp(t, s.answer(func(req bridgeRequest) any {
+					switch req.Action {
+					case "key":
+						left.Store(leaves)
+					case "find":
+						out := where()
+						out["count"], out["matches"] = 1, []any{step("node_id", 1, "hint", "Name", "text", "A", "class", "EditText", "editable", true, "bounds", []any{0, 0, 9, 9})}
+						return out
+					case "get_tree":
+						return step("screen", where())
+					}
+					return nil
+				}))
+				out, text, _, _ := runSteps(t, app, fullCaller, step("steps", []any{step("type", "demo", "into", "Name"), step("key", k), step("tap", "A")}))
+				if !leaves && out["ok"] != true || leaves && (out["error_code"] != "app_changed" || b.count("click")+b.count("global_action") != 0) {
+					t.Errorf("leaves %v, %v: %s", leaves, b.list(), text)
+				}
+			}
+		})
+	}
+}
+
+// A page that has just come up gives its fields new numbers, or does not take a text yet. Nothing went in
+// then, and the field is looked for once more, in the same app and window.
+func TestStepsTypeOnAPageThatJustCameUp(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		codes []string // what the first attempts are told
+		after string   // the field's text after them
+		win   int      // its window after them
+		pw    bool
+		code  any
+		types int
+	}{
+		{"old numbers", []string{"stale_node", "stale_node"}, "old", 5, false, nil, 3},
+		{"another window by then", []string{"stale_node"}, "old", 6, false, "app_changed", 1},
+		{"it never ends", []string{"stale_node", "stale_node", "stale_node", "stale_node", "stale_node", "stale_node", "stale_node", "stale_node"}, "old", 5, false, "stale_node", 5},
+		{"not taken once", []string{"set_text_failed"}, "old", 5, false, nil, 2},
+		{"not taken twice", []string{"set_text_failed", "set_text_failed"}, "old", 5, false, "set_text_failed", 2},
+		{"not taken, but another text by now", []string{"set_text_failed"}, "olddemo", 5, false, "set_text_failed", 1},
+		{"not taken, and nobody can see the text", []string{"set_text_failed"}, "old", 5, true, "set_text_failed", 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			var types atomic.Int32
+			s := stepScreen{texts: []string{"A"}}
+			app, b := newScriptApp(t, s.answer(func(req bridgeRequest) any {
+				n := int(types.Load())
+				switch {
+				case req.Action == "type":
+					types.Add(1)
+					if n < len(c.codes) {
+						return step("outcome", outcomeNotSent, "error_code", c.codes[n], "error", "x")
+					}
+				case req.Action == "find" && req.Params["hint"] == "Name":
+					text, win := "old", 5
+					if n > 0 {
+						text, win = c.after, c.win
+					}
+					m := step("node_id", 1001+n*1000, "hint", "Name", "text", text, "class", "EditText", "editable", true, "bounds", []any{0, 0, 9, 9})
+					if c.pw {
+						m["password"] = true
+					}
+					return step("package", "app.one", "window", win, "count", 1, "matches", []any{m})
+				}
+				return nil
+			}))
+			out, text, _, _ := runSteps(t, app, fullCaller, step("steps", []any{step("type", "demo", "into", "Name")}))
+			if out["error_code"] != c.code || int(types.Load()) != c.types {
+				t.Errorf("%d attempts, %v: %s", types.Load(), b.list(), text)
 			}
 		})
 	}

@@ -527,17 +527,40 @@ public class GesturesAndKeysTest {
         assertEquals(key.toString(), "sent", key.optString("outcome"));
     }
 
-    /** A page in a page, as an iframe is: only what both leave on screen can be touched. */
-    @Test public void aFrameInAPageCutsOffWhatIsOutsideIt() throws Exception {
-        for (int[] c : new int[][] {{230, 258, 0}, {190, 258, 205}, {60, 100, 80}}) {
+    /**
+     * What Chrome reported on a Galaxy, 2026-12-24. After phone_scroll without a keyboard the page is said to
+     * end as far too high up as it was scrolled, while its items are where they are said to be. With the
+     * keyboard open its end is right, at every place the page was scrolled to.
+     */
+    @Config(qualifiers = "w360dp-h800dp-xxhdpi")
+    @Test public void onlyThePageEndAtTheKeyboardIsBelieved() throws Exception {
+        int open = 1374, none = 0;
+        Object[][] cases = {
+                // what, keyboard top, page end, item, where the tap goes (0: refused)
+                {"scrolled by 534", none, 1722, new Rect(87, 1956, 963, 2115), 2035},
+                {"scrolled by 534, across that end", none, 1722, new Rect(54, 1650, 1026, 1770), 1710},
+                {"scrolled twice", none, 1887, new Rect(54, 1896, 1026, 2016), 1956},
+                {"not scrolled", none, 2256, new Rect(54, 1443, 1026, 1563), 1503},
+                {"keyboard, free", open, 1230, new Rect(54, 513, 1026, 660), 586},
+                {"keyboard, free after a scroll", open, 1230, new Rect(54, 1116, 1026, 1230), 1173},
+                {"keyboard, partly covered", open, 1230, new Rect(54, 1130, 1026, 1300), 1180},
+                {"keyboard, covered", open, 1230, new Rect(66, 1230, 114, 2385), 0},
+                {"keyboard, covered after a scroll", open, 1230, new Rect(87, 1230, 963, 1584), 0},
+                {"an end that cannot be the keyboard's", open, 696, new Rect(54, 900, 1026, 1000), 950},
+        };
+        for (Object[] c : cases) {
+            Rect b = (Rect) c[3];
             a.clear();
-            a.app("Browser", Node.of(APP, "android.webkit.WebView", 0, 40, 320, 420)
-                    .add(Node.of(APP, "android.webkit.WebView", 0, 60, 320, 220)
-                            .add(Node.of(APP, "Button", 10, c[0], 60, c[1]).text("Item").click())));
+            if ((int) c[1] > 0) a.window(AccessibilityWindowInfo.TYPE_INPUT_METHOD, "Keyboard", new Rect(0, (int) c[1], 1080, 2256), null);
+            Node root = Node.of(APP, "FrameLayout", 0, 0, 1080, 2400)
+                    .add(Node.of(APP, "android.webkit.WebView", 0, 246, 1080, (int) c[2])
+                            .add(Node.of(APP, "Button", b.left, b.top, b.right, b.bottom).text("Item").click()));
+            AccessibilityWindowInfo w = a.app("Browser", root);
+            shadowOf(w).setBoundsInScreen(new Rect(0, 0, 1080, 2400));
             shadowOf(a.service).getGesturesDispatched().clear();
-            JSONObject out = runWithGestures("click", new JSONObject().put("text", "Item").put("return_tree", false), c[2] == 0 ? 0 : 1, false);
-            assertEquals(out.toString(), c[2] == 0 ? "obscured" : "", out.optString("error_code"));
-            assertEquals(out.toString(), c[2], out.optInt("y"));
+            JSONObject out = runWithGestures("click", new JSONObject().put("text", "Item").put("return_tree", false), (int) c[4] == 0 ? 0 : 1, false);
+            assertEquals(c[0] + ": " + out, (int) c[4] == 0 ? "obscured" : "", out.optString("error_code"));
+            assertEquals(c[0] + ": " + out, c[4], out.optInt("y"));
         }
     }
 
