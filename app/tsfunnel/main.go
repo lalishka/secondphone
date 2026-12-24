@@ -77,6 +77,8 @@ type App struct {
 	// Android persists pause. Only recovery and minimal status remain
 	// available to existing MCP clients while it is on.
 	paused atomic.Bool
+	// pauses counts them, so that a run notices one that was over before it looked.
+	pauses atomic.Int64
 	// hubUpdates: the hub may start this phone's update (the app's setting, update_gate.go).
 	hubUpdates atomic.Bool
 	// agentConn: a connected AI may approve and revoke connections (the app's

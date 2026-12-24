@@ -192,6 +192,30 @@ func TestScriptStopsWhenPaused(t *testing.T) {
 	}
 }
 
+// The owner presses Pause and then Cancel. What ran is over all the same, however short that was: the owner may
+// have touched the screen, and the next step was meant for the one before.
+func TestPauseEndsARunEvenIfResumedAtOnce(t *testing.T) {
+	press := func(app *App) func(bridgeRequest) any {
+		return func(req bridgeRequest) any {
+			if req.Action == "click" {
+				app.setPaused(true)
+				app.setPaused(false)
+			}
+			return nil
+		}
+	}
+	var app *App
+	app, b := newScriptApp(t, func(req bridgeRequest) any { return press(app)(req) })
+	out := runTestScript(t, app, fullCaller, `try { click("a"); } catch (e) {} try { click("b"); } catch (e) {} return 1;`, nil)
+	if out["error_code"] != "paused" || b.count("click") != 1 {
+		t.Fatalf("%d clicks, script = %v", b.count("click"), out)
+	}
+	// The next call is as good as any.
+	if out = runTestScript(t, app, fullCaller, `return 1;`, nil); out["ok"] != true {
+		t.Errorf("after Cancel: %v", out)
+	}
+}
+
 func TestScriptCapsInputs(t *testing.T) {
 	app, b := newScriptApp(t, nil)
 	out := runTestScript(t, app, fullCaller, `for (;;) { try { click("a"); } catch (e) {} }`, nil)

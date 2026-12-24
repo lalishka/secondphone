@@ -536,6 +536,10 @@ func TestPausedRecoveryOnly(t *testing.T) {
 	if status["paused"] != true || !strings.Contains(optString(status, "hint"), "phone_resume") || len(status) != 2 {
 		t.Errorf("paused status: %v", status)
 	}
+	// The owner may only be deciding (Pause, then Cancel), so an AI is told how to go on afterwards.
+	if hint := optString(status, "hint"); !strings.Contains(hint, "phone_status") || !strings.Contains(hint, "read the screen") {
+		t.Errorf("paused hint: %s", hint)
+	}
 	for i := 1; i <= 3; i++ {
 		if resultText(t, replies[i])["error_code"] != "paused" {
 			t.Errorf("paused tool ran: %v", replies[i])

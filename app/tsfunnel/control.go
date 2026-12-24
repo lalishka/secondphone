@@ -78,6 +78,7 @@ func (a *App) setPaused(paused bool) bool {
 		return false
 	}
 	if paused {
+		a.pauses.Add(1)
 		a.cancelForwards()
 		a.mu.Lock()
 		a.endUsbArmLocked()

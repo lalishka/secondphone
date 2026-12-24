@@ -166,7 +166,8 @@ type scriptRun struct {
 	attempts   int
 	delivered  int
 	uncertain  bool
-	stepSent   bool // whether the step of steps.js that runs has sent its input
+	pauses     int64 // App.pauses when the run started
+	stepSent   bool  // whether the step of steps.js that runs has sent its input
 	failure    *scriptFailure
 	editStatus map[string]any
 
@@ -206,7 +207,7 @@ func (a *App) runScript(parent context.Context, opts scriptOptions) map[string]a
 	if opts.MaxMutating > maxScriptMutating {
 		opts.MaxMutating = maxScriptMutating
 	}
-	s := &scriptRun{a: a, opts: opts, outputs: map[string]any{}, start: opts.Start}
+	s := &scriptRun{a: a, opts: opts, outputs: map[string]any{}, start: opts.Start, pauses: a.pauses.Load()}
 	s.end = s.start.Add(opts.Timeout)
 	s.parent = parent
 	s.ctx, s.cancel = context.WithDeadline(parent, s.end)
@@ -235,7 +236,7 @@ func (a *App) runScript(parent context.Context, opts scriptOptions) map[string]a
 	go s.watch(parent, done)
 	defer close(done)
 
-	if a.isPaused() {
+	if s.paused() {
 		s.stop("paused", pausedMessage, "")
 	}
 	val, runErr := s.runProgram(prog)
@@ -263,6 +264,12 @@ func (s *scriptRun) runProgram(prog *goja.Program) (val goja.Value, err error) {
 	return s.vm.RunProgram(prog)
 }
 
+// paused reports whether the owner pressed Pause since the run started. Resumed by now or not, the run is over:
+// the owner may have used the phone, and what is left was meant for the screen before that.
+func (s *scriptRun) paused() bool {
+	return s.a.isPaused() || s.a.pauses.Load() != s.pauses
+}
+
 // watch interrupts the script on timeout, cancellation, pause or runaway
 // memory. It runs until done is closed.
 func (s *scriptRun) watch(parent context.Context, done chan struct{}) {
@@ -282,7 +289,7 @@ func (s *scriptRun) watch(parent context.Context, done chan struct{}) {
 			s.stopForContext("")
 			return
 		case <-t.C:
-			if s.a.isPaused() {
+			if s.paused() {
 				s.stop("paused", pausedMessage, "")
 				return
 			}
@@ -506,7 +513,7 @@ func fitsScriptResult(out map[string]any) bool {
 // canExposeScreen reports whether the script is still allowed to return a
 // failure screen summary (neither stopped, cancelled, paused, off, nor revoked).
 func (s *scriptRun) canExposeScreen() bool {
-	return s.aborted() == nil && s.ctx.Err() == nil && !s.a.isPaused() &&
+	return s.aborted() == nil && s.ctx.Err() == nil && !s.paused() &&
 		!revokedContext(s.ctx) && !s.a.callerRevoked(s.opts.Caller)
 }
 
@@ -1201,7 +1208,7 @@ func (s *scriptRun) preflight(name string, mutating bool) bool {
 		s.stopForContext(name)
 		return false
 	}
-	if s.a.isPaused() {
+	if s.paused() {
 		s.stop("paused", pausedMessage, name)
 		return false
 	}

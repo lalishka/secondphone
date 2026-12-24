@@ -387,7 +387,7 @@ func (s *scriptRun) noteStepInput(name string) {
 
 // mayLook reports whether the caller may still be shown the screen.
 func (s *scriptRun) mayLook() bool {
-	return s.parent.Err() == nil && !s.a.isPaused() && !revokedContext(s.parent) && !s.a.callerRevoked(s.opts.Caller)
+	return s.parent.Err() == nil && !s.paused() && !revokedContext(s.parent) && !s.a.callerRevoked(s.opts.Caller)
 }
 
 // endScreen reads the screen the steps ended on. After a stop by a protection
