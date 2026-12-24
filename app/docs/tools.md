@@ -319,15 +319,21 @@ AI in between, which is where most of the time goes.
 - **Steps.** `{open}`, `{url}`, `{tap}` (text or selector), `{x, y, screenshot_id}`, `{type, into, enter}`,
   `{scroll, until}`, `{key}`, `{wait, ms}`, `{gone, ms}`, `{still, ms}`; 1 to 30 of them. The whole list is
   checked before the first step runs. `steps` and `code` cannot be combined.
-- **Checks.** A step waits for its target (4 s for a tap). A check box, radio or switch must change when it
-  is tapped (`no_effect`). An open keyboard is closed before a tap. A step that does not work ends the run.
-- **Answer.** `ok`, `done`, `of`, `outcome`, on a failure `stopped_at` and `error_code`, then the screen as it
-  is now. If the screen is one picture (a game, a map), a screenshot comes along, and a step that names
-  something there ends with `picture_only` after about a second instead of waiting the whole time.
+- **Checks.** A tap waits up to 4 s for its target, then until the target itself has come to rest
+  (`still_moving`); other things may go on moving. A check box, radio or switch must change (`no_effect`).
+  After typing, the field must show the text (`value_mismatch`, `value_unconfirmed`); a phone number or an
+  amount that the field only sets out differently counts as the same. A keyboard that an earlier step opened,
+  or that covers the target, is closed first; if that leaves the app, nothing is tapped (`app_changed`). A step
+  that is not known to have worked ends the run.
+- **Answer.** `ok`, `done`, `of`, `outcome`, on a failure `stopped_at`, `error_code` and `step_sent` (whether that
+  step's input went out), then the screen as it is now. If the screen is one picture (a game, a map), a
+  screenshot comes along. A step that names something there ends with `picture_only`: after about a second
+  where a drawing is all a page has, otherwise after the whole wait, because the screen may still be loading.
 - **`expect`.** Looked for once the steps are done. If it is not found the answer is `ok: true,
   expect: false`: nothing has to be done again. Only texts in the tree count, and the choice in a web page's
-  select is not in it.
-- **Never twice.** After an input whose delivery is `unknown`, the run ends. No step is repeated by itself.
+  select is not in it. `expect: null` with `expect_error` means that nobody could look.
+- **Never twice.** After an input whose delivery is `unknown`, the run ends. No step is repeated by itself. Sending
+  the same call again would run it again: look at the screen and `phone_status.last_actions` first.
 - **Protections.** Pause, protected apps, scope and the time limit act on every step, as in a script.
 - **Through a hub.** A phone older than 0.4.14 refuses `steps` with `invalid_args`, does nothing, and the
   hint says what to use instead.

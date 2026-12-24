@@ -19,6 +19,16 @@ The earlier baseline measured the full request-to-message interval. Before addin
 
 Remembering site permission covers `log8.kr` and its subdomains in Muse. These are individual measurements on one phone; results vary by assistant, permissions and network. See [the detailed measurements](benchmarks.md), including the two unsuccessful trials and the timing interval for one send.
 
+## Several steps in one call
+
+Much of the time goes into the AI's turns between the steps. An AI that knows the next steps can send them together with `phone_script`, and the phone does them one after another:
+
+```json
+{"steps": [{"open": "Settings"}, {"tap": "Search"}, {"type": "dark mode", "into": "Search"}], "expect": "Dark mode"}
+```
+
+It stops at the first step that is not known to have worked and says which one, why, and what is on the screen. See [the tool reference](../app/docs/tools.md#several-steps-in-one-call).
+
 ## What was checked on SecondPhone v0.1.0
 
 One run on one Galaxy S24+, through the public relay, with Meta Muse. Times include the one-time approval steps, so they are not comparable with the table above.

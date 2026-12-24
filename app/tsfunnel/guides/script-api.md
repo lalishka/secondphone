@@ -79,23 +79,27 @@ Limits: code <= 32 KiB, timeout 30s default (1s–60s), 30 delivered inputs (120
 | --- | --- | --- |
 | `{open: "app"}` | | `launch_failed`, `app_not_found`, `ambiguous_app` |
 | `{url: "https://…"}` | | `blocked_scheme`, `invalid_url` |
-| `{tap: text \| selector}` | | `wait_timeout` (4 s), `picture_only`, `ambiguous_selector`, `obscured`, `no_effect` |
+| `{tap: text \| selector}` | | `wait_timeout` (4 s), `picture_only`, `ambiguous_selector`, `obscured`, `still_moving`, `app_changed`, `no_effect`, `unconfirmed` |
 | `{x, y}` | `screenshot_id` | `out_of_bounds`, `stale_screenshot`, `obscured` |
-| `{type: "text"}` | `into: label \| selector`, `enter: true` | `no_match`, `ambiguous_selector`, `submit_not_sent` |
+| `{type: "text"}` | `into: label \| selector`, `enter: true` | `no_match`, `ambiguous_selector`, `value_mismatch`, `value_unconfirmed`, `submit_not_sent` |
 | `{scroll: "up"\|"down"\|"left"\|"right"}` | `until: "text"` | `reached_end`, `no_match` |
 | `{key: "back"\|"home"\|"recents"\|phone_key key}` | | |
-| `{wait: text \| selector}`, `{gone: "text"}` | `ms` (default 8000, max 10000) | `wait_timeout`, `picture_only` |
-| `{still: true}` | `ms` (default 4000, max 10000) | |
+| `{wait: text \| selector}`, `{gone: "text"}` | `ms` (default 8000, max 10000) | `wait_timeout`; `picture_only` for `wait` |
+| `{still: true}` | `ms` (default 4000, max 10000) | `not_still` |
 
 The answer is the verdict, then the screen now, as a tool result shows it:
 
 ```json
-{"outcome": "sent", "error_code": "wait_timeout", "error": "…", "hint": "Go on from step 3; …", "done": 2, "of": 4, "ok": false, "stopped_at": 3}
+{"outcome": "sent", "error_code": "wait_timeout", "error": "…", "hint": "Go on from step 3; …", "done": 2, "of": 4, "ok": false, "step_sent": false, "stopped_at": 3}
 ```
 
-- `ok` is about the steps. `expect: false` with `ok: true` means all steps were done and the text was not found.
-- With `outcome: "unknown"`, step `stopped_at` may have gone through. No step is ever sent twice by itself.
-- `picture_only` answers, and any run that ends on a screen that is a picture, bring a screenshot and its `screenshot_id`.
+- `ok` is about the steps. `expect: false` with `ok: true` means all steps were done and the text was not found; `expect: null` with `expect_error`, that nobody could look. `screen_error` says why there is no screen.
+- `step_sent` says whether step `stopped_at` had sent its input when the run ended. If so, look at the screen before doing it again.
+- `type` goes on only when the field shows the text. A number that the field only sets out differently (`010-1234-5678`, `12,000`) counts as the same. A password field is compared by length.
+- `wait` takes no `index`. Patterns, links, sizes and coordinates that can never work are refused before the first step.
+- Candidates of `ambiguous_selector` have a `target` to use in `tap` or `into`.
+- With `outcome: "unknown"`, step `stopped_at` may have gone through. No step is ever sent twice by itself; do not send the same `steps` again before you have looked at the screen and `phone_status.last_actions`.
+- `picture_only` answers, and runs that end on a screen that is a picture, bring a screenshot and its `screenshot_id`, or `screenshot_error`.
 - Pause, protected apps, the approved scope and the time limit apply to each step as in `code`; after such a stop there is no screen.
 - A phone older than 0.4.14 behind a hub refuses `steps` before doing anything; use `code` or single tools there.
 

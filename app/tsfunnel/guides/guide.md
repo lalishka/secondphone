@@ -68,18 +68,18 @@ Your own turns take most of the time. As soon as you know the next steps, send t
 | Step | Does |
 | --- | --- |
 | `{"open":"Shop"}` / `{"url":"https://…"}` | Opens an app or a link |
-| `{"tap":"Cart"}` | Waits up to 4 s for a text (or a selector object) and taps it. A check box, radio or switch must change, else `no_effect` |
-| `{"type":"Kim","into":"Name","enter":true}` | Types into the field with that hint, label, text or id; without `into`, into the focused field. `enter` submits |
+| `{"tap":"Cart"}` | Waits up to 4 s for a text (or a selector object), lets it come to rest and taps it. A check box, radio or switch must change, else `no_effect` |
+| `{"type":"Kim","into":"Name","enter":true}` | Types into the field with that hint, label, text or id; without `into`, into the focused field. The field must then show the text, else `value_mismatch` or `value_unconfirmed`. `enter` submits |
 | `{"scroll":"down","until":"Network"}` | One scroll, or on until the text is there |
 | `{"key":"back"}` | `back`, `home`, `recents` or a `phone_key` key |
 | `{"wait":"Done","ms":8000}` / `{"gone":"Loading"}` | Waits until a text is there or gone (10 s at most) |
-| `{"still":true}` | Waits until the picture stops changing |
+| `{"still":true}` | Waits until the picture stops changing, else `not_still` |
 | `{"x":150,"y":400,"screenshot_id":"…"}` | Taps a place on that picture (without `screenshot_id`, screen pixels) |
 
-- All steps are checked before the first one runs. The first that does not work ends the run: `ok:false`, `done`, `of`, `stopped_at`, `error_code`, and the screen at that moment. Go on from `stopped_at` and never send the steps before it again.
-- `picture_only` means the screen is a picture without names (game, map, canvas). It comes with a screenshot: tap by `x`,`y`.
-- `expect` is looked for at the end. `ok:true, expect:false` means every step was done and only that text was not found: judge by the screen, do not run the steps again. Pick a text the tree shows; the choice in a web page's select is not in it.
-- `outcome:"unknown"` ends the run too: check the screen before you do anything.
+- All steps are checked before the first one runs. The first that is not known to have worked ends the run: `ok:false`, `done`, `of`, `stopped_at`, `error_code`, and the screen at that moment. Never send the steps before `stopped_at` again. With `step_sent:false` go on from `stopped_at`; with `step_sent:true` its input went out, so look at the screen before you do it again.
+- `picture_only` means the screen is a picture without names (game, map, canvas). It comes with a screenshot: tap by `x`,`y`. `ambiguous_selector` lists candidates; use the `target` of one.
+- `expect` is looked for at the end. `ok:true, expect:false` means every step was done and only that text was not found: judge by the screen, do not run the steps again. Pick a text the tree shows; the choice in a web page's select is not in it. `expect:null` means nobody could look (`expect_error`), not that it is missing.
+- `outcome:"unknown"` ends the run too, and so does a call that got no answer. Do not send the same steps again: compare the screen with `phone_status.last_actions` first.
 - A final step that sends, orders or pays belongs in the list only when the user already authorized exactly that.
 
 ### Scripts (`phone_script` `code`)
