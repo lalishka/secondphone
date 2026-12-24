@@ -2986,45 +2986,74 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean checkable;
         boolean was;
         boolean radio;
+        boolean oneOfSeveral;
         int window;
 
-        /** The target at rest. Only its own place counts: other things on the screen may go on moving. */
+        /**
+         * The target at rest. Only its own place counts: other things on the screen may go on moving.
+         * It is looked for anew each time, the last time right before the tap, so that whatever has
+         * taken its place by then is not tapped for it.
+         */
         AccessibilityNodeInfo rest(AccessibilityNodeInfo target, Selector sel, boolean longClick, JSONObject p)
                 throws Exception {
-            Rect last = null;
+            AccessibilityNodeInfo last = null;
+            Rect place = new Rect();
+            BridgeException missing = null;
             for (int i = 0; i < 18; i++) {
-                if (i > 0) {
-                    sleep(120);
-                    if (!target.refresh()) {
-                        if (sel == null) throw BridgeException.notSent("stale_node", "The target is gone.").withScreen();
+                if (i > 0) sleep(120);
+                refreshCache();
+                if (sel != null) {
+                    try {
                         target = resolveSelector(sel, longClick, false, p);
+                        missing = null;
+                    } catch (BridgeException e) {
+                        if (!"no_match".equals(e.code)) throw e;
+                        missing = e; // a list that is laid out again can be without it for a moment
                         last = null;
+                        continue;
                     }
+                }
+                String shows = shows(target);
+                if (!target.refresh() || !target.isVisibleToUser() || !shows(target).equals(shows)) {
+                    last = null;
+                    continue;
                 }
                 Rect b = new Rect();
                 target.getBoundsInScreen(b);
-                if (b.equals(last)) {
+                if (target.equals(last) && b.equals(place)) {
                     node = target;
                     checkable = target.isCheckable();
                     was = target.isChecked();
-                    radio = str(target.getClassName()).contains("Radio");
+                    String cls = str(target.getClassName());
+                    radio = cls.contains("Radio");
+                    oneOfSeveral = radio || cls.contains("CheckedTextView");
                     window = target.getWindowId();
                     return target;
                 }
-                last = b;
+                last = target;
+                place = b;
             }
+            if (missing != null) throw missing;
             throw BridgeException.notSent("still_moving", "The target does not come to rest, so it was not tapped.")
                     .withScreen();
         }
 
-        /** changed, same, gone (no longer something with a state) or window_gone; null for a target without one. */
+        private String shows(AccessibilityNodeInfo n) {
+            String[] td = shownText(n);
+            return n.getClassName() + "\n" + n.getViewIdResourceName() + "\n" + td[0] + "\n" + td[1];
+        }
+
+        /**
+         * changed, same, gone (nobody can tell any more) or window_gone (a list of which one is chosen, which
+         * closes on the choice); null for a target without a state.
+         */
         String check() {
             if (!checkable || (was && radio)) return null;
             for (int i = 0; ; i++) {
                 if (!node.refresh()) {
                     boolean open = false;
                     for (AccessibilityWindowInfo w : windowsSafe()) open |= w.getId() == window;
-                    return open ? "gone" : "window_gone";
+                    return !open && oneOfSeveral ? "window_gone" : "gone";
                 }
                 if (!node.isCheckable()) return "gone";
                 if (node.isChecked() != was) return "changed";
@@ -3664,7 +3693,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     CharSequence shown = target.getText();
                     int displayedLength = shown == null || target.isShowingHintText() ? 0
                             : Character.codePointCount(shown, 0, shown.length());
-                    matches = displayedLength == finalText.codePointCount(0, finalText.length());
+                    // One dot for an emoji, or one for each half of it.
+                    matches = displayedLength == finalText.codePointCount(0, finalText.length())
+                            || displayedLength == finalText.length();
                 } else {
                     value = realText(target);
                     String shown = normalize(value);

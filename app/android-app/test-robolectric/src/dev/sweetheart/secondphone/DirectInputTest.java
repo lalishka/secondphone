@@ -270,6 +270,11 @@ public class DirectInputTest {
         checkPasswordSubmit("a👋b", "•••", false);
     }
 
+    /** Some fields draw a dot for each half of an emoji. */
+    @Test public void passwordSubmitTakesADotForEachHalfOfAnEmoji() throws Exception {
+        checkPasswordSubmit("a👋b", "••••", false);
+    }
+
     private void checkPasswordSubmit(String input, String shown, boolean showingHint) throws Exception {
         Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().password();
         field.info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER);

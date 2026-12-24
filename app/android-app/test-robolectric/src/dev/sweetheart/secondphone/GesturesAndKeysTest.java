@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import android.view.accessibility.AccessibilityNodeInfo;
+
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -542,29 +544,31 @@ public class GesturesAndKeysTest {
     /** What the steps of phone_script ask of a tap: the control it lands on is the one whose state counts. */
     @Config(shadows = LiveNodes.class)
     @Test public void aCarefulTapReportsTheControlItLandedOn() throws Exception {
-        for (String then : new String[] {"changed", "same", "gone", "window_gone"}) {
-            Node box = Node.of(APP, "CheckBox", 40, 60, 300, 110).text("Item").check(false).click();
+        for (String then : new String[] {"changed", "same", "gone", "window_gone", "chosen"}) {
+            // One choice of several closes its list when it is made; a check box whose window goes proves nothing.
+            Node box = Node.of(APP, "chosen".equals(then) ? "RadioButton" : "CheckBox", 40, 60, 300, 110).text("Item").check(false).click();
             Node label = Node.of(APP, "TextView", 10, 20, 290, 50).text("Item");
             a.clear();
             a.app("Form", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(label).add(box));
             boolean[] tapped = {false};
             shadowOf(box.info).setOnPerformActionListener((action, args) -> {
-                if ("window_gone".equals(then)) {
+                if (then.equals("window_gone") || then.equals("chosen")) {
                     a.clear();
                     a.app("Next", Node.of(APP, "FrameLayout", 0, 0, 320, 470));
                 }
                 return tapped[0] = true;
             });
             LiveNodes.now = node -> {
-                if (!tapped[0] || !"CheckBox".contentEquals(node.getClassName())) return true;
+                if (!tapped[0] || !node.isCheckable()) return true;
                 if ("changed".equals(then)) node.setChecked(true);
                 if ("gone".equals(then)) node.setCheckable(false);
-                return !"window_gone".equals(then);
+                return !(then.equals("window_gone") || then.equals("chosen"));
             };
             JSONObject out = rpc.dispatch("click", new JSONObject().put("text", "Item").put("careful", true)
                     .put("return_tree", false), SystemClock.uptimeMillis() + 5000, "test", 0);
             assertEquals(then + ": " + out, "sent", out.optString("outcome"));
-            assertEquals(then + ": " + out, then, out.optString("check"));
+            assertEquals(then + ": " + out, then.equals("window_gone") ? "gone" : then.equals("chosen") ? "window_gone" : then,
+                    out.optString("check"));
         }
     }
 
@@ -590,6 +594,35 @@ public class GesturesAndKeysTest {
         assertEquals(out.toString(), "still_moving", out.optString("error_code"));
         assertEquals("not_sent", out.optString("outcome"));
         assertEquals(0, taps[0]);
+    }
+
+    /** Something else can take the target's very place while the tap waits for it to come to rest. */
+    @Config(shadows = LiveNodes.class)
+    @Test public void aCarefulTapIsNotSentAtWhatTookTheTargetsPlace() throws Exception {
+        for (String then : new String[] {"same", "renamed", "hidden"}) {
+            Node item = Node.of(APP, "Button", 10, 20, 100, 50).text("Item").click();
+            a.clear();
+            a.app("Feed", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(item));
+            int[] taps = {0};
+            shadowOf(item.info).setOnPerformActionListener((action, args) -> {
+                taps[0]++;
+                return true;
+            });
+            LiveNodes.now = node -> {
+                for (AccessibilityNodeInfo n : new AccessibilityNodeInfo[] {node, item.info}) {
+                    if (!"Button".contentEquals(n.getClassName())) continue;
+                    if (then.equals("renamed")) n.setText("Cancel");
+                    if (then.equals("hidden")) n.setVisibleToUser(false);
+                }
+                return true;
+            };
+            shadowOf(a.service).getGesturesDispatched().clear();
+            JSONObject out = rpc.dispatch("click", new JSONObject().put("text", "Item").put("careful", true)
+                    .put("return_tree", false), SystemClock.uptimeMillis() + 5000, "test", 0);
+            boolean stays = then.equals("same");
+            assertEquals(then + ": " + out, stays ? "sent" : "not_sent", out.optString("outcome"));
+            assertEquals(then, stays ? 1 : 0, taps[0] + shadowOf(a.service).getGesturesDispatched().size());
+        }
     }
 
     /** phone_script asks before its first step, by the rules the calls themselves go by. */

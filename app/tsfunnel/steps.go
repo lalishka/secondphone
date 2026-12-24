@@ -30,6 +30,8 @@ const (
 	// stepsScreenBudget bounds the read of the screen the steps ended on.
 	stepsScreenBudget = 4 * time.Second
 	stepsShotBudget   = 6 * time.Second
+	// maxStepText leaves room for the rest of the call a text goes out in.
+	maxStepText = maxExportString - 256
 )
 
 // stepKinds are the steps and what else each may carry.
@@ -84,9 +86,25 @@ func checkStepArgs(args map[string]any) string {
 		}
 	}
 	if v, has := args["expect"]; has && v != nil {
+		if textBytes(v) > maxStepText {
+			return "expect is too long."
+		}
 		return checkStepTarget("expect", v)
 	}
 	return ""
+}
+
+// textBytes counts the bytes of the texts in v as they are, not as JSON writes them.
+func textBytes(v any) (n int) {
+	switch x := v.(type) {
+	case string:
+		return len(x)
+	case map[string]any:
+		for _, e := range x {
+			n += textBytes(e)
+		}
+	}
+	return n
 }
 
 func checkStep(raw any) string {
@@ -99,7 +117,7 @@ func checkStep(raw any) string {
 			return k + " must not be null."
 		}
 		// The most one call of a script can carry, less the rest of the call.
-		if b, err := json.Marshal(st[k]); err != nil || len(b) > maxExportString {
+		if textBytes(st[k]) > maxStepText {
 			return k + " is too long."
 		}
 	}
@@ -219,6 +237,9 @@ func (a *App) checkStepsOnPhone(ctx context.Context, args map[string]any, caller
 		params[k] = v
 	}
 	raw, err := a.callPhoneRPCWithMeta(ctx, "check", params, caller, leaseTTLMs)
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return &phoneError{outcomeNotSent, "script_timeout", "the time limit ran out before the first step"}
+	}
 	if err != nil {
 		var pe *phoneError
 		if !errors.As(err, &pe) {
@@ -231,9 +252,13 @@ func (a *App) checkStepsOnPhone(ctx context.Context, args map[string]any, caller
 		Error string `json:"error"`
 		List  string `json:"list"`
 		At    int    `json:"at"`
+		OK    bool   `json:"ok"`
 	}
-	if json.Unmarshal(raw, &m) != nil || m.Code == "" {
+	if err := json.Unmarshal(raw, &m); err == nil && m.OK && m.Code == "" {
 		return nil
+	}
+	if m.Code == "" {
+		return &phoneError{outcomeNotSent, "bridge_bad_response", "the phone did not say whether the steps are right"}
 	}
 	if names := where[m.List]; m.At >= 0 && m.At < len(names) {
 		m.Error = names[m.At] + ": " + m.Error
@@ -289,7 +314,9 @@ func (s *scriptRun) stepsResult(run map[string]any) (out, image map[string]any) 
 	switch {
 	case code != "":
 		noteFrom(s.parent).code = code
-		out["step_sent"] = s.stepSent
+		if out["step_sent"] = s.stepSent; s.uncertain {
+			out["step_sent"] = nil
+		}
 		s.stepsHint(out, code)
 	case out["expect"] == false:
 		out["hint"] = "Every step was done; do not run them again. The expected text is not among the texts of this screen, which leaves out some things, such as the choice in a web page's select. Judge by the screen."
@@ -329,6 +356,9 @@ func (s *scriptRun) stepsHint(out map[string]any, code string) {
 		}
 		if out["candidates"] != nil && code == "ambiguous_selector" {
 			own = "Use the target of one of the candidates."
+		}
+		if code == "no_focused_field" {
+			own = "Name the field with into, such as the target of a candidate, or tap it first."
 		}
 		if own != "" {
 			parts = append(parts, own)
@@ -425,8 +455,11 @@ func (s *scriptRun) endPicture(out map[string]any) map[string]any {
 // lostSteps answers for steps another phone was sent and never answered: what
 // must not be done now, and that phone's screen when it can still be read.
 func (a *App) lostSteps(ctx context.Context, id any, caller rpcCaller, r hubRemote, pe *phoneError) map[string]any {
-	res := textResult(id, marshalResult(map[string]any{"ok": false, "outcome": pe.Outcome, "error_code": pe.Code, "error": pe.Msg,
-		"hint": "The steps may have been done in part or in full, and may still be running. " + doNotResend}), true)
+	hint := "The steps may have been done in part or in full, and may still be running. " + doNotResend
+	if pe.Code == "paused" {
+		hint += " " + errorHints["paused"]
+	}
+	res := textResult(id, marshalResult(map[string]any{"ok": false, "outcome": pe.Outcome, "error_code": pe.Code, "error": pe.Msg, "hint": hint}), true)
 	ctx, cancel := context.WithTimeout(ctx, stepsShotBudget)
 	defer cancel()
 	screen, err := a.callRemote(ctx, "phone_get_tree", nil, caller, r, false)

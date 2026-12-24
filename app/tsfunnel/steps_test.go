@@ -85,6 +85,8 @@ func (s *stepScreen) answer(over func(bridgeRequest) any) func(bridgeRequest) an
 			return step("outcome", "sent", "value", text, "value_matches", true)
 		case "wait_still":
 			return step("settled", true)
+		case "check":
+			return step("ok", true)
 		}
 		return nil
 	}
@@ -155,14 +157,14 @@ func TestSteps(t *testing.T) {
 		{name: "a target that never comes", screen: stepScreen{texts: []string{"A", "C"}}, args: step("steps", abc, "expect", "Done"), clicks: 1, screenT: true,
 			want: step("ok", false, "done", 1.0, "of", 3.0, "stopped_at", 2.0, "error_code", "wait_timeout", "outcome", "sent", "expect", nil)},
 		{name: "an input nobody knows the fate of is not sent again", screen: stepScreen{texts: []string{"A", "B", "C"}}, over: refuse(outcomeUnknown, "action_timeout"), args: step("steps", abc), clicks: 2, screenT: true,
-			want: step("ok", false, "done", 1.0, "stopped_at", 2.0, "error_code", "action_timeout", "outcome", "unknown")},
+			want: step("ok", false, "done", 1.0, "stopped_at", 2.0, "error_code", "action_timeout", "outcome", "unknown", "step_sent", nil)},
 		{name: "a tap without effect is not sent again", screen: stepScreen{texts: []string{"A", "B", "C"}}, over: box("same"), args: step("steps", abc), clicks: 2, screenT: true,
 			want: step("ok", false, "done", 1.0, "stopped_at", 2.0, "error_code", "no_effect", "outcome", "sent")},
 		{name: "a protected app ends it and shows nothing", screen: stepScreen{texts: []string{"A", "B", "C"}}, over: refuse(outcomeNotSent, "blocked_app"), args: step("steps", abc), clicks: 2,
 			want: step("ok", false, "done", 1.0, "stopped_at", 2.0, "error_code", "blocked_app")},
 		{name: "a read-only caller sends nothing", screen: stepScreen{texts: []string{"A", "B", "C"}}, caller: readCaller, args: step("steps", abc),
 			want: step("ok", false, "done", 0.0, "stopped_at", 1.0, "error_code", "insufficient_scope", "outcome", "not_sent")},
-		{name: "a picture has no names", screen: stepScreen{texts: []string{"Address bar"}, picture: "View"}, args: step("steps", []any{step("open", "Game"), step("tap", "A")}), picture: true, screenT: true,
+		{name: "a picture has no names", screen: stepScreen{texts: []string{"Address bar"}, picture: "TextView"}, args: step("steps", []any{step("open", "Game"), step("tap", "A")}), picture: true, screenT: true,
 			want: step("ok", false, "done", 1.0, "stopped_at", 2.0, "error_code", "picture_only")},
 		{name: "taps on a picture by place", screen: stepScreen{texts: []string{}, picture: "View"}, args: step("steps", []any{step("x", 5, "y", 6, "screenshot_id", "s0"), step("still", true)}), clicks: 1, picture: true, screenT: true,
 			want: step("ok", true, "done", 2.0, "error_code", nil)},
@@ -218,6 +220,30 @@ func TestStepsStopAtWhatIsNotConfirmed(t *testing.T) {
 		{"a password that fits", send("type", "abc"), typed("value_masked", true, "value_matches", true), nil, nil},
 		{"the field went away", send("type", "abc"), typed("value_matches", nil, "field_gone", true), "value_unconfirmed", true},
 		{"a phone number gets its dashes", send("type", "01012345678"), typed("value", "010-1234-5678", "value_matches", false), nil, nil},
+		{"the field went away and another one held that text all along", send("type", "abc"), func(req bridgeRequest) any {
+			if req.Action == "type" {
+				return step("outcome", "sent", "value_matches", nil, "field_gone", true)
+			}
+			if req.Action == "find" && req.Params["text"] == "abc" {
+				return step("count", 1, "matches", []any{step("node_id", 7, "text", "abc", "editable", true)})
+			}
+			return nil
+		}, "value_unconfirmed", true},
+		{"a number that became a fraction", send("type", "12"), typed("value", "1/2", "value_matches", false), "value_mismatch", true},
+		{"an amount in brackets", send("type", "12000"), typed("value", "(12000)", "value_matches", false), "value_mismatch", true},
+		{"a short number with a plus", send("type", "12"), typed("value", "+12", "value_matches", false), "value_mismatch", true},
+		{"a phone number with its area in brackets", send("type", "0212345678"), typed("value", "(02) 1234-5678", "value_matches", false), nil, nil},
+		{"a phone number with its country", send("type", "821012345678"), typed("value", "+82 10-1234-5678", "value_matches", false), nil, nil},
+		{"two fields of one name in one place", send("type", "abc", "into", "Name"), func(req bridgeRequest) any {
+			if req.Params["hint"] != "Name" {
+				return nil
+			}
+			a, b := name("hint", 11).(map[string]any), name("hint", 11).(map[string]any)
+			b["node_id"] = 12
+			return find(a, b)(req)
+		}, "ambiguous_selector", false},
+		{"no field has the focus", send("type", "abc"), on("type", step("outcome", outcomeNotSent, "error_code", "no_focused_field", "error", "x", "hint", "Use a candidate's node_id",
+			"candidates", []any{step("node_id", 5, "hint", "Name", "class", "EditText"), step("node_id", 6, "res_id", "app:id/q", "class", "EditText")})), "no_focused_field", false},
 		{"an amount gets its commas", send("type", "12000"), typed("value", "₩12,000", "value_matches", false), nil, nil},
 		{"an amount of another size", send("type", "1000"), typed("value", "10.00", "value_matches", false), "value_mismatch", true},
 		{"an amount with a comma for the point", send("type", "1000"), typed("value", "10,00", "value_matches", false), "value_mismatch", true},
@@ -278,7 +304,10 @@ func TestStepsStopAtWhatIsNotConfirmed(t *testing.T) {
 					t.Errorf("a candidate the answer's screen does not know: %v", x)
 				}
 			}
-			if c.code == "ambiguous_selector" && len(list(out["candidates"])) != 2 {
+			if strings.Contains(hint, "node_id") {
+				t.Errorf("hint: %s", hint)
+			}
+			if (c.code == "ambiguous_selector" || c.code == "no_focused_field") && len(list(out["candidates"])) != 2 {
 				t.Errorf("candidates: %v", out["candidates"])
 			}
 		})
@@ -294,6 +323,16 @@ func on(action string, out map[string]any) func(bridgeRequest) any {
 			return out
 		}
 		return nil
+	}
+}
+
+// The bytes of the text count, not what they become in JSON.
+func TestStepsTakeTextWithManySigns(t *testing.T) {
+	long := strings.Repeat("&", 11000)
+	s := stepScreen{texts: []string{"A"}}
+	app, _ := newScriptApp(t, s.answer(nil))
+	if out, text, _, _ := runSteps(t, app, fullCaller, step("steps", []any{step("type", long)})); out["ok"] != true {
+		t.Errorf("%.300s", text)
 	}
 }
 
@@ -324,6 +363,59 @@ func TestStepsDoNotTapInAnotherApp(t *testing.T) {
 	}
 	if b.params[slices.Index(b.actions, "click")]["in_package"] != "app.one" {
 		t.Error("the phone was not told which app the target is in")
+	}
+}
+
+// The other app can be there before the keyboard is even looked at: then not even back is pressed.
+func TestStepsDoNotPressBackInAnotherApp(t *testing.T) {
+	s := stepScreen{texts: []string{"A"}}
+	var refused atomic.Bool
+	app, b := newScriptApp(t, s.answer(func(req bridgeRequest) any {
+		pkg := "app.one"
+		if refused.Load() {
+			pkg = "app.two"
+		}
+		switch {
+		case req.Action == "click" && !refused.Swap(true):
+			return step("outcome", outcomeNotSent, "error_code", "obscured", "error", "under the keyboard")
+		case req.Action == "find":
+			return step("package", pkg, "count", 1, "matches", []any{step("node_id", 1, "text", "A", "class", "Button")})
+		case req.Action == "get_tree" && req.Params["max_nodes"] == 10.0:
+			return step("screen", step("package", pkg, "ime_visible", true))
+		}
+		return nil
+	}))
+	out, text, _, _ := runSteps(t, app, fullCaller, step("steps", []any{step("tap", "A"), step("x", 1, "y", 1)}))
+	if out["error_code"] != "app_changed" || out["outcome"] != outcomeNotSent || b.count("click") != 1 || b.count("global_action") != 0 {
+		t.Errorf("%v: %s", b.list(), text)
+	}
+}
+
+// The time limit runs from the request, whatever the look at the steps beforehand takes, and only a
+// clear yes lets them start.
+func TestStepsStartOnlyInTimeAndAfterAClearYes(t *testing.T) {
+	s := stepScreen{texts: []string{"A"}}
+	args := func() map[string]any {
+		return step("steps", []any{step("x", 1, "y", 1)}, "expect", step("text", "A"), "timeout_ms", 1000)
+	}
+	for name, check := range map[string]func(bridgeRequest) any{
+		"late": func(req bridgeRequest) any {
+			if req.Action == "check" {
+				time.Sleep(1100 * time.Millisecond)
+			}
+			return nil
+		},
+		"no":      on("check", step("ok", false)),
+		"unclear": on("check", step("screen_on", true)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			app, b := newScriptApp(t, s.answer(check))
+			out, text, _, isError := runSteps(t, app, fullCaller, args())
+			if !isError || out["outcome"] != outcomeNotSent || b.count("click") != 0 {
+				t.Errorf("%v: %s", b.list(), text)
+			}
+		})
 	}
 }
 
@@ -373,12 +465,12 @@ func TestStepsFailureSurvivesALongMessage(t *testing.T) {
 
 // Text on the screen, or a page that takes long, is not taken for a picture.
 func TestStepsWaitWhereNamesMayStillCome(t *testing.T) {
-	for _, class := range []string{"TextView", "WebView", "View"} {
+	for _, class := range []string{"TextView", "WebView", "View", "View in a page"} {
 		t.Run(class, func(t *testing.T) {
 			t.Parallel()
-			s := stepScreen{texts: []string{}, picture: class, then: []string{"A"}, from: time.Now().Add(3200 * time.Millisecond)}
+			s := stepScreen{texts: []string{}, picture: strings.TrimSuffix(class, " in a page"), then: []string{"A"}, from: time.Now().Add(3200 * time.Millisecond)}
 			app, b := newScriptApp(t, s.answer(func(req bridgeRequest) any {
-				if class != "WebView" && req.Action == "get_tree" && req.Params["format"] == "json" && time.Now().Before(s.from) {
+				if (class == "TextView" || class == "View") && req.Action == "get_tree" && req.Params["format"] == "json" && time.Now().Before(s.from) {
 					n := step("class", class, "bounds", []any{0, 0, 1080, 2400})
 					if class == "TextView" {
 						n["text"] = "Loading"
@@ -430,7 +522,7 @@ func TestHubPauseStopsAForwardedCall(t *testing.T) {
 			args["device"] = "mp1"
 			start := time.Now()
 			text, isErr := callTool(t, f.hub, asCaller(fullCaller), "phone_script", args)
-			if m := decode(t, text); !isErr || m["error_code"] != "paused" || m["outcome"] != outcomeUnknown || time.Since(start) > 1300*time.Millisecond {
+			if m := decode(t, text); !isErr || m["error_code"] != "paused" || m["outcome"] != outcomeUnknown || name == "steps" && !strings.Contains(text, "Do not send these steps again") || time.Since(start) > 1300*time.Millisecond {
 				t.Errorf("after %s: %s", time.Since(start), text)
 			}
 			time.Sleep(1800 * time.Millisecond)
@@ -491,6 +583,7 @@ func TestStepsAreCheckedBeforeAnyRuns(t *testing.T) {
 		{step("steps", []any{good, step("x", -1, "y", 5)}), "Step 2: x and y must be 0 or more"},
 		{step("steps", []any{good, step("type", strings.Repeat("a", 65537))}), "Step 2: type is too long"},
 		{step("steps", []any{good, step("wait", step("text", "B", "index", 1))}), "Step 2: wait takes no index"},
+		{step("steps", []any{good}, "expect", strings.Repeat("a", 65537)), "expect is too long"},
 	} {
 		out, text, _, isError := runSteps(t, app, fullCaller, c.args)
 		if !isError || out["outcome"] != outcomeNotSent || out["error_code"] != "invalid_args" || !strings.Contains(text, c.say) {
@@ -527,6 +620,37 @@ func TestHubStepsWithoutAnAnswerAreNotToBeResent(t *testing.T) {
 	_, tgt := f.calls()
 	if n := len(slices.DeleteFunc(tgt, func(c bridgeRequest) bool { return c.Action != "click" })); n != 1 {
 		t.Errorf("%d taps reached the target, want 1", n)
+	}
+}
+
+// Pause on the hub also reaches the recipe that is closing KakaoTalk's share screen on the other phone.
+func TestHubPauseStopsTheKakaoCleanUp(t *testing.T) {
+	f := newHubFixture(t, true)
+	installKakaoFixtures(t, f.target)
+	var finds atomic.Int32
+	f.onTarget = func(req bridgeRequest) any {
+		switch req.Action {
+		case "click":
+			return step("outcome", "unknown", "error_code", "action_timeout", "error", "?")
+		case "find":
+			if finds.Add(1) == 1 {
+				f.hub.setPaused(true)
+				time.Sleep(200 * time.Millisecond)
+			}
+			return step("package", "com.kakao.talk", "count", 1, "matches", []any{})
+		}
+		return nil
+	}
+	callTool(t, f.hub, asCaller(fullCaller), kakaoShareRecipe, step("device", "mp1", "to", "Sample", "text", "demo"))
+	time.Sleep(900 * time.Millisecond)
+	_, tgt := f.calls()
+	for _, c := range tgt {
+		if c.Action == "global_action" {
+			t.Errorf("%v went out after the pause", c.Params["action"])
+		}
+	}
+	if finds.Load() == 0 {
+		t.Error("the clean-up never began")
 	}
 }
 

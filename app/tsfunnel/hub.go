@@ -547,7 +547,7 @@ func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, 
 		if mutating {
 			outcome = outcomeUnknown
 		}
-		return &phoneError{outcome, "paused", "This phone was paused while " + r.Name + " was at work. " + r.Name + " was told to stop."}
+		return &phoneError{outcome, "paused", "This phone was paused while " + r.Name + " was at work. " + r.Name + " stops as soon as that reaches it."}
 	}
 	// A paused hub sends nothing on, not even a status read.
 	if a.isPaused() {
@@ -684,7 +684,7 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 		out, pe = send()
 	}
 	if pe != nil {
-		if name == "phone_script" && nonNil(args, "steps") && pe.Outcome == outcomeUnknown && pe.Code != "paused" {
+		if name == "phone_script" && nonNil(args, "steps") && pe.Outcome == outcomeUnknown {
 			return a.lostSteps(parent, id, caller, r, pe)
 		}
 		return errorResult(id, mutating, pe)

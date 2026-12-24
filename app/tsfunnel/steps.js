@@ -8,6 +8,7 @@
 // Returns {done, of, stopped_at?, error_code?, error?, hint?, candidates?, expect?, expect_error?, picture?}.
 var S = args.steps, FAST = {return_tree: false, settle: "fast"}, i = 0, typed = false;
 var app = "", home = "";           // the app last seen, and the one a keyboard was closed in
+var typedIn = "";                  // the app that was typed in
 
 function fail(code, msg, candidates) {
   var e = new Error(msg);
@@ -42,7 +43,7 @@ function picture() {
     // Equal boxes do not count: a canvas fills the page it is in.
     if (N.some(function (k) { return String(k.bounds) !== String(b) && inside(b, k.bounds); })) return;
     var drawn = /SurfaceView|TextureView/.test(n["class"]) ||
-        !page(n) && !/Layout|ViewGroup|ImageView/.test(n["class"]) && N.some(function (p) {
+        !page(n) && !/Layout|ViewGroup|ImageView|^View$/.test(n["class"]) && N.some(function (p) {
           return page(p) && inside(p.bounds, b) && !N.some(function (k) { return says(k) && inside(p.bounds, k.bounds); });
         });
     if (drawn) found = "quick";
@@ -71,11 +72,14 @@ function there(t, ms) {
   fail("wait_timeout", "not on the screen after " + ms + " ms");
 }
 
-function closeKeyboard() {
+// known is the app the step is about, when that was seen before. If another one is in front by now,
+// not even back is pressed.
+function closeKeyboard(known) {
   typed = false;
-  var sc = read({max_nodes: 10, settle: "fast"});
+  var sc = read({max_nodes: 10, settle: "fast"}), now = sc["package"];
+  if (known && now && now !== known) fail("app_changed", "another app came to the front");
   if (!sc.ime_visible) return false;
-  home = sc["package"] || app;
+  home = known || now || app;
   globalAction("back", FAST);
   return true;
 }
@@ -86,61 +90,61 @@ function field(t) {
   var byName = typeof t === "string", ways = byName ? ["hint", "desc", "text", "res_id"] : [""];
   function same(a) { return String(a || "").trim().toLowerCase() === t.trim().toLowerCase(); }
   for (var n = 0; n < 9; n++) {
-    var all = {}, k;
+    var any = [], seen = {}, reads = {};
     ways.forEach(function (way) {
       var q = {};
-      if (byName) q[way] = t;
-      matches(byName ? q : anyOf(t)).filter(function (m) { return m.editable; }).forEach(function (m, at) {
-        var id = m.bounds ? m.bounds + m["class"] : "#" + m.node_id;
-        all[id] = all[id] || {m: m, target: merge(byName ? q : anyOf(t), {index: at})};
-        if (byName && (same(m[way]) || way === "res_id" && same(String(m.res_id).replace(/^.*\//, "")))) all[id].exact = true;
+      if (byName) q[way] = t; else q = anyOf(t);
+      matches(q).filter(function (m) { return m.editable; }).forEach(function (m, at) {
+        var id = m.node_id === undefined ? way + at : m.node_id;
+        if (!seen[id]) {
+          seen[id] = {m: m, target: merge(q, {index: at})};
+          any.push(seen[id]);
+          if (m.node_id !== undefined) reads[Math.floor(m.node_id / 1000)] = true;
+        }
+        if (byName && (same(m[way]) || way === "res_id" && same(String(m.res_id).replace(/^.*\//, "")))) seen[id].exact = true;
       });
     });
-    var any = [], exact = [];
-    for (k in all) { any.push(all[k]); if (all[k].exact) exact.push(all[k]); }
+    // The phone read the screen anew in between: the same field has two numbers now. Look again.
+    if (Object.keys(reads).length > 1 && n < 8) { sleep(100); continue; }
     if (!byName && any.length) return {target: t};
+    var exact = any.filter(function (f) { return f.exact; });
     if (exact.length) any = exact;
     if (any.length === 1) return {node_id: any[0].m.node_id};
     if (any.length > 1) {
       fail("ambiguous_selector", any.length + " fields match", any.slice(0, 8).map(function (f) { return merge(f.m, {target: f.target}); }));
     }
-    if (n === 3 && typed) closeKeyboard();   // it may be under the keyboard
+    if (n >= 3 && typed) closeKeyboard(typedIn);   // it may be under the keyboard
     sleep(250);
   }
   fail(picture() ? "picture_only" : "no_match", "no such field on the screen");
 }
 
-// Whether what the field shows is the number that was typed, only set out: 010-1234-5678, 12,000.
+// Whether what the field shows is the number that was typed, only set out: 12,000, 5000원,
+// 010-1234-5678, and for something as long as a phone number also (02) 1234-5678 and +82 10-1234-5678.
 function setOut(number, shown) {
-  if (!/^\d+$/.test(number)) return false;
-  var s = shown.replace(/\u00a0/g, " ").trim().replace(/^[₩$€£¥]\s?/, "").replace(/\s?[원₩$€£¥]$/, "");
-  if (s.charAt(0) === "-" || s.replace(/[\s()+\/,-]/g, "") !== number) return false;
-  return s.indexOf(",") < 0 || /^\d{1,3}(,\d{3})+$/.test(s);
+  if (!/^\d+$/.test(number) || shown.replace(/\D/g, "") !== number) return false;
+  var s = shown.replace(/\u00a0/g, " ").trim();
+  var amount = s.replace(/^[₩$€£¥]\s?/, "").replace(/\s?[원₩$€£¥]$/, "");
+  return /^\d+$/.test(amount) || /^\d{1,3}(,\d{3})+$/.test(amount) || /^\d+([ -]\d+)*$/.test(s) ||
+      number.length >= 9 && /^(\(\d{2,4}\)|\+\d{1,3}) ?\d+([ -]\d+)*$/.test(s);
 }
 
-// Goes on only when the text is known to be in.
+// Goes on only when the field that was typed into is known to hold the text.
 function entered(text, r) {
   if (r.value_matches === true) return;
-  if (r.field_gone && text.trim() && text.length <= 500) {   // the app put another field in its place
-    for (var n = 0; n < 5; n++) {
-      var there = matches(text).filter(function (m) { return m.editable && m.text === text; });
-      if (there.length === 1) return;
-      sleep(200);
-    }
-  }
   if (typeof r.value !== "string") fail("value_unconfirmed", "the text was typed, but the field does not show whether it is in");
   if (!setOut(text, r.value)) fail("value_mismatch", "the field shows another text than the one typed");
 }
 
 function tap(t) {
-  if (typed) closeKeyboard();
+  if (typed) closeKeyboard(typedIn);
   there(t, 4000);
   matches(t);                      // which app it is in; the phone lets the target come to rest
-  var r;
-  function go() { return click(sel(t), merge(FAST, home || app ? {in_package: home || app} : {})); }
+  var r, first = home || app;
+  function go() { return click(sel(t), merge(FAST, first ? {in_package: first} : {})); }
   try { r = go(); }
   catch (e) {                      // not sent: something was in the way, and the keyboard can go
-    if (e.code !== "obscured" || e.outcome !== "not_sent" || !closeKeyboard()) throw e;
+    if (e.code !== "obscured" || e.outcome !== "not_sent" || !closeKeyboard(first)) throw e;
     matches(t);
     r = go();
   }
@@ -163,6 +167,7 @@ function run(s) {
     r = type(merge(merge({text: s.type, submit: !!s.enter}, into), FAST));
     entered(s.type, r);
     typed = !s.enter;
+    typedIn = app;
     if (s.enter && r.submit_sent === false) fail("submit_not_sent", "the text is in, but the field took no Enter");
   } else if (s.scroll !== undefined) {
     r = scroll(merge(merge({direction: s.scroll}, s.until ? {until_text: s.until} : {}), FAST));
@@ -182,8 +187,12 @@ function run(s) {
 // Candidates as the answer can use them: their node_ids belong to a screen that is read again after this.
 function usable(list, t) {
   return list.map(function (c, at) {
-    if (t === undefined) return c;
-    c = merge(c, {target: c.target || merge(sel(t), {index: at})});
+    if (c.node_id === undefined && t === undefined) return c;   // apps
+    var target = c.target || t !== undefined && merge(sel(t), {index: at});
+    ["hint", "desc", "res_id", "text"].forEach(function (k) {
+      if (!target && c[k]) { target = {}; target[k] = c[k]; }
+    });
+    c = merge(c, target ? {target: target} : {});
     delete c.node_id;
     return c;
   });
@@ -203,7 +212,7 @@ try {
   out.stopped_at = i + 1;
   out.error_code = e.code || "script_error";
   out.error = String(e.message).slice(0, 600);
-  if (e.hint) out.hint = e.hint;
+  if (e.hint && e.code !== "no_focused_field") out.hint = e.hint;   // that one speaks of node_ids
   if (e.result && e.result.candidates) out.candidates = usable(e.result.candidates, S[i].tap === undefined ? S[i].into : S[i].tap);
 }
 home = "";

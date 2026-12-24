@@ -121,6 +121,8 @@ type scriptOptions struct {
 	MaxMutating int
 	// Steps marks the run of steps.js, whose answer has a shape of its own.
 	Steps bool
+	// Start is when the request came, for a run whose time limit counts from then; zero is now.
+	Start time.Time
 }
 
 // scriptAbort is the value a script is interrupted with.
@@ -182,17 +184,20 @@ type scriptRun struct {
 	abort *scriptAbort
 }
 
+// scriptTimeLimit is the time a script gets when d was asked for.
+func scriptTimeLimit(d time.Duration) time.Duration {
+	if d <= 0 {
+		return defaultScriptTimeout
+	}
+	return min(max(d, minScriptTimeout), maxScriptTimeout)
+}
+
 // runScript runs one script and returns its structured result. It never
 // panics on what the script does.
 func (a *App) runScript(parent context.Context, opts scriptOptions) map[string]any {
-	if opts.Timeout <= 0 {
-		opts.Timeout = defaultScriptTimeout
-	}
-	if opts.Timeout < minScriptTimeout {
-		opts.Timeout = minScriptTimeout
-	}
-	if opts.Timeout > maxScriptTimeout {
-		opts.Timeout = maxScriptTimeout
+	opts.Timeout = scriptTimeLimit(opts.Timeout)
+	if opts.Start.IsZero() {
+		opts.Start = time.Now()
 	}
 	if opts.MaxMutating <= 0 {
 		opts.MaxMutating = defaultScriptMutating
@@ -200,7 +205,7 @@ func (a *App) runScript(parent context.Context, opts scriptOptions) map[string]a
 	if opts.MaxMutating > maxScriptMutating {
 		opts.MaxMutating = maxScriptMutating
 	}
-	s := &scriptRun{a: a, opts: opts, outputs: map[string]any{}, start: time.Now()}
+	s := &scriptRun{a: a, opts: opts, outputs: map[string]any{}, start: opts.Start}
 	s.end = s.start.Add(opts.Timeout)
 	s.parent = parent
 	s.ctx, s.cancel = context.WithDeadline(parent, s.end)

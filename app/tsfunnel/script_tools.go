@@ -220,6 +220,7 @@ func (a *App) toolRunScript(ctx context.Context, id any, args map[string]any, ca
 // the lease is held and may still refuse (it is where a one-time approval is
 // used). Revoke All, or Revoke on the caller, stops the run where it stands.
 func (a *App) execScript(ctx context.Context, id any, name, code string, sargs map[string]any, timeout time.Duration, caller rpcCaller, hasCaller, control bool, admit func() map[string]any) map[string]any {
+	start := time.Now()
 	ctx, untrack := a.trackRun(ctx, caller.ClientID)
 	defer untrack()
 	if a.callerRevoked(caller) {
@@ -262,9 +263,12 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 		Control: control, LeaseTTLMs: leaseTTLMs,
 	}
 	if code == "" { // steps: validateScriptCode lets no empty code through
-		opts.Code, opts.Steps, opts.MaxMutating = stepsCode, true, stepsMutating
+		opts.Code, opts.Steps, opts.MaxMutating, opts.Start = stepsCode, true, stepsMutating, start
 		if !a.isPaused() {
-			if pe := a.checkStepsOnPhone(ctx, sargs, caller, leaseTTLMs); pe != nil {
+			checkCtx, cancel := context.WithDeadline(ctx, start.Add(scriptTimeLimit(timeout)))
+			pe := a.checkStepsOnPhone(checkCtx, sargs, caller, leaseTTLMs)
+			cancel()
+			if pe != nil {
 				return errorResult(id, true, pe)
 			}
 		}
