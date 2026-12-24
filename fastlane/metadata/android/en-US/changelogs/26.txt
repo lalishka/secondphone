@@ -1,0 +1,1 @@
+Pause stops the AI at once and then asks whether you meant it. Resume is easier to find: a notification that stands out while paused. Settings has a button to report a problem on GitHub. No more false warning about running in the background.
