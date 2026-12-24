@@ -20,6 +20,7 @@ final class FakeTsfunnel implements AutoCloseable {
     private static final int CONTROL_PORT = 19788;
 
     private final ServerSocket server;
+    private final Thread accepting;
     private final LocalLink link = new LocalLink(TestApp.linkSecret());
     private final List<String> requests = new ArrayList<>();
     private final Map<String, Object[]> answers = new HashMap<>();
@@ -32,10 +33,15 @@ final class FakeTsfunnel implements AutoCloseable {
 
     FakeTsfunnel() throws IOException {
         server = new ServerSocket(CONTROL_PORT, 16, InetAddress.getByName("127.0.0.1"));
-        Thread t = new Thread(() -> {
+        accepting = new Thread(() -> {
             while (!closed) {
                 try {
                     Socket sock = server.accept();
+                    // Linux can still hand over one connection after the socket was closed. Nobody is here to answer it.
+                    if (closed) {
+                        sock.close();
+                        return;
+                    }
                     // A thread each: a request that is held back must not keep the next one waiting.
                     Thread one = new Thread(() -> {
                         try {
@@ -51,8 +57,8 @@ final class FakeTsfunnel implements AutoCloseable {
                 }
             }
         }, "fake-tsfunnel");
-        t.setDaemon(true);
-        t.start();
+        accepting.setDaemon(true);
+        accepting.start();
         current = this;
     }
 
@@ -152,5 +158,11 @@ final class FakeTsfunnel implements AutoCloseable {
         if (current == this) current = null;
         release();
         server.close();
+        try {
+            // So that nothing is accepted after this returns.
+            accepting.join(2_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }
