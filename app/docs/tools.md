@@ -324,7 +324,8 @@ AI in between, which is where most of the time goes.
   if its window closes on the tap, only a single choice from a list counts as made (`unconfirmed`).
   After typing, the field must show the text (`value_mismatch`, `value_unconfirmed`, also when the app took the field away); a phone number or an
   amount that the field only sets out differently counts as the same. A keyboard that an earlier step opened,
-  or that covers the target, is closed first; if that leaves the app, nothing is tapped (`app_changed`). A step
+  or that covers the target, is closed first; if that leaves the app, or another
+  app or window comes to the front, nothing is tapped (`app_changed`). A step
   that is not known to have worked ends the run.
 - **Answer.** `ok`, `done`, `of`, `outcome`, on a failure `stopped_at`, `error_code` and `step_sent` (whether that
   step's input went out; `null` if nobody knows), then the screen as it is now. If the screen is one picture (a game, a map), a

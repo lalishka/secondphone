@@ -81,7 +81,7 @@ Limits: code <= 32 KiB, timeout 30s default (1s–60s), 30 delivered inputs (120
 | `{url: "https://…"}` | | `blocked_scheme`, `invalid_url` |
 | `{tap: text \| selector}` | | `wait_timeout` (4 s), `picture_only`, `ambiguous_selector`, `obscured`, `still_moving`, `app_changed`, `no_effect`, `unconfirmed` |
 | `{x, y}` | `screenshot_id` | `out_of_bounds`, `stale_screenshot`, `obscured` |
-| `{type: "text"}` | `into: label \| selector`, `enter: true` | `no_match`, `ambiguous_selector`, `value_mismatch`, `value_unconfirmed`, `submit_not_sent` |
+| `{type: "text"}` | `into: label \| selector`, `enter: true` | `no_match`, `ambiguous_selector`, `no_focused_field`, `app_changed`, `value_mismatch`, `value_unconfirmed`, `submit_not_sent` |
 | `{scroll: "up"\|"down"\|"left"\|"right"}` | `until: "text"` | `reached_end`, `no_match` |
 | `{key: "back"\|"home"\|"recents"\|phone_key key}` | | |
 | `{wait: text \| selector}`, `{gone: "text"}` | `ms` (default 8000, max 10000) | `wait_timeout`; `picture_only` for `wait` |
@@ -95,9 +95,10 @@ The answer is the verdict, then the screen now, as a tool result shows it:
 
 - `ok` is about the steps. `expect: false` with `ok: true` means all steps were done and the text was not found; `expect: null` with `expect_error`, that nobody could look. `screen_error` says why there is no screen.
 - `step_sent` says whether step `stopped_at` had sent its input when the run ended. If so, look at the screen before doing it again. It is `null` with `outcome: "unknown"`.
-- `type` goes on only when the field it typed into shows the text; if the app takes that field away, it ends with `value_unconfirmed`. A number that the field only sets out differently (`010-1234-5678`, `12,000`, `5000원`) counts as the same; capitals or a cut-off text do not. A password field is compared by length.
+- `type` goes on only when the field it typed into shows the text; if the app takes that field away, it ends with `value_unconfirmed`. A number that the field only sets out differently (`010-1234-5678`, `12,000`, `5000원`) counts as the same; capitals or a cut-off text do not. A password field is compared by length, and when it showed just as many signs before, nobody can tell (`value_unconfirmed`).
+- `tap` and `type` stay in the app and window where the step first found its target. If another one comes to the front meanwhile, nothing is sent (`app_changed`). The next step looks afresh, so steps can go from one app to another.
 - A check box or switch whose window closes on the tap is `unconfirmed`; a radio button or an entry of a single-choice list counts as chosen.
-- `timeout_ms` counts from when the call arrives, the look at the steps beforehand included.
+- `timeout_ms` counts from when the call arrives, the look at the steps beforehand included. No tap or text begins after it.
 - `wait` takes no `index`. Patterns, links, sizes and coordinates that can never work are refused before the first step.
 - Candidates of `ambiguous_selector` have a `target` to use in `tap` or `into`; those of `no_focused_field` go in `into`.
 - With `outcome: "unknown"`, step `stopped_at` may have gone through. No step is ever sent twice by itself; do not send the same `steps` again before you have looked at the screen and `phone_status.last_actions`.
