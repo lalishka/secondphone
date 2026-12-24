@@ -10,7 +10,7 @@
   "label_permissions": "权限",
   "scope_choose_label": "授予的权限",
   "scope_full_title": "读取和操控",
-  "scope_full_desc": "屏幕、应用、通知和剪贴板；可点按、输入、回复和更新。暂停后可恢复。",
+  "scope_full_desc": "屏幕、应用、通知和剪贴板；可点按、输入、回复和更新。暂停后，只有你在手机上允许时才能恢复。",
   "scope_read_title": "仅读取",
   "scope_read_desc": "仅读取屏幕、应用和通知。不能点按或输入。",
   "device_verify_warning": "仅批准你本人发起的请求。请确认上方请求码与你的智能体中显示的一致。",

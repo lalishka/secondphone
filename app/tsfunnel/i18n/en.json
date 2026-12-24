@@ -10,7 +10,7 @@
   "label_permissions": "Permissions",
   "scope_choose_label": "Access to grant",
   "scope_full_title": "Read and control",
-  "scope_full_desc": "Screen, apps, notifications and clipboard; tap, type, reply and update. Can resume after a pause.",
+  "scope_full_desc": "Screen, apps, notifications and clipboard; tap, type, reply and update. It can resume after a pause only if you allow that on the phone.",
   "scope_read_title": "Read only",
   "scope_read_desc": "Screen, apps and notifications only. No taps or typing.",
   "device_verify_warning": "Only approve a request you started. Check that the request code above matches the one in your agent.",

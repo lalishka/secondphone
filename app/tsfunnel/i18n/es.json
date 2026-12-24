@@ -10,7 +10,7 @@
   "label_permissions": "Permisos",
   "scope_choose_label": "Acceso a conceder",
   "scope_full_title": "Leer y controlar",
-  "scope_full_desc": "Pantalla, apps, notificaciones y portapapeles; tocar, escribir, responder y actualizar. Puede reanudar tras una pausa.",
+  "scope_full_desc": "Pantalla, apps, notificaciones y portapapeles; tocar, escribir, responder y actualizar. Tras una pausa solo puede reanudar si lo permites en el teléfono.",
   "scope_read_title": "Solo lectura",
   "scope_read_desc": "Solo pantalla, apps y notificaciones. Sin tocar ni escribir.",
   "device_verify_warning": "Aprueba solo una solicitud que hayas iniciado tú. Verifica que el código de solicitud de arriba coincida con el de tu agente.",
