@@ -43,6 +43,7 @@ func main() {
 	regsPerIP := flag.Int("registrations-per-ip-hour", server.DefaultRegistrationsPerIPHour, "new device keys accepted from one IP per hour")
 	idle := flag.Duration("idle", server.DefaultIdleTimeout, "close a forwarded connection after this long with no bytes")
 	denyFile := flag.String("deny-file", "", "file of blocked device IDs, one per line; reloaded on SIGHUP and every 30s")
+	filesOff := flag.String("files-off-file", "", "while this file, or the same name with .month added, exists, phones start no new file transfer through this relay; everything else goes on")
 	abuseEmail := flag.String("abuse-email", "", "abuse contact shown on the info page and in security.txt")
 	securityEmail := flag.String("security-email", "", "security contact for security.txt")
 	drain := flag.Duration("drain", 10*time.Second, "on SIGTERM, wait up to this long for calls in flight")
@@ -71,6 +72,7 @@ func main() {
 	}
 	srv := server.New(server.Config{
 		SecondCA:               second,
+		FilesOffFile:           *filesOff,
 		Domain:                 *domain,
 		ControlHost:            *control,
 		TLS:                    tcfg,

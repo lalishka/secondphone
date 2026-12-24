@@ -23,6 +23,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -91,6 +92,10 @@ type Config struct {
 	SecurityEmail string
 	// SecondCA orders phones' certificates at a second authority; nil: never.
 	SecondCA *SecondCA
+	// FilesOffFile: while this file, or the one with ".month" added, exists,
+	// phones start no file transfer through this relay. "": never. Nothing
+	// else looks at it, and the relay cuts nothing off: phones ask at /files.
+	FilesOffFile string
 }
 
 type Server struct {
@@ -634,10 +639,21 @@ const (
 // infoPage is what the relay itself serves on the control host and the domain root.
 type infoPage struct {
 	abuse, security, canonical string
+	filesOff                   string
 }
 
 func (s *Server) page() infoPage {
-	return infoPage{abuse: s.cfg.AbuseEmail, security: s.cfg.SecurityEmail, canonical: "https://" + s.cfg.Domain}
+	return infoPage{abuse: s.cfg.AbuseEmail, security: s.cfg.SecurityEmail, canonical: "https://" + s.cfg.Domain, filesOff: s.cfg.FilesOffFile}
+}
+
+// files is what phones read before they start a file transfer.
+func (p infoPage) files() string {
+	for _, path := range []string{p.filesOff, p.filesOff + ".month"} {
+		if _, err := os.Stat(path); p.filesOff != "" && err == nil {
+			return "off\n"
+		}
+	}
+	return "on\n"
 }
 
 func (p infoPage) root() string {
@@ -684,6 +700,9 @@ func serveInfoPage(c net.Conn, page infoPage) {
 			switch r.URL.Path {
 			case "/.well-known/security.txt":
 				io.WriteString(w, page.securityTxt(time.Now()))
+			case "/files":
+				w.Header().Set("Cache-Control", "no-store")
+				io.WriteString(w, page.files())
 			default:
 				io.WriteString(w, page.root())
 			}
