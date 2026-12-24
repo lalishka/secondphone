@@ -1,0 +1,1 @@
+An AI can send several steps at once; the phone checks each one and stops where it cannot confirm it. Taps on web page items hidden by the keyboard no longer pass as sent. Pausing the hub also stops what it has already passed on to another phone.

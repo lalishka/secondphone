@@ -206,7 +206,7 @@ test('setup reads whether AIs may approve others, says so when on, and never set
   const byAi=(calls,answer,version)=>{const p=readyPhone(calls,version);const shell=p.shell;
     p.shell=a=>{if(!a.includes('by_ai'))return shell(a);calls.push(a.join(' '));return answer;};return p;};
   for(const [answer,want,version] of [['Result: Bundle[{json={"ok":true,"by_ai":true}}]',true],['Result: Bundle[{json={"ok":true,"by_ai":false}}]',false],
-    ['',null,'0.4.13']]){
+    ['',null,VERSION]]){
     const calls=[],saved=[globalThis.fetch,process.env.XDG_CONFIG_HOME],dir=mkdtempSync(join(tmpdir(),'secondphone-byai-'));
     try{
       globalThis.fetch=fakeFetch([]);process.env.XDG_CONFIG_HOME=dir;
