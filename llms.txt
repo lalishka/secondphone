@@ -25,8 +25,8 @@ If a user gives you this repository and wants to set it up, follow AGENTS.md: as
 
 ## Commands
 
-- `npx -y github:sweetheart-dev/secondphone#v0.4.13 setup --usb --agent claude`: install over USB and register Claude Code (the default way)
-- `npx -y github:sweetheart-dev/secondphone#v0.4.13 setup --wifi --agent claude`: only when there is no cable, pair over Wi-Fi (Android 11+)
-- `npx -y github:sweetheart-dev/secondphone#v0.4.13 connect --agent claude --url <MCP URL>`: register an AI with the phone's address
-- `npx -y github:sweetheart-dev/secondphone#v0.4.13 hub add --serial <phone> --hub-serial <hub> --name <name>`: reach another phone through the hub
-- `npx -y github:sweetheart-dev/secondphone#v0.4.13 doctor`: check over USB; the one thing it can change is letting SecondPhone turn its own accessibility back on, on a phone set up before 0.4.12
+- `npx -y github:sweetheart-dev/secondphone#v0.4.14 setup --usb --agent claude`: install over USB and register Claude Code (the default way)
+- `npx -y github:sweetheart-dev/secondphone#v0.4.14 setup --wifi --agent claude`: only when there is no cable, pair over Wi-Fi (Android 11+)
+- `npx -y github:sweetheart-dev/secondphone#v0.4.14 connect --agent claude --url <MCP URL>`: register an AI with the phone's address
+- `npx -y github:sweetheart-dev/secondphone#v0.4.14 hub add --serial <phone> --hub-serial <hub> --name <name>`: reach another phone through the hub
+- `npx -y github:sweetheart-dev/secondphone#v0.4.14 doctor`: check over USB; the one thing it can change is letting SecondPhone turn its own accessibility back on, on a phone set up before 0.4.12

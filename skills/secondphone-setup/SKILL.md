@@ -20,9 +20,9 @@ Set the phone up over a USB cable. Every command has `-h`; `secondphone -h` list
 **Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.13 doctor                         # what is missing (grants the accessibility-restore permission if absent)
-npx -y github:sweetheart-dev/secondphone#v0.4.13 setup --dry-run                # what setup would do, no changes
-npx -y github:sweetheart-dev/secondphone#v0.4.13 setup --usb --agent claude     # install, permissions, wait until live, register the AI
+npx -y github:sweetheart-dev/secondphone#v0.4.14 doctor                         # what is missing (grants the accessibility-restore permission if absent)
+npx -y github:sweetheart-dev/secondphone#v0.4.14 setup --dry-run                # what setup would do, no changes
+npx -y github:sweetheart-dev/secondphone#v0.4.14 setup --usb --agent claude     # install, permissions, wait until live, register the AI
 ```
 
 - `--agent` takes `claude`, `codex`, `agy` (registered for the user) and `muse`, `pickle`, `chatgpt`, `duet` (setup prints the steps to add a connector). Repeat it or use commas. Without `--agent`, setup registers Claude Code as before.
@@ -64,7 +64,7 @@ The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/m
 ## Several phones: the hub
 
 - Every AI connects to one phone, the hub. The hub is an always-on spare phone (`sp1`), never the owner's main phone; a main phone joins behind it as `mp1`.
-- Link a phone: plug in both and run `setup --usb` for the new one; it asks to tie it to the hub (yes by default, `--name sp2`, `--no-hub` keeps it separate). By hand: `npx -y github:sweetheart-dev/secondphone#v0.4.13 hub add --serial <phone> --hub-serial <hub> --name <name>`. Both need 0.3.4+; phones linked with 0.3.4 or 0.3.5 need `hub add` again.
+- Link a phone: plug in both and run `setup --usb` for the new one; it asks to tie it to the hub (yes by default, `--name sp2`, `--no-hub` keeps it separate). By hand: `npx -y github:sweetheart-dev/secondphone#v0.4.14 hub add --serial <phone> --hub-serial <hub> --name <name>`. Both need 0.3.4+; phones linked with 0.3.4 or 0.3.5 need `hub add` again.
 - Reach it with `device: "<name>"`; no `device` = the hub. `phone_list` shows the names. `phone_resume` never goes through the hub.
 - **Hub calls: 1 hour after opening** (Home → Protection & activity, on that phone, off by default) lets the hub reach it only for an hour after its owner taps SecondPhone; otherwise calls fail with `hub_window_closed`. Ask the owner to open the app and tap its screen; do not retry. The switch does nothing on the hub itself.
 - A paused hub refuses calls for the phones behind it too (`server_paused`); `phone_status` still answers with `paused: true`. Resume on the hub itself.
