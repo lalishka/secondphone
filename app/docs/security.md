@@ -39,7 +39,7 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   thumbnail. A connected agent therefore cannot read the code and hand it to someone else.
 - **Revoke All.** One button (with confirmation) deletes every client registration, script a client saved, access token, refresh
   token and pending approval. Tokens stop working on the next request.
-- **Pause** persists across restarts. Only minimal `phone_status` remains callable, and `phone_resume` only when the owner switched on **Resume by an AI** (off by default).
+- **Pause** acts when it is pressed and persists across restarts. The question that follows can only take it back. Only minimal `phone_status` remains callable, and `phone_resume` only when the owner switched on **Resume by an AI** (off by default).
   Pairing and token issuance or refresh stay blocked. A connected AI with `phone:control` can resume
   all existing connections. The owner can also tap **Resume** or use `secondphone resume` over adb
   (shell UID 2000 only). To prevent remote recovery, use **Revoke All** on the phone.

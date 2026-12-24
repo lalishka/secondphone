@@ -6,7 +6,7 @@ Everything here is on the phone, in the SecondPhone app.
 
 | You want to | Where |
 |---|---|
-| Pause control and webhooks | Tap **Pause** on Home or press and hold the control indicator at the top of the screen. A single tap on the indicator does nothing |
+| Pause control and webhooks | Tap **Pause** on Home or in the notification, or press and hold the control indicator at the top of the screen. A single tap on the indicator does nothing |
 | Disconnect one assistant | Home → **Connected clients** → **Revoke** next to it |
 | Let a connected AI approve new AIs and revoke them | Home → **Protection & activity** → **AIs connect other AIs** (on for a new install; off on a phone that updated, until you turn it on), or `secondphone approve --by-ai on\|off` over the cable. The phone shows a notice each time ([details](security.md#approval-by-a-connected-ai)) |
 | Disconnect everything | Home → **Connected clients** → **Revoke All** |
@@ -16,14 +16,33 @@ Everything here is on the phone, in the SecondPhone app.
 | Switch a script or recipe off | Settings → **Scripts** → tap it → **Disable** |
 | Use another relay | Settings → **Network** → **Relay address (host:port)** → **Save & Restart** |
 | Update the app | Settings → **Updates** |
+| Report a problem | Settings → **Report a problem** |
 
 **Protected apps** is the only list that blocks apps. A new install starts with the payment, bank and securities apps SecondPhone knows; an update adds them once and keeps your own changes. A protected app is not opened, read, captured or touched, and its notifications are neither listed nor answered.
+
+## Pause
+
+The AI is stopped the moment you press **Pause**, before the phone asks **Pause SecondPhone?**
+
+- **Pause** keeps it stopped. **Cancel** lets the AI go on at once.
+- Closing the question, leaving it, the screen going off, a crash or a restart all leave it paused.
+- On a locked phone there is no question: it just pauses. The same goes for the notification while the accessibility service is off. While paused, the notification has **Turn back on**; on a locked phone you unlock it first.
+- What was running ends when you press Pause, also after **Cancel**: a list of steps, a script, a call sent on to another phone, an update an AI started, a relay trial, a waiting approval over USB, and on Android 10 and older the permission to capture the screen. Nothing goes on by itself, since you may have changed the screen meanwhile. The AI is told to read the screen again and go on from there.
+- An AI cannot answer the question or press **Turn back on**. `secondphone pause` over the cable asks nothing.
 
 Resume on the phone, or with `secondphone resume [--serial SERIAL]` over adb. An assistant cannot resume it unless you switch on **Resume by an AI** on the phone (off by default); then one with control access can call `phone_resume`. Resuming restores access for all connected assistants. The phone shows a notification and records the activity.
 
 While paused, `setup` stops and asks you to resume first, and `doctor` reports **Paused**.
 
 Uninstalling SecondPhone or clearing its data ends all access and starts over. The phone's address comes from a key kept in the app's storage, so a later install gets a new address and every assistant has to be connected again. To stop for a while, use **Pause**.
+
+## Report a problem
+
+Settings → **Report a problem** shows the text of a public GitHub issue before anything opens. You can change or delete all of it. **Open GitHub** opens our form in the browser with that text filled in, and you post it yourself. The app never sends a report, an error or a log by itself.
+
+It fills in the app version, the phone model, the Android version and the name of the last error, from a fixed list of names. If the app crashed, it adds the kind of error, the place in our code, the version and the day; the phone keeps only that, not the error's message. It never fills in the phone's address, codes, tokens, the names of your AIs or apps, or anything from the screen or Recent activity's entries. If your own text looks like it holds an address, a code or a password, the app says so once; the decision is yours.
+
+You need a GitHub account. **Copy text** keeps the text for later or for another device. A connected AI cannot open or read this window. Once the browser is open it is a page like any other: an AI that may use your phone can use it too, so pause first if one is at work.
 
 ## What protects the phone
 

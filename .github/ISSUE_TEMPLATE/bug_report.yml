@@ -1,23 +1,25 @@
-name: Bug report
-description: Something does not work as described.
+name: Bug report / 문제 신고
+description: Something does not work as described. 설명대로 되지 않는 것이 있을 때.
 labels: [bug, needs-triage]
+# The app fills in what, steps, version, device and error by these ids (ProblemReport.java).
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks! Please remove pairing codes, tokens, phone numbers and private messages from anything you paste.
-        한국어로 써도 됩니다.
+        **Anyone can read this post.** Please remove pairing codes, tokens, your phone's address, phone numbers and private messages. For a security problem, [report it privately](https://github.com/sweetheart-dev/secondphone/security/advisories/new) instead.
+
+        **누구나 볼 수 있는 글입니다.** 페어링 코드, 토큰, 폰 주소, 전화번호, 개인 메시지는 지워 주세요. 보안 문제는 여기 말고 [비공개로 신고](https://github.com/sweetheart-dev/secondphone/security/advisories/new)해 주세요. 한국어로 써도 됩니다.
   - type: textarea
     id: what
     attributes:
-      label: What happened?
-      description: And what did you expect instead?
+      label: What happened? / 무슨 일이 있었나요?
+      description: And what did you expect instead? 어떻게 되기를 바랐는지도 적어 주세요.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
+      label: Steps to reproduce / 다시 일어나게 하는 방법
       placeholder: |
         1. ...
         2. ...
@@ -26,36 +28,42 @@ body:
   - type: dropdown
     id: part
     attributes:
-      label: Which part?
+      label: Which part? / 어느 부분인가요?
       options:
-        - Android app
-        - Setup CLI (npx secondphone)
-        - Relay / connection
-        - AI client connection (Claude, Muse, Pickle, other)
-        - Docs
-        - Not sure
+        - Android app / 안드로이드 앱
+        - Setup CLI (npx secondphone) / 설치 명령
+        - Relay, connection / 중계 서버, 연결
+        - AI client connection (Claude, Muse, Pickle, other) / AI 연결
+        - Docs / 문서
+        - Not sure / 잘 모르겠음
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: SecondPhone version
+      label: SecondPhone version / SecondPhone 버전
       placeholder: e.g. 0.2.0
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: Phone model and Android version
+      label: Phone model and Android version / 폰 기종과 안드로이드 버전
       placeholder: e.g. Galaxy S24+, Android 17
+  - type: input
+    id: error
+    attributes:
+      label: Last error name / 마지막 오류 이름
+      description: "The app fills this in: Settings, Report a problem. 앱의 설정 → 문제 신고에서 열면 채워집니다."
+      placeholder: e.g. wait_timeout
   - type: input
     id: client
     attributes:
-      label: AI client
+      label: AI client / 쓰는 AI
       placeholder: e.g. Claude Code 2.x, Meta Muse, Pickle
   - type: textarea
     id: logs
     attributes:
-      label: Logs or screenshots
-      description: Output of `npx github:sweetheart-dev/secondphone doctor` helps a lot.
+      label: Logs or screenshots / 로그나 화면 사진
+      description: Output of `npx github:sweetheart-dev/secondphone doctor` helps a lot. 이 명령의 출력이 큰 도움이 됩니다.
       render: text
