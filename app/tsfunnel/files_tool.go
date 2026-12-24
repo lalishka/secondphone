@@ -31,6 +31,7 @@ func init() {
 		"file_too_big":       "One file is at most " + strconv.FormatInt(fileMaxSize>>20, 10) + " MB. Make it smaller or split it.",
 		"storage_full":       "The phone keeps some storage free, and a file needs twice its size while it is saved. Ask the user to make room.",
 		"transfer_day_full":  "Files through the relay have a daily amount; everything else on the phone works on. Try again tomorrow, or with the computer on the same Wi-Fi as the phone.",
+		"transfers_off":      "The relay takes no new files for now; everything else on the phone works on. Files still go with the computer on the same Wi-Fi as the phone. Otherwise try again next month.",
 		"too_many_transfers": "Finish or cancel the open ones first. Two files move at once; run the commands one after another.",
 		"transfer_not_found": "Use the id from this connection's own phone_file call. Ended transfers are forgotten after an hour.",
 		"transfer_expired":   "Call phone_file again for a new address, and run its command at once.",
@@ -57,7 +58,7 @@ var fileTool = map[string]any{
 		"send: give name, size in bytes and sha256 of each file; run the command it returns for each, with your file's path. The file then is in the phone's gallery (Pictures or Movies, folder SecondPhone) or in Download/SecondPhone. " +
 		"get: opens the phone's file picker; choose one file there with phone_click, then call status until it is ready and run its command. The user gets a notice. Take only what the user asked for. " +
 		"status: how a transfer is going and, after a cut, the command to go on. cancel ends one. save: only when status says arrived (Android 9). " +
-		"The commands are for sh; in PowerShell run the parts around || one after the other. An address works once, for that file only: never show or store it.",
+		"In old Windows PowerShell run commands one by one, the second only if the first fails, and write curl.exe. An address works once, for that file only: never show or store it.",
 	"inputSchema": func() map[string]any {
 		s := schema([]string{"action"}, map[string]any{
 			"action": enumProp("", fileActions...),
@@ -306,11 +307,12 @@ func (a *App) sendFiles(ctx context.Context, id any, files []any, caller rpcCall
 	}
 	sdk, _ := fileSize(ready["sdk"])
 	ip := optString(ready, "wifi_ip")
-	if port := a.files.openDoor(ip); port == "" && a.files.usedToday()+total > fileMaxDay {
-		return refuse("transfer_day_full", "Today's amount for files through the relay is used up.")
+	wifiOnly, no := a.relayRefuses(ctx, id, ip, total)
+	if no != nil {
+		return no
 	}
 	for _, t := range ts {
-		t.base, t.sdk, t.wifiIP, t.metered = a.fileBase(ctx), int(sdk), ip, ready["metered"] == true
+		t.base, t.sdk, t.wifiIP, t.metered, t.wifiOnly = a.fileBase(ctx), int(sdk), ip, ready["metered"] == true, wifiOnly
 	}
 	if no := a.openFiles(ctx, id, ts, caller); no != nil {
 		return no
@@ -319,11 +321,40 @@ func (a *App) sendFiles(ctx context.Context, id any, files []any, caller rpcCall
 	var list []map[string]any
 	for _, t := range ts {
 		d := a.files.describe(t)
-		list = append(list, map[string]any{"id": t.id, "name": t.name, "command": d["command"]})
+		one := map[string]any{"id": t.id, "name": t.name, "command": d["command"]}
+		if d["commands"] != nil {
+			one["commands"] = d["commands"]
+		}
+		list = append(list, one)
 	}
 	out["files"] = list
+	wifiOnlyNote(out, wifiOnly)
 	meteredNote(out, ready["metered"] == true, total)
 	return textResult(id, marshalResult(out), false)
+}
+
+// relayRefuses says why files may not pass the relay now, or "". Without a
+// door on the Wi-Fi either there is no way at all, which it answers.
+func (a *App) relayRefuses(ctx context.Context, id any, ip string, total int64) (string, map[string]any) {
+	pe := &phoneError{Outcome: outcomeNotSent}
+	switch {
+	case a.files.usedToday()+total > fileMaxDay:
+		pe.Code, pe.Msg = "transfer_day_full", "Today's amount for files through the relay is used up."
+	case !a.files.relayTakesFiles(ctx):
+		pe.Code, pe.Msg = "transfers_off", "The relay takes no new files for now."
+	default:
+		return "", nil
+	}
+	if a.files.openDoor(ip) == "" {
+		return "", errorResult(id, true, pe)
+	}
+	return pe.Code, nil
+}
+
+func wifiOnlyNote(out map[string]any, code string) {
+	if code != "" {
+		out["note"] = "Files do not go through the relay now (" + code + "). This works only from a computer on the same Wi-Fi as the phone."
+	}
 }
 
 func meteredNote(out map[string]any, metered bool, size int64) {
@@ -357,8 +388,13 @@ func (a *App) getFile(ctx context.Context, id any, caller rpcCaller) map[string]
 	if ready["notices"] == false {
 		return errorResult(id, true, &phoneError{outcomeNotSent, "notice_needed", "SecondPhone cannot show notices on this phone, so no file leaves it."})
 	}
+	ip := optString(ready, "wifi_ip")
+	wifiOnly, no := a.relayRefuses(ctx, id, ip, 1)
+	if no != nil {
+		return no
+	}
 	t := &transfer{owner: caller.ClientID, run: caller.runID(), caller: caller, out: true, state: filePicking,
-		base: a.fileBase(ctx), wifiIP: optString(ready, "wifi_ip"), metered: ready["metered"] == true}
+		base: a.fileBase(ctx), wifiIP: ip, metered: ready["metered"] == true, wifiOnly: wifiOnly}
 	if no := a.openFiles(ctx, id, []*transfer{t}, caller); no != nil {
 		return no
 	}
@@ -441,7 +477,8 @@ var safeExt = regexp.MustCompile(`^\.[a-z0-9]{1,8}$`)
 // command is what the AI runs on its computer: the Wi-Fi first, when the phone
 // has a door there, and the relay when that does not answer. Nothing of the
 // file's name from the phone is in it: a name can hold what a shell would run.
-func (f *fileStore) command(t *transfer, port string) string {
+// It returns both parts too, for a shell without ||.
+func (f *fileStore) command(t *transfer, port string) (string, []string) {
 	what := `-T "YOUR_FILE"`
 	if t.out {
 		ext := strings.ToLower(path.Ext(t.name))
@@ -454,11 +491,15 @@ func (f *fileStore) command(t *transfer, port string) string {
 	}
 	relay := "curl -fsS " + what + ` "` + t.base + filePrefix + t.secret + `"`
 	if port == "" {
-		return relay
+		return relay, nil
 	}
 	host := hostOnly(t.base)
-	return fmt.Sprintf(`curl -fsS --connect-timeout 3 --resolve %s:%s:%s %s "https://%s:%s%s%s" || %s`,
-		host, port, t.wifiIP, what, host, port, filePrefix, t.secret, relay)
+	wifi := fmt.Sprintf(`curl -fsS --connect-timeout 3 --resolve %s:%s:%s %s "https://%s:%s%s%s"`,
+		host, port, t.wifiIP, what, host, port, filePrefix, t.secret)
+	if t.wifiOnly != "" {
+		return wifi, nil
+	}
+	return wifi + " || " + relay, []string{wifi, relay}
 }
 
 func (f *fileStore) describe(t *transfer) map[string]any {
@@ -495,7 +536,16 @@ func (f *fileStore) describe(t *transfer) map[string]any {
 	case fileArrived:
 		out["next"] = fileSaveNext
 	case fileReady, fileWaiting, fileInterrupted, fileMoving:
-		out["command"] = f.command(t, port)
+		if port == "" && t.wifiOnly != "" {
+			out["next"] = "The phone has left the Wi-Fi, and this file may not pass the relay. Call status again when it is back."
+			return out
+		}
+		one, parts := f.command(t, port)
+		out["command"] = one
+		if parts != nil {
+			out["commands"] = parts
+		}
+		wifiOnlyNote(out, t.wifiOnly)
 		out["expires_in_s"] = int(min(t.deadline.Sub(f.app.now()), t.lifeEnd.Sub(f.app.now())).Seconds())
 		if t.out {
 			meteredNote(out, t.metered, t.size)

@@ -90,6 +90,8 @@ type transfer struct {
 	sdk       int
 	metered   bool
 	wifiIP    string
+	// wifiOnly is why this file may not pass the relay (an error code), or "".
+	wifiOnly string
 
 	state     string
 	over      bool
@@ -134,12 +136,18 @@ type fileStore struct {
 	host string
 	tls  *tls.Config
 	door *wifiDoor
+
+	// askRelay reads a page of the relay; tests replace it.
+	askRelay    func(ctx context.Context, page string) (*http.Response, error)
+	relayOff    bool
+	relaySaidAt time.Time
 }
 
 func newFileStore(a *App, stateDir string) *fileStore {
 	f := &fileStore{app: a, dir: filepath.Join(stateDir, "transfers"), dayPath: filepath.Join(stateDir, "files-day.json"),
 		limits: fileLimits{start: 10 * time.Minute, life: time.Hour, idle: 30 * time.Second},
 		byID:   map[string]*transfer{}, bySecret: map[string]*transfer{}, hours: map[int64]int64{}}
+	f.askRelay = f.getFromRelay
 	// Whatever a transfer left when the process ended belongs to nobody now.
 	_ = os.RemoveAll(f.dir)
 	if err := os.MkdirAll(f.dir, 0700); err != nil {
@@ -186,6 +194,45 @@ func (f *fileStore) usedLocked() int64 {
 		used += n
 	}
 	return used
+}
+
+// relayTakesFiles asks the relay whether it carries files now: whoever runs it
+// can stop new ones when the month's traffic runs out. Only a clear "off"
+// counts. An older relay, another page or no answer means yes, and nothing but
+// phone_file ever asks.
+func (f *fileStore) relayTakesFiles(ctx context.Context) bool {
+	f.mu.Lock()
+	off, fresh := f.relayOff, !f.relaySaidAt.IsZero() && time.Since(f.relaySaidAt) < time.Minute
+	f.mu.Unlock()
+	if fresh {
+		return !off
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	off = false
+	if resp, err := f.askRelay(ctx, "/files"); err == nil {
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, 16))
+		resp.Body.Close()
+		off = err == nil && resp.StatusCode == http.StatusOK && strings.TrimSpace(string(raw)) == "off"
+	}
+	f.mu.Lock()
+	f.relayOff, f.relaySaidAt = off, time.Now()
+	f.mu.Unlock()
+	return !off
+}
+
+func (f *fileStore) getFromRelay(ctx context.Context, page string) (*http.Response, error) {
+	f.app.relay.mu.Lock()
+	addr := f.app.relay.addr
+	f.app.relay.mu.Unlock()
+	if addr == "" {
+		return nil, errors.New("no relay yet")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+addr+page, nil)
+	if err != nil {
+		return nil, err
+	}
+	return f.app.hubClient.Do(req) // it follows no redirect
 }
 
 // saveDay keeps the count over a restart.
@@ -243,6 +290,7 @@ func (f *fileStore) sweep() {
 				f.endLocked(t, fileFailed, "transfer_expired", "The address ran out of time.")
 			}
 		}
+		f.closeDoorLocked()
 		if len(f.byID) == 0 {
 			f.sweeping = false
 			f.mu.Unlock()
@@ -272,8 +320,13 @@ func (f *fileStore) endLocked(t *transfer, state, code, msg string) {
 			_, _ = f.app.callPhoneRPCWithMeta(context.Background(), "file_drop", map[string]any{"file": id}, caller, 0)
 		}()
 	}
-	for _, o := range f.byID {
-		if !o.over {
+	f.closeDoorLocked()
+}
+
+// closeDoorLocked closes the door on the Wi-Fi when no transfer needs it.
+func (f *fileStore) closeDoorLocked() {
+	for _, t := range f.byID {
+		if !t.over {
 			return
 		}
 	}
@@ -434,6 +487,10 @@ func (f *fileStore) begin(ctx context.Context, w http.ResponseWriter, t *transfe
 			case <-ctx.Done():
 				return nil, nil
 			}
+		}
+		if relay && t.wifiOnly != "" {
+			f.mu.Unlock()
+			return nil, &fileRefusal{status: http.StatusServiceUnavailable, code: t.wifiOnly}
 		}
 		if relay {
 			coming := left

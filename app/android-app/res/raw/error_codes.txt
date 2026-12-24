@@ -144,6 +144,7 @@ transfer_day_full
 transfer_ended
 transfer_expired
 transfer_not_found
+transfers_off
 unconfirmed
 unknown_action
 unknown_tool

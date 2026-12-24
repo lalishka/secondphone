@@ -605,3 +605,81 @@ func TestWifiDoorTakesFilesOnly(t *testing.T) {
 		return err != nil
 	})
 }
+
+// The relay's brake stops new files through it and nothing else, and only a relay that says "off" does.
+func TestRelayBrake(t *testing.T) {
+	const host = "abc.sp.example.net"
+	send := map[string]any{"action": "send", "files": []any{fileArg("a.jpg", "x")}}
+	page := func(status int, body string) func(context.Context, string) (*http.Response, error) {
+		return func(context.Context, string) (*http.Response, error) {
+			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+		}
+	}
+	for name, get := range map[string]func(context.Context, string) (*http.Response, error){
+		"on":            page(200, "on\n"),
+		"an old relay":  page(200, "SecondPhone relay. Pass-through only"),
+		"another relay": page(404, "off"),
+		"no answer":     func(context.Context, string) (*http.Response, error) { return nil, io.ErrUnexpectedEOF },
+	} {
+		p := newFilePhone(t)
+		p.app.files.askRelay = get
+		if out := p.file(send); out["outcome"] != outcomeSent {
+			t.Errorf("%s: %v", name, out)
+		}
+	}
+
+	p := newFilePhone(t)
+	_, started := p.send("b.jpg", "started")
+	p.app.files.askRelay, p.app.files.relaySaidAt = page(200, "off\n"), time.Time{}
+	if out := p.file(send); out["error_code"] != "transfers_off" {
+		t.Fatalf("off: %v", out)
+	}
+	if out := p.file(map[string]any{"action": "get"}); out["error_code"] != "transfers_off" {
+		t.Fatalf("off, get: %v", out)
+	}
+	if code, _, _ := p.do(http.MethodPut, started, "started"); code != 200 {
+		t.Fatalf("one that had begun: %d", code)
+	}
+	if code, raw := postMCPBody(t, p.srv, p.tok, statusCall(1)); code != 200 || !strings.Contains(string(raw), "model") {
+		t.Fatalf("/mcp while files are off: %d %s", code, raw)
+	}
+
+	// On the same Wi-Fi a file does not pass the relay, so that way stays, and only that.
+	p.app.publicBase = "https://" + host
+	cert := httptest.NewTLSServer(nil)
+	defer cert.Close()
+	p.app.files.setTLS(host, &tls.Config{Certificates: cert.TLS.Certificates})
+	p.say("file_prepare", map[string]any{"free": int64(20 << 30), "sdk": 35, "wifi_ip": "127.0.0.1"})
+	out := p.file(send)
+	f, _ := out["files"].([]any)
+	if len(f) != 1 {
+		t.Fatalf("on the Wi-Fi: %v", out)
+	}
+	cmd := f[0].(map[string]any)["command"].(string)
+	if strings.Contains(cmd, "||") || !strings.Contains(cmd, "--resolve") || !strings.Contains(out["note"].(string), "same Wi-Fi") {
+		t.Fatalf("on the Wi-Fi: %v", out)
+	}
+	u, _ := url.Parse(relayAddressIn(t, cmd))
+	if code, _, _ := p.do(http.MethodPut, p.srv.URL+u.Path, "x"); code != 503 {
+		t.Fatalf("the same address through the relay: %d", code)
+	}
+}
+
+// The one-line command: the Wi-Fi breaks off halfway, and the relay's half sends all of it again.
+func TestRelayFinishesWhatTheWifiBegan(t *testing.T) {
+	p := newFilePhone(t)
+	const content = "0123456789"
+	id, addr := p.send("a.mp4", content)
+	u, _ := url.Parse(addr)
+	door := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { p.app.files.serve(w, r, false) }))
+	defer door.Close()
+	c := p.upload(door.URL+u.Path, content, 6)
+	eventually(t, "6 bytes arrive", func() bool { return p.received(id) == 6 })
+	c.Close()
+	if code, _, body := p.do(http.MethodPut, addr, content); code != 200 {
+		t.Fatalf("the relay's half: %d %s", code, body)
+	}
+	if got, _ := p.savedAs("a.mp4"); got != content {
+		t.Fatalf("saved %q", got)
+	}
+}
