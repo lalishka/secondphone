@@ -311,23 +311,23 @@ test('the accessibility service counts as bound by what Android lists for this v
 
 /**
  * A phone as Android 13 prints it, slow to say what changed. Each number counts readings of the phone: the notification access shows
- * after `listener`, the service is bound from `bound` until `lost`, the listener is connected from `connected`.
+ * after `listener`, the service is bound from `bound` until `lost`, the listener is connected from `connected` until `dropped`.
  * owner says which automation runs at a reading. @param {string[]} calls
- * @param {{listener?:number,bound?:number,lost?:number,connected?:number,owner?:(reading:number)=>number|undefined}} late
+ * @param {{listener?:number,bound?:number,lost?:number,connected?:number,dropped?:number,owner?:(reading:number)=>number|number[]|undefined}} late
  */
 function slowPhone(calls,late){
   const phone=readyPhone(calls), shell=phone.shell, count={listener:0,bound:0,connected:0,owner:0}, killed=new Set();
   let granted=false;
-  const pid=()=>{const p=late.owner?.(count.owner);return killed.has(p)?undefined:p;};
-  const bound=()=>count.bound>=(late.bound??0)&&count.bound<(late.lost??Infinity)&&!pid();
+  const pids=()=>[late.owner?.(count.owner)??[]].flat().filter(p=>!killed.has(p));
+  const bound=()=>count.bound>=(late.bound??0)&&count.bound<(late.lost??Infinity)&&!pids().length;
   phone.shell=args=>{
     const a=args.join(' ');
     if(a.startsWith('cmd notification allow_listener'))granted=true;
     if(a.includes('get secure enabled_notification_listeners')&&late.listener!==undefined&&!(granted&&count.listener++>=late.listener))return shell(args)&&'null';
     if(a==='dumpsys accessibility')return shell(args)&&printed(bound()?'13 bound ax':'13 held ax');
     if(a===SERVICE){calls.push(a);const text=printed(bound()?'13 bound sv':'13 held sv');count.bound++;return text;}
-    if(a==='dumpsys notification'&&count.connected++<(late.connected??0))return shell(args).replace(' '+LISTENER+'\n','');
-    if(a.startsWith('ps -A')){const p=pid();count.owner++;calls.push(a);return p?'  PID ARGS\n '+p+' app_process / com.android.commands.uiautomator.Launcher dump':'';}
+    if(a==='dumpsys notification'&&(count.connected++<(late.connected??0)||count.connected>(late.dropped??Infinity)))return shell(args).replace(' '+LISTENER+'\n','');
+    if(a.startsWith('ps -A')){const all=pids();count.owner++;calls.push(a);return all.length?'  PID ARGS\n'+all.map(p=>' '+p+' app_process / com.android.commands.uiautomator.Launcher dump').join('\n'):'';}
     if(a.startsWith('kill '))killed.add(Number(a.slice(5)));
     return shell(args);
   };
@@ -363,8 +363,11 @@ test('setup reads again until the notification listener is connected', {timeout:
   await assert.rejects(setupOf(slowPhone([],{connected:Infinity}),{},{waitMs:900}),/granted but not bound/);
 });
 
-test('setup looks at the accessibility service once more before it says that the phone is ready', {timeout:20000}, async () => {
+test('setup looks at both services once more before it says that the phone is ready', {timeout:20000}, async () => {
   await assert.rejects(setupOf(slowPhone([],{lost:2}),{},{waitMs:900}),/enabled but not bound/);
+  await assert.rejects(setupOf(slowPhone([],{dropped:2}),{},{waitMs:900}),/granted but not bound/);
+  // Both at the same time: the accessibility service goes while setup waits for the listener.
+  await assert.rejects(setupOf(slowPhone([],{lost:3,connected:4}),{},{waitMs:900}),/enabled but not bound/);
 });
 
 test('the notification listener counts only for the current user and only while it is connected', async () => {
@@ -389,6 +392,10 @@ test('setup --fix stops only the automation that keeps holding the service off',
   const stays=[];
   assert.equal((await setupOf(slowPhone(stays,{owner:()=>4321}),{fix:true},wait)).mcpUrl,URL_MCP);
   assert.deepEqual(kills(stays),['kill 4321']);
+  // Two that stay: which one holds it is not known, so both are named and none is stopped.
+  const two=[];
+  await assert.rejects(setupOf(slowPhone(two,{owner:()=>[4321,4322]}),{fix:true},wait),e=>/PID 4321/.test(e.message)&&/PID 4322/.test(e.message)&&/More than one/.test(e.message)&&!/--fix/.test(e.message));
+  assert.deepEqual(kills(two),[]);
   // One that ends by itself: waited for, with or without --fix.
   for(const fix of [true,false]){
     const short=[];

@@ -57,7 +57,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.17 setup --usb --agent claude
 | `--dry-run` | `setup` | setup이 할 일을 나열만 합니다. 폰도 컴퓨터도 바뀌지 않습니다. 내려받기, QR 코드, 페어링 모두 하지 않습니다 |
 | `--no-claude` | `setup` | Claude Code 등록을 건너뜁니다. `claude` 명령을 실행하지 않고 Claude Code에 아무것도 쓰지 않습니다. **Claude Code가 깔려 있지 않으면 꼭 붙이세요.** 안 붙이면 마지막 단계에서 오류로 멈춥니다 |
 | `--apk 파일` | `setup` | 내려받지 않고 내 컴퓨터의 APK를 설치합니다. 같은 폴더에 `SHA256SUMS.txt`가 있으면 대조합니다. SecondPhone 릴리스 인증서로 서명된 파일만 받습니다. 직접 빌드해 서명한 APK는 거절하니 `adb install`로 설치하세요 |
-| `--fix` | `setup` | 접근성이 연결되지 않을 때, 연결을 막고 있는 자동화 도우미(mobile-mcp, `uiautomator`)를 멈춥니다. [위험 알아 두기](../README.ko.md#위험-알아-두기)를 보세요 |
+| `--fix` | `setup` | 접근성이 연결되지 않을 때, 연결을 막고 있는 자동화 도우미(mobile-mcp, `uiautomator`)를 멈춥니다. 둘 이상이면 이름만 알리고 멈추지 않습니다. [위험 알아 두기](../README.ko.md#위험-알아-두기)를 보세요 |
 | `--fast` | `setup` | 안드로이드 애니메이션 배율 세 개를 0으로 맞춥니다 |
 | `--serial 일련번호` | `setup`, `doctor`, `resume` | 폰이 여러 대 연결돼 있을 때 하나를 고릅니다. `--wifi`와 함께 쓸 때는 폰의 기기 일련번호를 적습니다. 그러면 그 폰이 찍은 QR만 받아들입니다 |
 | `--url 주소` | 둘 다 | 폰 로그에서 MCP 주소를 더 읽을 수 없을 때 직접 알려 줍니다 |

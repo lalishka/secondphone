@@ -57,7 +57,7 @@ Options:
 | `--dry-run` | `setup` | Lists what setup would do. Changes nothing on the phone or the computer: no download, no QR code, no pairing |
 | `--no-claude` | `setup` | Skips Claude Code registration: the `claude` command is not run and nothing is written to Claude Code. **Use it if Claude Code is not installed**, otherwise setup stops with an error at that last step |
 | `--apk FILE` | `setup` | Installs a local APK instead of downloading. A `SHA256SUMS.txt` next to it is checked if present. The file must be signed with the SecondPhone release certificate; an APK you built and signed yourself is refused, so install that one with `adb install` |
-| `--fix` | `setup` | If accessibility does not bind, stops a known automation helper (mobile-mcp, `uiautomator`) that is holding it back. See [Know the risks](../README.md#know-the-risks) |
+| `--fix` | `setup` | If accessibility does not bind, stops a known automation helper (mobile-mcp, `uiautomator`) that is holding it back. When more than one runs, it names them and stops none. See [Know the risks](../README.md#know-the-risks) |
 | `--fast` | `setup` | Sets the three Android animation scales to 0 |
 | `--serial SERIAL` | `setup`, `doctor`, `resume` | Picks a phone when several are connected. With `--wifi`, give the phone's hardware serial: setup then accepts the QR scan from that phone only |
 | `--url URL` | both | Supplies the MCP address when it can no longer be read from the phone's log |
