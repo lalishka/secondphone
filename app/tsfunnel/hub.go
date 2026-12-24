@@ -536,6 +536,19 @@ func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, 
 	if caller.viaHub() {
 		return nil, &phoneError{outcomeNotSent, "invalid_args", "A call that came through a hub is not sent on."}
 	}
+	// Known to Pause before Pause is looked at, so no call slips through between the two.
+	ctx, done := a.track(ctx, caller.ClientID, true)
+	defer done()
+	pausedMidway := func() *phoneError {
+		if !errors.Is(context.Cause(ctx), errHubPaused) {
+			return nil
+		}
+		outcome := outcomeNotSent
+		if mutating {
+			outcome = outcomeUnknown
+		}
+		return &phoneError{outcome, "paused", "This phone was paused while " + r.Name + " was at work. " + r.Name + " was told to stop."}
+	}
 	// A paused hub sends nothing on, not even a status read.
 	if a.isPaused() {
 		return nil, &phoneError{outcomeNotSent, "paused", pausedMessage}
@@ -569,6 +582,9 @@ func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, 
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	resp, err := a.hubClient.Do(req)
 	if err != nil {
+		if pe := pausedMidway(); pe != nil {
+			return nil, pe
+		}
 		outcome := outcomeUnknown
 		var op *net.OpError
 		var dns *net.DNSError
@@ -579,6 +595,9 @@ func (a *App) sendRemote(ctx context.Context, name string, args map[string]any, 
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, hubMaxAnswer+1))
+	if pe := pausedMidway(); err != nil && pe != nil {
+		return nil, pe
+	}
 	unknown := outcomeNotSent
 	if mutating {
 		unknown = outcomeUnknown
@@ -628,6 +647,7 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 		return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_resume",
 			"A paused " + r.Name + " is resumed only on " + r.Name + " itself, not through another phone."})
 	}
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, hubCallBudget)
 	defer cancel()
 	// A script is listed as not mutating so read-only callers may run
@@ -664,6 +684,9 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 		out, pe = send()
 	}
 	if pe != nil {
+		if name == "phone_script" && nonNil(args, "steps") && pe.Outcome == outcomeUnknown && pe.Code != "paused" {
+			return a.lostSteps(parent, id, caller, r, pe)
+		}
 		return errorResult(id, mutating, pe)
 	}
 	if name == "phone_script" && nonNil(args, "steps") {

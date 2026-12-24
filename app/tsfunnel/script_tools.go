@@ -263,6 +263,11 @@ func (a *App) execScript(ctx context.Context, id any, name, code string, sargs m
 	}
 	if code == "" { // steps: validateScriptCode lets no empty code through
 		opts.Code, opts.Steps, opts.MaxMutating = stepsCode, true, stepsMutating
+		if !a.isPaused() {
+			if pe := a.checkStepsOnPhone(ctx, sargs, caller, leaseTTLMs); pe != nil {
+				return errorResult(id, true, pe)
+			}
+		}
 	}
 	res := a.runScript(ctx, opts)
 	if recipe != "" {

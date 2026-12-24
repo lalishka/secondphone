@@ -26,6 +26,7 @@ type hubFixture struct {
 	targetURL           string
 	mu                  sync.Mutex
 	hubCalls, tgtCalls  []bridgeRequest
+	onTarget            func(bridgeRequest) any // answers on the target first, when set
 }
 
 func (f *hubFixture) calls() (hub, target []bridgeRequest) {
@@ -71,6 +72,11 @@ func newHubFixture(t *testing.T, pin bool) *hubFixture {
 		f.mu.Lock()
 		f.tgtCalls = append(f.tgtCalls, req)
 		f.mu.Unlock()
+		if f.onTarget != nil {
+			if out := f.onTarget(req); out != nil {
+				return out
+			}
+		}
 		if req.Action == "status" {
 			return map[string]any{"model": "SM-S947N"}
 		}

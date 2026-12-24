@@ -78,6 +78,7 @@ func (a *App) setPaused(paused bool) bool {
 		return false
 	}
 	if paused {
+		a.cancelForwards()
 		a.mu.Lock()
 		a.endUsbArmLocked()
 		a.agentWindowUntil, a.hubInvite = time.Time{}, nil

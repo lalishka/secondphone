@@ -70,11 +70,12 @@ const closeKakaoShareTimeout = 8 * time.Second
 // closeKakaoShare closes the share screen after a run that was cut off by a
 // stop the recipe cannot catch (time limit, cancelled request, unknown
 // outcome). The owner's Pause and Revoke stop every input, so then the screen
-// stays as it is. The caller still holds the screen lease.
+// stays as it is; so it does when a hub hangs up, which is how a Pause there
+// arrives. The caller still holds the screen lease.
 func (a *App) closeKakaoShare(ctx context.Context, res map[string]any, opts scriptOptions) {
 	code, _ := res["error_code"].(string)
 	if res["ok"] == true || res["outcome"] == outcomeNotSent || code == "paused" || code == "revoked" ||
-		revokedContext(ctx) || a.isPaused() || a.callerRevoked(opts.Caller) {
+		revokedContext(ctx) || opts.Caller.viaHub() && ctx.Err() != nil || a.isPaused() || a.callerRevoked(opts.Caller) {
 		return
 	}
 	// The request may be gone; the clean-up is not, but Revoke still ends it.

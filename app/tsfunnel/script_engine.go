@@ -98,7 +98,8 @@ var scriptLogCodes = map[string]bool{
 	"request_cancelled": true, "bridge_bad_response": true, "bridge_error": true,
 	"outcome_unknown": true, "wait_timeout": true, "too_many_outputs": true,
 	"output_too_large": true,
-	"picture_only":     true, "no_effect": true, "submit_not_sent": true,
+	"picture_only":     true, "no_effect": true, "value_mismatch": true, "value_unconfirmed": true, "unconfirmed": true, "not_still": true, "still_moving": true, "app_changed": true,
+	"submit_not_sent": true,
 }
 
 // scriptLogCode is what the log says about how a script ended.
@@ -162,6 +163,7 @@ type scriptRun struct {
 	attempts   int
 	delivered  int
 	uncertain  bool
+	stepSent   bool // whether the step of steps.js that runs has sent its input
 	failure    *scriptFailure
 	editStatus map[string]any
 
@@ -1224,6 +1226,11 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 	if !s.preflight(name, mutating) {
 		return nil
 	}
+	var inPackage any
+	if s.opts.Steps && action == "click" { // what only a step may ask of a tap
+		inPackage = params["in_package"]
+		delete(params, "in_package")
+	}
 	if pe := validateActionArgs(action, name, params); pe != nil {
 		outcome := ""
 		if mutating {
@@ -1235,6 +1242,12 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 		}
 		s.throw(name, pe.Code, outcome, pe.Msg, m)
 		return nil
+	}
+	if s.opts.Steps && action == "click" && params["x"] == nil {
+		params["careful"] = true
+		if inPackage != nil {
+			params["in_package"] = inPackage
+		}
 	}
 	left := time.Until(s.end) - scriptStepReserve
 	if left < 200*time.Millisecond {
@@ -1305,7 +1318,11 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 	if mutating {
 		switch outcome {
 		case outcomeSent:
+			if s.opts.Steps && action == "scroll" && m["scrolls"] == 0.0 {
+				break // the text was on the screen already: nothing went out
+			}
 			s.delivered++
+			s.noteStepInput(name)
 		case outcomeUnknown:
 			s.uncertain = true
 		}
@@ -1498,5 +1515,8 @@ func (s *scriptRun) output(call goja.FunctionCall) goja.Value {
 	}
 	s.outputs[key] = x
 	s.outputBytes += size
+	if key == "done" {
+		s.stepSent = false
+	}
 	return goja.Undefined()
 }

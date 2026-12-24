@@ -627,6 +627,19 @@ final class RpcDispatcher {
             return ax.screenshot(p, deadline);
         }
 
+        if ("check".equals(action)) { // not an MCP tool: tsfunnel asks before it runs steps
+            PhoneAccessibilityService.checkSelectors(p.optJSONArray("selectors"));
+            JSONArray urls = p.optJSONArray("urls");
+            for (int i = 0; urls != null && i < urls.length(); i++) {
+                try {
+                    checkUrl(urls.getString(i).trim());
+                } catch (BridgeException e) {
+                    throw e.put("at", i).put("list", "urls");
+                }
+            }
+            return new JSONObject().put("ok", true);
+        }
+
         if ("list_apps".equals(action)) {
             PhoneAccessibilityService.rejectUnknownKeys(p, LIST_APPS_KEYS, false, "phone_list_apps", null);
             return listApps(p.optString("query", ""));
@@ -918,18 +931,8 @@ final class RpcDispatcher {
         return out;
     }
 
-    private JSONObject openUrl(JSONObject p, long deadline) throws Exception {
-        PhoneAccessibilityService.SettleMode settleMode = PhoneAccessibilityService.parseSettle(p, true);
-        Integer timeoutMs = PhoneAccessibilityService.strictInt(p, "timeout_ms", true);
-        String url = p.optString("url", "").trim();
-        if (url.isEmpty()) throw BridgeException.notSent("invalid_args", "url is required.");
-        String waitPkg = p.isNull("wait_package") ? null : p.optString("wait_package").trim();
-        if (waitPkg != null && waitPkg.isEmpty()) {
-            throw BridgeException.notSent("invalid_args", "wait_package is blank.");
-        }
-        if (timeoutMs != null && waitPkg == null) {
-            throw BridgeException.notSent("invalid_args", "timeout_ms needs wait_package.");
-        }
+    /** The address as openUrl starts it, or the refusal of one it never opens. */
+    private static Uri checkUrl(String url) throws BridgeException {
         // Uri.parse, never Intent.parseUri: an intent: URL could name any
         // component and carry arbitrary extras.
         Uri uri = Uri.parse(url).normalizeScheme();
@@ -956,6 +959,24 @@ final class RpcDispatcher {
             throw BridgeException.guarded("protected_ui",
                     "SecondPhone's own pages cannot be opened on the phone by an agent.");
         }
+        return uri;
+    }
+
+    private JSONObject openUrl(JSONObject p, long deadline) throws Exception {
+        PhoneAccessibilityService.SettleMode settleMode = PhoneAccessibilityService.parseSettle(p, true);
+        Integer timeoutMs = PhoneAccessibilityService.strictInt(p, "timeout_ms", true);
+        String url = p.optString("url", "").trim();
+        if (url.isEmpty()) throw BridgeException.notSent("invalid_args", "url is required.");
+        String waitPkg = p.isNull("wait_package") ? null : p.optString("wait_package").trim();
+        if (waitPkg != null && waitPkg.isEmpty()) {
+            throw BridgeException.notSent("invalid_args", "wait_package is blank.");
+        }
+        if (timeoutMs != null && waitPkg == null) {
+            throw BridgeException.notSent("invalid_args", "timeout_ms needs wait_package.");
+        }
+        Uri uri = checkUrl(url);
+        String scheme = uri.getScheme();
+        boolean web = "http".equals(scheme) || "https".equals(scheme);
         Intent view = new Intent(Intent.ACTION_VIEW, uri);
         // Web links keep to activities that say a browser may start them; app links go to their app.
         if (web) view.addCategory(Intent.CATEGORY_BROWSABLE);

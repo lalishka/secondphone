@@ -10,20 +10,29 @@ import (
 // with when the owner taps Revoke All, or Revoke on its client.
 var errAccessRevoked = errors.New("access was revoked on the phone")
 
+// errHubPaused is the cause a call this phone has sent on to another phone is
+// cancelled with when its owner pauses it.
+var errHubPaused = errors.New("this phone was paused")
+
 type activeRun struct {
 	clientID string
 	cancel   context.CancelCauseFunc
+	forward  bool // a call to another phone, which cannot see this phone's Pause
 }
 
 // trackRun derives a context from ctx that Revoke All, or Revoke on
 // clientID, cancels with errAccessRevoked. The returned func untracks it and
 // releases the context.
 func (a *App) trackRun(ctx context.Context, clientID string) (context.Context, func()) {
+	return a.track(ctx, clientID, false)
+}
+
+func (a *App) track(ctx context.Context, clientID string, forward bool) (context.Context, func()) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	a.runsMu.Lock()
 	a.runSeq++
 	id := a.runSeq
-	a.runs[id] = activeRun{clientID: clientID, cancel: cancel}
+	a.runs[id] = activeRun{clientID: clientID, cancel: cancel, forward: forward}
 	a.runsMu.Unlock()
 	return ctx, func() {
 		a.runsMu.Lock()
@@ -50,6 +59,18 @@ func (a *App) cancelRunsWithCause(clientID string, cause error) int {
 		}
 	}
 	return n
+}
+
+// cancelForwards ends every call on its way to another phone. That phone stops
+// the run when its connection goes, so no further input of it starts there.
+func (a *App) cancelForwards() {
+	a.runsMu.Lock()
+	defer a.runsMu.Unlock()
+	for _, r := range a.runs {
+		if r.forward {
+			r.cancel(errHubPaused)
+		}
+	}
 }
 
 // revokedContext reports whether ctx ended because access was revoked.

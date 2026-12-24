@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -45,6 +46,8 @@ public class GesturesAndKeysTest {
         public void submit(int action) {}
         public void sendKey(KeyEvent event) { events.add(event); }
     }
+
+    @After public void still() { LiveNodes.now = null; }
 
     @Before public void setup() {
         TestApp.reset();
@@ -520,5 +523,87 @@ public class GesturesAndKeysTest {
         shadowOf(a.service).getGesturesDispatched().clear();
         JSONObject key = runWithGestures("click", new JSONObject().put("x", 100).put("y", 400).put("return_tree", false), 1, false);
         assertEquals(key.toString(), "sent", key.optString("outcome"));
+    }
+
+    /** A page in a page, as an iframe is: only what both leave on screen can be touched. */
+    @Test public void aFrameInAPageCutsOffWhatIsOutsideIt() throws Exception {
+        for (int[] c : new int[][] {{230, 258, 0}, {190, 258, 205}, {60, 100, 80}}) {
+            a.clear();
+            a.app("Browser", Node.of(APP, "android.webkit.WebView", 0, 40, 320, 420)
+                    .add(Node.of(APP, "android.webkit.WebView", 0, 60, 320, 220)
+                            .add(Node.of(APP, "Button", 10, c[0], 60, c[1]).text("Item").click())));
+            shadowOf(a.service).getGesturesDispatched().clear();
+            JSONObject out = runWithGestures("click", new JSONObject().put("text", "Item").put("return_tree", false), c[2] == 0 ? 0 : 1, false);
+            assertEquals(out.toString(), c[2] == 0 ? "obscured" : "", out.optString("error_code"));
+            assertEquals(out.toString(), c[2], out.optInt("y"));
+        }
+    }
+
+    /** What the steps of phone_script ask of a tap: the control it lands on is the one whose state counts. */
+    @Config(shadows = LiveNodes.class)
+    @Test public void aCarefulTapReportsTheControlItLandedOn() throws Exception {
+        for (String then : new String[] {"changed", "same", "gone", "window_gone"}) {
+            Node box = Node.of(APP, "CheckBox", 40, 60, 300, 110).text("Item").check(false).click();
+            Node label = Node.of(APP, "TextView", 10, 20, 290, 50).text("Item");
+            a.clear();
+            a.app("Form", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(label).add(box));
+            boolean[] tapped = {false};
+            shadowOf(box.info).setOnPerformActionListener((action, args) -> {
+                if ("window_gone".equals(then)) {
+                    a.clear();
+                    a.app("Next", Node.of(APP, "FrameLayout", 0, 0, 320, 470));
+                }
+                return tapped[0] = true;
+            });
+            LiveNodes.now = node -> {
+                if (!tapped[0] || !"CheckBox".contentEquals(node.getClassName())) return true;
+                if ("changed".equals(then)) node.setChecked(true);
+                if ("gone".equals(then)) node.setCheckable(false);
+                return !"window_gone".equals(then);
+            };
+            JSONObject out = rpc.dispatch("click", new JSONObject().put("text", "Item").put("careful", true)
+                    .put("return_tree", false), SystemClock.uptimeMillis() + 5000, "test", 0);
+            assertEquals(then + ": " + out, "sent", out.optString("outcome"));
+            assertEquals(then + ": " + out, then, out.optString("check"));
+        }
+    }
+
+    @Config(shadows = LiveNodes.class)
+    @Test public void aCarefulTapIsNotSentAtAMovingTargetOrInAnotherApp() throws Exception {
+        Node moving = Node.of(APP, "Button", 10, 20, 100, 50).text("Item").click();
+        a.app("Feed", Node.of(APP, "FrameLayout", 0, 0, 320, 470).add(moving));
+        int[] taps = {0};
+        shadowOf(moving.info).setOnPerformActionListener((action, args) -> {
+            taps[0]++;
+            return true;
+        });
+        JSONObject other = rpc.dispatch("click", new JSONObject().put("text", "Item").put("careful", true)
+                .put("in_package", "example.other").put("return_tree", false), SystemClock.uptimeMillis() + 5000, "test", 0);
+        assertEquals(other.toString(), "app_changed", other.optString("error_code"));
+        int[] reads = {1};
+        LiveNodes.now = node -> {
+            if ("Button".contentEquals(node.getClassName())) node.setBoundsInScreen(new Rect(10, 20 + reads[0], 100, 50 + reads[0]++));
+            return true;
+        };
+        JSONObject out = rpc.dispatch("click", new JSONObject().put("text", "Item").put("careful", true)
+                .put("return_tree", false), SystemClock.uptimeMillis() + 5000, "test", 0);
+        assertEquals(out.toString(), "still_moving", out.optString("error_code"));
+        assertEquals("not_sent", out.optString("outcome"));
+        assertEquals(0, taps[0]);
+    }
+
+    /** phone_script asks before its first step, by the rules the calls themselves go by. */
+    @Test public void checkRefusesWhatTheCallsWouldRefuse() throws Exception {
+        String[][] bad = {{"text_regex", "[", "invalid_regex"}, {"text_regex", "(?=ok", "invalid_regex"},
+                {"url", "nonsense", "invalid_url"}, {"url", "javascript:alert(1)", "blocked_scheme"}, {"url", "https://", "invalid_url"}};
+        for (String[] c : bad) {
+            boolean url = c[0].equals("url");
+            JSONObject p = url ? new JSONObject().put("urls", new org.json.JSONArray().put("tel:1").put(c[1]))
+                    : new JSONObject().put("selectors", new org.json.JSONArray().put(new JSONObject().put("text_regex", "a.*b"))
+                            .put(new JSONObject().put(c[0], c[1])));
+            JSONObject out = rpc.dispatch("check", p, SystemClock.uptimeMillis() + 5000, "test", 0);
+            assertEquals(c[1] + ": " + out, c[2], out.optString("error_code"));
+            assertEquals(c[1] + ": " + out, 1, out.optInt("at"));
+        }
     }
 }

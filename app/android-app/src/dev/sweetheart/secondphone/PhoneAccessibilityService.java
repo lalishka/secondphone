@@ -316,18 +316,25 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * {@link #rejectIfCovered}, which compares windows, does not see it.
      */
     private static Rect pageBounds(AccessibilityNodeInfo node) {
-        AccessibilityNodeInfo page = null; // the outermost one: a frame in a page reports as a page too
+        Rect shown = null;
         AccessibilityNodeInfo cur = node.getParent();
-        for (int up = 0; up < 60 && cur != null; up++) {
-            if (isWebPage(cur)) page = cur;
+        for (int up = 0; up < PAGE_DEPTH && cur != null; up++) {
+            if (isWebPage(cur)) {
+                cur.refresh(); // a page grows back when the keyboard closes; an old size would refuse a free item
+                Rect b = new Rect();
+                cur.getBoundsInScreen(b);
+                if (b.width() >= 4 && b.height() >= 4) {
+                    if (shown == null) shown = b;
+                    else if (!shown.intersect(b)) return new Rect(); // a frame scrolled out of its page
+                }
+            }
             cur = cur.getParent();
         }
-        if (page == null) return null;
-        page.refresh(); // a page grows back when the keyboard closes; an old size would refuse a free item
-        Rect b = new Rect();
-        page.getBoundsInScreen(b);
-        return b.width() < 4 || b.height() < 4 ? null : b;
+        return shown;
     }
+
+    /** How far up a node looks for the page it is in. */
+    private static final int PAGE_DEPTH = 60;
 
     private static boolean isWebPage(AccessibilityNodeInfo n) {
         String c = str(n.getClassName());
@@ -413,7 +420,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static final Set<String> CLICK_KEYS = keys(
             "node_id", "text", "desc", "hint", "text_regex", "res_id", "class", "within", "index",
             "x", "y", "coord_space", "screenshot_id", "long_click", "double_click",
-            "return_screenshot", "return_tree", "settle");
+            "return_screenshot", "return_tree", "settle", "careful", "in_package");
     private static final Set<String> DRAG_KEYS = keys(
             "from_node_id", "from", "x1", "y1", "to_node_id", "to", "x2", "y2",
             "coord_space", "screenshot_id", "hold_ms", "duration_ms",
@@ -2331,6 +2338,23 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     /**
+     * Read-only, for the steps of phone_script: refuses the selectors and links that the calls taking
+     * them would refuse, before the first step runs. Nothing on the screen is read. at is the place in
+     * the list.
+     */
+    static void checkSelectors(JSONArray list) throws Exception {
+        for (int i = 0; list != null && i < list.length(); i++) {
+            try {
+                if (selectorFrom(list.getJSONObject(i)) == null) {
+                    throw BridgeException.notSent("invalid_args", "The selector names nothing.");
+                }
+            } catch (BridgeException e) {
+                throw e.put("at", i).put("list", "selectors");
+            }
+        }
+    }
+
+    /**
      * Read-only: every visible node a selector matches, with node_ids from a
      * fresh tree (so a later click can use them). The tree goes through
      * capture, so a protected app answers blocked_app and protected text never
@@ -2944,6 +2968,73 @@ public class PhoneAccessibilityService extends AccessibilityService {
     // ---------------------------------------------------------------- click
 
     public JSONObject click(JSONObject p) throws Exception {
+        Tapped tapped = p.optBoolean("careful", false) ? new Tapped() : null;
+        JSONObject out = click(p, tapped);
+        if (tapped != null && tapped.node != null) {
+            String check = tapped.check();
+            if (check != null) out.put("check", check);
+        }
+        return out;
+    }
+
+    /**
+     * What a careful tap is about, the tap of a phone_script step: it goes out only once the target has
+     * come to rest, and the state of the very node it landed on tells whether it took.
+     */
+    private final class Tapped {
+        AccessibilityNodeInfo node;
+        boolean checkable;
+        boolean was;
+        boolean radio;
+        int window;
+
+        /** The target at rest. Only its own place counts: other things on the screen may go on moving. */
+        AccessibilityNodeInfo rest(AccessibilityNodeInfo target, Selector sel, boolean longClick, JSONObject p)
+                throws Exception {
+            Rect last = null;
+            for (int i = 0; i < 18; i++) {
+                if (i > 0) {
+                    sleep(120);
+                    if (!target.refresh()) {
+                        if (sel == null) throw BridgeException.notSent("stale_node", "The target is gone.").withScreen();
+                        target = resolveSelector(sel, longClick, false, p);
+                        last = null;
+                    }
+                }
+                Rect b = new Rect();
+                target.getBoundsInScreen(b);
+                if (b.equals(last)) {
+                    node = target;
+                    checkable = target.isCheckable();
+                    was = target.isChecked();
+                    radio = str(target.getClassName()).contains("Radio");
+                    window = target.getWindowId();
+                    return target;
+                }
+                last = b;
+            }
+            throw BridgeException.notSent("still_moving", "The target does not come to rest, so it was not tapped.")
+                    .withScreen();
+        }
+
+        /** changed, same, gone (no longer something with a state) or window_gone; null for a target without one. */
+        String check() {
+            if (!checkable || (was && radio)) return null;
+            for (int i = 0; ; i++) {
+                if (!node.refresh()) {
+                    boolean open = false;
+                    for (AccessibilityWindowInfo w : windowsSafe()) open |= w.getId() == window;
+                    return open ? "gone" : "window_gone";
+                }
+                if (!node.isCheckable()) return "gone";
+                if (node.isChecked() != was) return "changed";
+                if (i >= 7) return "same";
+                sleep(150);
+            }
+        }
+    }
+
+    private JSONObject click(JSONObject p, Tapped tapped) throws Exception {
         rejectUnknownKeys(p, CLICK_KEYS, true, "phone_click", null);
         SettleMode settleMode = parseSettle(p, true);
         boolean longClick = p.optBoolean("long_click", false);
@@ -2982,6 +3073,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
         Snapshot before = snapshot();
         JSONObject out = new JSONObject();
+        String inPackage = p.optString("in_package", "");
 
         if (!byNode) {
             int tx = x;
@@ -3018,6 +3110,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo target = nodeId != null
                 ? resolveNode(nodeId)
                 : resolveSelector(sel, longClick, false, p);
+        if (tapped != null) target = tapped.rest(target, sel, longClick, p);
+        if (!inPackage.isEmpty() && !inPackage.equals(foregroundPackage())) {
+            throw BridgeException.notSent("app_changed", "Another app is in front now, so nothing was tapped.").withScreen();
+        }
         if (!target.isEnabled()) {
             throw BridgeException.notSent("node_disabled", "The target is disabled.").withScreen();
         }
@@ -3125,7 +3221,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         } catch (Throwable ignored) {
         }
         AccessibilityNodeInfo cur = node;
-        for (int up = 0; up < 48 && cur != null; up++) {
+        for (int up = 0; up < PAGE_DEPTH && cur != null; up++) {
             if (isWebPage(cur)) return up > 0;
             cur = cur.getParent();
         }
