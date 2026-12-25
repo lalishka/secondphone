@@ -124,7 +124,7 @@ Google takes [100 orders an hour](https://docs.cloud.google.com/certificate-mana
 
 ### Files and the month's traffic
 
-Files that AIs move with `phone_file` pass through the relay unless the computer is on the phone's Wi-Fi. A hosting plan often has a monthly amount, and [Lightsail counts what comes in and what goes out](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-data-transfer-allowance.html), so a 1 GB file uses 2 GB of it.
+Files that AIs move with `phone_file` (app 0.4.18 and newer) pass through the relay unless the computer is on the phone's Wi-Fi. A hosting plan often has a monthly amount, and [Lightsail counts what comes in and what goes out](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-data-transfer-allowance.html), so a 1 GB file uses 2 GB of it.
 
 With `-files-off-file /etc/secondphone-relay/files-off`, phones start no new file through the relay while that file exists. Make it to stop files, remove it to allow them; no restart. Phones ask at `https://relay.<domain>/files` (`on` or `off`) before a new transfer and keep the answer for a minute. Files already on their way finish. Nothing else changes: AIs go on working the phones, and files on the same Wi-Fi still go. If a phone cannot read the page, or the relay is older, files are allowed. If the relay itself cannot look for the file, it allows them too and says so in its log.
 

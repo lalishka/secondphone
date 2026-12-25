@@ -170,7 +170,7 @@ Where this is wrong:
 
 ## Files
 
-With `phone_file` an AI that has control moves files between its computer and the phone. The tool makes an address, `https://<phone>/file/<secret>`, and the AI's computer sends or fetches the file there with `curl`. TLS ends on the phone as for everything else, so the relay sees the size and the time and not the file. Code: `app/tsfunnel/files.go`, `files_tool.go`, `files_answer.go` and the app's `FileTransfer`.
+From 0.4.18 on, with `phone_file` an AI that has control moves files between its computer and the phone. The tool makes an address, `https://<phone>/file/<secret>`, and the AI's computer sends or fetches the file there with `curl`. TLS ends on the phone as for everything else, so the relay sees the size and the time and not the file. Code: `app/tsfunnel/files.go`, `files_tool.go`, `files_answer.go` and the app's `FileTransfer`.
 
 **The address needs no token**, since a command line is no place for the AI's token. It holds instead:
 

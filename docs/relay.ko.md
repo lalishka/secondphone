@@ -64,7 +64,7 @@ Google은 프로젝트 하나에서 [한 시간에 100건](https://docs.cloud.go
 
 ### 파일과 한 달 통신량
 
-AI가 `phone_file`로 옮기는 파일은 컴퓨터가 폰과 같은 와이파이에 있지 않으면 중계기를 지납니다. 서버 요금제에는 한 달 통신량이 정해진 경우가 많고, [Lightsail은 들어온 양과 나간 양을 둘 다 셉니다](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-data-transfer-allowance.html). 그래서 1GB 파일은 2GB를 씁니다.
+AI가 `phone_file`(앱 0.4.18 이상)로 옮기는 파일은 컴퓨터가 폰과 같은 와이파이에 있지 않으면 중계기를 지납니다. 서버 요금제에는 한 달 통신량이 정해진 경우가 많고, [Lightsail은 들어온 양과 나간 양을 둘 다 셉니다](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-data-transfer-allowance.html). 그래서 1GB 파일은 2GB를 씁니다.
 
 `-files-off-file /etc/secondphone-relay/files-off`를 주면, 그 파일이 있는 동안 폰은 중계기로 새 파일을 보내거나 가져오지 않습니다. 멈추려면 파일을 만들고, 다시 열려면 지웁니다. 재시작은 필요 없습니다. 폰은 새로 옮기기 전에 `https://relay.<domain>/files`(`on` 또는 `off`)를 읽고 그 답을 1분 동안 씁니다. 이미 가던 파일은 끝까지 갑니다. 다른 것은 그대로라 AI는 폰을 계속 쓰고, 같은 와이파이에서는 파일도 갑니다. 폰이 이 주소를 읽지 못하거나 중계기가 옛 버전이면 파일을 허용합니다. 중계기가 그 파일을 확인하지 못할 때도 허용하고, 로그에 남깁니다.
 

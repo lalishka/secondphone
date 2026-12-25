@@ -544,7 +544,7 @@ is lost, call it again: the hub looks for the phone at the new address.
 
 ## Files
 
-`phone_file` needs `phone:control` and a computer where the AI can run `curl`. An AI that cannot run commands cannot send files.
+`phone_file` (0.4.18) needs `phone:control` and a computer where the AI can run `curl`. An AI that cannot run commands cannot send files.
 
 | `action` | Takes | Does |
 | --- | --- | --- |

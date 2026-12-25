@@ -9,11 +9,11 @@ Everything here is on the phone, in the SecondPhone app.
 | Pause control and webhooks | Tap **Pause** on Home or in the notification, or press and hold the control indicator at the top of the screen. A single tap on the indicator does nothing |
 | Disconnect one assistant | Home → **Connected clients** → **Revoke** next to it |
 | Let a connected AI approve new AIs and revoke them | Home → **Protection & activity** → **AIs connect other AIs** (on for a new install; off on a phone that updated, until you turn it on), or `secondphone approve --by-ai on\|off` over the cable. The phone shows a notice each time ([details](security.md#approval-by-a-connected-ai)) |
-| Let AIs use the SecondPhone app itself | Home → **Protection & activity** → **AIs use SecondPhone's screen** (off by default, [what it means](#ais-on-secondphones-own-screen)) |
+| Let AIs use the SecondPhone app itself | Home → **Protection & activity** → **AIs use SecondPhone's screen** (from 0.4.18; off by default, [what it means](#ais-on-secondphones-own-screen)) |
 | Disconnect everything | Home → **Connected clients** → **Revoke All** |
 | Keep the AI out of an app | Home → **Protection & activity** → **Protected apps** → **Change** and pick the apps. **Protect sensitive apps** above it must stay on (it is by default) |
 | See what an assistant did | Home → **Protection & activity** → **Recent activity** → **View** |
-| Know when an AI takes a file off the phone | A notice names the file and the AI before it leaves. **Pause** on Home stops it ([details](security.md#files)) |
+| Know when an AI takes a file off the phone | From 0.4.18, where AIs can take files: a notice names the file and the AI before it leaves. **Pause** on Home stops it ([details](security.md#files)) |
 | Show when an assistant is in control | Home → **Protection & activity** → **Control indicator** |
 | Switch a script or recipe off | Settings → **Scripts** → tap it → **Disable** |
 | Use another relay | Settings → **Network** → **Relay address (host:port)** → **Save & Restart** |
@@ -43,7 +43,7 @@ Uninstalling SecondPhone or clearing its data ends all access and starts over. T
 
 ## AIs on SecondPhone's own screen
 
-An AI uses every app you have not protected, except SecondPhone itself. If it should also scroll, tap and type here, switch on **AIs use SecondPhone's screen**. The phone tells you the risk in one sentence, and your tap on **Turn on** opens it. The setting stays through updates; you or an AI can switch it off at any time. On Android 9 and 10 the pairing code then stays folded until you tap **View**; your own screenshots work again after **Hide**.
+An AI uses every app you have not protected, except SecondPhone itself. From 0.4.18 on you can let it scroll, tap and type here too: switch on **AIs use SecondPhone's screen**. The phone tells you the risk in one sentence, and your tap on **Turn on** opens it. The setting stays through updates; you or an AI can switch it off at any time. On Android 9 and 10 the pairing code then stays folded until you tap **View**; your own screenshots work again after **Hide**.
 
 **The risk:** an AI that is tricked, for example by text on a web page, could approve a stranger's AI, take apps off your protected list, switch their protection off altogether or clear Recent activity. Leave it off on a phone where that matters more than the convenience.
 
