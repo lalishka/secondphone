@@ -185,7 +185,8 @@ If an address leaks before it is used: one to the phone lets nobody put another 
 **From the phone.** The AI opens Android's file picker and chooses one file on the screen; it cannot ask for a path or a list. SecondPhone holds no storage permission for this.
 
 - Before the first byte leaves, the phone shows a notice with the file's name and the AI's; the lock screen shows only the AI's. Recent activity keeps the direction, size and result, not the name. If SecondPhone cannot show notices, no file leaves (`notice_needed`).
-- A file you choose by hand in that window is not sent (`picked_by_owner`). Android does not say who tapped, so SecondPhone goes by whether an input of the AI had just run. If you tap at the very moment the AI does, it counts as the AI's.
+- **Only a file the asking AI taps itself is sent.** Android does not say who tapped, so two things have to fit: that AI's own `phone_click` was running or ended less than a second ago, and the row it landed on shows the name of the very file that came out. Anything else, such as your own tap, another input of the AI, or a choice made with a button or a preview, leaves the file on the phone (`picked_by_owner`). What is left: you tap a file in the same second as the AI taps one of the same name.
+- **The window belongs to that AI's turn at the screen.** It closes when the AI gives the screen up, stops using it for 30 seconds or loses it to another AI, and with Pause. A file that was chosen before that is still copied.
 - A file that a protected app hands out through the picker is refused. **A file that a protected app saved in Download or the gallery is not recognised**, and neither is one you put there.
 - The answer is always a download (`application/octet-stream`), so a web page from the phone never runs at the phone's address.
 

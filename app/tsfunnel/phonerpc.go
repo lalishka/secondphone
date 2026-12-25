@@ -128,6 +128,9 @@ func (a *App) callPhoneRPCBudget(ctx context.Context, action string, params map[
 	if caller.ClientID != "" {
 		reqBody["caller_name"] = caller.displayName()
 		reqBody["caller_id"] = caller.ClientID
+		if turn := a.lease.turnOf(caller.ClientID); turn > 0 {
+			reqBody["screen_turn"] = turn // a file picker belongs to one turn (files.go)
+		}
 	}
 	if leaseTTLMs > 0 {
 		reqBody["lease_ttl_ms"] = leaseTTLMs

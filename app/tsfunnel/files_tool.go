@@ -38,8 +38,8 @@ func init() {
 		"transfer_ended":     "Call phone_file again if the user still wants the file.",
 		"sha256_mismatch":    "Nothing was saved. Compute size and sha256 from the very file you send, then call send again.",
 		"save_failed":        "Check the phone's Files app for the file before you send it again.",
-		"picked_by_owner":    "The user chose that file by hand, so it stays on the phone. Call get again and choose the file with phone_click yourself.",
-		"pick_cancelled":     "The picker was closed or timed out. Call get again if the user still wants the file.",
+		"picked_by_owner":    "Only a file that you choose yourself leaves the phone: call get again and tap the row with the file's name with phone_click, not a preview or a button. What the user taps stays.",
+		"pick_cancelled":     "The picker was closed, or you no longer had the screen: it stays open only while you use the phone. Call get again if the user still wants the file.",
 		"notice_needed":      "The user must see when a file leaves. Ask them to turn on SecondPhone's notifications in Android settings.",
 		"pick_not_allowed":   "That file belongs to an app the user protects. Do not look for another way.",
 	} {
@@ -56,7 +56,7 @@ var fileTool = map[string]any{
 	"name": "phone_file",
 	"description": "Move files between your computer and the phone without a cable: photos, videos, PDFs, any file. It needs a computer where you can run a command (curl). " +
 		"send: give name, size in bytes and sha256 of each file; run the command it returns for each, with your file's path. The file then is in the phone's gallery (Pictures or Movies, folder SecondPhone) or in Download/SecondPhone. " +
-		"get: opens the phone's file picker; choose one file there with phone_click, then call status until it is ready and run its command. The user gets a notice. Take only what the user asked for. " +
+		"get: opens the phone's file picker; tap one file's row there with phone_click at once, then call status until it is ready and run its command. The user gets a notice. Take only what the user asked for. " +
 		"status: how a transfer is going and, after a cut, the command to go on. cancel ends one. save: only when status says arrived (Android 9). " +
 		"In old Windows PowerShell run commands one by one, the second only if the first fails, and write curl.exe. An address works once, for that file only: never show or store it.",
 	"inputSchema": func() map[string]any {
@@ -395,7 +395,7 @@ func (a *App) getFile(ctx context.Context, id any, caller rpcCaller) map[string]
 		return no
 	}
 	res := a.fileScreen(ctx, id, "file_pick", map[string]any{"file": t.id, "max": min(fileMaxSize, free-fileSpare)}, t, caller,
-		"Choose the file on the phone's screen with phone_click, then call status with this id until it is ready.")
+		"Tap the row with the file's name on the phone's screen with phone_click, then call status with this id until it is ready. The picker closes when you stop using the screen.")
 	if failed, _ := res["result"].(map[string]any)["isError"].(bool); failed {
 		a.files.end(t, fileCancelled, "", "")
 	}
@@ -409,6 +409,9 @@ func (a *App) fileScreen(ctx context.Context, id any, action string, params map[
 		return leaseBusyResult(id, true, conflict)
 	}
 	defer release()
+	a.files.mu.Lock()
+	t.turn = a.lease.turnOf(caller.ClientID)
+	a.files.mu.Unlock()
 	res, err := a.callPhoneRPCWithMeta(ctx, action, params, caller, ttl.Milliseconds())
 	if err != nil {
 		return errorResult(id, true, err)

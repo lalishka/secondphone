@@ -9,9 +9,15 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.content.ContentProvider;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ProviderInfo;
+import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.SystemClock;
+import android.provider.OpenableColumns;
 import android.service.notification.StatusBarNotification;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -25,6 +31,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowContentResolver;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -32,24 +39,58 @@ import org.robolectric.util.ReflectionHelpers;
 @RunWith(RobolectricTestRunner.class)
 public class FileTransferTest {
     private static final String ID = "f0123456789abcdef";
+    private static final String PICKER = "com.google.android.documentsui";
+    private static final String AI = "client_ai";
+    private static final long TURN = 7;
     private final Uri PICKED = Uri.parse("content://com.example.files/doc/1");
 
+    private A11y screen;
     private Bridge bridge;
     private File folder;
 
     @Before public void setup() {
         TestApp.reset();
         A11y.reset();
-        PhoneAccessibilityService.instance = new A11y().service;
+        screen = new A11y();
+        PhoneAccessibilityService.instance = screen.service;
         bridge = new Bridge(new Transcript());
         folder = new File(TestApp.app().getFilesDir(), "tsnet-state/transfers");
         assertTrue(folder.isDirectory() || folder.mkdirs());
         provider("com.example.files");
+        ShadowContentResolver.registerProviderInternal("com.example.files", new Names());
     }
 
     @After public void nobodyTaps() {
-        aiTapped(false);
         ReflectionHelpers.setStaticField(FileTransfer.class, "window", null);
+    }
+
+    /** The provider behind the picker, asked only for the file's name. */
+    private static final class Names extends ContentProvider {
+        @Override public boolean onCreate() {
+            return true;
+        }
+
+        @Override public Cursor query(Uri uri, String[] columns, String where, String[] args, String order) {
+            MatrixCursor c = new MatrixCursor(new String[] {OpenableColumns.DISPLAY_NAME});
+            c.addRow(new Object[] {ROW});
+            return c;
+        }
+
+        @Override public String getType(Uri uri) {
+            return null;
+        }
+
+        @Override public Uri insert(Uri uri, ContentValues v) {
+            return null;
+        }
+
+        @Override public int delete(Uri uri, String where, String[] args) {
+            return 0;
+        }
+
+        @Override public int update(Uri uri, ContentValues v, String where, String[] args) {
+            return 0;
+        }
     }
 
     private static void provider(String pkg) {
@@ -62,17 +103,47 @@ public class FileTransferTest {
         shadowOf(TestApp.app().getPackageManager()).addOrUpdateProvider(info);
     }
 
-    private static void aiTapped(boolean justNow) {
-        ReflectionHelpers.setStaticField(RpcDispatcher.class, "lastInputEnd", justNow ? android.os.SystemClock.uptimeMillis() : 0L);
+    private static final String ROW = "mine.png";
+    private Runnable onTap;
+
+    /** The picker's list, with a file in each row; onTap is what a tap does. */
+    private void showPicker() {
+        Node list = Node.of(PICKER, "androidx.recyclerview.widget.RecyclerView", 0, 50, 320, 400);
+        for (String name : new String[] {ROW, "other.png"}) {
+            int top = 50 + 60 * list.info.getChildCount();
+            Node row = Node.of(PICKER, "android.widget.LinearLayout", 0, top, 320, top + 60).click()
+                    .add(Node.of(PICKER, "android.widget.TextView", 60, top, 300, top + 30).text(name));
+            shadowOf(row.info).setOnPerformActionListener((action, args) -> tapped());
+            list.add(row);
+        }
+        Node open = Node.of(PICKER, "android.widget.Button", 0, 420, 100, 460).text("Open").click();
+        shadowOf(open.info).setOnPerformActionListener((action, args) -> tapped());
+        screen.app("Files", Node.of(PICKER, "android.widget.FrameLayout", 0, 0, 320, 470).add(list, open));
+    }
+
+    private boolean tapped() {
+        if (onTap != null) onTap.run();
+        return true;
+    }
+
+    private JSONObject call(String action, String caller, long turn, String params) throws Exception {
+        JSONObject p = new JSONObject(params).put(RpcDispatcher.PARAM_CALLER_ID, caller).put("_screen_turn", turn);
+        return bridge.dispatch(action, p.toString());
+    }
+
+    private void aiTaps(String text) throws Exception {
+        JSONObject out = call("click", AI, TURN, "{\"text\":\"" + text + "\",\"return_tree\":false}");
+        assertEquals(out.toString(), "sent", out.optString("outcome"));
     }
 
     private ActivityController<FilePickActivity> open() {
-        FileTransfer.Window w = new FileTransfer.Window(ID, null, "*/*", 1000);
+        FileTransfer.Window w = new FileTransfer.Window(ID, null, "*/*", 1000, AI, TURN);
         ReflectionHelpers.setStaticField(FileTransfer.class, "window", w);
         ActivityController<FilePickActivity> a = Robolectric.buildActivity(FilePickActivity.class,
                 new Intent().putExtra(FilePickActivity.FILE, ID)).create();
         Intent picker = shadowOf(a.get()).peekNextStartedActivityForResult().intent;
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.getAction());
+        showPicker();
         return a;
     }
 
@@ -94,8 +165,8 @@ public class FileTransferTest {
 
     @Test public void aFileTheAiTappedIsReady() throws Exception {
         ActivityController<FilePickActivity> a = open();
-        aiTapped(true);
-        choose(a);
+        onTap = () -> choose(a);
+        aiTaps(ROW);
         JSONObject now = picked();
         assertEquals(now.toString(), "ready", now.optString("state"));
         assertEquals(7, now.optInt("size"));
@@ -106,8 +177,54 @@ public class FileTransferTest {
 
     @Test public void aFileTheOwnerTappedStays() throws Exception {
         choose(open());
+        notTaken();
+    }
+
+    private void notTaken() throws Exception {
         assertEquals("picked_by_owner", picked().optString("error_code"));
         assertFalse(new File(folder, ID).exists());
+    }
+
+    /** What an AI does besides tapping a file says nothing about who chose one. */
+    @Test public void aFileTheOwnerTapsRightAfterAnotherInputStays() throws Exception {
+        ActivityController<FilePickActivity> a = open();
+        assertEquals("sent", call("clipboard", AI, TURN, "{\"action\":\"write\",\"text\":\"x\"}").optString("outcome"));
+        choose(a);
+        notTaken();
+    }
+
+    @Test public void aFileTheOwnerTapsWhileTheAiTapsAnotherStays() throws Exception {
+        ActivityController<FilePickActivity> a = open();
+        onTap = () -> choose(a);
+        aiTaps("other.png");
+        notTaken();
+    }
+
+    /** Nothing says which file a button stands for. */
+    @Test public void aFileChosenWithAButtonStays() throws Exception {
+        ActivityController<FilePickActivity> a = open();
+        onTap = () -> choose(a);
+        aiTaps("Open");
+        notTaken();
+    }
+
+    @Test public void aTapLongAgoDoesNotCount() throws Exception {
+        ActivityController<FilePickActivity> a = open();
+        aiTaps(ROW);
+        SystemClock.sleep(RpcDispatcher.INPUT_SETTLE_MS + 1);
+        choose(a);
+        notTaken();
+    }
+
+    /** The picker belongs to the AI that asked, for as long as it has the screen. */
+    @Test public void thePickerClosesForAnotherAiAndAnotherTurn() throws Exception {
+        for (Object[] who : new Object[][] {{"client_other", TURN + 1}, {AI, TURN + 1}}) {
+            ActivityController<FilePickActivity> a = open();
+            call("get_tree", (String) who[0], (Long) who[1], "{}");
+            ShadowLooper.idleMainLooper();
+            assertTrue(a.get().isFinishing());
+            assertEquals("cancelled", picked().optString("state"));
+        }
     }
 
     @Test public void aProtectedAppsFileStays() throws Exception {
@@ -116,8 +233,8 @@ public class FileTransferTest {
         provider("com.example.bank");
         Prefs.saveSensitiveApps(TestApp.app(), Prefs.sensitiveApps(TestApp.app()).protect("com.example.bank"));
         ActivityController<FilePickActivity> a = open();
-        aiTapped(true);
-        choose(a);
+        onTap = () -> choose(a);
+        aiTaps(ROW);
         assertEquals("pick_not_allowed", picked().optString("error_code"));
         assertFalse(new File(folder, ID).exists());
     }
@@ -129,8 +246,8 @@ public class FileTransferTest {
         PauseGate.leave();
         Prefs.setPaused(TestApp.app(), true);
         Prefs.setPaused(TestApp.app(), false);
-        aiTapped(true);
-        choose(a);
+        onTap = () -> choose(a);
+        aiTaps(ROW);
         assertEquals("cancelled", picked().optString("state"));
         assertFalse(new File(folder, ID).exists());
     }

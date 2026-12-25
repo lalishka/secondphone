@@ -33,6 +33,7 @@ type filePhone struct {
 	notices []map[string]any
 	picked  map[string]any // what the app says about the pick
 	answer  map[string]map[string]any
+	seen    func(bridgeRequest) // under mu
 }
 
 func sha(s string) string {
@@ -54,6 +55,9 @@ func newFilePhone(t *testing.T) *filePhone {
 func (p *filePhone) bridge(req bridgeRequest) any {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.seen != nil {
+		p.seen(req)
+	}
 	if out, ok := p.answer[req.Action]; ok {
 		return out
 	}
@@ -397,6 +401,73 @@ func TestFileTheOwnerPickedStays(t *testing.T) {
 	p.mu.Unlock()
 	st := p.file(map[string]any{"action": "status", "id": id})
 	if st["error_code"] != "picked_by_owner" || st["command"] != nil {
+		t.Fatalf("status: %v", st)
+	}
+}
+
+// The picker is there for the AI that asked, for as long as it holds the screen.
+func TestFilePickerEndsWithTheTurnAtTheScreen(t *testing.T) {
+	ends := map[string]func(p *filePhone){
+		"released": func(p *filePhone) {
+			p.say("release", map[string]any{"released": true})
+			if text, isErr := callTool(p.t, p.app, asCaller(rpcCaller{ClientID: "driver", Scope: scopeFull}), "phone_release", nil); isErr {
+				p.t.Fatal(text)
+			}
+		},
+		"ran out": func(p *filePhone) {
+			p.app.lease.mu.Lock()
+			p.app.lease.expiresAt = p.app.now().Add(-time.Second)
+			p.app.lease.mu.Unlock()
+		},
+	}
+	for name, end := range ends {
+		t.Run(name, func(t *testing.T) {
+			p := newFilePhone(t)
+			var turns []float64
+			p.seen = func(req bridgeRequest) {
+				if req.Action == "file_pick" || req.Action == "click" {
+					turns = append(turns, req.ScreenTurn)
+				}
+				if req.Action == "file_drop" {
+					p.picked = map[string]any{"state": "cancelled"}
+				}
+			}
+			p.picked = map[string]any{"state": "picking"}
+			id := p.file(map[string]any{"action": "get"})["id"]
+			ai := asCaller(rpcCaller{ClientID: "driver", Scope: scopeFull})
+			callTool(t, p.app, ai, "phone_click", map[string]any{"text": "a.jpg"})
+			if st := p.file(map[string]any{"action": "status", "id": id}); st["state"] != "picking" {
+				t.Fatalf("while the AI has the screen: %v", st)
+			}
+			end(p)
+			eventually(t, "the picker closed", func() bool {
+				return p.file(map[string]any{"action": "status", "id": id})["error_code"] == "pick_cancelled"
+			})
+			callTool(t, p.app, ai, "phone_click", map[string]any{"text": "a.jpg"})
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			if len(turns) != 3 || turns[0] == 0 || turns[0] != turns[1] || turns[2] == turns[1] {
+				t.Fatalf("turns the app was told: %v", turns)
+			}
+		})
+	}
+}
+
+// A choice made in time is copied to its end, also when the turn is over by then.
+func TestFileChosenInTimeSurvivesTheTurn(t *testing.T) {
+	p := newFilePhone(t)
+	p.picked = map[string]any{"state": "copying"}
+	id := p.file(map[string]any{"action": "get"})["id"].(string)
+	p.app.lease.clear()
+	p.app.files.endTurns()
+	time.Sleep(50 * time.Millisecond)
+	if err := os.WriteFile(filepath.Join(p.app.files.dir, id), []byte("abc"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p.mu.Lock()
+	p.picked = map[string]any{"state": "ready", "name": "a.jpg", "size": 3, "sha256": sha("abc")}
+	p.mu.Unlock()
+	if st := p.file(map[string]any{"action": "status", "id": id}); st["state"] != "ready" {
 		t.Fatalf("status: %v", st)
 	}
 }

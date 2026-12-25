@@ -21,6 +21,7 @@ type bridgeRequest struct {
 	DeadlineMs int            `json:"deadline_ms"`
 	CallerName string         `json:"caller_name,omitempty"`
 	CallerID   string         `json:"caller_id,omitempty"`
+	ScreenTurn float64        `json:"screen_turn,omitempty"`
 	LeaseTTLMs int64          `json:"lease_ttl_ms,omitempty"`
 }
 

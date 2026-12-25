@@ -549,7 +549,7 @@ is lost, call it again: the hub looks for the phone at the new address.
 | `action` | Takes | Does |
 | --- | --- | --- |
 | `send` | `files[]`: `name`, `size`, `sha256` (up to 10) | Returns a `command` for each. Run it with your file in place of `YOUR_FILE`; its answer says where the file is |
-| `get` | | Opens the phone's file picker. Choose one file with `phone_click`, then call `status` until it gives a `command` |
+| `get` | | Opens the phone's file picker, which stays while you use the screen. Tap the row with the file's name with `phone_click` (a preview or a button does not count: `picked_by_owner`), then call `status` until it gives a `command` |
 | `status` | `id` | `state`, `received` and, after a cut, the command that goes on from there |
 | `save` | `id` | Android 9 only, when `state` is `arrived`: opens the phone's save window. Tap its Save |
 | `cancel` | `id` | Ends one |

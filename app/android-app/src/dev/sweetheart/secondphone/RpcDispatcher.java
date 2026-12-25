@@ -35,6 +35,8 @@ final class RpcDispatcher {
 
     /** Where the RPC handler puts the calling client's id among an action's parameters. */
     static final String PARAM_CALLER_ID = "_caller_id";
+    /** Which turn at the screen the caller has (the lease of tsfunnel); 0 when it has none. */
+    static final String PARAM_SCREEN_TURN = "_screen_turn";
     private static final Set<String> MUTATING = new HashSet<>(Arrays.asList(
             "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action", "open_app", "open_url",
             "intent", "reply_notification", "read_list", "update", "resume", "restore_access", "file_pick", "file_save_as"));
@@ -110,6 +112,8 @@ final class RpcDispatcher {
         boolean mutating = MUTATING.contains(action);
         boolean showOverlay = OVERLAY_ACTIONS.contains(action);
         String callerId = p.optString(PARAM_CALLER_ID, "");
+        long turn = p.optLong(PARAM_SCREEN_TURN, 0L);
+        if (!action.startsWith("file_")) p.remove(PARAM_SCREEN_TURN);
         PhoneAccessibilityService ax = showOverlay ? PhoneAccessibilityService.instance : null;
         // A read can carry the previous control's full TTL. Never renew from the read path.
         ControlScreenHold hold = ax == null || !mutating || leaseTtlMs <= 0
@@ -150,6 +154,7 @@ final class RpcDispatcher {
             PhoneAccessibilityService.clearScreenshotsNow();
             return BridgeException.guarded("paused", "SecondPhone is paused on the phone.").toJson(true);
         }
+        if (showOverlay) FileTransfer.screenUsed(callerId, turn);
         if (!mutating) {
             if (showOverlay) screenCaller = callerId;
             boolean overlayStarted = startOverlay(ax, callerName, callerId, action);
@@ -218,6 +223,7 @@ final class RpcDispatcher {
             boolean maybeSent = result == null || !BridgeException.NOT_SENT.equals(result.optString("outcome"));
             if (maybeSent) lastInputEnd = SystemClock.uptimeMillis();
             AiInputs.end(input, maybeSent);
+            FileTransfer.inputEnded(maybeSent);
             busyWith = "";
             inputLock.unlock();
         }

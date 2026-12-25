@@ -124,6 +124,7 @@ type screenLease struct {
 	expiresAt  time.Time
 	hasControl bool
 	acquired   uint64 // counts acquire calls that got the lease
+	turn       int64  // counts how often somebody took the free screen
 	// updatingUntil: no screen work is taken until then, while an update
 	// installs (update_gate.go).
 	updatingUntil time.Time
@@ -195,6 +196,9 @@ func (l *screenLease) acquire(caller rpcCaller, tool string, use screenUse) (fun
 		}
 	}
 
+	if l.ownerID == "" {
+		l.turn++
+	}
 	l.ownerID = caller.ClientID
 	l.ownerName = caller.displayName()
 	l.inFlight++
@@ -211,6 +215,21 @@ func (l *screenLease) acquire(caller rpcCaller, tool string, use screenUse) (fun
 			l.finish(caller.ClientID, use)
 		})
 	}, ttl, nil
+}
+
+// turnOf is the number of clientID's present turn at the screen, 0 when it has
+// none. It changes whenever the screen was free in between.
+func (l *screenLease) turnOf(clientID string) int64 {
+	if l == nil || clientID == "" {
+		return 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.expireIfIdleLocked(l.now())
+	if l.ownerID != clientID {
+		return 0
+	}
+	return l.turn
 }
 
 func (l *screenLease) finish(clientID string, use screenUse) {

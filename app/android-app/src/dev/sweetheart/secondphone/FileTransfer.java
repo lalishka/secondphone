@@ -31,7 +31,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Inet4Address;
 import java.security.MessageDigest;
+import java.util.Collections;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
@@ -62,17 +64,24 @@ final class FileTransfer {
         final String saveAs;
         final String mime;
         final long max;
+        /** The AI that asked and its turn at the screen: the window goes with either. */
+        final String caller;
+        final long turn;
         final Long pause = PauseGate.number();
+        /** The last tap of that AI in the picker. */
+        volatile Tap tap;
         private JSONObject state = state("picking");
         volatile FilePickActivity activity;
         /** Android's window has been asked for and is in front of ours. */
         volatile boolean shown;
 
-        Window(String id, String saveAs, String mime, long max) {
+        Window(String id, String saveAs, String mime, long max, String caller, long turn) {
             this.id = id;
             this.saveAs = saveAs;
             this.mime = mime;
             this.max = max;
+            this.caller = caller;
+            this.turn = turn;
         }
 
         synchronized void set(JSONObject now) {
@@ -83,6 +92,10 @@ final class FileTransfer {
         synchronized boolean open() {
             String s = state.optString("state");
             return "picking".equals(s) || "copying".equals(s);
+        }
+
+        synchronized boolean picking() {
+            return "picking".equals(state.optString("state"));
         }
 
         synchronized JSONObject get() {
@@ -96,6 +109,19 @@ final class FileTransfer {
             }
         }
     }
+
+    /** A tap of the AI: what the row it landed on says, and until when a choice can come from it. */
+    static final class Tap {
+        final Set<String> row;
+        volatile long until = Long.MAX_VALUE;
+
+        Tap(Set<String> row) {
+            this.row = row;
+        }
+    }
+
+    private static final String NOT_BY_AI = "picked_by_owner";
+    private static final String NOT_BY_AI_WHY = "The phone could not tell that this connection's own tap chose the file, so it was not taken.";
 
     private static volatile Window window;
     private static PowerManager.WakeLock awake;
@@ -280,7 +306,8 @@ final class FileTransfer {
     static JSONObject openWindow(Context ctx, JSONObject p, boolean save, long until) throws Exception {
         file(ctx, p);
         Window w = new Window(p.getString("file"), save ? p.optString("name", "file") : null,
-                save ? mime(p.optString("name", ""), p.optString("mime", "")) : "*/*", p.optLong("max", 0));
+                save ? mime(p.optString("name", ""), p.optString("mime", "")) : "*/*", p.optLong("max", 0),
+                p.optString(RpcDispatcher.PARAM_CALLER_ID, ""), p.optLong(RpcDispatcher.PARAM_SCREEN_TURN, 0L));
         PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
         if (ax == null) {
             throw BridgeException.notSent("accessibility_disabled",
@@ -312,11 +339,14 @@ final class FileTransfer {
         return w != null && w.id.equals(p.optString("file")) ? w.get() : state("cancelled");
     }
 
-    /** The transfer is over: its window closes. This also comes while paused. */
+    /**
+     * The transfer is over: its window closes. This also comes while paused. With "picking" only the AI's turn at the
+     * screen is over, and a file that was chosen already goes on.
+     */
     static JSONObject drop(Context ctx, JSONObject p) throws Exception {
         File left = file(ctx, p);
         Window w = window;
-        if (w != null && w.id.equals(left.getName())) drop(w);
+        if (w != null && w.id.equals(left.getName()) && (w.picking() || !p.optBoolean("picking"))) drop(w);
         return new JSONObject().put("ok", true);
     }
 
@@ -326,21 +356,48 @@ final class FileTransfer {
         if (a != null) a.runOnUiThread(a::close);
     }
 
+    /** Another AI, or another turn of the same one, uses the screen: the picker is not theirs. */
+    static void screenUsed(String caller, long turn) {
+        Window w = window;
+        if (w != null && w.picking() && !(w.caller.equals(caller) && w.turn == turn)) drop(w);
+    }
+
+    /** An AI is about to tap the row with these texts. */
+    static void tapping(String caller, Set<String> row) {
+        Window w = window;
+        if (w != null && w.saveAs == null && w.caller.equals(caller)) w.tap = new Tap(row);
+    }
+
+    static boolean waitsForTap() {
+        Window w = window;
+        return w != null && w.saveAs == null && w.picking();
+    }
+
+    /** The input is over; what a tap opens may take a moment longer. */
+    static void inputEnded(boolean maybeSent) {
+        Window w = window;
+        Tap tap = w == null ? null : w.tap;
+        if (tap != null && tap.until == Long.MAX_VALUE) {
+            tap.until = SystemClock.uptimeMillis() + (maybeSent ? RpcDispatcher.INPUT_SETTLE_MS : 0L);
+        }
+    }
+
     static void cancelled(Window w) {
         w.set(state("cancelled"));
     }
 
     /**
-     * Something was chosen. The owner's own choice stays on the phone: only an AI's tap, which the owner sees and the
-     * log names, sends a file out. The picker is Android's and does not say who tapped, so it goes by time, like a
-     * press on SecondPhone's own controls ({@link OwnerTap}).
+     * Something was chosen. The owner's own choice stays on the phone: only a tap of the AI that asked, on the row of
+     * that very file, sends it out. The picker is Android's and does not say who tapped, so both have to fit: the time,
+     * and the name the row showed. Where that cannot be told, the file stays.
      *
      * @param opened runs when the file is open and the activity, which holds the right to read it, may go
      */
     static void chosen(Context ctx, Window w, Uri uri, Runnable opened) {
-        boolean byOwner = !RpcDispatcher.inputJustRan();
-        if (w.saveAs == null && byOwner) {
-            w.refuse("picked_by_owner", "The user chose this file by hand, so it was not taken.");
+        Tap tap = w.tap;
+        Set<String> row = tap != null && SystemClock.uptimeMillis() <= tap.until ? tap.row : Collections.emptySet();
+        if (w.saveAs == null && row.isEmpty()) {
+            w.refuse(NOT_BY_AI, NOT_BY_AI_WHY);
         } else if (uri == null || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()) || !allowed(ctx, uri)) {
             w.refuse("pick_not_allowed", "Files of this app are not taken.");
         }
@@ -352,7 +409,7 @@ final class FileTransfer {
         w.set(state("copying"));
         new Thread(() -> {
             try {
-                if (w.saveAs == null) take(ctx, w, uri, opened);
+                if (w.saveAs == null) take(ctx, w, uri, row, opened);
                 else saveTo(ctx, w, uri, opened);
             } catch (BridgeException e) {
                 w.refuse(e.code, e.getMessage());
@@ -372,11 +429,12 @@ final class FileTransfer {
         return !Prefs.sensitiveGuardEnabled(ctx) || !Prefs.sensitiveApps(ctx).covers(from.packageName);
     }
 
-    private static void take(Context ctx, Window w, Uri uri, Runnable opened) throws Exception {
+    private static void take(Context ctx, Window w, Uri uri, Set<String> row, Runnable opened) throws Exception {
         ContentResolver cr = ctx.getContentResolver();
+        String name = displayName(cr, uri);
+        if (!row.contains(name.trim())) throw BridgeException.notSent(NOT_BY_AI, NOT_BY_AI_WHY);
         File to = file(ctx, new JSONObject().put("file", w.id));
         MessageDigest sum = MessageDigest.getInstance("SHA-256");
-        String name = displayName(cr, uri);
         long size;
         try (InputStream in = cr.openInputStream(uri)) {
             opened.run();
@@ -389,7 +447,7 @@ final class FileTransfer {
         }
         StringBuilder hex = new StringBuilder();
         for (byte b : sum.digest()) hex.append(String.format(Locale.ROOT, "%02x", b));
-        w.set(state("ready").put("name", name.isEmpty() ? "file" : name).put("size", size).put("sha256", hex.toString()));
+        w.set(state("ready").put("name", name).put("size", size).put("sha256", hex.toString()));
         if (!"ready".equals(w.get().optString("state"))) to.delete();
     }
 

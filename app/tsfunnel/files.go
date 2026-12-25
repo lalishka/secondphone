@@ -93,6 +93,10 @@ type transfer struct {
 	// wifiOnly is why this file may not pass the relay (an error code), or "".
 	wifiOnly string
 
+	// turn is the AI's turn at the screen that the file window belongs to, 0
+	// when there is no window to close (endTurns).
+	turn int64
+
 	state     string
 	over      bool
 	code, msg string // why it failed
@@ -280,6 +284,7 @@ func (f *fileStore) add(ts []*transfer) *phoneError {
 func (f *fileStore) sweep() {
 	for {
 		time.Sleep(2 * time.Second)
+		f.endTurns()
 		f.mu.Lock()
 		now := f.app.now()
 		for id, t := range f.byID {
@@ -298,6 +303,30 @@ func (f *fileStore) sweep() {
 		}
 		f.mu.Unlock()
 	}
+}
+
+// endTurns closes the file windows of AIs that no longer have the screen: they
+// gave it up, ran out of time or lost it. A file that was chosen before goes on.
+func (f *fileStore) endTurns() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, t := range f.byID {
+		if t.over || t.turn == 0 || f.app.lease.turnOf(t.owner) == t.turn {
+			continue
+		}
+		t.turn = 0
+		go f.closeWindow(t)
+	}
+}
+
+func (f *fileStore) closeWindow(t *transfer) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, pe := f.app.askFiles(ctx, "file_drop", map[string]any{"file": t.id, "picking": true}, t.caller); pe != nil && t.out {
+		f.end(t, fileFailed, "pick_cancelled", "The file window was closed.")
+		return
+	}
+	f.app.lookAtPick(ctx, t)
 }
 
 // endLocked is the only end of a transfer: its address stops, its connection

@@ -3188,6 +3188,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
             aimCursor(tx, ty, waitCursor(settleMode));
             rejectIfCovered(tx, ty, -1, true);
+            if (FileTransfer.waitsForTap()) tellPicker(p, nodeAt(getActiveRoot(), tx, ty), longClick || doubleClick);
             if (doubleClick) {
                 cursorPress(tx, ty, DOUBLE_TAP_TOTAL_MS);
                 requireCompleted(doubleTap(tx, ty));
@@ -3215,6 +3216,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (!target.isEnabled()) {
             throw BridgeException.notSent("node_disabled", "The target is disabled.").withScreen();
         }
+        if (FileTransfer.waitsForTap()) tellPicker(p, target, longClick || doubleClick);
 
         if (doubleClick) {
             Rect r = visibleBounds(target);
@@ -3305,6 +3307,50 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
         }
         throw unreachable;
+    }
+
+    /** Tells the file picker which row this tap goes to: only a plain tap on a file's own row chooses it. */
+    private static void tellPicker(JSONObject p, AccessibilityNodeInfo target, boolean other) {
+        FileTransfer.tapping(p.optString(RpcDispatcher.PARAM_CALLER_ID, ""), other ? Collections.emptySet() : rowTexts(target));
+    }
+
+    /** What the list row around n says, each text by itself; empty when n is in no list. */
+    private static Set<String> rowTexts(AccessibilityNodeInfo n) {
+        Set<String> out = new HashSet<>();
+        AccessibilityNodeInfo row = n;
+        for (int up = 0; up < PAGE_DEPTH && row != null; up++) {
+            AccessibilityNodeInfo parent = row.getParent();
+            if (parent != null && isList(parent)) {
+                collectTexts(row, out);
+                return out;
+            }
+            row = parent;
+        }
+        return out;
+    }
+
+    private static boolean isList(AccessibilityNodeInfo n) {
+        String cls = str(n.getClassName());
+        return cls.endsWith("RecyclerView") || cls.endsWith("ListView") || cls.endsWith("GridView");
+    }
+
+    private static void collectTexts(AccessibilityNodeInfo n, Set<String> out) {
+        if (n == null || out.size() > 50) return;
+        String text = str(n.getText());
+        if (!text.isEmpty()) out.add(text);
+        for (int i = 0; i < n.getChildCount(); i++) collectTexts(n.getChild(i), out);
+    }
+
+    /** The innermost visible view at a point, the one drawn last where several are. */
+    private static AccessibilityNodeInfo nodeAt(AccessibilityNodeInfo n, int x, int y) {
+        if (n == null || !n.isVisibleToUser()) return null;
+        for (int i = n.getChildCount() - 1; i >= 0; i--) {
+            AccessibilityNodeInfo hit = nodeAt(n.getChild(i), x, y);
+            if (hit != null) return hit;
+        }
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        return b.contains(x, y) ? n : null;
     }
 
     /**

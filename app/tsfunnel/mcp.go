@@ -96,6 +96,7 @@ func (a *App) handleRelease(ctx context.Context, id any, caller rpcCaller) map[s
 	}
 	_ = json.Unmarshal(res, &answer)
 	if finish(answer.Released) {
+		a.files.endTurns()
 		return textResult(id, marshalResult(map[string]any{"released": true}), false)
 	}
 	if !answer.Released && answer.ErrorCode != "busy" {
