@@ -26,7 +26,11 @@ func randomBytes(n int) []byte {
 	return b
 }
 
-const fileSaveNext = "This Android version asks where to save. Call phone_file save with this id, then tap Save on the phone's screen."
+const (
+	fileSaveNext    = "This Android version asks where to save. Call phone_file save with this id, then tap Save on the phone's screen."
+	filePickNext    = "Tap the row with the file's name on the phone's screen with phone_click, then call status with this id until it is ready. The picker closes when you stop using the screen."
+	fileTapSaveNext = "Tap Save on the phone's screen with phone_click, then call status with this id."
+)
 
 func init() {
 	for code, hint := range map[string]string{
@@ -60,7 +64,7 @@ var fileTool = map[string]any{
 		"send: give name, size in bytes and sha256 of each file; run the command it returns for each, with your file's path. The file then is in the phone's gallery (Pictures or Movies, folder SecondPhone) or in Download/SecondPhone. " +
 		"get: opens the phone's file picker; tap one file's row there with phone_click at once, then call status until it is ready and run its command. The user gets a notice. Take only what the user asked for. " +
 		"status: how a transfer is going and, after a cut, the command to go on. cancel ends one. save: only when status says arrived (Android 9). " +
-		"In old Windows PowerShell run commands one by one, the second only if the first fails, and write curl.exe. An address works once, for that file only: never show or store it.",
+		"Keep the single quotes around your file's path: a name can hold what a shell would run. In old Windows PowerShell run commands one by one, the second only if the first fails, and write curl.exe. An address works once, for that file only: never show or store it.",
 	"inputSchema": func() map[string]any {
 		s := schema([]string{"action"}, map[string]any{
 			"action": enumProp("", fileActions...),
@@ -266,7 +270,7 @@ func (a *App) handleFileTool(ctx context.Context, id any, args map[string]any, c
 		a.lookAtPick(ctx, t)
 		a.lookAtNetwork(ctx, t)
 	}
-	return textResult(id, marshalResult(a.files.describe(t)), false)
+	return textResult(id, marshalResult(a.files.describe(t, caller)), false)
 }
 
 // prepareFiles asks the app about the network and the notices.
@@ -347,19 +351,14 @@ func (a *App) sendFiles(ctx context.Context, id any, files []any, caller rpcCall
 	if no := a.openFiles(ctx, id, ts, caller); no != nil {
 		return no
 	}
-	out := map[string]any{"outcome": outcomeSent, "next": "Run each command with your file's path in place of YOUR_FILE, within 10 minutes. Its answer says where the file is; if it fails, call status."}
 	var list []map[string]any
 	for _, t := range ts {
-		d := a.files.describe(t)
-		one := map[string]any{"id": t.id, "name": t.name, "command": d["command"]}
-		if d["commands"] != nil {
-			one["commands"] = d["commands"]
-		}
-		list = append(list, one)
+		list = append(list, a.files.facts(t))
 	}
-	out["files"] = list
-	wifiOnlyNote(out, wifiOnly)
-	meteredNote(out, ready["metered"] == true, total)
+	out := map[string]any{"outcome": outcomeSent, "files": list}
+	if !caller.viaHub() {
+		out = sentAnswer(list)
+	}
 	return textResult(id, marshalResult(out), false)
 }
 
@@ -381,19 +380,6 @@ func (a *App) relayRefuses(ctx context.Context, id any, ip string, total int64) 
 	return pe.Code, nil
 }
 
-func wifiOnlyNote(out map[string]any, code string) {
-	if code != "" {
-		out["note"] = "Files do not go through the relay now (" + code + "). This works only from a computer on the same Wi-Fi as the phone."
-	}
-}
-
-func meteredNote(out map[string]any, metered bool, size int64) {
-	if metered {
-		out["metered"] = true
-		out["metered_note"] = fmt.Sprintf("The phone is on a network that may charge for data; this uses about %d MB of it. Ask the user first if that is much.", max(size>>20, 1))
-	}
-}
-
 func (a *App) getFile(ctx context.Context, id any, caller rpcCaller) map[string]any {
 	ready, pe := a.prepareFiles(ctx, caller)
 	if pe != nil {
@@ -412,8 +398,7 @@ func (a *App) getFile(ctx context.Context, id any, caller rpcCaller) map[string]
 	if no := a.openFiles(ctx, id, []*transfer{t}, caller); no != nil {
 		return no
 	}
-	res := a.fileScreen(ctx, id, "file_pick", map[string]any{"file": t.id, "max": t.max}, t, caller,
-		"Tap the row with the file's name on the phone's screen with phone_click, then call status with this id until it is ready. The picker closes when you stop using the screen.")
+	res := a.fileScreen(ctx, id, "file_pick", map[string]any{"file": t.id, "max": t.max}, t, caller, filePickNext)
 	if failed, _ := res["result"].(map[string]any)["isError"].(bool); failed {
 		a.files.end(t, fileCancelled, "", "")
 	}
@@ -440,12 +425,11 @@ func (a *App) fileScreen(ctx context.Context, id any, action string, params map[
 }
 
 func (a *App) saveOnScreen(ctx context.Context, id any, t *transfer, caller rpcCaller) map[string]any {
-	if d := a.files.describe(t); d["state"] != fileArrived {
+	if d := a.files.describe(t, caller); d["state"] != fileArrived {
 		return textResult(id, marshalResult(d), false)
 	}
 	_, mime := fileKind(a.files.path(t), t.name)
-	return a.fileScreen(ctx, id, "file_save_as", map[string]any{"file": t.id, "name": t.name, "mime": mime}, t, caller,
-		"Tap Save on the phone's screen with phone_click, then call status with this id.")
+	return a.fileScreen(ctx, id, "file_save_as", map[string]any{"file": t.id, "name": t.name, "mime": mime}, t, caller, fileTapSaveNext)
 }
 
 // lookAtNetwork has the command fit the network the phone is on by now.
@@ -497,87 +481,4 @@ func (a *App) lookAtPick(ctx context.Context, t *transfer) {
 		t.state, t.name, t.size, t.sha = fileReady, cleanFileName(optString(out, "name")), size, optString(out, "sha256")
 		t.deadline = a.now().Add(f.limits.start)
 	}
-}
-
-var safeExt = regexp.MustCompile(`^\.[a-z0-9]{1,8}$`)
-
-// command is what the AI runs on its computer: the Wi-Fi first, when the phone
-// has a door there, and the relay when that does not answer. Nothing of the
-// file's name from the phone is in it: a name can hold what a shell would run.
-// It returns both parts too, for a shell without ||.
-func (f *fileStore) command(t *transfer, port string) (string, []string) {
-	what := `-T "YOUR_FILE"`
-	if t.out {
-		ext := strings.ToLower(path.Ext(t.name))
-		if !safeExt.MatchString(ext) {
-			ext = ""
-		}
-		what = `-C - -o "phone-` + t.id + ext + `"`
-	} else if t.done > 0 {
-		what = fmt.Sprintf("-C %d %s", t.done, what)
-	}
-	relay := "curl -fsS " + what + ` "` + t.base + filePrefix + t.secret + `"`
-	if port == "" {
-		return relay, nil
-	}
-	host := hostOnly(t.base)
-	wifi := fmt.Sprintf(`curl -fsS --connect-timeout 3 --resolve %s:%s:%s %s "https://%s:%s%s%s"`,
-		host, port, t.wifiIP, what, host, port, filePrefix, t.secret)
-	if t.wifiOnly != "" {
-		return wifi, nil
-	}
-	return wifi + " || " + relay, []string{wifi, relay}
-}
-
-func (f *fileStore) describe(t *transfer) map[string]any {
-	f.mu.Lock()
-	ip := t.wifiIP
-	open := !t.over && ip != "" && hostOnly(t.base) == f.host
-	f.mu.Unlock()
-	port := ""
-	if open {
-		port = f.openDoor(ip)
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := map[string]any{"id": t.id, "state": t.state}
-	if t.name != "" {
-		out["name"], out["size"] = t.name, t.size
-	}
-	if t.out && t.sha != "" {
-		out["sha256"] = t.sha
-	}
-	if t.folder != "" {
-		out["folder"] = t.folder
-	}
-	if !t.out && !t.over {
-		out["received"] = t.done
-	}
-	if t.over {
-		if t.code != "" {
-			out["error_code"], out["error"] = t.code, t.msg
-			addHint(out, t.code)
-		}
-		return out
-	}
-	switch t.state {
-	case fileArrived:
-		out["next"] = fileSaveNext
-	case fileReady, fileWaiting, fileInterrupted, fileMoving:
-		if port == "" && t.wifiOnly != "" {
-			out["next"] = "The phone has left the Wi-Fi, and this file may not pass the relay. Call status again when it is back."
-			return out
-		}
-		one, parts := f.command(t, port)
-		out["command"] = one
-		if parts != nil {
-			out["commands"] = parts
-		}
-		wifiOnlyNote(out, t.wifiOnly)
-		out["expires_in_s"] = int(min(t.deadline.Sub(f.app.now()), t.lifeEnd.Sub(f.app.now())).Seconds())
-		if t.out {
-			meteredNote(out, t.metered, t.size)
-		}
-	}
-	return out
 }

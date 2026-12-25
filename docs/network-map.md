@@ -35,7 +35,7 @@ TLS from the MCP client ends at C, on the phone. The relay sees the server name 
 | --- | --- |
 | `tsfunnel/main.go` | Reads the environment the app sets, opens the state directory and the control API, and calls `serveRelay()` |
 | `tsfunnel/relay_transport.go`, `serveRelay()` | Loads or creates `relay-device.key` exactly once, connects, checks that the relay assigned the hostname derived from that key, sets the public base URL, and serves HTTPS on the tunnel listener. Reports ready only when the tunnel is online and a certificate exists |
-| `tsfunnel/files.go`, `files_tool.go` | `phone_file`: one-time addresses `/file/<secret>`, and the door on the phone's Wi-Fi while a transfer is open ([security.md](security.md#files)) |
+| `tsfunnel/files.go`, `files_tool.go`, `files_answer.go` | `phone_file`: one-time addresses `/file/<secret>`, and the door on the phone's Wi-Fi while a transfer is open ([security.md](security.md#files)) |
 | `tsfunnel/limits.go` | Limits public connections (256), headers and request sizes |
 | `tsfunnel/routes.go` | `/health`, OAuth metadata, registration and authorization. Issuer and endpoints come from the assigned public origin. `GET /mcp` answers 405 (`Allow: POST, DELETE`): the phone pushes nothing, so it offers no event stream, as [the MCP transport allows](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#listening-for-messages-from-the-server) |
 | `tsfunnel/authorize.go`, `mcp*.go`, `scope.go`, `script_tools.go` | Pairing code, PKCE and Device Flow, tokens, scopes, MCP tools, scripts. All checks run on the phone |

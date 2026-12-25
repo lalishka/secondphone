@@ -548,7 +548,7 @@ is lost, call it again: the hub looks for the phone at the new address.
 
 | `action` | Takes | Does |
 | --- | --- | --- |
-| `send` | `files[]`: `name`, `size`, `sha256` (up to 10) | Returns a `command` for each. Run it with your file in place of `YOUR_FILE`; its answer says where the file is |
+| `send` | `files[]`: `name`, `size`, `sha256` (up to 10) | Returns a `command` for each. Run it with your file's path in place of `YOUR_FILE`, inside the single quotes (in sh, bash and zsh a `'` in the path is written `'\''`); its answer says where the file is |
 | `get` | | Opens the phone's file picker, which stays while you use the screen. Tap the row with the file's name with `phone_click` (a preview or a button does not count: `picked_by_owner`), then call `status` until it gives a `command` |
 | `status` | `id` | `state`, `received` and, after a cut, the command that goes on from there |
 | `save` | `id` | Android 9 only, when `state` is `arrived`: opens the phone's save window. Tap its Save |
@@ -558,6 +558,7 @@ is lost, call it again: the hub looks for the phone at the new address.
 - Photos go to `Pictures/SecondPhone`, videos to `Movies/SecondPhone`, the rest to `Download/SecondPhone`. A name that is taken gets a number: use the name in the answer.
 - `metered: true` means the phone pays for its data now. Tell the user before a big file.
 - Limits: 1 GB a file, 2 GB a day through the relay (`transfer_day_full`), 2 at once (`too_many_transfers`). With very many connections open to the phone a file waits (`relay_busy`): run the command from `status` later. `transfers_off`: the relay takes no files for now; the same Wi-Fi still works.
+- With `device` the hub makes the command itself, from the address, the id and the numbers the other phone gave. If one of them has the wrong shape, it refuses the answer (`device_error`).
 - An address works once, for that file. Never show or keep it. What protects it: [security.md](../../docs/security.md#files).
 
 ## Adding a phone to a hub

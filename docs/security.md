@@ -170,7 +170,7 @@ Where this is wrong:
 
 ## Files
 
-With `phone_file` an AI that has control moves files between its computer and the phone. The tool makes an address, `https://<phone>/file/<secret>`, and the AI's computer sends or fetches the file there with `curl`. TLS ends on the phone as for everything else, so the relay sees the size and the time and not the file. Code: `app/tsfunnel/files.go`, `files_tool.go` and the app's `FileTransfer`.
+With `phone_file` an AI that has control moves files between its computer and the phone. The tool makes an address, `https://<phone>/file/<secret>`, and the AI's computer sends or fetches the file there with `curl`. TLS ends on the phone as for everything else, so the relay sees the size and the time and not the file. Code: `app/tsfunnel/files.go`, `files_tool.go`, `files_answer.go` and the app's `FileTransfer`.
 
 **The address needs no token**, since a command line is no place for the AI's token. It holds instead:
 
@@ -196,7 +196,7 @@ If an address leaks before it is used: one to the phone lets nobody put another 
 
 **Limits:** 1 GB a file, 2 GB in 24 hours for each phone through the relay (counted ahead on disk, so a restart never lowers it), 2 files at once. The phone keeps 500 MB of its storage free: a file is refused when its two copies and everything promised to open transfers do not fit above that, and given up when something else fills the phone on the way. When they are used up, or the relay's operator has [switched files off](relay.md#files-and-the-months-traffic), only new transfers are refused. Working the phone, approvals, the hub and updates do not look at any of it. Files also leave the relay's connections to the rest: the relay lets one address hold 48 to a phone, and from 32 open ones on, whatever they are for, the phone closes those of files at once. A file goes on later where it stopped. What the phone cannot prevent: with all 64 connections of a phone in use, the relay closes the one idle longest for any new one, also for a file, before the phone sees it.
 
-**Behind a hub** the phone itself makes the address and the file does not pass the hub, so the AI sees that phone's address. Unpairing the hub ends its transfers at once. **Revoking an AI on the hub, or pausing the hub, does not reach an address that the other phone has given already.** It goes on working for up to 10 minutes if nothing has begun, an hour at the latest. To end it at once, press Pause on that phone, or revoke the hub there.
+**Behind a hub** the phone itself makes the address and the file does not pass the hub, so the AI sees that phone's address. The hub makes the command the AI runs by itself. From the other phone it takes only the address, which has to be that phone's own, and an id, numbers and names it has checked; it passes on no command and no advice that phone wrote. Unpairing the hub ends its transfers at once. **Revoking an AI on the hub, or pausing the hub, does not reach an address that the other phone has given already.** It goes on working for up to 10 minutes if nothing has begun, an hour at the latest. To end it at once, press Pause on that phone, or revoke the hub there.
 
 ## Several phones: the first phone is the hub
 

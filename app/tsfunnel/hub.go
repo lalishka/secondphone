@@ -680,6 +680,10 @@ func (a *App) forwardToRemote(ctx context.Context, id any, name string, spec too
 		if pe = a.takeBackBeforeRun(ctx, r, optString(args, "name")); pe == nil {
 			out, pe = send()
 		}
+	case "phone_file":
+		if out, pe = send(); pe == nil {
+			out, pe = remoteFileAnswer(out, args, r)
+		}
 	default:
 		out, pe = send()
 	}
