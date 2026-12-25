@@ -575,6 +575,75 @@ func TestFileStorageIsPromisedOnce(t *testing.T) {
 	}
 }
 
+// The day's amount is 24 hours of it, and a restart in the middle of a file forgets none of it.
+func TestFileDayAmount(t *testing.T) {
+	start := time.Now()
+	for d, want := range map[time.Duration]int64{time.Hour: 100, 23*time.Hour + 59*time.Minute: 100,
+		24*time.Hour + 11*time.Minute: 0, -30 * time.Hour: 100} {
+		p := newFilePhone(t)
+		p.app.files.spend(100)
+		p.app.now = func() time.Time { return start.Add(d) }
+		if n := p.app.files.usedToday(); n != want {
+			t.Errorf("after %v: %d, want %d", d, n, want)
+		}
+	}
+
+	p := newFilePhone(t)
+	content := strings.Repeat("x", 4<<20)
+	id, addr := p.send("a.mp4", content)
+	p.upload(addr, content, 3<<20)
+	eventually(t, "bytes arrive", func() bool { return p.received(id) == 3<<20 })
+	raw, err := os.ReadFile(p.app.files.dayPath)
+	if err != nil {
+		t.Fatalf("nothing is written while a file moves: %v", err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "files-day.json"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if n := newFileStore(p.app, dir).usedToday(); n < 3<<20 {
+		t.Fatalf("a restart now remembers %d bytes of %d", n, 3<<20)
+	}
+}
+
+// An update and a file never start together, and files do not keep an update waiting for ever.
+func TestFilesAndAnUpdate(t *testing.T) {
+	p := newFilePhone(t)
+	begin := func() string {
+		w := httptest.NewRecorder()
+		p.app.controlUpdate(w, httptest.NewRequest(http.MethodPost, "/control/update", strings.NewReader(`{"action":"begin"}`)))
+		if out := decode(t, w.Body.String()); out["ok"] != true {
+			return optString(out, "reason")
+		}
+		return "began"
+	}
+	id, addr := p.send("a.jpg", "0123456789")
+	_, waiting := p.send("b.jpg", "x")
+	c := p.upload(addr, "0123456789", 4)
+	eventually(t, "bytes arrive", func() bool { return p.received(id) == 4 })
+	if r := begin(); r != "file" {
+		t.Fatalf("an update in the middle of a file: %s", r)
+	}
+	one := map[string]any{"action": "send", "files": []any{fileArg("c", "x")}}
+	if out := p.file(one); out["outcome"] != outcomeSent {
+		t.Fatalf("a new file while an update has waited for a moment: %v", out)
+	}
+	p.app.files.mu.Lock()
+	p.app.files.updateAsked = p.app.now().Add(-25 * time.Hour)
+	p.app.files.mu.Unlock()
+	if r := begin(); r != "file" {
+		t.Fatalf("a day later: %s", r)
+	}
+	if out := p.file(one); out["error_code"] != "updating" || out["retry_after_ms"] == nil {
+		t.Fatalf("a new file while an update has waited for a day: %v", out)
+	}
+	c.Close()
+	eventually(t, "the update begins", func() bool { return begin() == "began" })
+	if code, _, body := p.do(http.MethodPut, waiting, "x"); code != 503 || !strings.Contains(body, "updating") {
+		t.Fatalf("a file during the update: %d %s", code, body)
+	}
+}
+
 func TestFileStopsWhenStorageRunsOutOnTheWay(t *testing.T) {
 	p := newFilePhone(t)
 	content := strings.Repeat("0123456789abcdef", 1<<20) // 16 MB

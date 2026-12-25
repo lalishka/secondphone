@@ -83,12 +83,10 @@ func (a *App) controlUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	switch body.Action {
 	case "begin":
-		// The restart would lose a file on its way.
-		if a.files.busy() {
-			writeControlJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": "file"})
-			return
-		}
-		if reason := a.lease.beginUpdate(body.ExceptClient, body.IgnoreReads, a.now().Add(updateGateLength)); reason != "" {
+		reason := a.files.forUpdate(func() string {
+			return a.lease.beginUpdate(body.ExceptClient, body.IgnoreReads, a.now().Add(updateGateLength))
+		})
+		if reason != "" {
 			writeControlJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": reason})
 			return
 		}

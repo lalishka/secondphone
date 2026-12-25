@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -255,19 +256,22 @@ func (a *App) fileBase(ctx context.Context) string {
 }
 
 // openFiles adds the transfers, and takes them back when the access they came
-// with ended, or an update began, before they were in.
+// with ended before they were in.
 func (a *App) openFiles(ctx context.Context, id any, ts []*transfer, caller rpcCaller) map[string]any {
 	if pe := a.files.add(ts); pe != nil {
+		if pe.Code == "updating" {
+			return textResult(id, marshalResult(map[string]any{"outcome": pe.Outcome, "error_code": pe.Code,
+				"error":          pe.Msg,
+				"retry_after_ms": (5 * time.Minute).Milliseconds()}), true)
+		}
 		return errorResult(id, true, pe)
 	}
 	var no map[string]any
-	switch wait := a.lease.updateWait(); {
+	switch {
 	case a.pausedSince(ctx):
 		no = errorResult(id, true, &phoneError{outcomeNotSent, "paused", pausedMessage})
 	case a.callerRevoked(caller) || ctx.Err() != nil:
 		no = errorResult(id, true, &phoneError{outcomeNotSent, "revoked", errAccessRevoked.Error()})
-	case wait > 0:
-		no = leaseBusyResult(id, true, &leaseConflict{Updating: true, RetryAfterMs: wait.Milliseconds()})
 	default:
 		return nil
 	}

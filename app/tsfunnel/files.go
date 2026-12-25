@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -131,8 +132,15 @@ type fileStore struct {
 	bySecret map[string]*transfer
 	moving   int
 	sweeping bool
-	hours    map[int64]int64 // relay bytes by hour since 1970
-	dayPath  string
+	// updateAsked is when files first kept an update waiting; filesHeld stops
+	// new transfers for a while once that is long ago.
+	updateAsked, filesHeld time.Time
+	day                    map[int64]int64 // relay bytes by ten minutes since 1970
+	dayPath                string
+	// counted is what passed since the start; saved is up to where the file at
+	// dayPath accounts for it. No byte moves unless saved is ahead.
+	counted, saved int64
+	saving         sync.Mutex // one writer of dayPath at a time; taken before mu
 
 	tries     int
 	triesFrom time.Time
@@ -153,7 +161,7 @@ type fileStore struct {
 func newFileStore(a *App, stateDir string) *fileStore {
 	f := &fileStore{app: a, dir: filepath.Join(stateDir, "transfers"), dayPath: filepath.Join(stateDir, "files-day.json"),
 		limits: fileLimits{start: 10 * time.Minute, life: time.Hour, idle: 30 * time.Second},
-		byID:   map[string]*transfer{}, bySecret: map[string]*transfer{}, hours: map[int64]int64{}}
+		byID:   map[string]*transfer{}, bySecret: map[string]*transfer{}, day: map[int64]int64{}}
 	f.askRelay = f.getFromRelay
 	f.free = func() int64 {
 		var st unix.Statfs_t
@@ -169,10 +177,10 @@ func newFileStore(a *App, stateDir string) *fileStore {
 		log.Printf("[Files] no room for transfers: %v", err)
 	}
 	if raw, err := os.ReadFile(f.dayPath); err == nil {
-		_ = json.Unmarshal(raw, &f.hours)
+		_ = json.Unmarshal(raw, &f.day)
 	}
-	if f.hours == nil {
-		f.hours = map[int64]int64{}
+	if f.day == nil {
+		f.day = map[int64]int64{}
 	}
 	return f
 }
@@ -186,10 +194,23 @@ func (f *fileStore) path(t *transfer) string { return filepath.Join(f.dir, t.id)
 
 // ---- how much passed the relay --------------------------------------------
 
+const (
+	fileDaySlot = 600 // seconds
+	// fileDayAhead is written down before it is used, so that a process that
+	// ends in the middle has counted too much rather than too little.
+	fileDayAhead int64 = 64 << 20
+	fileDayLow   int64 = 4 << 20
+)
+
 func (f *fileStore) spend(n int64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.hours[f.app.now().Unix()/3600] += n
+	f.spendLocked(n)
+}
+
+func (f *fileStore) spendLocked(n int64) {
+	f.day[f.app.now().Unix()/fileDaySlot] += n
+	f.counted += n
 }
 
 func (f *fileStore) usedToday() int64 {
@@ -198,17 +219,61 @@ func (f *fileStore) usedToday() int64 {
 	return f.usedLocked()
 }
 
+// usedLocked is the amount of the last 24 hours, never of less: a slot counts
+// until its last second is a day old.
 func (f *fileStore) usedLocked() int64 {
-	from := f.app.now().Unix()/3600 - 24
+	now := f.app.now().Unix()
 	var used int64
-	for h, n := range f.hours {
-		if h <= from {
-			delete(f.hours, h)
+	for slot, n := range f.day {
+		switch {
+		case (slot+1)*fileDaySlot <= now-24*3600:
+			delete(f.day, slot)
 			continue
+		case slot > now/fileDaySlot: // the clock was set back: its day starts now
+			delete(f.day, slot)
+			defer func() { f.day[now/fileDaySlot] += n }()
 		}
 		used += n
 	}
 	return used
+}
+
+// saveDay writes the count down, with what the open connections may use next.
+func (f *fileStore) saveDay() {
+	f.saving.Lock()
+	defer f.saving.Unlock()
+	f.mu.Lock()
+	day, upTo := maps.Clone(f.day), f.counted
+	for _, t := range f.byID {
+		if t.conn != nil && t.conn.relay {
+			day[f.app.now().Unix()/fileDaySlot] += fileDayAhead
+			upTo += fileDayAhead
+			break
+		}
+	}
+	f.mu.Unlock()
+	raw, _ := json.Marshal(day)
+	if err := writeFileAtomic(f.dayPath, raw); err != nil {
+		log.Printf("[Files] the day's amount could not be written: %v", err)
+		return
+	}
+	f.mu.Lock()
+	f.saved = upTo
+	f.mu.Unlock()
+}
+
+// dayAhead sees to it that the next bytes through the relay are written down
+// before they move.
+func (f *fileStore) dayAhead(c *fileConn) {
+	if !c.relay {
+		return
+	}
+	f.mu.Lock()
+	low := f.saved-f.counted < fileDayLow
+	f.mu.Unlock()
+	if low {
+		f.saveDay()
+	}
 }
 
 // relayTakesFiles asks the relay whether it carries files now: whoever runs it
@@ -250,16 +315,6 @@ func (f *fileStore) getFromRelay(ctx context.Context, page string) (*http.Respon
 	return f.app.hubClient.Do(req) // it follows no redirect
 }
 
-// saveDay keeps the count over a restart.
-func (f *fileStore) saveDay() {
-	f.mu.Lock()
-	raw, _ := json.Marshal(f.hours)
-	f.mu.Unlock()
-	if err := writeFileAtomic(f.dayPath, raw); err != nil {
-		log.Printf("[Files] the day's amount could not be written: %v", err)
-	}
-}
-
 // ---- the life of a transfer -----------------------------------------------
 
 // needs is the storage t was promised and has not taken yet. A file on its way
@@ -292,6 +347,9 @@ const fileCheckEvery = 8 << 20
 func (f *fileStore) add(ts []*transfer) *phoneError {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.app.lease.updateWait() > 0 || f.app.now().Before(f.filesHeld) {
+		return &phoneError{outcomeNotSent, "updating", "An update of SecondPhone goes first, so no new file starts now. Try again after retry_after_ms."}
+	}
 	open := 0
 	for _, t := range f.byID {
 		if !t.over {
@@ -451,11 +509,32 @@ func (f *fileStore) find(id string, caller rpcCaller) *transfer {
 	return nil
 }
 
-// busy says that bytes are on their way, which an update waits for.
-func (f *fileStore) busy() bool {
+const (
+	// After this long files stop keeping an update waiting: no new ones start
+	// for fileHoldFor, in which the open ones end by themselves.
+	fileHoldAfter = 24 * time.Hour
+	fileHoldFor   = 75 * time.Minute
+)
+
+// forUpdate begins an update under the lock that every file starts under, or
+// says that one is on its way: the restart would lose it.
+func (f *fileStore) forUpdate(begin func() string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.moving > 0
+	if f.moving > 0 {
+		now := f.app.now()
+		if f.updateAsked.IsZero() {
+			f.updateAsked = now
+		} else if now.Sub(f.updateAsked) > fileHoldAfter && !now.Before(f.filesHeld) {
+			f.filesHeld = now.Add(fileHoldFor)
+		}
+		return "file"
+	}
+	reason := begin()
+	if reason == "" {
+		f.updateAsked, f.filesHeld = time.Time{}, time.Time{}
+	}
+	return reason
 }
 
 // ---- the address ----------------------------------------------------------
@@ -582,6 +661,10 @@ func (f *fileStore) begin(ctx context.Context, w http.ResponseWriter, t *transfe
 				return nil, &fileRefusal{status: http.StatusServiceUnavailable, code: "transfer_day_full"}
 			}
 		}
+		if f.app.lease.updateWait() > 0 {
+			f.mu.Unlock()
+			return nil, &fileRefusal{status: http.StatusServiceUnavailable, code: "updating"}
+		}
 		if f.moving >= fileMaxMoving {
 			f.mu.Unlock()
 			return nil, &fileRefusal{status: http.StatusServiceUnavailable, code: "too_many_transfers"}
@@ -589,6 +672,7 @@ func (f *fileStore) begin(ctx context.Context, w http.ResponseWriter, t *transfe
 		f.moving++
 		t.conn, t.state = c, fileMoving
 		f.mu.Unlock()
+		f.dayAhead(c)
 		go f.keepAwake(c, t.caller)
 		return c, nil
 	}
@@ -639,7 +723,7 @@ func (f *fileStore) moved(t *transfer, c *fileConn, set func(time.Time) error, a
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if c.relay && n > 0 {
-		f.hours[f.app.now().Unix()/3600] += n
+		f.spendLocked(n)
 	}
 	c.left -= n
 	if c.cutBy {
@@ -749,6 +833,7 @@ func (f *fileStore) receive(w http.ResponseWriter, r *http.Request, t *transfer,
 	buf := make([]byte, 256<<10)
 	looked := from
 	for at := from; at < t.size; {
+		f.dayAhead(c)
 		n, err := r.Body.Read(buf)
 		if n > 0 {
 			if at-looked >= fileCheckEvery {
@@ -911,6 +996,7 @@ func (f *fileStore) give(w http.ResponseWriter, r *http.Request, t *transfer, re
 	w.WriteHeader(status)
 	buf := make([]byte, 256<<10)
 	for at := from; at <= to; {
+		f.dayAhead(c)
 		n, err := file.Read(buf[:min(int64(len(buf)), to-at+1)])
 		if n == 0 || err != nil && err != io.EOF {
 			return true
