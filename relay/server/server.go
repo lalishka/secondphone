@@ -461,8 +461,10 @@ func (s *Server) admit(id string, me *stream) *phone {
 }
 
 // busiest is the stream to give up for a newcomer from ip: from the address
-// holding the most streams of this phone, the one idle longest, if that
-// address holds at least two more than ip does. Server.mu held.
+// holding the most streams of this phone, if that address holds at least two
+// more than ip does. Of those it is the one quiet longest among the ones that
+// wait for nothing (the phone sent last, see resting), and only when there is
+// none, among all of them. Server.mu held.
 func (p *phone) busiest(ip netip.Addr) *stream {
 	top := 0
 	for _, n := range p.streams.byIP {
@@ -473,13 +475,15 @@ func (p *phone) busiest(ip netip.Addr) *stream {
 	}
 	var pick *stream
 	var pickLast int64
+	var pickWaits bool
 	for st := range p.held {
 		if p.streams.byIP[st.ip] != top {
 			continue
 		}
-		last := max(st.act.up.Load(), st.act.down.Load())
-		if pick == nil || last < pickLast {
-			pick, pickLast = st, last
+		up, down := st.act.up.Load(), st.act.down.Load()
+		waits, last := up >= down, max(up, down)
+		if pick == nil || pickWaits && !waits || waits == pickWaits && last < pickLast {
+			pick, pickLast, pickWaits = st, last, waits
 		}
 	}
 	return pick

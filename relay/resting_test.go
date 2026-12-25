@@ -203,3 +203,41 @@ func TestOpeningManyTakesNothingFromOthers(t *testing.T) {
 		}
 	}
 }
+
+// A full phone makes room for another address too. What goes is a connection
+// that rests, not the call that has waited longest for its answer.
+func TestNewAddressTakesARestingConnectionFirst(t *testing.T) {
+	h := startRelayWith(t, server.Config{MaxStreamsPerPhone: 8, MaxStreamsPerIP: 6, MaxConnectionsPerIP: 200, RestingAfter: resting})
+	host, answer := h.slowPhone(t)
+	waiting := make(chan error, 1)
+	go func() { waiting <- h.ai(host).send("/wait", strings.NewReader("{}")) }()
+	time.Sleep(resting / 4) // it is the one that has been quiet longest
+	h.ais(t, host, 5)
+	other := h.listen(t, "[::1]:0")
+	other.ais(t, host, 3) // the third needs a place
+	select {
+	case err := <-waiting:
+		t.Fatalf("a call that waited for its answer was cut off: %v", err)
+	case <-time.After(resting / 2):
+	}
+	answer()
+	if err := <-waiting; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// With nothing resting, a new address still gets in: no one address can keep
+// an owner out by holding calls open.
+func TestNewAddressGetsInWhenNothingRests(t *testing.T) {
+	h := startRelayWith(t, server.Config{MaxStreamsPerPhone: 4, MaxStreamsPerIP: 4, MaxConnectionsPerIP: 200, RestingAfter: resting})
+	host, answer := h.slowPhone(t)
+	defer answer()
+	for range 4 {
+		go func() { _ = h.ai(host).send("/wait", strings.NewReader("{}")) }()
+	}
+	time.Sleep(resting / 2)
+	other := h.listen(t, "[::1]:0")
+	if err := other.ai(host).call(); err != nil {
+		t.Fatalf("a newcomer was locked out: %v", err)
+	}
+}
