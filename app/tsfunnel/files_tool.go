@@ -234,7 +234,7 @@ func (a *App) handleFileTool(ctx context.Context, id any, args map[string]any, c
 	return textResult(id, marshalResult(a.files.describe(t)), false)
 }
 
-// prepareFiles asks the app what there is room for, and by which way.
+// prepareFiles asks the app about the network and the notices.
 func (a *App) prepareFiles(ctx context.Context, caller rpcCaller) (map[string]any, *phoneError) {
 	out, pe := a.askFiles(ctx, "file_prepare", nil, caller)
 	if pe != nil {
@@ -297,10 +297,6 @@ func (a *App) sendFiles(ctx context.Context, id any, files []any, caller rpcCall
 	if pe != nil {
 		return errorResult(id, true, pe)
 	}
-	free, _ := fileSize(ready["free"])
-	if free < 2*(total+a.files.expected())+fileSpare {
-		return refuse("storage_full", "The phone has too little free storage for this.")
-	}
 	sdk, _ := fileSize(ready["sdk"])
 	ip := optString(ready, "wifi_ip")
 	wifiOnly, no := a.relayRefuses(ctx, id, ip, total)
@@ -360,26 +356,10 @@ func meteredNote(out map[string]any, metered bool, size int64) {
 	}
 }
 
-// expected is what the open transfers will still bring in.
-func (f *fileStore) expected() (n int64) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, t := range f.byID {
-		if !t.over && !t.out {
-			n += t.size
-		}
-	}
-	return n
-}
-
 func (a *App) getFile(ctx context.Context, id any, caller rpcCaller) map[string]any {
 	ready, pe := a.prepareFiles(ctx, caller)
 	if pe != nil {
 		return errorResult(id, true, pe)
-	}
-	free, _ := fileSize(ready["free"])
-	if free < fileSpare {
-		return errorResult(id, true, &phoneError{outcomeNotSent, "storage_full", "The phone has too little free storage for this."})
 	}
 	if ready["notices"] == false {
 		return errorResult(id, true, &phoneError{outcomeNotSent, "notice_needed", "SecondPhone cannot show notices on this phone, so no file leaves it."})
@@ -394,7 +374,7 @@ func (a *App) getFile(ctx context.Context, id any, caller rpcCaller) map[string]
 	if no := a.openFiles(ctx, id, []*transfer{t}, caller); no != nil {
 		return no
 	}
-	res := a.fileScreen(ctx, id, "file_pick", map[string]any{"file": t.id, "max": min(fileMaxSize, free-fileSpare)}, t, caller,
+	res := a.fileScreen(ctx, id, "file_pick", map[string]any{"file": t.id, "max": t.max}, t, caller,
 		"Tap the row with the file's name on the phone's screen with phone_click, then call status with this id until it is ready. The picker closes when you stop using the screen.")
 	if failed, _ := res["result"].(map[string]any)["isError"].(bool); failed {
 		a.files.end(t, fileCancelled, "", "")

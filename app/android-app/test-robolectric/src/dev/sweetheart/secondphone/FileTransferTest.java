@@ -33,6 +33,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowContentResolver;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowStatFs;
 import org.robolectric.util.ReflectionHelpers;
 
 /** What decides whether a file leaves the phone. Saving and the real picker are tried on emulators. */
@@ -105,6 +106,7 @@ public class FileTransferTest {
 
     private static final String ROW = "mine.png";
     private Runnable onTap;
+    private byte[] content = "picture".getBytes(StandardCharsets.UTF_8);
 
     /** The picker's list, with a file in each row; onTap is what a tap does. */
     private void showPicker() {
@@ -137,7 +139,11 @@ public class FileTransferTest {
     }
 
     private ActivityController<FilePickActivity> open() {
-        FileTransfer.Window w = new FileTransfer.Window(ID, null, "*/*", 1000, AI, TURN);
+        return open(1000);
+    }
+
+    private ActivityController<FilePickActivity> open(long max) {
+        FileTransfer.Window w = new FileTransfer.Window(ID, null, "*/*", max, AI, TURN);
         ReflectionHelpers.setStaticField(FileTransfer.class, "window", w);
         ActivityController<FilePickActivity> a = Robolectric.buildActivity(FilePickActivity.class,
                 new Intent().putExtra(FilePickActivity.FILE, ID)).create();
@@ -149,7 +155,7 @@ public class FileTransferTest {
 
     private void choose(ActivityController<FilePickActivity> a) {
         shadowOf(TestApp.app().getContentResolver())
-                .registerInputStream(PICKED, new ByteArrayInputStream("picture".getBytes(StandardCharsets.UTF_8)));
+                .registerInputStream(PICKED, new ByteArrayInputStream(content));
         shadowOf(a.get()).receiveResult(shadowOf(a.get()).peekNextStartedActivityForResult().intent,
                 Activity.RESULT_OK, new Intent().setData(PICKED));
     }
@@ -198,6 +204,17 @@ public class FileTransferTest {
         onTap = () -> choose(a);
         aiTaps("other.png");
         notTaken();
+    }
+
+    /** The room was there when the picker opened, and something else has used it since. */
+    @Test public void aFileThatFillsThePhoneIsGivenUp() throws Exception {
+        content = new byte[9 << 20];
+        ShadowStatFs.registerStats(TestApp.app().getFilesDir(), 1000, 1, 1);
+        ActivityController<FilePickActivity> a = open(20L << 20);
+        onTap = () -> choose(a);
+        aiTaps(ROW);
+        assertEquals("storage_full", picked().optString("error_code"));
+        assertFalse(new File(folder, ID).exists());
     }
 
     /** Nothing says which file a button stands for. */

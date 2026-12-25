@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -45,6 +46,7 @@ func newFilePhone(t *testing.T) *filePhone {
 	t.Helper()
 	p := &filePhone{t: t, saved: map[string]string{}, answer: map[string]map[string]any{}}
 	p.app = newBridgeApp(t, p.bridge)
+	p.room(20 << 30)
 	p.srv = httptest.NewServer(p.app)
 	t.Cleanup(p.srv.Close)
 	p.app.publicBase = p.srv.URL
@@ -63,7 +65,7 @@ func (p *filePhone) bridge(req bridgeRequest) any {
 	}
 	switch req.Action {
 	case "file_prepare":
-		return map[string]any{"free": int64(20 << 30), "metered": false, "sdk": 35}
+		return map[string]any{"metered": false, "sdk": 35}
 	case "file_save":
 		raw, _ := os.ReadFile(filepath.Join(p.app.files.dir, optString(req.Params, "file")))
 		name := optString(req.Params, "name")
@@ -78,6 +80,13 @@ func (p *filePhone) bridge(req bridgeRequest) any {
 		return map[string]any{"model": "test"}
 	}
 	return map[string]any{"outcome": outcomeSent, "ok": true}
+}
+
+// room sets the phone's free storage.
+func (p *filePhone) room(n int64) {
+	p.app.files.mu.Lock()
+	defer p.app.files.mu.Unlock()
+	p.app.files.free = func() int64 { return n }
 }
 
 func (p *filePhone) say(action string, out map[string]any) {
@@ -490,13 +499,13 @@ func TestFileRefusals(t *testing.T) {
 		"another's id":   {map[string]any{"action": "status", "id": "f0000000000000000"}, nil, "transfer_not_found"},
 		"a path to read": {map[string]any{"action": "get", "path": "/sdcard/x"}, nil, "invalid_args"},
 		"storage": {map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}, func(p *filePhone) {
-			p.say("file_prepare", map[string]any{"free": 1 << 20, "sdk": 35})
+			p.room(1 << 20)
 		}, "storage_full"},
 		"today's amount": {map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}, func(p *filePhone) {
 			p.app.files.spend(fileMaxDay)
 		}, "transfer_day_full"},
 		"notices are off": {map[string]any{"action": "get"}, func(p *filePhone) {
-			p.say("file_prepare", map[string]any{"free": int64(20 << 30), "sdk": 35, "notices": false})
+			p.say("file_prepare", map[string]any{"sdk": 35, "notices": false})
 		}, "notice_needed"},
 		"an update": {map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}, func(p *filePhone) {
 			p.app.lease.beginUpdate("", true, p.app.now().Add(time.Minute))
@@ -521,6 +530,61 @@ func TestFileRefusals(t *testing.T) {
 	if text, _ := callTool(t, p.app, clientContext("other", scopeFull), "phone_file", map[string]any{"action": "cancel", "id": id}); !strings.Contains(text, "transfer_not_found") {
 		t.Fatalf("another AI's transfer: %s", text)
 	}
+}
+
+// What fits alone may not fit beside what was promised already.
+func TestFileStorageIsPromisedOnce(t *testing.T) {
+	p := newFilePhone(t)
+	if n := newFileStore(p.app, t.TempDir()).free(); n <= 0 {
+		t.Fatalf("free storage of this computer: %d", n)
+	}
+	p.room(fileSpare + 30) // a file needs twice its size
+	var fit atomic.Int32
+	var all sync.WaitGroup
+	for range 12 {
+		all.Go(func() {
+			text, isErr := callTool(t, p.app, clientContext("driver", scopeFull), "phone_file",
+				map[string]any{"action": "send", "files": []any{fileArg("a", "0123456789")}})
+			if !isErr {
+				fit.Add(1)
+			} else if !strings.Contains(text, "storage_full") {
+				t.Errorf("refused with %s", text)
+			}
+		})
+	}
+	all.Wait()
+	if fit.Load() != 1 {
+		t.Fatalf("%d files were promised room for one", fit.Load())
+	}
+
+	// A file that is still to be chosen may be as big as what is left.
+	p = newFilePhone(t)
+	p.room(fileSpare + 1000)
+	var most any
+	p.seen = func(req bridgeRequest) {
+		if req.Action == "file_pick" {
+			most = req.Params["max"]
+		}
+	}
+	p.file(map[string]any{"action": "get"})
+	if most != float64(1000) {
+		t.Fatalf("the picker may take %v bytes", most)
+	}
+	if out := p.file(map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}); out["error_code"] != "storage_full" {
+		t.Fatalf("beside a file that is being chosen: %v", out)
+	}
+}
+
+func TestFileStopsWhenStorageRunsOutOnTheWay(t *testing.T) {
+	p := newFilePhone(t)
+	content := strings.Repeat("0123456789abcdef", 1<<20) // 16 MB
+	id, addr := p.send("a.mp4", content)
+	p.room(fileSpare / 4)
+	p.upload(addr, content, 12<<20)
+	eventually(t, "the file was given up", func() bool {
+		return p.file(map[string]any{"action": "status", "id": id})["error_code"] == "storage_full"
+	})
+	eventually(t, "nothing is left", func() bool { return len(p.temps()) == 0 })
 }
 
 // Files never take anything from the connection that works the phone: full in every way, only files are refused.
@@ -584,7 +648,7 @@ func TestFileThroughAHubGoesStraightToThatPhone(t *testing.T) {
 	f.onTarget = func(r bridgeRequest) any {
 		switch r.Action {
 		case "file_prepare":
-			return map[string]any{"free": int64(20 << 30), "sdk": 35}
+			return map[string]any{"sdk": 35}
 		case "file_save":
 			return map[string]any{"saved": true, "name": "a.jpg", "folder": "Pictures/SecondPhone"}
 		}
@@ -627,7 +691,7 @@ func TestWifiDoorTakesFilesOnly(t *testing.T) {
 	cert := httptest.NewTLSServer(nil)
 	defer cert.Close()
 	p.app.files.setTLS(host, &tls.Config{Certificates: cert.TLS.Certificates})
-	p.say("file_prepare", map[string]any{"free": int64(20 << 30), "sdk": 35, "wifi_ip": "127.0.0.1"})
+	p.say("file_prepare", map[string]any{"sdk": 35, "wifi_ip": "127.0.0.1"})
 
 	out := p.file(map[string]any{"action": "send", "files": []any{fileArg("a.jpg", "x")}})
 	cmd := out["files"].([]any)[0].(map[string]any)["command"].(string)
@@ -720,7 +784,7 @@ func TestRelayBrake(t *testing.T) {
 	cert := httptest.NewTLSServer(nil)
 	defer cert.Close()
 	p.app.files.setTLS(host, &tls.Config{Certificates: cert.TLS.Certificates})
-	p.say("file_prepare", map[string]any{"free": int64(20 << 30), "sdk": 35, "wifi_ip": "127.0.0.1"})
+	p.say("file_prepare", map[string]any{"sdk": 35, "wifi_ip": "127.0.0.1"})
 	out := p.file(send)
 	f, _ := out["files"].([]any)
 	if len(f) != 1 {

@@ -83,6 +83,7 @@ type transfer struct {
 	out       bool // from the phone
 	name      string
 	size      int64
+	max       int64 // out: how big a file may be chosen
 	sha       string
 	base      string // the phone's address through the relay
 	key       string // of the index: the hash of secret
@@ -141,6 +142,8 @@ type fileStore struct {
 	tls  *tls.Config
 	door *wifiDoor
 
+	// free is the phone's free storage; tests replace it.
+	free func() int64
 	// askRelay reads a page of the relay; tests replace it.
 	askRelay    func(ctx context.Context, page string) (*http.Response, error)
 	relayOff    bool
@@ -152,6 +155,14 @@ func newFileStore(a *App, stateDir string) *fileStore {
 		limits: fileLimits{start: 10 * time.Minute, life: time.Hour, idle: 30 * time.Second},
 		byID:   map[string]*transfer{}, bySecret: map[string]*transfer{}, hours: map[int64]int64{}}
 	f.askRelay = f.getFromRelay
+	f.free = func() int64 {
+		var st unix.Statfs_t
+		if err := unix.Statfs(f.dir, &st); err != nil {
+			log.Printf("[Files] free storage is not known: %v", err)
+			return 0
+		}
+		return int64(st.Bavail) * int64(st.Bsize)
+	}
 	// Whatever a transfer left when the process ended belongs to nobody now.
 	_ = os.RemoveAll(f.dir)
 	if err := os.MkdirAll(f.dir, 0700); err != nil {
@@ -251,6 +262,32 @@ func (f *fileStore) saveDay() {
 
 // ---- the life of a transfer -----------------------------------------------
 
+// needs is the storage t was promised and has not taken yet. A file on its way
+// in is there twice while it is saved.
+func (t *transfer) needs() int64 {
+	switch {
+	case t.over, t.state == fileReady:
+		return 0
+	case t.out && t.size == 0:
+		return t.max
+	case t.out:
+		return 0
+	}
+	return 2*t.size - t.done
+}
+
+// checkRoom fails once something else has used up the storage that was free
+// when the file was promised its place.
+func (f *fileStore) checkRoom() error {
+	if f.free() < fileSpare/2 {
+		return unix.ENOSPC
+	}
+	return nil
+}
+
+// fileCheckEvery is how many bytes come in between two looks at the storage.
+const fileCheckEvery = 8 << 20
+
 // add opens the transfers, all or none. It returns the refusal.
 func (f *fileStore) add(ts []*transfer) *phoneError {
 	f.mu.Lock()
@@ -263,6 +300,18 @@ func (f *fileStore) add(ts []*transfer) *phoneError {
 	}
 	if open+len(ts) > fileMaxOpen {
 		return &phoneError{outcomeNotSent, "too_many_transfers", "Too many files are open at once."}
+	}
+	left := f.free() - fileSpare
+	for _, t := range f.byID {
+		left -= t.needs()
+	}
+	for _, t := range ts {
+		if t.out {
+			t.max = min(fileMaxSize, left)
+		}
+		if left -= t.needs(); left < 0 || t.out && t.max <= 0 {
+			return &phoneError{outcomeNotSent, "storage_full", "The phone has too little free storage for this."}
+		}
 	}
 	now := f.app.now()
 	for _, t := range ts {
@@ -698,9 +747,16 @@ func (f *fileStore) receive(w http.ResponseWriter, r *http.Request, t *transfer,
 		return net.ErrClosed
 	}
 	buf := make([]byte, 256<<10)
+	looked := from
 	for at := from; at < t.size; {
 		n, err := r.Body.Read(buf)
 		if n > 0 {
+			if at-looked >= fileCheckEvery {
+				looked = at
+				if err := f.checkRoom(); err != nil {
+					return err
+				}
+			}
 			if _, werr := file.Write(buf[:n]); werr != nil {
 				return werr
 			}
@@ -713,7 +769,10 @@ func (f *fileStore) receive(w http.ResponseWriter, r *http.Request, t *transfer,
 			return err
 		}
 	}
-	return file.Close()
+	if err := file.Close(); err != nil {
+		return err
+	}
+	return f.checkRoom() // the gallery's copy comes next
 }
 
 // contentRangeStart reads "bytes 4-9/10", what curl -C sends: the rest of the

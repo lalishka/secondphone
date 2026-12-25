@@ -53,6 +53,9 @@ final class FileTransfer {
     /** How long the picker stays open. */
     static final long WINDOW_MS = 3 * 60_000L;
     private static final long ANSWER_MS = 8000L;
+    /** A copy stops when less than this is left (half of fileSpare in files.go), and looks after so many bytes. */
+    private static final long KEEP_FREE = 250L << 20;
+    private static final long CHECK_EVERY = 8L << 20;
     /** tsfunnel asks again every 30 seconds while bytes are on their way. */
     private static final long AWAKE_MS = 90_000L;
     private static final Pattern ID = Pattern.compile("f[0-9a-f]{16}");
@@ -144,10 +147,9 @@ final class FileTransfer {
         return new File(new File(ctx.getFilesDir(), "tsnet-state/transfers"), id);
     }
 
-    /** What tsfunnel must know before it opens an address: room, the network, and whether a notice would show. */
+    /** What tsfunnel must know before it opens an address: the network, and whether a notice would show. */
     static JSONObject prepare(Context ctx) throws Exception {
         JSONObject out = new JSONObject();
-        out.put("free", new StatFs(ctx.getFilesDir().getPath()).getAvailableBytes());
         out.put("sdk", Build.VERSION.SDK_INT);
         out.put("notices", BridgeService.canNotice(ctx));
         ConnectivityManager cm = ctx.getSystemService(ConnectivityManager.class);
@@ -288,9 +290,16 @@ final class FileTransfer {
         if (in == null || out == null) throw new IOException("not opened");
         byte[] buf = new byte[256 << 10];
         long all = 0;
+        long looked = 0;
         for (int n; (n = in.read(buf)) >= 0; ) {
             if (stop.now()) break;
             all += n;
+            if (all - looked >= CHECK_EVERY) {
+                looked = all;
+                if (new StatFs(ctx.getFilesDir().getPath()).getAvailableBytes() < KEEP_FREE) {
+                    throw BridgeException.notSent("storage_full", "The phone ran out of storage.");
+                }
+            }
             if (all > max) throw BridgeException.notSent("file_too_big", "The file is too big.");
             out.write(buf, 0, n);
             if (sum != null) sum.update(buf, 0, n);
