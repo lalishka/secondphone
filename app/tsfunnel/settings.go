@@ -148,10 +148,6 @@ func (a *App) handleSettings(ctx context.Context, id any, args map[string]any, c
 	refuse := func(code, msg string) map[string]any {
 		return errorResult(id, true, &phoneError{outcomeNotSent, code, msg})
 	}
-	// Like phone_connections: an old token without a recorded scope does not do.
-	if caller.ClientID == "" || !slices.Contains(strings.Fields(caller.Scope), scopeControl) {
-		return refuse("insufficient_scope", "this connection needs "+scopeControl+" to use phone_settings")
-	}
 	if a.isPaused() {
 		return refuse("paused", pausedMessage)
 	}

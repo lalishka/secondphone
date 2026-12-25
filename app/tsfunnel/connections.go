@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -243,11 +242,6 @@ func (a *App) agentWindowLeftLocked() time.Duration {
 func (a *App) handleConnections(id any, args map[string]any, caller rpcCaller) map[string]any {
 	refuse := func(code, msg string) map[string]any {
 		return errorResult(id, true, &phoneError{outcomeNotSent, code, msg})
-	}
-	// Like phone_resume, this needs a recorded control grant: an old token
-	// without a scope does not do.
-	if caller.ClientID == "" || !slices.Contains(strings.Fields(caller.Scope), scopeControl) {
-		return refuse("insufficient_scope", "this connection needs "+scopeControl+" to use phone_connections")
 	}
 	if a.isPaused() {
 		return refuse("paused", pausedMessage)

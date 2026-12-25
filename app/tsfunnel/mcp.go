@@ -182,12 +182,10 @@ func isNotification(msg map[string]any) bool {
 	return id == nil && strings.HasPrefix(method, "notifications/")
 }
 
-// Legacy grants can fall back to full access for old tools. This new
-// permission requires a recorded control grant.
 // A call that came through a hub never resumes: a paused phone is resumed on
 // that phone.
 func canResume(caller rpcCaller) bool {
-	return caller.ClientID != "" && !caller.viaHub() && slices.Contains(strings.Fields(caller.Scope), scopeControl)
+	return !caller.viaHub() && hasControlGrant(caller)
 }
 
 // remoteResume reports whether the owner let AIs resume this phone (off by default).
@@ -347,7 +345,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			return errorResult(id, true, &phoneError{outcomeNotSent, "hub_cannot_resume",
 				"A paused phone is resumed only on that phone, not through another phone."})
 		}
-		if (name == "phone_resume" && !canResume(caller)) || (hasCaller && spec.mutating && !scopeAllowsControl(caller.Scope)) {
+		if (spec.grant && !hasControlGrant(caller)) || (hasCaller && spec.mutating && !scopeAllowsControl(caller.Scope)) {
 			log.Printf("[MCP] tools/call %s rejected: read-only scope", name)
 			return errorResult(id, true, &phoneError{outcomeNotSent, "insufficient_scope",
 				"this connection needs " + scopeControl + " to use " + name})

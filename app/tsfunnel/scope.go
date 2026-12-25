@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // The two scopes DroidPod knows. Reading covers the screen tree, screenshots,
 // app list and notifications; control covers everything that changes
@@ -38,6 +41,14 @@ func normalizeScope(raw string) string {
 // same way a new request is.
 func scopeAllowsControl(stored string) bool {
 	return normalizeScope(stored) == scopeFull
+}
+
+// hasControlGrant reports whether the caller holds phone:control in so many
+// words. Unlike scopeAllowsControl it does not read a missing scope as full
+// access. Asked before a call is passed on to another phone, because the hub
+// signs a normalized scope.
+func hasControlGrant(c rpcCaller) bool {
+	return c.ClientID != "" && slices.Contains(strings.Fields(c.Scope), scopeControl)
 }
 
 // resolveGrantedScope returns the scope to grant for a request whose

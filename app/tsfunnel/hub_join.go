@@ -202,9 +202,6 @@ func (a *App) handleHubTool(ctx context.Context, id any, args map[string]any, ca
 	refuse := func(code, msg string) map[string]any {
 		return errorResult(id, true, &phoneError{outcomeNotSent, code, msg})
 	}
-	if caller.ClientID == "" || !slices.Contains(strings.Fields(caller.Scope), scopeControl) {
-		return refuse("insufficient_scope", "this connection needs "+scopeControl+" to use phone_hub")
-	}
 	if nonNil(args, "device") || caller.viaHub() {
 		return refuse("hub_direct_only", "phone_hub works only over a direct connection to the phone.")
 	}

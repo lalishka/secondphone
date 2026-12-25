@@ -17,52 +17,55 @@ type toolSpec struct {
 	// phone action. Their steps are checked one by one, so only generic script tools can be
 	// offered to read-only tokens. Named recipes always require control.
 	local bool
+	// grant tools manage the phone rather than use it: they need a recorded
+	// phone:control, here and on a phone behind the hub (hasControlGrant).
+	grant bool
 }
 
 var toolActions = map[string]toolSpec{
-	"phone_recipes":            {"", false, screenNone, true},
-	"phone_recipe_run":         {"", true, screenControl, true},
-	"phone_status":             {"status", false, screenNone, false},
-	"phone_resume":             {"resume", true, screenNone, false},
-	"phone_get_tree":           {"get_tree", false, screenRead, false},
-	"phone_screenshot":         {"screenshot", false, screenRead, false},
-	"phone_wait":               {"wait", false, screenRead, false},
-	"phone_list_apps":          {"list_apps", false, screenNone, false},
-	"phone_notifications":      {"get_notifications", false, screenNone, false},
-	"phone_click":              {"click", true, screenControl, false},
-	"phone_clipboard":          {"clipboard", true, screenControl, false},
-	"phone_type":               {"type", true, screenControl, false},
-	"phone_scroll":             {"scroll", true, screenControl, false},
-	"phone_drag":               {"drag", true, screenControl, false},
-	"phone_pinch":              {"pinch", true, screenControl, false},
-	"phone_key":                {"key", true, screenControl, false},
-	"phone_global_action":      {"global_action", true, screenControl, false},
-	"phone_open_app":           {"open_app", true, screenControl, false},
-	"phone_open_url":           {"open_url", true, screenControl, false},
-	"phone_intent":             {"intent", true, screenControl, false},
-	"kakao_share_send":         {"", true, screenControl, true},
-	"phone_release":            {"release", false, screenNone, false},
-	"phone_reply_notification": {"reply_notification", true, screenNone, false},
-	"phone_read_list":          {"read_list", true, screenControl, false},
+	"phone_recipes":            {"", false, screenNone, true, false},
+	"phone_recipe_run":         {"", true, screenControl, true, false},
+	"phone_status":             {"status", false, screenNone, false, false},
+	"phone_resume":             {"resume", true, screenNone, false, true},
+	"phone_get_tree":           {"get_tree", false, screenRead, false, false},
+	"phone_screenshot":         {"screenshot", false, screenRead, false, false},
+	"phone_wait":               {"wait", false, screenRead, false, false},
+	"phone_list_apps":          {"list_apps", false, screenNone, false, false},
+	"phone_notifications":      {"get_notifications", false, screenNone, false, false},
+	"phone_click":              {"click", true, screenControl, false, false},
+	"phone_clipboard":          {"clipboard", true, screenControl, false, false},
+	"phone_type":               {"type", true, screenControl, false, false},
+	"phone_scroll":             {"scroll", true, screenControl, false, false},
+	"phone_drag":               {"drag", true, screenControl, false, false},
+	"phone_pinch":              {"pinch", true, screenControl, false, false},
+	"phone_key":                {"key", true, screenControl, false, false},
+	"phone_global_action":      {"global_action", true, screenControl, false, false},
+	"phone_open_app":           {"open_app", true, screenControl, false, false},
+	"phone_open_url":           {"open_url", true, screenControl, false, false},
+	"phone_intent":             {"intent", true, screenControl, false, false},
+	"kakao_share_send":         {"", true, screenControl, true, false},
+	"phone_release":            {"release", false, screenNone, false, false},
+	"phone_reply_notification": {"reply_notification", true, screenNone, false, false},
+	"phone_read_list":          {"read_list", true, screenControl, false, false},
 	// Touches no screen itself, but ends with a restart: whoever is using the
 	// phone holds the lease and keeps others from pulling it away.
-	"phone_update": {"update", true, screenControl, false},
+	"phone_update": {"update", true, screenControl, false, false},
 	// Works while the accessibility service, and so the screen, is off.
-	"phone_restore_access": {"restore_access", true, screenNone, false},
-	"phone_script":         {"", false, screenControl, true},
-	"phone_run_script":     {"", false, screenControl, true},
-	"phone_scripts":        {"", false, screenNone, true},
+	"phone_restore_access": {"restore_access", true, screenNone, false, false},
+	"phone_script":         {"", false, screenControl, true, false},
+	"phone_run_script":     {"", false, screenControl, true, false},
+	"phone_scripts":        {"", false, screenNone, true, false},
 	// Who may use the phone, answered here (connections.go). Read-only tokens
 	// do not get it.
-	"phone_connections": {"", true, screenNone, true},
+	"phone_connections": {"", true, screenNone, true, true},
 	// SecondPhone's own settings (settings.go), not Android's.
-	"phone_settings": {"", true, screenNone, true},
+	"phone_settings": {"", true, screenNone, true, true},
 	// Two phones tied together (hub_join.go).
-	"phone_hub": {"", true, screenNone, true},
+	"phone_hub": {"", true, screenNone, true, true},
 	// Moves a file to or from the phone (files.go). Only get and save take the screen.
-	"phone_file": {"", true, screenNone, true},
+	"phone_file": {"", true, screenNone, true, false},
 	// Answered by the hub itself (hub.go).
-	"phone_list": {"", false, screenNone, true},
+	"phone_list": {"", false, screenNone, true, false},
 }
 
 // readOnlyTools is the tool list for a token without the control scope.
