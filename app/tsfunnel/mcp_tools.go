@@ -63,7 +63,7 @@ var toolActions = map[string]toolSpec{
 	// Two phones tied together (hub_join.go).
 	"phone_hub": {"", true, screenNone, true, true},
 	// Moves a file to or from the phone (files.go). Only get and save take the screen.
-	"phone_file": {"", true, screenNone, true, false},
+	"phone_file": {"", true, screenNone, true, true},
 	// Answered by the hub itself (hub.go).
 	"phone_list": {"", false, screenNone, true, false},
 }
