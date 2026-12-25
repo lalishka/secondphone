@@ -218,11 +218,33 @@ func TestWifiDoorFollowsTheNetwork(t *testing.T) {
 		t.Fatal("no door on the Wi-Fi")
 	}
 	network := p.app.net
-	network.applyUpdate("wlan0", "wlan0", "", true, "test")
+	const home = "wlan0=192.168.0.7/24"
+	network.applyUpdate(home, "wlan0", "", true, "test")
+	command()
 	old := door()
-	network.applyUpdate("wlan0", "wlan0", "", true, "test")
-	if old != nil || door() != nil {
-		t.Fatal("the door of the old network is open")
+	// One more IPv6 address, or one less, is no other network.
+	network.applyUpdate(home+";wlan0=2001:db8::7/64", "wlan0", "", true, "test")
+	network.applyUpdate("wlan0=2001:db8::8/64;"+home, "wlan0", "", true, "test")
+	if old == nil || door() != old {
+		t.Fatal("the door closed though the phone is where it was")
+	}
+	for name, to := range map[string]struct {
+		ifaces, iface string
+		online        bool
+	}{
+		"another Wi-Fi": {"wlan0=192.168.1.9/24", "wlan0", true},
+		"mobile data":   {"rmnet0=10.0.0.2/30", "rmnet0", true},
+		"no network":    {"", "", false},
+	} {
+		network.applyUpdate(home, "wlan0", "", true, "test")
+		command()
+		if door() == nil {
+			t.Fatalf("%s: no door before", name)
+		}
+		network.applyUpdate(to.ifaces, to.iface, "", to.online, "test")
+		if door() != nil {
+			t.Fatalf("%s: the door of the old network is open", name)
+		}
 	}
 	p.say("file_prepare", map[string]any{"sdk": 35, "metered": true})
 	if s := command(); strings.Contains(s, "--resolve") || s == "" {

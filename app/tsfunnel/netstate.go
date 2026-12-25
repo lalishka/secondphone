@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -15,7 +16,7 @@ type networkManager struct {
 	ifaces       string
 	defaultIface string
 	certWake     chan struct{}
-	changed      func() // another network, or none
+	changed      func() // another network, or none; not for a new IPv6 address on this one
 }
 
 func newNetworkManager(ifaces, defaultIface string) *networkManager {
@@ -36,6 +37,18 @@ func (m *networkManager) signalCertWake() {
 	}
 }
 
+// ipv4Of picks the IPv4 addresses out of "wlan0=192.168.0.7/24;wlan0=2001:db8::7/64".
+func ipv4Of(ifaces string) []string {
+	var out []string
+	for _, one := range strings.Split(ifaces, ";") {
+		if _, addr, ok := strings.Cut(one, "="); ok && !strings.Contains(addr, ":") {
+			out = append(out, one)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // applyUpdate records Android's network snapshot. On a change, idle
 // connections of the old network are closed and a waiting certificate request
 // is woken.
@@ -44,12 +57,13 @@ func (m *networkManager) applyUpdate(ifaces, defaultIface, dns string, online bo
 	m.mu.Lock()
 	wasOnline := m.online
 	ifacesChanged := m.ifaces != ifaces || m.defaultIface != defaultIface
+	moved := wasOnline != online || m.defaultIface != defaultIface || !slices.Equal(ipv4Of(m.ifaces), ipv4Of(ifaces))
 	m.online, m.ifaces, m.defaultIface = online, ifaces, defaultIface
 	m.mu.Unlock()
 
 	resetDNS := ifacesChanged || wasOnline != online
 	dnsChanged := androidDNS.update(dns, resetDNS)
-	if resetDNS && m.changed != nil {
+	if moved && m.changed != nil {
 		m.changed()
 	}
 	if resetDNS || dnsChanged {
