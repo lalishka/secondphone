@@ -469,7 +469,10 @@
     <string name="activity_event_phone_added">Phone added to this hub</string>
     <string name="activity_event_phone_removed">Phone removed from this hub</string>
     <string name="activity_event_file_in">A file came to this phone</string>
+    <string name="activity_event_file_in_stopped">A file for this phone was stopped on its way</string>
+    <string name="activity_event_file_out_started">An AI began to take a file from this phone</string>
     <string name="activity_event_file_out">An AI took a file from this phone</string>
+    <string name="activity_event_file_out_stopped">An AI was stopped while it took a file from this phone</string>
     <string name="file_notice_title">An AI is taking a file from this phone</string>
     <string name="file_notice_body">%1$s: %2$s</string>
     <string name="hub_phone_added_title">An AI added a phone to this hub</string>

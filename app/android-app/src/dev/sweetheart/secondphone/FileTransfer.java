@@ -258,13 +258,16 @@ final class FileTransfer {
         Uri row = cr.insert(into, v);
         if (row == null) throw new IOException("no row");
         boolean kept = false;
+        Stop stop = () -> !from.exists() || PauseGate.stopped(ctx, pause);
         try {
             try (InputStream in = new FileInputStream(from); OutputStream out = cr.openOutputStream(row, "w")) {
-                copy(ctx, in, out, null, Long.MAX_VALUE, () -> !from.exists() || PauseGate.stopped(ctx, pause));
+                copy(ctx, in, out, null, Long.MAX_VALUE, stop);
             }
+            // Closing can take a while: this is the last look before the file shows.
+            if (stop.now()) throw ended();
             ContentValues show = new ContentValues();
             show.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            cr.update(row, show, null, null);
+            if (cr.update(row, show, null, null) != 1) throw new IOException("the row is gone");
             kept = true;
         } finally {
             if (!kept) cr.delete(row, null, null);
@@ -305,8 +308,12 @@ final class FileTransfer {
             if (sum != null) sum.update(buf, 0, n);
         }
         out.flush();
-        if (stop.now()) throw BridgeException.notSent("transfer_ended", "The transfer was ended.");
+        if (stop.now()) throw ended();
         return all;
+    }
+
+    private static BridgeException ended() {
+        return BridgeException.notSent("transfer_ended", "The transfer was ended.");
     }
 
     // ---- the picker ----------------------------------------------------------------------
@@ -465,9 +472,13 @@ final class FileTransfer {
         File from = file(ctx, new JSONObject().put("file", w.id));
         boolean kept = false;
         // The right to delete it again goes with the activity, so that waits for the end here.
-        try (InputStream in = new FileInputStream(from); OutputStream out = cr.openOutputStream(uri, "w")) {
-            copy(ctx, in, out, null, Long.MAX_VALUE, () -> !w.open() || PauseGate.stopped(ctx, w.pause));
-            kept = true;
+        Stop stop = () -> !w.open() || PauseGate.stopped(ctx, w.pause);
+        try {
+            try (InputStream in = new FileInputStream(from); OutputStream out = cr.openOutputStream(uri, "w")) {
+                copy(ctx, in, out, null, Long.MAX_VALUE, stop);
+            }
+            if (stop.now()) throw ended();
+            kept = true; // only once the file is closed without a word of complaint
         } finally {
             if (!kept) {
                 try {

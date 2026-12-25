@@ -431,7 +431,10 @@
     <string name="activity_event_phone_added">Teléfono añadido a este hub</string>
     <string name="activity_event_phone_removed">Teléfono quitado de este hub</string>
     <string name="activity_event_file_in">Llegó un archivo a este teléfono</string>
+    <string name="activity_event_file_in_stopped">Un archivo para este teléfono se detuvo a medio camino</string>
+    <string name="activity_event_file_out_started">Una IA empezó a llevarse un archivo de este teléfono</string>
     <string name="activity_event_file_out">Una IA se llevó un archivo de este teléfono</string>
+    <string name="activity_event_file_out_stopped">Una IA se detuvo mientras se llevaba un archivo de este teléfono</string>
     <string name="file_notice_title">Una IA se está llevando un archivo de este teléfono</string>
     <string name="file_notice_body">%1$s: %2$s</string>
     <string name="hub_phone_added_title">Una IA añadió un teléfono a este hub</string>

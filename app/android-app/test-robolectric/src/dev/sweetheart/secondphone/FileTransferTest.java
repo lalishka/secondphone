@@ -16,11 +16,14 @@ import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.service.notification.StatusBarNotification;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.json.JSONObject;
@@ -58,15 +61,15 @@ public class FileTransferTest {
         folder = new File(TestApp.app().getFilesDir(), "tsnet-state/transfers");
         assertTrue(folder.isDirectory() || folder.mkdirs());
         provider("com.example.files");
-        ShadowContentResolver.registerProviderInternal("com.example.files", new Names());
+        ShadowContentResolver.registerProviderInternal("com.example.files", new Provider());
     }
 
     @After public void nobodyTaps() {
         ReflectionHelpers.setStaticField(FileTransfer.class, "window", null);
     }
 
-    /** The provider behind the picker, asked only for the file's name. */
-    private static final class Names extends ContentProvider {
+    /** A provider that knows the name of its file. */
+    private static class Provider extends ContentProvider {
         @Override public boolean onCreate() {
             return true;
         }
@@ -267,6 +270,87 @@ public class FileTransferTest {
         aiTaps(ROW);
         assertEquals("cancelled", picked().optString("state"));
         assertFalse(new File(folder, ID).exists());
+    }
+
+    // ---- saving a file that came --------------------------------------------------
+
+    private final Uri SHOWN = Uri.parse("content://media/external_primary/downloads/1");
+    private int updated;
+    private int rows = 1;
+    private int deleted;
+
+    /** The gallery, or on Android 9 the place chosen in the save window. */
+    private final class Gallery extends Provider {
+        @Override public Uri insert(Uri uri, ContentValues v) {
+            return SHOWN;
+        }
+
+        @Override public int update(Uri uri, ContentValues v, String where, String[] args) {
+            updated++;
+            return rows;
+        }
+
+        @Override public int delete(Uri uri, String where, String[] args) {
+            deleted++;
+            return 1;
+        }
+
+        @Override public Bundle call(String method, String arg, Bundle extras) {
+            if ("android:deleteDocument".equals(method)) deleted++;
+            return new Bundle();
+        }
+    }
+
+    private JSONObject save(Runnable atClose) throws Exception {
+        ShadowContentResolver.registerProviderInternal("media", new Gallery());
+        into(SHOWN, atClose);
+        return bridge.dispatch("file_save", "{\"file\":\"" + ID + "\",\"name\":\"a.pdf\",\"kind\":\"file\"}");
+    }
+
+    private void into(Uri uri, Runnable atClose) throws Exception {
+        Files.write(new File(folder, ID).toPath(), content);
+        shadowOf(TestApp.app().getContentResolver()).registerOutputStream(uri, new ByteArrayOutputStream() {
+            @Override public void close() throws IOException {
+                atClose.run();
+            }
+        });
+    }
+
+    @Test public void aFileThatCameIsShown() throws Exception {
+        JSONObject out = save(() -> { });
+        assertTrue(out.toString(), out.optBoolean("saved"));
+        assertEquals(1, updated);
+        assertEquals(0, deleted);
+    }
+
+    /** The transfer ends after its last byte is copied: the file does not show up all the same. */
+    @Test public void aFileStoppedAtTheLastMomentIsNotShown() throws Exception {
+        JSONObject out = save(() -> new File(folder, ID).delete());
+        assertEquals(out.toString(), "transfer_ended", out.optString("error_code"));
+        assertEquals(0, updated);
+        assertEquals(1, deleted);
+    }
+
+    @Test public void aFileTheGalleryLostIsNotCalledSaved() throws Exception {
+        rows = 0;
+        assertEquals("save_failed", save(() -> { }).optString("error_code"));
+    }
+
+    @Test public void anAndroid9FileThatFailsAtItsEndIsTakenBack() throws Exception {
+        ProviderInfo info = new ProviderInfo();
+        info.authority = "com.example.files";
+        Gallery place = new Gallery();
+        place.attachInfo(TestApp.app(), info);
+        ShadowContentResolver.registerProviderInternal(info.authority, place);
+        Uri doc = Uri.parse("content://com.example.files/document/1");
+        into(doc, () -> {
+            throw new IllegalStateException("disk gone");
+        });
+        FileTransfer.Window w = new FileTransfer.Window(ID, "a.pdf", "application/pdf", 0, AI, TURN);
+        ReflectionHelpers.setStaticField(FileTransfer.class, "window", w);
+        FileTransfer.chosen(TestApp.app(), w, doc, () -> { });
+        assertEquals("save_failed", picked().optString("error_code"));
+        assertEquals(1, deleted);
     }
 
     @Test public void droppedWhilePausedClosesThePicker() throws Exception {

@@ -83,6 +83,13 @@ const (
 	fileCancelled   = "cancelled"
 )
 
+// How Recent activity tells it.
+const (
+	fileStarted = "started"
+	fileDone    = "done"
+	fileStopped = "stopped"
+)
+
 type transfer struct {
 	id, owner string // owner is the client
 	run       string // what Revoke ends it by (runID)
@@ -458,6 +465,13 @@ func (f *fileStore) endLocked(t *transfer, state, code, msg string) {
 		t.conn.cut()
 	}
 	_ = os.Remove(f.path(t))
+	if t.done > 0 { // not from here: the log is a file, and f.mu is held
+		how := fileStopped
+		if state == fileSaved || state == fileTaken {
+			how = fileDone
+		}
+		go f.note(t, how, t.done)
+	}
 	if picking {
 		id, caller := t.id, t.caller
 		go func() { // the app closes its window; under Pause it does so by itself
@@ -934,7 +948,6 @@ func (f *fileStore) save(t *transfer) *phoneError {
 			t.name, t.folder = optString(out, "name"), optString(out, "folder")
 			f.endLocked(t, fileSaved, "", "")
 			f.mu.Unlock()
-			f.note(t, activityFileIn)
 			return nil
 		}
 		f.mu.Lock()
@@ -947,8 +960,14 @@ func (f *fileStore) save(t *transfer) *phoneError {
 	return &phoneError{outcomeUnknown, "save_failed", "The phone did not finish saving the file."}
 }
 
-func (f *fileStore) note(t *transfer, kind string) {
-	f.app.activity.add(activityEntry{Kind: kind, ClientID: t.caller.ClientID, ClientName: t.caller.ClientName, Bytes: t.size})
+// note puts t in Recent activity: that it began to leave the phone, and how it
+// ended, with the bytes that really moved.
+func (f *fileStore) note(t *transfer, detail string, bytes int64) {
+	kind := activityFileIn
+	if t.out {
+		kind = activityFileOut
+	}
+	f.app.activity.add(activityEntry{Kind: kind, Detail: detail, ClientID: t.caller.ClientID, ClientName: t.caller.ClientName, Bytes: bytes})
 }
 
 // askFiles calls the app; what it refuses comes back as the error.
@@ -1009,7 +1028,7 @@ func (f *fileStore) give(w http.ResponseWriter, r *http.Request, t *transfer, re
 			return true
 		}
 		t.noticed = true
-		f.note(t, activityFileOut)
+		f.note(t, fileStarted, t.size)
 	}
 	set := http.NewResponseController(w).SetWriteDeadline
 	if !f.moved(t, c, set, from, 0) {

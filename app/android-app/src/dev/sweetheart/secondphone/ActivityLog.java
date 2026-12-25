@@ -217,9 +217,10 @@ final class ActivityLog {
             case "phone_removed":
                 return ctx.getString(R.string.activity_event_phone_removed);
             case "file_in":
-                return ctx.getString(R.string.activity_event_file_in);
+                return ctx.getString("stopped".equals(e.detail) ? R.string.activity_event_file_in_stopped : R.string.activity_event_file_in);
             case "file_out":
-                return ctx.getString(R.string.activity_event_file_out);
+                return ctx.getString("started".equals(e.detail) ? R.string.activity_event_file_out_started
+                        : "stopped".equals(e.detail) ? R.string.activity_event_file_out_stopped : R.string.activity_event_file_out);
             case "relay_changed":
                 return ctx.getString(R.string.activity_event_relay);
             default:

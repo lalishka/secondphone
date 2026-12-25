@@ -112,9 +112,9 @@ var activityDetails = map[string][]string{
 	activityHubJoined:    nil,
 	activityPhoneAdded:   nil,
 	activityPhoneRemoved: nil,
-	// A file that reached the phone, and one that began to leave it: how big, never its name.
-	activityFileIn:  nil,
-	activityFileOut: nil,
+	// A file on its way to the phone or off it: how much moved, never its name.
+	activityFileIn:  {fileDone, fileStopped},
+	activityFileOut: {fileStarted, fileDone, fileStopped},
 }
 
 // How a call ended: the outcome of an input, or ok / failed for a call where

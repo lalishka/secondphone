@@ -459,7 +459,10 @@
     <string name="activity_event_phone_added">이 허브에 폰 추가</string>
     <string name="activity_event_phone_removed">이 허브에서 폰 제거</string>
     <string name="activity_event_file_in">파일이 이 폰에 들어옴</string>
+    <string name="activity_event_file_in_stopped">이 폰으로 오던 파일이 중간에 멈춤</string>
+    <string name="activity_event_file_out_started">AI가 이 폰의 파일을 가져가기 시작함</string>
     <string name="activity_event_file_out">AI가 이 폰의 파일을 가져감</string>
+    <string name="activity_event_file_out_stopped">AI가 이 폰의 파일을 가져가다 중간에 멈춤</string>
     <string name="file_notice_title">AI가 이 폰의 파일을 가져가고 있습니다</string>
     <string name="file_notice_body">%1$s: %2$s</string>
     <string name="hub_phone_added_title">AI가 이 허브에 폰을 추가했어요</string>

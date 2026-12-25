@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path"
@@ -158,15 +159,17 @@ func cleanFileName(s string) string {
 	return stem + ext
 }
 
-// fileKinds are the types that go to the gallery, when the content agrees
-// with the name. Everything else goes to Download, where nothing opens by
-// itself.
-var fileKinds = map[string][2]string{
-	".jpg": {"image", "image/jpeg"}, ".jpeg": {"image", "image/jpeg"}, ".png": {"image", "image/png"},
-	".gif": {"image", "image/gif"}, ".webp": {"image", "image/webp"}, ".heic": {"image", "image/heic"},
-	".heif": {"image", "image/heif"}, ".avif": {"image", "image/avif"},
-	".mp4": {"video", "video/mp4"}, ".m4v": {"video", "video/mp4"}, ".mov": {"video", "video/quicktime"},
-	".3gp": {"video", "video/3gpp"}, ".webm": {"video", "video/webm"}, ".mkv": {"video", "video/x-matroska"},
+// fileKinds are the types that go to the gallery, when the content is of the
+// very format the name says. Everything else goes to Download, where nothing
+// opens by itself.
+var fileKinds = map[string]struct{ kind, mime, format string }{
+	".jpg": {"image", "image/jpeg", "jpeg"}, ".jpeg": {"image", "image/jpeg", "jpeg"}, ".png": {"image", "image/png", "png"},
+	".gif": {"image", "image/gif", "gif"}, ".webp": {"image", "image/webp", "webp"},
+	".heic": {"image", "image/heic", "heif"}, ".heif": {"image", "image/heif", "heif"}, ".avif": {"image", "image/avif", "avif"},
+	// The four names of one container: cameras and tools mix them.
+	".mp4": {"video", "video/mp4", "mp4"}, ".m4v": {"video", "video/mp4", "mp4"},
+	".mov": {"video", "video/quicktime", "mp4"}, ".3gp": {"video", "video/3gpp", "mp4"},
+	".webm": {"video", "video/webm", "webm"}, ".mkv": {"video", "video/x-matroska", "matroska"},
 }
 
 func fileKind(at, name string) (kind, mime string) {
@@ -179,26 +182,56 @@ func fileKind(at, name string) (kind, mime string) {
 		return "file", ""
 	}
 	defer file.Close()
-	head := make([]byte, 16)
-	n, _ := file.Read(head)
-	if contentKind(head[:n]) != want[0] {
+	head := make([]byte, 64)
+	n, _ := io.ReadFull(file, head)
+	if contentFormat(head[:n]) != want.format {
 		return "file", "application/octet-stream"
 	}
-	return want[0], want[1]
+	return want.kind, want.mime
 }
 
-func contentKind(b []byte) string {
+// videoBrands start the main brand of an ISO file that holds a video. The same
+// container also holds sound (M4A) and more.
+var videoBrands = []string{"iso", "mp4", "mmp4", "avc1", "hvc1", "av01", "dash", "M4V", "MSNV", "XAVC", "qt  ", "3g"}
+
+func contentFormat(b []byte) string {
+	starts := func(s string) bool { return bytes.HasPrefix(b, []byte(s)) }
 	switch {
-	case bytes.HasPrefix(b, []byte("\xff\xd8\xff")), bytes.HasPrefix(b, []byte("\x89PNG\r\n\x1a\n")), bytes.HasPrefix(b, []byte("GIF8")),
-		len(b) >= 12 && bytes.HasPrefix(b, []byte("RIFF")) && string(b[8:12]) == "WEBP":
-		return "image"
-	case bytes.HasPrefix(b, []byte("\x1a\x45\xdf\xa3")):
-		return "video"
-	case len(b) >= 12 && string(b[4:8]) == "ftyp":
-		if slices.Contains([]string{"heic", "heix", "hevc", "heim", "heis", "mif1", "msf1", "avif", "avis"}, string(b[8:12])) {
-			return "image"
+	case starts("\xff\xd8\xff"):
+		return "jpeg"
+	case starts("\x89PNG\r\n\x1a\n"):
+		return "png"
+	case starts("GIF87a"), starts("GIF89a"):
+		return "gif"
+	case len(b) >= 12 && starts("RIFF") && string(b[8:12]) == "WEBP":
+		return "webp"
+	case starts("\x1a\x45\xdf\xa3"): // EBML: the document type (0x4282) says which
+		_, doc, _ := bytes.Cut(b, []byte("\x42\x82"))
+		if len(doc) > 1 {
+			for _, format := range []string{"webm", "matroska"} {
+				if bytes.HasPrefix(doc[1:], []byte(format)) {
+					return format
+				}
+			}
 		}
-		return "video"
+	case len(b) >= 12 && string(b[4:8]) == "ftyp":
+		brand, others := string(b[8:12]), b[12:min(len(b), max(12, int(b[3])))]
+		switch brand {
+		case "avif", "avis":
+			return "avif"
+		case "heic", "heix", "heim", "heis", "hevc", "hevx":
+			return "heif"
+		case "mif1", "msf1":
+			if bytes.Contains(others, []byte("avif")) {
+				return "avif"
+			}
+			return "heif"
+		}
+		for _, v := range videoBrands {
+			if strings.HasPrefix(brand, v) {
+				return "mp4"
+			}
+		}
 	}
 	return ""
 }
@@ -455,7 +488,6 @@ func (a *App) lookAtPick(ctx context.Context, t *transfer) {
 	case "saved":
 		t.name = cleanFileName(optString(out, "name"))
 		f.endLocked(t, fileSaved, "", "")
-		go f.note(t, activityFileIn)
 	case "ready":
 		st, err := os.Stat(f.path(t))
 		if err != nil || st.Size() != size || size <= 0 || size > fileMaxSize {

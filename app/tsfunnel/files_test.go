@@ -210,15 +210,66 @@ func TestFileToThePhone(t *testing.T) {
 			t.Errorf("%s %s: %d %s", c[0], c[1][len(base):min(len(c[1]), len(base)+7)], code, body)
 		}
 	}
+	eventually(t, "Recent activity shows the file", func() bool { return p.logged(activityFileIn) == "driver done 7" })
+}
+
+// logged is what Recent activity says about files one way, the oldest first.
+func (p *filePhone) logged(kind string) string {
+	var out []string
 	for _, e := range p.app.activity.list() {
-		if e.Kind == activityFileIn {
-			if e.Bytes != 7 || e.ClientID != "driver" {
-				t.Fatalf("activity: %+v", e)
-			}
-			return
+		if e.Kind == kind {
+			out = append([]string{fmt.Sprintf("%s %s %d", e.ClientID, e.Detail, e.Bytes)}, out...)
 		}
 	}
-	t.Fatal("Recent activity does not show the file")
+	return strings.Join(out, ", ")
+}
+
+// A file that was stopped on its way is not logged as one that arrived.
+func TestFileActivityTellsStoppedFromDone(t *testing.T) {
+	p := newFilePhone(t)
+	id, addr := p.send("a.jpg", "0123456789")
+	p.upload(addr, "0123456789", 4)
+	eventually(t, "bytes arrive", func() bool { return p.received(id) == 4 })
+	p.file(map[string]any{"action": "cancel", "id": id})
+	eventually(t, "logged", func() bool { return p.logged(activityFileIn) == "driver stopped 4" })
+
+	id = p.pick("b.jpg", "0123456789")
+	cmd, _ := p.file(map[string]any{"action": "status", "id": id})["command"].(string)
+	p.do(http.MethodGet, relayAddressIn(t, cmd), "", "Range", "bytes=0-5")
+	p.file(map[string]any{"action": "cancel", "id": id})
+	eventually(t, "logged", func() bool { return p.logged(activityFileOut) == "driver started 10, driver stopped 6" })
+}
+
+// A name and a content that do not belong together make a plain file.
+func TestFileKindGoesByNameAndContent(t *testing.T) {
+	ftyp := func(brand, more string) string { return "\x00\x00\x00\x1cftyp" + brand + "\x00\x00\x00\x00" + more }
+	webm := "\x1a\x45\xdf\xa3\x93\x42\x82\x84webm"
+	for _, c := range []struct{ name, content, kind, mime string }{
+		{"a.JPG", "\xff\xd8\xff\xe0rest", "image", "image/jpeg"},
+		{"a.png", "\x89PNG\r\n\x1a\nrest", "image", "image/png"},
+		{"a.gif", "GIF89arest", "image", "image/gif"},
+		{"a.webp", "RIFF\x10\x00\x00\x00WEBPrest", "image", "image/webp"},
+		{"a.heic", ftyp("heic", "mif1heic"), "image", "image/heic"},
+		{"a.avif", ftyp("mif1", "mif1avif"), "image", "image/avif"},
+		{"a.mp4", ftyp("isom", "iso2mp41"), "video", "video/mp4"},
+		{"a.mov", ftyp("qt  ", "qt  "), "video", "video/quicktime"},
+		{"a.webm", webm, "video", "video/webm"},
+		{"a.pdf", "%PDF-1.7", "file", ""},
+		{"a.jpg", "\x89PNG\r\n\x1a\nrest", "file", "application/octet-stream"},
+		{"a.gif", "GIF8<script>", "file", "application/octet-stream"},
+		{"a.heic", ftyp("avif", "mif1"), "file", "application/octet-stream"},
+		{"a.mp4", ftyp("M4A ", "isom"), "file", "application/octet-stream"},
+		{"a.mkv", webm, "file", "application/octet-stream"},
+		{"a.jpg", "\xff", "file", "application/octet-stream"},
+	} {
+		at := filepath.Join(t.TempDir(), "f")
+		if err := os.WriteFile(at, []byte(c.content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if kind, mime := fileKind(at, c.name); kind != c.kind || mime != c.mime {
+			t.Errorf("%s with %.12q: %s %s, want %s %s", c.name, c.content, kind, mime, c.kind, c.mime)
+		}
+	}
 }
 
 func TestFileThatIsNotTheOneAnnouncedIsNotSaved(t *testing.T) {
@@ -391,15 +442,8 @@ func TestFileFromThePhone(t *testing.T) {
 	if len(p.notices) != 1 || optString(p.notices[0], "name") == "" {
 		t.Fatalf("notices: %v", p.notices)
 	}
-	var out int
-	for _, e := range p.app.activity.list() {
-		if e.Kind == activityFileOut {
-			out += e.Count
-		}
-	}
-	if out != 1 {
-		t.Fatalf("Recent activity shows %d files taken, want 1", out)
-	}
+	want := fmt.Sprintf("driver started %d, driver done %d", len(page), len(page))
+	eventually(t, "Recent activity shows the file", func() bool { return p.logged(activityFileOut) == want })
 }
 
 func TestFileTheOwnerPickedStays(t *testing.T) {

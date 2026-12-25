@@ -426,7 +426,10 @@
     <string name="activity_event_phone_added">手机已加入此中心</string>
     <string name="activity_event_phone_removed">手机已从此中心移除</string>
     <string name="activity_event_file_in">有文件存入此手机</string>
+    <string name="activity_event_file_in_stopped">传往此手机的文件中途停止</string>
+    <string name="activity_event_file_out_started">AI 开始取走此手机中的文件</string>
     <string name="activity_event_file_out">AI 取走了此手机中的文件</string>
+    <string name="activity_event_file_out_stopped">AI 取走此手机中的文件时中途停止</string>
     <string name="file_notice_title">AI 正在取走此手机中的文件</string>
     <string name="file_notice_body">%1$s：%2$s</string>
     <string name="hub_phone_added_title">AI 将一部手机加入了此中心</string>
