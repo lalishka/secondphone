@@ -156,7 +156,7 @@ func fileCommand(address, wifi, relayOff, what string) (string, []string) {
 
 // sentAnswer is the answer to send, of the facts of each file.
 func sentAnswer(files []map[string]any) map[string]any {
-	out := map[string]any{"outcome": outcomeSent, "next": "Run each command within 10 minutes with your file's path in place of YOUR_FILE. Keep the single quotes around it; in sh, bash and zsh write a ' inside the path as '\\''. The answer says where the file is; if it fails, call status."}
+	out := map[string]any{"outcome": outcomeSent, "next": "Run each command within 10 minutes with your file's path in place of YOUR_FILE. Keep the single quotes around it; in sh, bash and zsh write a ' inside the path as '\\''. The answer says where the file is. If a command fails, the file may still have arrived: call status before you send again."}
 	var list []map[string]any
 	var total int64
 	metered := false

@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -71,30 +72,54 @@ func (p *filePhone) behindRelay(t *testing.T) (dial func() (net.Conn, error)) {
 }
 
 // One computer may hold 48 connections to a phone at the relay. Those that
-// work the phone get all of them: files give theirs up before it comes to that.
+// work the phone get all of them: files give theirs up before it comes to that,
+// while bytes move and also while the app saves what arrived.
 func TestFilesLeaveTheRelaysConnectionsToTheRest(t *testing.T) {
+	for _, saving := range []bool{false, true} {
+		for files := 1; files <= fileMaxMoving; files++ {
+			t.Run(fmt.Sprintf("saving=%v files=%d", saving, files), func(t *testing.T) { filesLeaveRoom(t, saving, files) })
+		}
+	}
+}
+
+func filesLeaveRoom(t *testing.T, saving bool, files int) {
 	p := newFilePhone(t)
 	dial := p.behindRelay(t)
 	content := strings.Repeat("x", 1000)
-	put := func(addr string, from int) net.Conn {
+	first, state := 100, fileMoving
+	if saving {
+		first, state = 1000, fileSaving
+		p.say("file_save", map[string]any{"saved": false}) // still at it
+		p.mu.Lock()
+		p.seen = func(r bridgeRequest) {
+			if r.Action == "file_save" {
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+		p.mu.Unlock()
+	}
+	status := func(id string) map[string]any { return p.file(map[string]any{"action": "status", "id": id}) }
+	put := func(addr string, n int) *bufio.Reader {
 		t.Helper()
 		u, _ := url.Parse(addr)
 		c, err := dial()
 		if err != nil {
 			t.Fatal(err)
 		}
-		fmt.Fprintf(c, "PUT %s HTTP/1.1\r\nHost: %s\r\nContent-Length: %d\r\nContent-Range: bytes %d-999/1000\r\n\r\n%s",
-			u.Path, u.Host, 1000-from, from, content[from:from+100])
-		return c
+		fmt.Fprintf(c, "PUT %s HTTP/1.1\r\nHost: %s\r\nContent-Length: 1000\r\n\r\n%s", u.Path, u.Host, content[:n])
+		return bufio.NewReader(c)
 	}
-	var ids []string
-	for range fileMaxMoving {
+	var ids, addrs []string
+	for range files {
 		id, addr := p.send("a.mp4", content)
-		put(addr, 0)
-		ids = append(ids, id)
+		put(addr, first)
+		ids, addrs = append(ids, id), append(addrs, addr)
 	}
 	for _, id := range ids {
-		eventually(t, "bytes arrive", func() bool { return p.received(id) == 100 })
+		eventually(t, "bytes arrive", func() bool {
+			st := status(id)
+			return st["state"] == state && st["received"] == float64(first)
+		})
 	}
 	host := hostOnly(p.app.publicBase)
 	var held []*bufio.ReadWriter
@@ -115,7 +140,7 @@ func TestFilesLeaveTheRelaysConnectionsToTheRest(t *testing.T) {
 			err = ask(held[i])
 		}
 		if err != nil {
-			t.Fatalf("connection %d of %d while files move: %v", i+1, server.DefaultMaxStreamsPerIP, err)
+			t.Fatalf("connection %d of %d: %v", i+1, server.DefaultMaxStreamsPerIP, err)
 		}
 	}
 	for i, c := range held {
@@ -123,11 +148,42 @@ func TestFilesLeaveTheRelaysConnectionsToTheRest(t *testing.T) {
 			t.Fatalf("connection %d was cut: %v", i+1, err)
 		}
 	}
-	// The files wait where they stopped.
-	for _, id := range ids {
-		if st := p.file(map[string]any{"action": "status", "id": id}); st["state"] != fileInterrupted || st["received"] != float64(100) {
-			t.Fatalf("a file that gave way: %v", st)
+	for i, id := range ids {
+		if !saving { // it waits where it stopped
+			if st := status(id); st["state"] != fileInterrupted || st["received"] != float64(100) {
+				t.Fatalf("a file that gave way: %v", st)
+			}
+			continue
 		}
+		// It is saved all the same, though its command could not hear of it.
+		if st := status(id); st["state"] != fileSaving || st["command"] != nil {
+			t.Fatalf("a file that is being saved: %v", st)
+		}
+		if code, _, _ := p.do(http.MethodPut, p.srv.URL+filePrefix+addrs[i][strings.LastIndex(addrs[i], "/")+1:], content); code != 409 {
+			t.Fatalf("sent again meanwhile: %d, want 409", code)
+		}
+	}
+	if !saving {
+		return
+	}
+	var saves atomic.Int32
+	p.mu.Lock()
+	delete(p.answer, "file_save")
+	p.seen = func(r bridgeRequest) {
+		if r.Action == "file_save" {
+			saves.Add(1)
+		}
+	}
+	p.mu.Unlock()
+	for i, id := range ids {
+		eventually(t, "it is saved", func() bool { return status(id)["state"] == fileSaved })
+		// What the command does after ||: the same bytes to the same address.
+		if code, _, _ := p.do(http.MethodPut, p.srv.URL+filePrefix+addrs[i][strings.LastIndex(addrs[i], "/")+1:], content); code != 404 {
+			t.Fatalf("sent again afterwards: %d, want 404", code)
+		}
+	}
+	if n := saves.Load(); n != int32(files) {
+		t.Fatalf("%d files were saved %d times", files, n)
 	}
 }
 

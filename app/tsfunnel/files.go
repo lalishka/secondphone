@@ -607,8 +607,14 @@ func (f *fileStore) relayConn(n int) {
 		return
 	}
 	for _, t := range f.byID {
-		if t.conn != nil && t.conn.relay && !t.conn.own {
+		switch {
+		case t.conn == nil || !t.conn.relay:
+		case !t.conn.own:
 			t.conn.cut()
+			go t.conn.drop()
+		case t.state == fileSaving:
+			// All of it is here and is saved without the connection. Only the
+			// command does not hear of it; status does.
 			go t.conn.drop()
 		}
 	}
