@@ -891,6 +891,13 @@ func TestHubMakesTheFileCommandItself(t *testing.T) {
 	if _, text := ask(send); strings.Contains(text, "evil") || !strings.Contains(text, secret) {
 		t.Fatalf("send: %s", text)
 	}
+	// Asked to send, it answers with something to fetch.
+	one = good()
+	one["way"].(map[string]any)["out"] = true
+	says = map[string]any{"outcome": "sent", "files": []any{one}}
+	if out, text := ask(send); out["error_code"] != "device_error" {
+		t.Fatalf("send, answered as a get: %s", text)
+	}
 	says = map[string]any{"outcome": "sent", "id": "f0123456789abcdef", "next": evil, "command": evil, "screen": map[string]any{"package": "x"}}
 	if out, text := ask(map[string]any{"action": "get"}); strings.Contains(text, "evil") || out["next"] == nil || out["id"] == nil {
 		t.Fatalf("get: %s", text)

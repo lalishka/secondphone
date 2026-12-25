@@ -238,6 +238,9 @@ func remoteFileAnswer(answer, args map[string]any, r hubRemote) (map[string]any,
 			if facts == nil {
 				return nil, bad
 			}
+			if way, _ := facts["way"].(map[string]any); way != nil && way["out"] == true {
+				return nil, bad // asked to take a file, it offers one
+			}
 			files = append(files, facts)
 		}
 		out = sentAnswer(files)
