@@ -13,6 +13,7 @@ const (
 	limitConns         = "-max-conns"
 	limitConnsPerIP    = "-max-conns-per-ip"
 	limitStreams       = "-max-streams"
+	limitMadeRoom      = "-max-streams, resting connections closed for new ones"
 	limitStreamsPerIP  = "-max-streams-per-ip"
 	limitPhones        = "-max-phones"
 	limitRegistrations = "-registrations-per-ip-hour"

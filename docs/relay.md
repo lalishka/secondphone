@@ -162,6 +162,6 @@ Limits and abuse handling (defaults are in brackets):
 2026/12/22 16:29:33 limit reached -max-streams-per-ip phone nnwcwd…: 251 more in the last 1m0s
 ```
 
-The first refusal is logged at once and repeats are counted into one line a minute. The phone is left out when the relay does not know it, for example when the connection is refused before it names a phone. With `-max-streams`, the line can also mean that a connection was closed to make room for a newcomer.
+The first refusal is logged at once and repeats are counted into one line a minute. The phone is left out when the relay does not know it, for example when the connection is refused before it names a phone. How often a resting connection was closed to make room for a new one is counted in a line of its own, for all phones together: `limit reached -max-streams, resting connections closed for new ones`.
 
 The client sees a closed connection (`ECONNRESET` or EOF), not an HTTP 429 or 503. The relay cannot send one: TLS for a phone's name ends on the phone, and the relay has no certificate for that name.

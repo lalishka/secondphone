@@ -394,7 +394,7 @@ func (s *Server) admit(id string, me *stream) *phone {
 		}
 		if p != nil && p.sess != nil && !p.sess.IsClosed() {
 			ok := p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
-			var over string // the limit that cost someone a connection
+			var over string // the limit that turns this one away
 			if !ok {
 				over = limitStreamsPerIP
 			}
@@ -419,8 +419,8 @@ func (s *Server) admit(id string, me *stream) *phone {
 			s.mu.Unlock()
 			if victim != nil {
 				victim.conn.Close()
-			}
-			if over != "" {
+				s.limits.hit(limitMadeRoom, "")
+			} else if over != "" {
 				s.limits.hit(over, id)
 			}
 			if !ok {

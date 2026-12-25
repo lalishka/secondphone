@@ -2,6 +2,8 @@ package relay_test
 
 import (
 	"crypto/tls"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,7 +13,8 @@ import (
 // F6: a few addresses holding every stream of a phone must not lock its owner
 // out. A newcomer takes the slot of the address that holds the most.
 func TestBusiestIPGivesWayToNewcomer(t *testing.T) {
-	h := startRelayWith(t, server.Config{MaxStreamsPerPhone: 4, MaxStreamsPerIP: 4})
+	log := make(chan string, 20)
+	h := startRelayWith(t, server.Config{MaxStreamsPerPhone: 4, MaxStreamsPerIP: 4, Logf: func(f string, a ...any) { log <- fmt.Sprintf(f, a...) }})
 	host, _ := h.startPhone(t, newKey(t), "ok")
 	var held []*tls.Conn
 	for range 4 {
@@ -37,6 +40,20 @@ func TestBusiestIPGivesWayToNewcomer(t *testing.T) {
 	}
 	if closed == 0 {
 		t.Fatal("no stream of the busy IP was closed")
+	}
+	// Counted apart from what was refused, and without the phone.
+	for {
+		select {
+		case line := <-log:
+			if strings.HasPrefix(line, "limit reached") {
+				if line != "limit reached -max-streams, resting connections closed for new ones" {
+					t.Fatalf("logged %q", line)
+				}
+				return
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("nothing logged")
+		}
 	}
 }
 
