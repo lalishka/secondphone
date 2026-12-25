@@ -555,7 +555,7 @@ is lost, call it again: the hub looks for the phone at the new address.
 | `cancel` | `id` | Ends one |
 
 - On the same Wi-Fi the command tries the phone directly and falls back to the relay with `||`. `commands` holds the two apart for a shell without `||` (Windows PowerShell 5): run the second only if the first fails.
-- Photos go to `Pictures/SecondPhone`, videos to `Movies/SecondPhone`, the rest to `Download/SecondPhone`. A name that is taken gets a number: use the name in the answer.
+- Photos go to `Pictures/SecondPhone`, videos to `Movies/SecondPhone`, the rest to `Download/SecondPhone`. A name that is taken gets a number, and after 32 of one name the time: use the name in the answer.
 - `metered: true` means the phone pays for its data now. Tell the user before a big file.
 - Limits: 1 GB a file, 2 GB a day through the relay (`transfer_day_full`), 2 at once (`too_many_transfers`). With very many connections open to the phone a file waits (`relay_busy`): run the command from `status` later. `transfers_off`: the relay takes no files for now; the same Wi-Fi still works.
 - With `device` the hub makes the command itself, from the address, the id and the numbers the other phone gave. If one of them has the wrong shape, it refuses the answer (`device_error`).

@@ -31,7 +31,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Inet4Address;
 import java.security.MessageDigest;
+import java.text.SimpleDateFormat;
 import java.util.Collections;
+import java.util.Date;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -270,11 +272,8 @@ final class FileTransfer {
             }
             // Closing can take a while: this is the last look before the file shows.
             if (stop.now()) throw ended();
-            ContentValues show = new ContentValues();
-            show.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-            show.put(MediaStore.MediaColumns.IS_PENDING, 0);
             synchronized (NAMING) {
-                if (cr.update(row, show, null, null) != 1) throw new IOException("the row is gone");
+                if (show(cr, row, name) != 1) throw new IOException("the row is gone");
             }
             kept = true;
         } finally {
@@ -284,6 +283,22 @@ final class FileTransfer {
         String path = text(cr, row, MediaStore.MediaColumns.DATA);
         String saved = path.isEmpty() ? displayName(cr, row) : path.substring(path.lastIndexOf('/') + 1);
         return new JSONObject().put("saved", true).put("name", saved.isEmpty() ? name : saved).put("folder", folder);
+    }
+
+    /** Android numbers files of one name up to 31 and then gives up: such a file gets the time in its name. */
+    private static int show(ContentResolver cr, Uri row, String name) {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+        try {
+            return cr.update(row, v, null, null);
+        } catch (RuntimeException e) {
+            int dot = name.lastIndexOf('.');
+            String stem = dot < 0 ? name : name.substring(0, dot);
+            String time = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, stem + " " + time + name.substring(stem.length()));
+            return cr.update(row, v, null, null);
+        }
     }
 
     private static String displayName(ContentResolver cr, Uri uri) {

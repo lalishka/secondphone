@@ -299,6 +299,7 @@ public class FileTransferTest {
     /** The gallery, or on Android 9 the place chosen in the save window. */
     private final Set<String> made = Collections.synchronizedSet(new HashSet<>());
     private String shownAs;
+    private String full;
     private final AtomicInteger naming = new AtomicInteger();
     private final AtomicInteger namingAtOnce = new AtomicInteger();
 
@@ -322,6 +323,7 @@ public class FileTransferTest {
         @Override public int update(Uri uri, ContentValues v, String where, String[] args) {
             name();
             shownAs = v.getAsString(OpenableColumns.DISPLAY_NAME);
+            if (shownAs.equals(full)) throw new IllegalStateException("Failed to create unique file");
             updated++;
             return rows;
         }
@@ -375,6 +377,15 @@ public class FileTransferTest {
         assertEquals(1, namingAtOnce.get());
         assertEquals(made.toString(), 2, made.size());
         assertEquals("a.pdf", shownAs);
+    }
+
+    /** Seen on Android 13 and 15: after 32 files of one name Android finds no free number any more. */
+    @Test public void aNameThatIsUsedUpGetsTheTime() throws Exception {
+        full = "a.pdf";
+        JSONObject out = save(() -> { });
+        assertTrue(out.toString(), out.optBoolean("saved"));
+        assertTrue(shownAs, shownAs.matches("a \\d{8}-\\d{6}\\.pdf"));
+        assertEquals(0, deleted);
     }
 
     /** The transfer ends after its last byte is copied: the file does not show up all the same. */
