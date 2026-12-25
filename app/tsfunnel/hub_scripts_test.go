@@ -165,13 +165,17 @@ func TestHubTakesScriptsBackFromAnOlderPhone(t *testing.T) {
 	}
 }
 
-// A save on its way to another phone while its AI is revoked does not stay there.
+// A save on its way to another phone while its AI is revoked does not stay
+// there. The revoke cuts the save off here, but the phone may carry it out
+// after the script was taken back; it goes when that is done once more.
 func TestHubSaveThatRacesARevokeIsTakenBack(t *testing.T) {
 	f := scriptHub(t)
-	arrived, goOn := make(chan struct{}), make(chan struct{})
+	ahead := f.moveClock()
+	arrived, goOn, landed := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var held atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if held.CompareAndSwap(false, true) {
+			defer close(landed)
 			close(arrived)
 			<-goOn
 		}
@@ -189,11 +193,17 @@ func TestHubSaveThatRacesARevokeIsTakenBack(t *testing.T) {
 	revokeOn(t, f.hub, aiB)
 	settled := make(chan struct{})
 	go func() { defer close(settled); f.hub.settleHubScripts(context.Background()) }()
-	time.Sleep(20 * time.Millisecond)
-	close(goOn)
 	<-saved
 	<-settled
+	close(goOn)
+	<-landed
+	wantScripts(t, f.target, "the save arrived last", map[string]string{"late": "return 'late'"})
+	ahead(hubClockSkew)
+	f.hub.settleHubScripts(context.Background())
 	wantScripts(t, f.target, "after the race", map[string]string{"late": ""})
+	if n := hubDrops(f); n != 0 {
+		t.Fatalf("still to do: %d", n)
+	}
 }
 
 // Only a hub takes back, and only what the AI it speaks for saved.
