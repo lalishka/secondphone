@@ -3314,14 +3314,19 @@ public class PhoneAccessibilityService extends AccessibilityService {
         FileTransfer.tapping(p.optString(RpcDispatcher.PARAM_CALLER_ID, ""), other ? Collections.emptySet() : rowTexts(target));
     }
 
-    /** What the list row around n says, each text by itself; empty when n is in no list. */
+    /**
+     * What the thing that a tap on n presses says, each text by itself: the list row around n, or a button inside
+     * that row, which has no file name of its own. Empty when n is in no list.
+     */
     private static Set<String> rowTexts(AccessibilityNodeInfo n) {
         Set<String> out = new HashSet<>();
         AccessibilityNodeInfo row = n;
+        AccessibilityNodeInfo pressed = null;
         for (int up = 0; up < PAGE_DEPTH && row != null; up++) {
+            if (pressed == null && row.isClickable()) pressed = row;
             AccessibilityNodeInfo parent = row.getParent();
             if (parent != null && isList(parent)) {
-                collectTexts(row, out);
+                collectTexts(pressed != null ? pressed : row, out);
                 return out;
             }
             row = parent;

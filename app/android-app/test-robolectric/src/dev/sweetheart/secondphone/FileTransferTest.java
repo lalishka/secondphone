@@ -125,7 +125,9 @@ public class FileTransferTest {
             Node row = Node.of(PICKER, "android.widget.LinearLayout", 0, top, 320, top + 60).click()
                     .add(Node.of(PICKER, "android.widget.TextView", 60, top, 300, top + 30).text(name));
             shadowOf(row.info).setOnPerformActionListener((action, args) -> tapped());
-            list.add(row);
+            Node preview = Node.of(PICKER, "android.widget.FrameLayout", 300, top, 320, top + 60).desc("Preview " + name).click();
+            shadowOf(preview.info).setOnPerformActionListener((action, args) -> tapped());
+            list.add(row.add(preview));
         }
         Node open = Node.of(PICKER, "android.widget.Button", 0, 420, 100, 460).text("Open").click();
         shadowOf(open.info).setOnPerformActionListener((action, args) -> tapped());
@@ -231,6 +233,15 @@ public class FileTransferTest {
         ActivityController<FilePickActivity> a = open();
         onTap = () -> choose(a);
         aiTaps("Open");
+        notTaken();
+    }
+
+    /** Buttons inside a file's row do not choose it, though its name is next to them. */
+    @Test public void aFileChosenWithThePreviewInItsRowStays() throws Exception {
+        ActivityController<FilePickActivity> a = open();
+        onTap = () -> choose(a);
+        JSONObject out = call("click", AI, TURN, "{\"desc\":\"Preview " + ROW + "\",\"return_tree\":false}");
+        assertEquals(out.toString(), "sent", out.optString("outcome"));
         notTaken();
     }
 
