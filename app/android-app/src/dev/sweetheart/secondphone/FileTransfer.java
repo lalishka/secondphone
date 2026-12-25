@@ -234,6 +234,9 @@ final class FileTransfer {
         return known != null ? known : "application/octet-stream";
     }
 
+    /** Android looks for a free name when a file is shown, and does not hold it: two at once can get the same. */
+    private static final Object NAMING = new Object();
+
     private static JSONObject insert(Context ctx, File from, String name, String kind, String mime, Long pause) throws Exception {
         Uri into;
         String folder;
@@ -250,7 +253,9 @@ final class FileTransfer {
         folder += "/" + FOLDER;
         ContentResolver cr = ctx.getContentResolver();
         ContentValues v = new ContentValues();
-        v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        // On its way the file goes by the transfer's id: Android gives two of one name and one second the same path.
+        int dot = name.lastIndexOf('.');
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, from.getName() + (dot < 0 ? "" : name.substring(dot)));
         v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
         v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder);
         // Nobody sees the file before all of it is there.
@@ -266,20 +271,29 @@ final class FileTransfer {
             // Closing can take a while: this is the last look before the file shows.
             if (stop.now()) throw ended();
             ContentValues show = new ContentValues();
+            show.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             show.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            if (cr.update(row, show, null, null) != 1) throw new IOException("the row is gone");
+            synchronized (NAMING) {
+                if (cr.update(row, show, null, null) != 1) throw new IOException("the row is gone");
+            }
             kept = true;
         } finally {
             if (!kept) cr.delete(row, null, null);
         }
-        String saved = displayName(cr, row);
+        // Android 10 numbers the file and not always its display name.
+        String path = text(cr, row, MediaStore.MediaColumns.DATA);
+        String saved = path.isEmpty() ? displayName(cr, row) : path.substring(path.lastIndexOf('/') + 1);
         return new JSONObject().put("saved", true).put("name", saved.isEmpty() ? name : saved).put("folder", folder);
     }
 
     private static String displayName(ContentResolver cr, Uri uri) {
-        try (Cursor c = cr.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            String name = c != null && c.moveToFirst() ? c.getString(0) : null;
-            return name == null ? "" : name;
+        return text(cr, uri, OpenableColumns.DISPLAY_NAME);
+    }
+
+    private static String text(ContentResolver cr, Uri uri, String column) {
+        try (Cursor c = cr.query(uri, new String[]{column}, null, null, null)) {
+            String value = c != null && c.moveToFirst() ? c.getString(0) : null;
+            return value == null ? "" : value;
         } catch (RuntimeException e) {
             return "";
         }

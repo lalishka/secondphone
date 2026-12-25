@@ -28,6 +28,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -293,12 +297,31 @@ public class FileTransferTest {
     private int deleted;
 
     /** The gallery, or on Android 9 the place chosen in the save window. */
+    private final Set<String> made = Collections.synchronizedSet(new HashSet<>());
+    private String shownAs;
+    private final AtomicInteger naming = new AtomicInteger();
+    private final AtomicInteger namingAtOnce = new AtomicInteger();
+
     private final class Gallery extends Provider {
+        /** Android picks a free name here, and two at once may pick the same one. */
+        private void name() {
+            namingAtOnce.accumulateAndGet(naming.incrementAndGet(), Math::max);
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            naming.decrementAndGet();
+        }
+
         @Override public Uri insert(Uri uri, ContentValues v) {
+            made.add(v.getAsString(OpenableColumns.DISPLAY_NAME));
             return SHOWN;
         }
 
         @Override public int update(Uri uri, ContentValues v, String where, String[] args) {
+            name();
+            shownAs = v.getAsString(OpenableColumns.DISPLAY_NAME);
             updated++;
             return rows;
         }
@@ -334,6 +357,24 @@ public class FileTransferTest {
         assertTrue(out.toString(), out.optBoolean("saved"));
         assertEquals(1, updated);
         assertEquals(0, deleted);
+    }
+
+    /**
+     * Seen on Android 13 and 15: of two files of one name, begun or ended together, one was gone. Android names a
+     * file on its way by its name and the second, and looks for a free name without holding it.
+     */
+    @Test public void twoFilesOfOneNameKeepApart() throws Exception {
+        String other = "f0000000000000002";
+        Files.write(new File(folder, other).toPath(), content);
+        ShadowContentResolver.registerProviderInternal("media", new Gallery());
+        Thread second = new Thread(() -> bridge.dispatch("file_save", "{\"file\":\"" + other + "\",\"name\":\"a.pdf\",\"kind\":\"file\"}"));
+        second.start();
+        assertTrue(save(() -> { }).optBoolean("saved"));
+        second.join();
+        assertEquals(2, updated);
+        assertEquals(1, namingAtOnce.get());
+        assertEquals(made.toString(), 2, made.size());
+        assertEquals("a.pdf", shownAs);
     }
 
     /** The transfer ends after its last byte is copied: the file does not show up all the same. */
