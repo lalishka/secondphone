@@ -136,6 +136,11 @@ type fileConn struct {
 	gone  chan struct{}
 }
 
+type relaySaid struct {
+	off bool
+	at  time.Time
+}
+
 type fileStore struct {
 	app    *App
 	dir    string
@@ -168,15 +173,14 @@ type fileStore struct {
 	// free is the phone's free storage; tests replace it.
 	free func() int64
 	// askRelay reads a page of the relay; tests replace it.
-	askRelay    func(ctx context.Context, page string) (*http.Response, error)
-	relayOff    bool
-	relaySaidAt time.Time
+	askRelay  func(ctx context.Context, addr, page string) (*http.Response, error)
+	relaySays map[string]relaySaid // by the relay's address
 }
 
 func newFileStore(a *App, stateDir string) *fileStore {
 	f := &fileStore{app: a, dir: filepath.Join(stateDir, "transfers"), dayPath: filepath.Join(stateDir, "files-day.json"),
 		limits: fileLimits{start: 10 * time.Minute, life: time.Hour, idle: 30 * time.Second},
-		byID:   map[string]*transfer{}, bySecret: map[string]*transfer{}, day: map[int64]int64{}}
+		byID:   map[string]*transfer{}, bySecret: map[string]*transfer{}, day: map[int64]int64{}, relaySays: map[string]relaySaid{}}
 	f.askRelay = f.getFromRelay
 	f.free = func() int64 {
 		var st unix.Statfs_t
@@ -296,30 +300,38 @@ func (f *fileStore) dayAhead(c *fileConn) {
 // counts. An older relay, another page or no answer means yes, and nothing but
 // phone_file ever asks.
 func (f *fileStore) relayTakesFiles(ctx context.Context) bool {
+	addr := f.app.relayOf(ctx)
 	f.mu.Lock()
-	off, fresh := f.relayOff, !f.relaySaidAt.IsZero() && time.Since(f.relaySaidAt) < time.Minute
+	said, known := f.relaySays[addr]
 	f.mu.Unlock()
-	if fresh {
-		return !off
+	if known && time.Since(said.at) < time.Minute {
+		return !said.off
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	off = false
-	if resp, err := f.askRelay(ctx, "/files"); err == nil {
+	off := false
+	if resp, err := f.askRelay(ctx, addr, "/files"); err == nil {
 		raw, err := io.ReadAll(io.LimitReader(resp.Body, 16))
 		resp.Body.Close()
 		off = err == nil && resp.StatusCode == http.StatusOK && strings.TrimSpace(string(raw)) == "off"
 	}
 	f.mu.Lock()
-	f.relayOff, f.relaySaidAt = off, time.Now()
+	f.relaySays[addr] = relaySaid{off, time.Now()}
 	f.mu.Unlock()
 	return !off
 }
 
-func (f *fileStore) getFromRelay(ctx context.Context, page string) (*http.Response, error) {
-	f.app.relay.mu.Lock()
-	addr := f.app.relay.addr
-	f.app.relay.mu.Unlock()
+// relayOf is the relay a call came by, the one its file will go by.
+func (a *App) relayOf(ctx context.Context) string {
+	a.relay.mu.Lock()
+	defer a.relay.mu.Unlock()
+	if t := a.relay.trial; t.live() && servedBase(ctx) == "https://"+t.host {
+		return t.addr
+	}
+	return a.relay.addr
+}
+
+func (f *fileStore) getFromRelay(ctx context.Context, addr, page string) (*http.Response, error) {
 	if addr == "" {
 		return nil, errors.New("no relay yet")
 	}

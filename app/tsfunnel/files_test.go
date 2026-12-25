@@ -854,20 +854,47 @@ func TestWifiDoorTakesFilesOnly(t *testing.T) {
 	})
 }
 
+// While another relay is tried, each is asked for the files that would pass it.
+func TestEachRelayAnswersForItself(t *testing.T) {
+	p := newFilePhone(t)
+	p.app.relay.addr = "relay.old.example:443"
+	p.app.relay.trial = &relayTrial{addr: "relay.new.example:443", host: "id.new.example", state: relayStateReady}
+	p.app.files.askRelay = func(_ context.Context, addr, _ string) (*http.Response, error) {
+		says := "on\n"
+		if addr == "relay.new.example:443" {
+			says = "off\n"
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(says))}, nil
+	}
+	over := func(base string) string {
+		ctx := clientContext("driver", scopeFull)
+		if base != "" {
+			ctx = context.WithValue(ctx, servedBaseKey{}, base)
+		}
+		text, _ := callTool(t, p.app, ctx, "phone_file", map[string]any{"action": "send", "files": []any{fileArg("a.jpg", "x")}})
+		return optString(decode(t, text), "error_code")
+	}
+	for range 2 { // the second time from what was kept
+		if a, b := over(""), over("https://id.new.example"); a != "" || b != "transfers_off" {
+			t.Fatalf("the old relay: %q, the tried one: %q", a, b)
+		}
+	}
+}
+
 // The relay's brake stops new files through it and nothing else, and only a relay that says "off" does.
 func TestRelayBrake(t *testing.T) {
 	const host = "abc.sp.example.net"
 	send := map[string]any{"action": "send", "files": []any{fileArg("a.jpg", "x")}}
-	page := func(status int, body string) func(context.Context, string) (*http.Response, error) {
-		return func(context.Context, string) (*http.Response, error) {
+	page := func(status int, body string) func(context.Context, string, string) (*http.Response, error) {
+		return func(context.Context, string, string) (*http.Response, error) {
 			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
 		}
 	}
-	for name, get := range map[string]func(context.Context, string) (*http.Response, error){
+	for name, get := range map[string]func(context.Context, string, string) (*http.Response, error){
 		"on":            page(200, "on\n"),
 		"an old relay":  page(200, "SecondPhone relay. Pass-through only"),
 		"another relay": page(404, "off"),
-		"no answer":     func(context.Context, string) (*http.Response, error) { return nil, io.ErrUnexpectedEOF },
+		"no answer":     func(context.Context, string, string) (*http.Response, error) { return nil, io.ErrUnexpectedEOF },
 	} {
 		p := newFilePhone(t)
 		p.app.files.askRelay = get
@@ -878,7 +905,7 @@ func TestRelayBrake(t *testing.T) {
 
 	p := newFilePhone(t)
 	_, started := p.send("b.jpg", "started")
-	p.app.files.askRelay, p.app.files.relaySaidAt = page(200, "off\n"), time.Time{}
+	p.app.files.askRelay, p.app.files.relaySays = page(200, "off\n"), map[string]relaySaid{}
 	if out := p.file(send); out["error_code"] != "transfers_off" {
 		t.Fatalf("off: %v", out)
 	}
