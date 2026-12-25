@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"log"
@@ -46,6 +48,31 @@ func newPublicServer(h http.Handler) *http.Server {
 		ReadHeaderTimeout: publicHeaderTimeout,
 		IdleTimeout:       publicIdleTimeout,
 		MaxHeaderBytes:    maxPublicHeader,
+		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
+			return context.WithValue(ctx, publicConnKey{}, c)
+		},
+	}
+}
+
+type publicConnKey struct{}
+
+// dropConn closes the connection of a request at once. Go's server would end
+// it with a goodbye and half a second of waiting, and the relay counts it for
+// as long.
+func dropConn(ctx context.Context) {
+	c, _ := ctx.Value(publicConnKey{}).(net.Conn)
+	for {
+		switch x := c.(type) {
+		case *limitedConn:
+			c = x.Conn
+		case *tls.Conn:
+			c = x.NetConn()
+		case nil:
+			return
+		default:
+			_ = c.Close()
+			return
+		}
 	}
 }
 
@@ -93,6 +120,26 @@ func bodyErrorStatus(err error) int {
 		return http.StatusRequestTimeout
 	}
 	return http.StatusBadRequest
+}
+
+// publicListener is what the relay's connections come in by. Files are told of
+// each one, because they leave before the relay's limits are near.
+func publicListener(a *App, ln net.Listener, cfg *tls.Config) net.Listener {
+	return limitListener(countedListener{tls.NewListener(ln, cfg), a.files}, maxPublicConns)
+}
+
+type countedListener struct {
+	net.Listener
+	files *fileStore
+}
+
+func (l countedListener) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	l.files.relayConn(1)
+	return &limitedConn{Conn: c, release: func() { l.files.relayConn(-1) }}, nil
 }
 
 // limitListener lets at most n accepted connections be open at once. Further

@@ -15,6 +15,7 @@ type networkManager struct {
 	ifaces       string
 	defaultIface string
 	certWake     chan struct{}
+	changed      func() // another network, or none
 }
 
 func newNetworkManager(ifaces, defaultIface string) *networkManager {
@@ -48,6 +49,9 @@ func (m *networkManager) applyUpdate(ifaces, defaultIface, dns string, online bo
 
 	resetDNS := ifacesChanged || wasOnline != online
 	dnsChanged := androidDNS.update(dns, resetDNS)
+	if resetDNS && m.changed != nil {
+		m.changed()
+	}
 	if resetDNS || dnsChanged {
 		androidDNS.closeIdleConnections()
 		if tr, ok := http.DefaultTransport.(*http.Transport); ok {

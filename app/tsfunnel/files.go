@@ -52,6 +52,12 @@ const (
 	fileFreeTries = 10
 	fileSlowStep  = 500 * time.Millisecond
 	fileMaxSlow   = 8
+	// fileYieldAt is with how many open connections through the relay files give
+	// theirs up. The relay lets one address hold 48 and all together 64
+	// (relay/server), and refuses or closes others beyond that.
+	fileYieldAt = 32
+	// fileRefusedFor is how long a refused upload may go on sending.
+	fileRefusedFor = 2 * time.Second
 	// wifiDoorConns is how many connections the door on the Wi-Fi takes.
 	wifiDoorConns = 8
 )
@@ -113,6 +119,7 @@ type transfer struct {
 // fileConn is the one connection that moves a transfer's bytes.
 type fileConn struct {
 	cut   func()
+	drop  func() // closes it at once
 	cutBy bool
 	// own: the bytes are through and this connection only has its answer to
 	// write, which the end of the transfer does not cut.
@@ -132,6 +139,7 @@ type fileStore struct {
 	bySecret map[string]*transfer
 	moving   int
 	sweeping bool
+	conns    int // open through the relay, whatever they are for
 	// updateAsked is when files first kept an update waiting; filesHeld stops
 	// new transfers for a while once that is long ago.
 	updateAsked, filesHeld time.Time
@@ -537,6 +545,24 @@ func (f *fileStore) forUpdate(begin func() string) string {
 	return reason
 }
 
+// relayConn counts the connections through the relay. When there are many, the
+// files on their way stop where they are, so that the relay has room for the
+// connections that work the phone; the command from status goes on later.
+func (f *fileStore) relayConn(n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.conns += n
+	if f.conns < fileYieldAt {
+		return
+	}
+	for _, t := range f.byID {
+		if t.conn != nil && t.conn.relay && !t.conn.own {
+			t.conn.cut()
+			go t.conn.drop()
+		}
+	}
+}
+
 // ---- the address ----------------------------------------------------------
 
 const filePrefix = "/file/"
@@ -544,6 +570,9 @@ const filePrefix = "/file/"
 // serve answers /file/<secret>. It reports false, having written nothing, for
 // whatever must look like a page that does not exist.
 func (f *fileStore) serve(w http.ResponseWriter, r *http.Request, relay bool) bool {
+	if r.ContentLength != 0 {
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(fileRefusedFor)) // moved gives more
+	}
 	secret := strings.TrimPrefix(r.URL.Path, filePrefix)
 	f.mu.Lock()
 	t := f.bySecret[fileKey(secret)]
@@ -575,7 +604,7 @@ func (f *fileStore) slowDown(ctx context.Context) {
 	}
 	f.tries++
 	late := min(f.tries-fileFreeTries, 6)
-	if late <= 0 || f.slow >= fileMaxSlow {
+	if late <= 0 || f.slow >= fileMaxSlow || f.conns >= fileYieldAt {
 		f.mu.Unlock()
 		return
 	}
@@ -618,7 +647,7 @@ func fileJSON(w http.ResponseWriter, status int, v any) {
 // from one that hangs: after a cut the phone may not know yet that it is dead.
 func (f *fileStore) begin(ctx context.Context, w http.ResponseWriter, t *transfer, relay bool, left int64) (*fileConn, *fileRefusal) {
 	rc := http.NewResponseController(w)
-	c := &fileConn{relay: relay, left: left, gone: make(chan struct{})}
+	c := &fileConn{relay: relay, left: left, gone: make(chan struct{}), drop: func() { dropConn(ctx) }}
 	c.cut = func() {
 		c.cutBy = true
 		past := time.Unix(1, 0)
@@ -644,6 +673,10 @@ func (f *fileStore) begin(ctx context.Context, w http.ResponseWriter, t *transfe
 			case <-ctx.Done():
 				return nil, nil
 			}
+		}
+		if relay && f.conns >= fileYieldAt {
+			f.mu.Unlock()
+			return nil, &fileRefusal{status: http.StatusServiceUnavailable, code: "relay_busy"}
 		}
 		if relay && t.wifiOnly != "" {
 			f.mu.Unlock()
@@ -1057,6 +1090,17 @@ func (f *fileStore) setTLS(host string, cfg *tls.Config) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.host, f.tls = host, cfg
+}
+
+// networkChanged closes the door: it stood on the address of the old network.
+// The next command looks for a new one.
+func (f *fileStore) networkChanged() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.door != nil {
+		go f.door.close()
+		f.door = nil
+	}
 }
 
 // openDoor returns the port of the door at ip, or "" when there is none: then

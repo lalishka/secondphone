@@ -1,0 +1,175 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sweetheart-dev/secondphone/relay/client"
+	"github.com/sweetheart-dev/secondphone/relay/server"
+)
+
+// behindRelay puts p behind a real relay with its real limits and returns how
+// to connect to the phone through it.
+func (p *filePhone) behindRelay(t *testing.T) (dial func() (net.Conn, error)) {
+	t.Helper()
+	root := issue(t, nil, nil, "test ca")
+	ca, _ := x509.ParseCertificate(root.Certificate[0])
+	caKey := root.PrivateKey.(*ecdsa.PrivateKey)
+	pool := x509.NewCertPool()
+	pool.AddCert(ca)
+	const control, domain = "relay.one.test", "one.test"
+	srv := server.New(server.Config{Domain: domain, ControlHost: control, AbuseEmail: "a@" + domain, PhoneWait: -1, Logf: func(string, ...any) {},
+		TLS: &tls.Config{Certificates: []tls.Certificate{issue(t, ca, caKey, control)}, NextProtos: []string{"http/1.1"}}})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go srv.Serve(ln)
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	host := client.Host(pub, domain)
+	l, err := client.Listen(client.Options{RelayAddr: control + ":443", Key: key, TLS: &tls.Config{RootCAs: pool},
+		Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", ln.Addr().String())
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	online, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := l.WaitOnline(online); err != nil {
+		t.Fatal(err)
+	}
+	p.app.publicBase = "https://" + host
+	public := publicListener(p.app, l, &tls.Config{Certificates: []tls.Certificate{issue(t, ca, caKey, host)}})
+	t.Cleanup(func() { public.Close() })
+	go func() { _ = newPublicServer(p.app).Serve(public) }()
+	return func() (net.Conn, error) {
+		c, err := tls.DialWithDialer(&net.Dialer{Timeout: 3 * time.Second}, "tcp", ln.Addr().String(), &tls.Config{RootCAs: pool, ServerName: host})
+		if err != nil {
+			return nil, err
+		}
+		t.Cleanup(func() { c.Close() })
+		_ = c.SetDeadline(time.Now().Add(30 * time.Second))
+		return c, nil
+	}
+}
+
+// One computer may hold 48 connections to a phone at the relay. Those that
+// work the phone get all of them: files give theirs up before it comes to that.
+func TestFilesLeaveTheRelaysConnectionsToTheRest(t *testing.T) {
+	p := newFilePhone(t)
+	dial := p.behindRelay(t)
+	content := strings.Repeat("x", 1000)
+	put := func(addr string, from int) net.Conn {
+		t.Helper()
+		u, _ := url.Parse(addr)
+		c, err := dial()
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(c, "PUT %s HTTP/1.1\r\nHost: %s\r\nContent-Length: %d\r\nContent-Range: bytes %d-999/1000\r\n\r\n%s",
+			u.Path, u.Host, 1000-from, from, content[from:from+100])
+		return c
+	}
+	var ids []string
+	for range fileMaxMoving {
+		id, addr := p.send("a.mp4", content)
+		put(addr, 0)
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
+		eventually(t, "bytes arrive", func() bool { return p.received(id) == 100 })
+	}
+	host := hostOnly(p.app.publicBase)
+	var held []*bufio.ReadWriter
+	ask := func(c *bufio.ReadWriter) error {
+		fmt.Fprintf(c, "GET /health HTTP/1.1\r\nHost: %s\r\n\r\n", host)
+		_ = c.Flush()
+		resp, err := http.ReadResponse(c.Reader, nil)
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(io.Discard, resp.Body)
+		return err
+	}
+	for i := range server.DefaultMaxStreamsPerIP {
+		c, err := dial()
+		if err == nil {
+			held = append(held, bufio.NewReadWriter(bufio.NewReader(c), bufio.NewWriter(c)))
+			err = ask(held[i])
+		}
+		if err != nil {
+			t.Fatalf("connection %d of %d while files move: %v", i+1, server.DefaultMaxStreamsPerIP, err)
+		}
+	}
+	for i, c := range held {
+		if err := ask(c); err != nil {
+			t.Fatalf("connection %d was cut: %v", i+1, err)
+		}
+	}
+	// The files wait where they stopped.
+	for _, id := range ids {
+		if st := p.file(map[string]any{"action": "status", "id": id}); st["state"] != fileInterrupted || st["received"] != float64(100) {
+			t.Fatalf("a file that gave way: %v", st)
+		}
+	}
+}
+
+// A refused upload does not hold its connection until the client sends the rest.
+func TestRefusedUploadLetsGoOfItsConnection(t *testing.T) {
+	p := newFilePhone(t)
+	c := p.upload(p.srv.URL+filePrefix+strings.Repeat("A", 43), strings.Repeat("x", 100), 1)
+	_ = c.SetReadDeadline(time.Now().Add(6 * time.Second))
+	if _, err := io.Copy(io.Discard, c); err != nil {
+		t.Fatalf("still open: %v", err)
+	}
+}
+
+// Another network: the door on the old Wi-Fi closes, and the next command is for the new one.
+func TestWifiDoorFollowsTheNetwork(t *testing.T) {
+	p := newFilePhone(t)
+	cert := httptest.NewTLSServer(http.NotFoundHandler())
+	defer cert.Close()
+	p.app.files.setTLS(hostOnly(p.srv.URL), &tls.Config{Certificates: cert.TLS.Certificates})
+	p.say("file_prepare", map[string]any{"sdk": 35, "wifi_ip": "127.0.0.1"})
+	id, _ := p.send("a.jpg", "x")
+	command := func() string {
+		s, _ := p.file(map[string]any{"action": "status", "id": id})["command"].(string)
+		return s
+	}
+	door := func() *wifiDoor {
+		p.app.files.mu.Lock()
+		defer p.app.files.mu.Unlock()
+		return p.app.files.door
+	}
+	if !strings.Contains(command(), "--resolve") || door() == nil {
+		t.Fatal("no door on the Wi-Fi")
+	}
+	network := p.app.net
+	network.applyUpdate("wlan0", "wlan0", "", true, "test")
+	old := door()
+	network.applyUpdate("wlan0", "wlan0", "", true, "test")
+	if old != nil || door() != nil {
+		t.Fatal("the door of the old network is open")
+	}
+	p.say("file_prepare", map[string]any{"sdk": 35, "metered": true})
+	if s := command(); strings.Contains(s, "--resolve") || s == "" {
+		t.Fatalf("off the Wi-Fi: %q", s)
+	}
+}

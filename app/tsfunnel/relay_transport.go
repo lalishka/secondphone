@@ -277,7 +277,7 @@ func serveRelay(app *App, stateDir, rawAddr string) error {
 	// negotiate HTTP/2 automatically. Keep HTTP/1.1 and the ACME challenge.
 	tlsCfg.NextProtos = []string{"http/1.1", acme.ALPNProto}
 	app.files.setTLS(host, tlsCfg)
-	public := limitListener(tls.NewListener(l, tlsCfg), maxPublicConns)
+	public := publicListener(app, l, tlsCfg)
 	defer public.Close()
 	go func() { lifecycle.errors <- newPublicServer(app).Serve(public) }()
 	go warmRelayCert(tlsCfg, host, lifecycle, app.net.certWakeCh())

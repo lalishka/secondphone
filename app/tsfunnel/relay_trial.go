@@ -363,7 +363,7 @@ func (a *App) relayTrialOpener(pub ed25519.PublicKey, s relayTrialServer) relayO
 		}
 		cfg := s.tls(addr, host)
 		cfg.NextProtos = []string{"http/1.1", acme.ALPNProto}
-		public := limitListener(tls.NewListener(l, cfg), maxPublicConns)
+		public := publicListener(a, l, cfg)
 		srv := newPublicServer(a)
 		srv.BaseContext = func(net.Listener) context.Context {
 			return context.WithValue(context.Background(), servedBaseKey{}, "https://"+host)

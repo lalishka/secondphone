@@ -231,6 +231,7 @@ func (a *App) handleFileTool(ctx context.Context, id any, args map[string]any, c
 		return a.saveOnScreen(ctx, id, t, caller)
 	case "status":
 		a.lookAtPick(ctx, t)
+		a.lookAtNetwork(ctx, t)
 	}
 	return textResult(id, marshalResult(a.files.describe(t)), false)
 }
@@ -414,6 +415,17 @@ func (a *App) saveOnScreen(ctx context.Context, id any, t *transfer, caller rpcC
 		"Tap Save on the phone's screen with phone_click, then call status with this id.")
 }
 
+// lookAtNetwork has the command fit the network the phone is on by now.
+func (a *App) lookAtNetwork(ctx context.Context, t *transfer) {
+	now, pe := a.askFiles(ctx, "file_prepare", nil, t.caller)
+	if pe != nil {
+		return
+	}
+	a.files.mu.Lock()
+	defer a.files.mu.Unlock()
+	t.wifiIP, t.metered = optString(now, "wifi_ip"), now["metered"] == true
+}
+
 // lookAtPick asks the app how far the owner's file window is.
 func (a *App) lookAtPick(ctx context.Context, t *transfer) {
 	f := a.files
@@ -487,11 +499,12 @@ func (f *fileStore) command(t *transfer, port string) (string, []string) {
 
 func (f *fileStore) describe(t *transfer) map[string]any {
 	f.mu.Lock()
-	open := !t.over && t.wifiIP != "" && hostOnly(t.base) == f.host
+	ip := t.wifiIP
+	open := !t.over && ip != "" && hostOnly(t.base) == f.host
 	f.mu.Unlock()
 	port := ""
 	if open {
-		port = f.openDoor(t.wifiIP)
+		port = f.openDoor(ip)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

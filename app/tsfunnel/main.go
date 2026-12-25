@@ -212,6 +212,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a.lease = newScreenLease(func() time.Time { return a.now() })
 	a.files = newFileStore(a, stateDir)
 	a.net = newNetworkManager(os.Getenv("ANDROID_IFACES"), os.Getenv("ANDROID_DEFAULT_IFACE"))
+	a.net.changed = a.files.networkChanged
 	// Like the app's switch: on unless the owner turned it off (owner decision 2026-12-22).
 	a.hubUpdates.Store(true)
 	a.loadState()
