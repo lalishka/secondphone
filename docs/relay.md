@@ -126,7 +126,7 @@ Google takes [100 orders an hour](https://docs.cloud.google.com/certificate-mana
 
 Files that AIs move with `phone_file` pass through the relay unless the computer is on the phone's Wi-Fi. A hosting plan often has a monthly amount, and [Lightsail counts what comes in and what goes out](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-data-transfer-allowance.html), so a 1 GB file uses 2 GB of it.
 
-With `-files-off-file /etc/secondphone-relay/files-off`, phones start no new file through the relay while that file exists. Make it to stop files, remove it to allow them; no restart. Phones ask at `https://relay.<domain>/files` (`on` or `off`) before a new transfer and keep the answer for a minute. Files already on their way finish. Nothing else changes: AIs go on working the phones, and files on the same Wi-Fi still go. If a phone cannot read the page, or the relay is older, files are allowed.
+With `-files-off-file /etc/secondphone-relay/files-off`, phones start no new file through the relay while that file exists. Make it to stop files, remove it to allow them; no restart. Phones ask at `https://relay.<domain>/files` (`on` or `off`) before a new transfer and keep the answer for a minute. Files already on their way finish. Nothing else changes: AIs go on working the phones, and files on the same Wi-Fi still go. If a phone cannot read the page, or the relay is older, files are allowed. If the relay itself cannot look for the file, it allows them too and says so in its log.
 
 **Stop by itself at a monthly amount.** `relay/deploy/files-month.sh` adds up what the server received and sent and, at 800 GB, makes `files-off.month` next to your own `files-off`. It takes that one away in the next month and never touches yours. A restart of the server does not lose the sum. `deploy.sh` does not install it; once, on the server:
 
@@ -137,7 +137,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now secondphone-files-month.timer
 ```
 
-Another amount: `LIMIT_GB=400` in `/etc/secondphone-relay/files-month.env`. It counts from the day you install it, so in the first month set it lower by what the server has used already. AWS says that the allowance resets every month but not at which hour. The script uses the calendar month in UTC; the distance between 800 and the plan's 1,024 GB is there for that too.
+Keep these files writable by root alone, as the commands leave them: root runs the script. Another amount: `LIMIT_GB=400` in `/etc/secondphone-relay/files-month.env`. It counts from its first run, so in the first month set it lower by what the server has used already. Bytes in and bytes out are kept apart in `/var/lib/secondphone-files-month/state`. When it cannot read something, or the clock says an earlier month than before, it changes nothing and fails: `systemctl status secondphone-files-month` says why. AWS says that the allowance resets every month but not at which hour. The script uses the calendar month in UTC; the distance between 800 and the plan's 1,024 GB is there for that too.
 
 Limits and abuse handling (defaults are in brackets):
 

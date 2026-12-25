@@ -66,7 +66,7 @@ Google은 프로젝트 하나에서 [한 시간에 100건](https://docs.cloud.go
 
 AI가 `phone_file`로 옮기는 파일은 컴퓨터가 폰과 같은 와이파이에 있지 않으면 중계기를 지납니다. 서버 요금제에는 한 달 통신량이 정해진 경우가 많고, [Lightsail은 들어온 양과 나간 양을 둘 다 셉니다](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-faq-data-transfer-allowance.html). 그래서 1GB 파일은 2GB를 씁니다.
 
-`-files-off-file /etc/secondphone-relay/files-off`를 주면, 그 파일이 있는 동안 폰은 중계기로 새 파일을 보내거나 가져오지 않습니다. 멈추려면 파일을 만들고, 다시 열려면 지웁니다. 재시작은 필요 없습니다. 폰은 새로 옮기기 전에 `https://relay.<domain>/files`(`on` 또는 `off`)를 읽고 그 답을 1분 동안 씁니다. 이미 가던 파일은 끝까지 갑니다. 다른 것은 그대로라 AI는 폰을 계속 쓰고, 같은 와이파이에서는 파일도 갑니다. 폰이 이 주소를 읽지 못하거나 중계기가 옛 버전이면 파일을 허용합니다.
+`-files-off-file /etc/secondphone-relay/files-off`를 주면, 그 파일이 있는 동안 폰은 중계기로 새 파일을 보내거나 가져오지 않습니다. 멈추려면 파일을 만들고, 다시 열려면 지웁니다. 재시작은 필요 없습니다. 폰은 새로 옮기기 전에 `https://relay.<domain>/files`(`on` 또는 `off`)를 읽고 그 답을 1분 동안 씁니다. 이미 가던 파일은 끝까지 갑니다. 다른 것은 그대로라 AI는 폰을 계속 쓰고, 같은 와이파이에서는 파일도 갑니다. 폰이 이 주소를 읽지 못하거나 중계기가 옛 버전이면 파일을 허용합니다. 중계기가 그 파일을 확인하지 못할 때도 허용하고, 로그에 남깁니다.
 
 **한 달 양이 차면 저절로 멈추기.** `relay/deploy/files-month.sh`가 서버로 들어온 양과 나간 양을 더해, 800GB가 되면 내 `files-off` 옆에 `files-off.month`를 만듭니다. 다음 달이 되면 그것만 지우고 내가 만든 것은 건드리지 않습니다. 서버를 껐다 켜도 합은 줄지 않습니다. `deploy.sh`는 이것을 설치하지 않습니다. 서버에서 한 번 실행하세요.
 
@@ -77,7 +77,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now secondphone-files-month.timer
 ```
 
-양을 바꾸려면 `/etc/secondphone-relay/files-month.env`에 `LIMIT_GB=400`처럼 적습니다. 설치한 날부터 세므로, 첫 달에는 이미 쓴 만큼 낮춰 적으세요. AWS는 양이 달마다 새로 시작한다고만 하고 몇 시인지는 밝히지 않습니다. 스크립트는 UTC 달력의 달을 씁니다. 800과 요금제의 1,024GB 사이를 비워 둔 데는 그 까닭도 있습니다.
+스크립트는 root가 돌리므로, 이 파일들은 위 명령이 둔 그대로 root만 고칠 수 있게 두세요. 양을 바꾸려면 `/etc/secondphone-relay/files-month.env`에 `LIMIT_GB=400`처럼 적습니다. 처음 돈 때부터 세므로, 첫 달에는 이미 쓴 만큼 낮춰 적으세요. 들어온 양과 나간 양은 `/var/lib/secondphone-files-month/state`에 따로 적습니다. 읽지 못하는 것이 있거나 시계가 이미 지난 달로 돌아가 있으면 아무것도 바꾸지 않고 실패합니다. 까닭은 `systemctl status secondphone-files-month`에 나옵니다. AWS는 양이 달마다 새로 시작한다고만 하고 몇 시인지는 밝히지 않습니다. 스크립트는 UTC 달력의 달을 씁니다. 800과 요금제의 1,024GB 사이를 비워 둔 데는 그 까닭도 있습니다.
 
 ### 연결 제한
 

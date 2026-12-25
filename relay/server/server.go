@@ -19,6 +19,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -118,7 +119,8 @@ type Server struct {
 	newKeys       registrations        // new keys in the last hour, relay-wide
 	conns         map[*activity]struct{}
 	limits        limitLog
-	desk          *certDesk // nil without Config.SecondCA
+	filesWarned   atomic.Int64 // when warnFilesOff last spoke, in Unix seconds
+	desk          *certDesk    // nil without Config.SecondCA
 }
 
 // activity records the last byte in each direction on a forwarded connection.
@@ -640,17 +642,35 @@ const (
 type infoPage struct {
 	abuse, security, canonical string
 	filesOff                   string
+	warn                       func(error)
 }
 
 func (s *Server) page() infoPage {
-	return infoPage{abuse: s.cfg.AbuseEmail, security: s.cfg.SecurityEmail, canonical: "https://" + s.cfg.Domain, filesOff: s.cfg.FilesOffFile}
+	return infoPage{abuse: s.cfg.AbuseEmail, security: s.cfg.SecurityEmail, canonical: "https://" + s.cfg.Domain, filesOff: s.cfg.FilesOffFile, warn: s.warnFilesOff}
+}
+
+// warnFilesOff says at most once an hour that the switch cannot be looked at:
+// files go on then, whatever it is meant to say.
+func (s *Server) warnFilesOff(err error) {
+	now := time.Now().Unix()
+	last := s.filesWarned.Load()
+	if now-last >= 3600 && s.filesWarned.CompareAndSwap(last, now) {
+		s.cfg.Logf("cannot look for the files-off file, so file transfers stay on: %v", err)
+	}
 }
 
 // files is what phones read before they start a file transfer.
 func (p infoPage) files() string {
+	if p.filesOff == "" {
+		return "on\n"
+	}
 	for _, path := range []string{p.filesOff, p.filesOff + ".month"} {
-		if _, err := os.Stat(path); p.filesOff != "" && err == nil {
+		_, err := os.Stat(path)
+		if err == nil {
 			return "off\n"
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			p.warn(err)
 		}
 	}
 	return "on\n"

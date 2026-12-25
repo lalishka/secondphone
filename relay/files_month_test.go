@@ -61,8 +61,10 @@ func (m *monthRun) run(rx, tx int) (int, error) {
 		return 0, err
 	}
 	raw, _ := os.ReadFile(m.env["STATE"])
-	sum, _ := strconv.Atoi(strings.Fields(string(raw))[1])
-	return sum / 1e9, nil
+	f := strings.Fields(string(raw))
+	in, _ := strconv.Atoi(f[1])
+	out, _ := strconv.Atoi(f[2])
+	return (in + out) / 1e9, nil
 }
 
 func (m *monthRun) want(rx, tx, sum int, off bool) {
@@ -75,8 +77,10 @@ func (m *monthRun) want(rx, tx, sum int, off bool) {
 
 func TestMonthAmountStopsFilesUntilTheNextMonth(t *testing.T) {
 	m := newMonthRun(t)
-	m.want(100, 200, 300, false)
-	m.want(100, 200, 300, false) // nothing new
+	// What the counters hold before the first run may be of any month.
+	m.want(700, 900, 0, false)
+	m.want(800, 1100, 300, false)
+	m.want(800, 1100, 300, false) // nothing new
 	// A restart begins the counters at 0; the sum goes on, also when they are past the old ones already.
 	m.boot("b2")
 	m.want(10, 20, 330, false)
@@ -89,9 +93,17 @@ func TestMonthAmountStopsFilesUntilTheNextMonth(t *testing.T) {
 	m.want(1, 2, 2, false)
 }
 
+// One counter that starts anew without a restart does not hide behind the other.
+func TestMonthAmountCountsBothWaysByThemselves(t *testing.T) {
+	m := newMonthRun(t)
+	m.want(100, 100, 0, false)
+	m.want(5, 300, 205, false)
+}
+
 func TestTheOwnersSwitchIsNotTouched(t *testing.T) {
 	m := newMonthRun(t)
 	m.write("etc/files-off", "")
+	m.want(0, 0, 0, false)
 	m.want(500, 500, 1000, true)
 	m.env["MONTH"] = "2027-01"
 	m.want(500, 501, 1, false)
@@ -106,10 +118,13 @@ func TestMonthAmountChangesNothingOnBadInput(t *testing.T) {
 		"zero":      func(m *monthRun) { m.env["LIMIT_GB"] = "0" },
 		"interface": func(m *monthRun) { m.env["IFACE"] = "eth9" },
 		"sum":       func(m *monthRun) { m.write("lib/state", "2026-12 many\n") },
-		"empty sum": func(m *monthRun) { m.write("lib/state", "") },
+		// A wrong clock must not make the month new again, now or when it is right.
+		"earlier month": func(m *monthRun) { m.env["MONTH"] = "2026-11" },
+		"empty sum":     func(m *monthRun) { m.write("lib/state", "") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newMonthRun(t)
+			m.want(0, 0, 0, false)
 			m.want(500, 500, 1000, true)
 			spoil(m)
 			if _, err := m.run(500, 501); err == nil {
