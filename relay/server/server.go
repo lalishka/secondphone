@@ -49,7 +49,10 @@ const (
 	DefaultMaxConnectionsPerIP = 64
 	DefaultPhoneWait           = 10 * time.Second
 	DefaultStartGrace          = time.Minute
-	DefaultNewKeysPerHour      = 200
+	// DefaultRestingAfter is well above the moment between two calls of a
+	// client at work, and well below the two minutes until it is closed anyway.
+	DefaultRestingAfter   = 10 * time.Second
+	DefaultNewKeysPerHour = 200
 	// seenTTL is how long a key that was online counts as known.
 	seenTTL = 30 * 24 * time.Hour
 	// drainQuiet is how long every forwarded connection must stay idle
@@ -87,7 +90,10 @@ type Config struct {
 	// waited for. Negative disables.
 	PhoneWait  time.Duration
 	StartGrace time.Duration
-	Logf       func(format string, args ...any)
+	// RestingAfter: a forwarded connection that has rested this long may be
+	// closed for a new one from the same address.
+	RestingAfter time.Duration
+	Logf         func(format string, args ...any)
 	// Contacts shown on the info pages and in security.txt.
 	AbuseEmail    string
 	SecurityEmail string
@@ -221,6 +227,9 @@ func New(cfg Config) *Server {
 	}
 	if cfg.StartGrace <= 0 {
 		cfg.StartGrace = DefaultStartGrace
+	}
+	if cfg.RestingAfter <= 0 {
+		cfg.RestingAfter = DefaultRestingAfter
 	}
 	if cfg.Logf == nil {
 		cfg.Logf = log.Printf
@@ -403,12 +412,19 @@ func (s *Server) admit(id string, me *stream) *phone {
 				over = limitStreams
 				// The phone is full. Take the slot of the address holding the
 				// most, if that is more than this one would then hold.
-				if victim = p.busiest(ip); victim != nil {
-					victim.evicted = true
-					delete(p.held, victim)
-					p.streams.release(victim.ip)
-					ok = p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
-				}
+				victim = p.busiest(ip)
+			}
+			if !ok && victim == nil {
+				// Nothing to take from others: one of its own that rests. Without
+				// this, a client whose resting connection was closed could not come
+				// back while the phone is full, as its address holds the most.
+				victim = p.resting(ip, time.Now().Add(-s.cfg.RestingAfter))
+			}
+			if victim != nil {
+				victim.evicted = true
+				delete(p.held, victim)
+				p.streams.release(victim.ip)
+				ok = p.streams.acquire(ip, s.cfg.MaxStreamsPerPhone, s.cfg.MaxStreamsPerIP)
 			}
 			if ok {
 				if p.held == nil {
@@ -464,6 +480,27 @@ func (p *phone) busiest(ip netip.Addr) *stream {
 		last := max(st.act.up.Load(), st.act.down.Load())
 		if pick == nil || last < pickLast {
 			pick, pickLast = st, last
+		}
+	}
+	return pick
+}
+
+// resting is the connection of ip that has rested longest, since before at
+// least; nil when there is none. Server.mu held.
+//
+// The relay cannot read what passes, only who sent last. The phone answers over
+// HTTP/1.1, so a call that waits for its answer, however long, and a file on
+// its way to the phone have the client's bytes last: not resting. An answer
+// or a file on its way from the phone has the phone's bytes last, but new ones.
+// What is left, the phone last and then nothing, is a connection kept for a
+// next call; its client opens another one for that.
+func (p *phone) resting(ip netip.Addr, before time.Time) *stream {
+	var pick *stream
+	pickLast := before.UnixNano()
+	for st := range p.held {
+		up, down := st.act.up.Load(), st.act.down.Load()
+		if st.ip == ip && down > up && down < pickLast {
+			pick, pickLast = st, down
 		}
 	}
 	return pick

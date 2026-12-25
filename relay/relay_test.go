@@ -138,6 +138,11 @@ func (h *harness) listen(t *testing.T, addr string) *harness {
 // startPhone runs an HTTPS server behind the relay, like the phone's Go server.
 func (h *harness) startPhone(t *testing.T, key ed25519.PrivateKey, body string) (host string, l *client.Listener) {
 	t.Helper()
+	return h.startPhoneWith(t, key, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, body) })
+}
+
+func (h *harness) startPhoneWith(t *testing.T, key ed25519.PrivateKey, serve http.HandlerFunc) (host string, l *client.Listener) {
+	t.Helper()
 	l, err := client.Listen(client.Options{
 		RelayAddr:   h.relayAddr,
 		ControlHost: control,
@@ -158,9 +163,7 @@ func (h *harness) startPhone(t *testing.T, key ed25519.PrivateKey, body string) 
 		t.Fatalf("host = %q, want %q", host, want)
 	}
 	phoneTLS := &tls.Config{Certificates: []tls.Certificate{h.ca.leaf(t, host)}}
-	go http.Serve(tls.NewListener(l, phoneTLS), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, body)
-	}))
+	go http.Serve(tls.NewListener(l, phoneTLS), serve)
 	return host, l
 }
 
