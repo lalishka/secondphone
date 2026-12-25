@@ -24,12 +24,16 @@ import (
 // their access when it is asked for that name (takeBackApproved).
 //
 // A save that was cut off can still arrive while its signature holds
-// (hubClockSkew). A script such a save was sent for is taken back once more
-// after that.
+// (hubClockSkew by the phone's clock). A script such a save was sent for is
+// taken back once more after that time, and for the last time when it has
+// passed by any clock the phone may have (hubLastTakeBack).
 
 const (
-	hubRevokedMeta     = "secondphone/revoked"
-	hubTakeBackBudget  = 20 * time.Second
+	hubRevokedMeta    = "secondphone/revoked"
+	hubTakeBackBudget = 20 * time.Second
+	// hubLastTakeBack: the phone's clock may be hubClockSkew behind this
+	// one, and it looks at the time before it reads the body.
+	hubLastTakeBack    = 2*hubClockSkew + publicBodyTimeout
 	hubScriptsMinWait  = time.Minute
 	hubScriptsMaxWait  = 15 * time.Minute
 	hubScriptsSeenWait = 30 * time.Second
@@ -59,8 +63,10 @@ type hubScriptDrop struct {
 	ClientID   string `json:"client_id"`
 	ClientName string `json:"client_name"`
 	// AgainAt is set once it was taken back but a save may still arrive: when
-	// to do it for the last time, in Unix ms.
+	// to do it again, and LastAt when for the last time, in Unix ms. Versions
+	// without LastAt meant AgainAt as the last.
 	AgainAt int64 `json:"again_ms,omitempty"`
+	LastAt  int64 `json:"last_ms,omitempty"`
 }
 
 func (d hubScriptDrop) same(o hubScriptDrop) bool {
@@ -399,20 +405,23 @@ func (a *App) takeBack(ctx context.Context, r hubRemote, d hubScriptDrop) (gone 
 	if !due { // done meanwhile
 		return false, nil
 	}
+	now := a.now() // what arrives while the phone is asked may come after its answer
 	if gone, pe = a.takeBackOn(ctx, r, d); !gone {
 		return false, pe
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	now := a.now()
 	var left []hubScriptDrop
 	for _, o := range a.state.HubScriptDrops {
 		if o.same(d) {
-			if !o.Unsure || o.AgainAt != 0 && o.AgainAt <= now.UnixMilli() {
+			ms := now.UnixMilli()
+			if !o.Unsure || o.AgainAt != 0 && max(o.AgainAt, o.LastAt) <= ms {
 				continue
 			}
 			if o.AgainAt == 0 {
-				o.AgainAt = now.Add(hubClockSkew).UnixMilli()
+				o.AgainAt, o.LastAt = now.Add(hubClockSkew).UnixMilli(), now.Add(hubLastTakeBack).UnixMilli()
+			} else if o.AgainAt <= ms {
+				o.AgainAt = o.LastAt
 			}
 		}
 		left = append(left, o)

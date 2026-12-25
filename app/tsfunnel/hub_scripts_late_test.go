@@ -129,7 +129,7 @@ func TestHubRevokeBetweenTheAnswerAndTheNote(t *testing.T) {
 			}
 			f.hub.settleHubScripts(context.Background())
 			wantScripts(t, f.target, "revoked", map[string]string{"late": ""})
-			ahead(hubClockSkew)
+			ahead(hubLastTakeBack)
 			f.hub.settleHubScripts(context.Background())
 			if n := hubDrops(f); n != 0 {
 				t.Errorf("still to do: %d", n)
@@ -167,11 +167,84 @@ func TestHubTakesBackASaveThatArrivesLate(t *testing.T) {
 	if n := hubDrops(f); n != 1 {
 		t.Fatalf("remembered before the signature ran out: %d, want 1", n)
 	}
-	ahead(hubClockSkew)
+	ahead(hubLastTakeBack)
 	f.hub.settleHubScripts(context.Background())
-	wantScripts(t, f.target, "2 minutes later", map[string]string{"late": ""})
+	wantScripts(t, f.target, "after the last take-back", map[string]string{"late": ""})
 	if n := hubDrops(f); n != 0 {
 		t.Fatalf("still to do: %d", n)
+	}
+}
+
+// N3: the phone goes by its own clock, which may be behind the hub's: it then
+// takes a save for longer. The last take-back waits for that, also when the
+// hub restarts in between.
+func TestHubTakesBackALateSaveWhenThePhonesClockIsBehind(t *testing.T) {
+	f := scriptHub(t)
+	ahead := f.moveClock()
+	f.target.now = func() time.Time { return f.hub.now().Add(10*time.Second - hubClockSkew) }
+	land := f.cutSave(t, "late", "return 'late'", func(func()) { revokeOn(t, f.hub, aiB) })
+	restart := func() {
+		t.Helper()
+		hub, _ := restartApp(t, f.hub)
+		hub.setHubKey(f.hubKey)
+		hub.hubURL, hub.now = f.hub.hubURL, f.hub.now
+		f.hub = hub
+	}
+	f.hub.settleHubScripts(context.Background())
+	restart()
+	ahead(hubClockSkew)
+	f.hub.settleHubScripts(context.Background())
+	restart()
+	ahead(time.Second)
+	land()
+	left := hubLastTakeBack - hubClockSkew - time.Second
+	if sleep, pending := f.hub.hubScriptsWait(time.Hour); !pending || sleep <= left-10*time.Second || sleep > left {
+		t.Fatalf("after a restart the hub waits %v (pending %v), want about %v", sleep, pending, left)
+	}
+	ahead(left)
+	f.hub.settleHubScripts(context.Background())
+	wantScripts(t, f.target, "after the last take-back", map[string]string{"late": ""})
+	if n := hubDrops(f); n != 0 {
+		t.Fatalf("still to do: %d", n)
+	}
+}
+
+// N3: what others save under the same names meanwhile stays, each time.
+func TestTakingBackAgainLeavesWhatOthersSavedSince(t *testing.T) {
+	for _, old := range []bool{true, false} {
+		t.Run(fmt.Sprintf("old=%v", old), func(t *testing.T) {
+			f := scriptHub(t)
+			ahead := f.moveClock()
+			if old {
+				f.olderPhone(t)
+			}
+			cancel := func(cancel func()) { cancel() }
+			f.cutSave(t, "now-a", "return 'b'", cancel)
+			f.cutSave(t, "same", "return 'same'", cancel)
+			land := f.cutSave(t, "a-then-late", "return 'b'", cancel)
+			f.cutSave(t, "now-owner", "return 'b'", func(func()) { revokeOn(t, f.hub, aiB) })
+			f.hub.settleHubScripts(context.Background())
+
+			want := map[string]string{"now-a": "return 'a'", "same": "return 'same'", "now-owner": "return 'owner'"}
+			saveVia(t, f, aiA, "now-a", want["now-a"])
+			saveVia(t, f, aiA, "same", want["same"])
+			if _, err := f.target.scripts.put("now-owner", "", want["now-owner"], "Owner", true, true); err != nil {
+				t.Fatal(err)
+			}
+			if !old { // a phone up to 0.4.10 keeps no earlier version to bring back
+				want["a-then-late"] = "return 'a'"
+				saveVia(t, f, aiA, "a-then-late", want["a-then-late"])
+				land()
+			}
+			for _, d := range []time.Duration{hubClockSkew, hubLastTakeBack - hubClockSkew} {
+				ahead(d)
+				f.hub.settleHubScripts(context.Background())
+				wantScripts(t, f.target, "taken back again", want)
+			}
+			if n := hubDrops(f); n != 0 {
+				t.Fatalf("still to do: %d", n)
+			}
+		})
 	}
 }
 
@@ -190,9 +263,9 @@ func TestHubTakesBackALateSaveFromBeforeAnAnsweredOne(t *testing.T) {
 			f.hub.settleHubScripts(context.Background())
 			wantScripts(t, f.target, "revoked", map[string]string{"daily": ""})
 			land()
-			ahead(hubClockSkew)
+			ahead(hubLastTakeBack)
 			f.hub.settleHubScripts(context.Background())
-			wantScripts(t, f.target, "2 minutes later", map[string]string{"daily": ""})
+			wantScripts(t, f.target, "after the last take-back", map[string]string{"daily": ""})
 			if n := hubDrops(f); n != 0 {
 				t.Fatalf("still to do: %d", n)
 			}
@@ -234,7 +307,7 @@ func TestHubTakesBackBeforeARun(t *testing.T) {
 	if n := hubDrops(f); n != 1 {
 		t.Errorf("remembered before it is due: %d, want 1", n)
 	}
-	ahead(hubClockSkew)
+	ahead(hubLastTakeBack)
 	f.hub.settleHubScripts(context.Background())
 	if n := hubDrops(f); n != 0 {
 		t.Errorf("still to do: %d", n)

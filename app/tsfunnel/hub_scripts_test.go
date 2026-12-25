@@ -167,7 +167,7 @@ func TestHubTakesScriptsBackFromAnOlderPhone(t *testing.T) {
 
 // A save on its way to another phone while its AI is revoked does not stay
 // there. The revoke cuts the save off here, but the phone may carry it out
-// after the script was taken back; it goes when that is done once more.
+// after the script was taken back; it goes when that is done again.
 func TestHubSaveThatRacesARevokeIsTakenBack(t *testing.T) {
 	f := scriptHub(t)
 	ahead := f.moveClock()
@@ -201,6 +201,8 @@ func TestHubSaveThatRacesARevokeIsTakenBack(t *testing.T) {
 	ahead(hubClockSkew)
 	f.hub.settleHubScripts(context.Background())
 	wantScripts(t, f.target, "after the race", map[string]string{"late": ""})
+	ahead(hubLastTakeBack - hubClockSkew)
+	f.hub.settleHubScripts(context.Background())
 	if n := hubDrops(f); n != 0 {
 		t.Fatalf("still to do: %d", n)
 	}
