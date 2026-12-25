@@ -23,7 +23,7 @@ func newMonthRun(t *testing.T) *monthRun {
 	}
 	m := &monthRun{t: t, dir: t.TempDir()}
 	m.env = map[string]string{"LIMIT_GB": "800", "IFACE": "eth0", "MONTH": "2026-12", "NET": m.dir + "/net",
-		"BOOT_ID": m.dir + "/boot", "STATE": m.dir + "/lib/state", "FILES_OFF": m.dir + "/etc/files-off"}
+		"NEW_MONTH_RUNS": "3", "BOOT_ID": m.dir + "/boot", "STATE": m.dir + "/lib/state", "FILES_OFF": m.dir + "/etc/files-off"}
 	m.boot("a1")
 	return m
 }
@@ -89,8 +89,59 @@ func TestMonthAmountStopsFilesUntilTheNextMonth(t *testing.T) {
 	m.want(210, 260, 800, true)
 	m.boot("d4")
 	m.want(0, 1, 801, true)
+	// The new month counts from its first run, and opens the files once it has lasted.
 	m.env["MONTH"] = "2027-01"
-	m.want(1, 2, 2, false)
+	m.want(1, 2, 801, true)
+	m.want(2, 2, 801, true)
+	m.want(2, 3, 4, false)
+}
+
+// A clock that is wrong for a while, by a month or by more, before or after:
+// a stop stays, nothing is lost from the sum, and no one has to repair it.
+func TestMonthAmountSurvivesAWrongClock(t *testing.T) {
+	for _, wrong := range []string{"2027-01", "2026-11", "2031-05"} {
+		t.Run(wrong, func(t *testing.T) {
+			m := newMonthRun(t)
+			m.want(0, 0, 0, false)
+			m.want(300, 500, 800, true)
+			m.env["MONTH"] = wrong
+			m.want(300, 501, 800, true)
+			m.boot("b2")
+			m.want(0, 2, 800, true)
+			m.env["MONTH"] = "2026-12"
+			m.want(0, 3, 804, true)
+			// The runs of the wrong month are forgotten: the real one lasts anew.
+			m.env["MONTH"] = "2027-01"
+			m.want(0, 4, 804, true)
+			m.want(0, 5, 804, true)
+			m.want(0, 6, 3, false)
+		})
+	}
+}
+
+// Below the limit before, the traffic under the wrong clock still counts when it is right.
+func TestMonthAmountCountsWhatPassedUnderAWrongClock(t *testing.T) {
+	m := newMonthRun(t)
+	m.want(0, 0, 0, false)
+	m.want(0, 795, 795, false)
+	m.env["MONTH"] = "2027-01"
+	m.want(0, 801, 795, false)
+	m.env["MONTH"] = "2026-12"
+	m.want(0, 801, 801, true)
+}
+
+// A clock that was ahead and is put right for good: the sum is kept.
+func TestMonthAmountKeepsTheSumWhenTheMonthGoesBackForGood(t *testing.T) {
+	m := newMonthRun(t)
+	m.want(0, 0, 0, false)
+	m.want(0, 800, 800, true)
+	m.env["MONTH"] = "2026-11"
+	for range 2 {
+		m.want(0, 801, 800, true)
+	}
+	m.want(0, 802, 802, true)
+	m.env["MONTH"] = "2026-12"
+	m.want(0, 802, 802, true)
 }
 
 // One counter that starts anew without a restart does not hide behind the other.
@@ -106,6 +157,8 @@ func TestTheOwnersSwitchIsNotTouched(t *testing.T) {
 	m.want(0, 0, 0, false)
 	m.want(500, 500, 1000, true)
 	m.env["MONTH"] = "2027-01"
+	m.want(500, 501, 1000, true)
+	m.want(500, 501, 1000, true)
 	m.want(500, 501, 1, false)
 	if !m.has("etc/files-off") {
 		t.Fatal("the new month took the owner's switch away")
@@ -118,9 +171,9 @@ func TestMonthAmountChangesNothingOnBadInput(t *testing.T) {
 		"zero":      func(m *monthRun) { m.env["LIMIT_GB"] = "0" },
 		"interface": func(m *monthRun) { m.env["IFACE"] = "eth9" },
 		"sum":       func(m *monthRun) { m.write("lib/state", "2026-12 many\n") },
-		// A wrong clock must not make the month new again, now or when it is right.
-		"earlier month": func(m *monthRun) { m.env["MONTH"] = "2026-11" },
-		"empty sum":     func(m *monthRun) { m.write("lib/state", "") },
+		"runs":      func(m *monthRun) { m.env["NEW_MONTH_RUNS"] = "soon" },
+		"new month": func(m *monthRun) { m.write("lib/state", "2026-12 0 1 0 1 a1\n2027-01 many\n") },
+		"empty sum": func(m *monthRun) { m.write("lib/state", "") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newMonthRun(t)
