@@ -58,8 +58,13 @@ func (p *filePhone) behindRelay(t *testing.T) (dial func() (net.Conn, error)) {
 	}
 	p.app.publicBase = "https://" + host
 	public := publicListener(p.app, l, &tls.Config{Certificates: []tls.Certificate{issue(t, ca, caKey, host)}})
-	t.Cleanup(func() { public.Close() })
-	go func() { _ = newPublicServer(p.app).Serve(public) }()
+	web := newPublicServer(p.app)
+	t.Cleanup(func() { // a request that was cut still writes the day's count
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = web.Shutdown(ctx)
+	})
+	go func() { _ = web.Serve(public) }()
 	return func() (net.Conn, error) {
 		c, err := tls.DialWithDialer(&net.Dialer{Timeout: 3 * time.Second}, "tcp", ln.Addr().String(), &tls.Config{RootCAs: pool, ServerName: host})
 		if err != nil {
