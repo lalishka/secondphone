@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -45,6 +46,7 @@ const (
 	fileMaxMoving       = 2       // at once
 	fileMaxCall         = 10      // files in one call
 	fileMaxOpen         = 20      // addresses open at once
+	fileMaxKept         = 100     // that are over, for their status
 	fileSpare     int64 = 500 << 20
 
 	// This many wrong addresses in a minute are answered at once, further
@@ -398,6 +400,7 @@ func (f *fileStore) add(ts []*transfer) *phoneError {
 			return &phoneError{outcomeNotSent, "storage_full", "The phone has too little free storage for this."}
 		}
 	}
+	f.forgetLocked()
 	now := f.app.now()
 	for _, t := range ts {
 		t.id = "f" + hex.EncodeToString(randomBytes(8))
@@ -422,12 +425,10 @@ func (f *fileStore) sweep() {
 		f.mu.Lock()
 		now := f.app.now()
 		for id, t := range f.byID {
-			switch {
-			case t.over && now.After(t.lifeEnd):
+			if t.over && now.After(t.lifeEnd) {
 				delete(f.byID, id)
-			case !t.over && (now.After(t.lifeEnd) || t.conn == nil && now.After(t.deadline)):
-				f.endLocked(t, fileFailed, "transfer_expired", "The address ran out of time.")
 			}
+			f.expireLocked(t)
 		}
 		f.closeDoorLocked()
 		if len(f.byID) == 0 {
@@ -436,6 +437,29 @@ func (f *fileStore) sweep() {
 			return
 		}
 		f.mu.Unlock()
+	}
+}
+
+// expireLocked ends t once its time is over. It is asked wherever t is about to
+// be used, so an address does not live on until the next sweep.
+func (f *fileStore) expireLocked(t *transfer) {
+	now := f.app.now()
+	if !t.over && (now.After(t.lifeEnd) || t.conn == nil && now.After(t.deadline)) {
+		f.endLocked(t, fileFailed, "transfer_expired", "The address ran out of time.")
+	}
+}
+
+// forgetLocked keeps only the latest of the transfers that are over.
+func (f *fileStore) forgetLocked() {
+	var over []*transfer
+	for _, t := range f.byID {
+		if t.over {
+			over = append(over, t)
+		}
+	}
+	slices.SortFunc(over, func(a, b *transfer) int { return a.lifeEnd.Compare(b.lifeEnd) })
+	for _, t := range over[:max(0, len(over)-fileMaxKept)] {
+		delete(f.byID, t.id)
 	}
 }
 
@@ -538,6 +562,7 @@ func (f *fileStore) find(id string, caller rpcCaller) *transfer {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if t := f.byID[id]; t != nil && t.owner == caller.ClientID && t.run == caller.runID() {
+		f.expireLocked(t)
 		return t
 	}
 	return nil
@@ -602,7 +627,10 @@ func (f *fileStore) serve(w http.ResponseWriter, r *http.Request, relay bool) bo
 	secret := strings.TrimPrefix(r.URL.Path, filePrefix)
 	f.mu.Lock()
 	t := f.bySecret[fileKey(secret)]
-	if t != nil && (t.out && (r.Method != http.MethodGet || t.state == filePicking) || !t.out && r.Method != http.MethodPut) {
+	if t != nil {
+		f.expireLocked(t)
+	}
+	if t != nil && (t.over || t.out && (r.Method != http.MethodGet || t.state == filePicking) || !t.out && r.Method != http.MethodPut) {
 		t = nil
 	}
 	f.mu.Unlock()
@@ -618,6 +646,15 @@ func (f *fileStore) serve(w http.ResponseWriter, r *http.Request, relay bool) bo
 		return f.give(w, r, t, relay)
 	}
 	return f.take(w, r, t, relay)
+}
+
+// writeNotFound answers for a page that does not exist. It repeats the path,
+// but not what follows /file/: that may be a secret.
+func writeNotFound(w http.ResponseWriter, path string) {
+	if strings.HasPrefix(path, filePrefix) {
+		path = filePrefix
+	}
+	writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found", "path": path})
 }
 
 // slowDown holds back the answer to wrong addresses that keep coming. Only a
@@ -1169,7 +1206,7 @@ func (f *fileStore) openDoor(ip string) string {
 	}
 	srv := newPublicServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, filePrefix) || !f.serve(w, r, false) {
-			writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found", "path": r.URL.Path})
+			writeNotFound(w, r.URL.Path)
 		}
 	}))
 	srv.ErrorLog = log.New(io.Discard, "", 0)

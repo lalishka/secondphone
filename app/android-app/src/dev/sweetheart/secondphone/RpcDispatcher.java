@@ -695,6 +695,8 @@ final class RpcDispatcher {
         }
 
         if ("file_pick".equals(action) || "file_save_as".equals(action)) {
+            // Files come and go only on a phone that somebody has unlocked.
+            if (LockScreen.isShowing(ctx)) throw LockScreen.refusal(ctx);
             requireUsableScreen();
             return FileTransfer.openWindow(ctx, p, "file_save_as".equals(action), Math.min(deadline, SystemClock.uptimeMillis() + 5000L));
         }

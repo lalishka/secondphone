@@ -3,10 +3,12 @@ package dev.sweetheart.secondphone;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.content.ContentProvider;
@@ -270,6 +272,17 @@ public class FileTransferTest {
         aiTaps(ROW);
         assertEquals("cancelled", picked().optString("state"));
         assertFalse(new File(folder, ID).exists());
+    }
+
+    /** Not even a lock screen that opens with a swipe is opened for a file. */
+    @Test public void aLockedPhoneOpensNoFileWindow() throws Exception {
+        KeyguardManager km = TestApp.app().getSystemService(KeyguardManager.class);
+        shadowOf(km).setKeyguardLocked(true);
+        for (String action : new String[] {"file_pick", "file_save_as"}) {
+            JSONObject out = call(action, AI, TURN, "{\"file\":\"" + ID + "\",\"name\":\"a.jpg\"}");
+            assertEquals(out.toString(), "device_locked", out.optString("error_code"));
+        }
+        assertNull(shadowOf(TestApp.app()).getNextStartedActivity());
     }
 
     // ---- saving a file that came --------------------------------------------------

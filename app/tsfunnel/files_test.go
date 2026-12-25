@@ -206,7 +206,11 @@ func TestFileToThePhone(t *testing.T) {
 	for _, c := range [][2]string{{"PUT", addr}, {"GET", addr}, {"GET", fresh}, {"POST", fresh}, {"DELETE", fresh},
 		{"PUT", base + "/file/" + strings.Repeat("A", 43)}, {"GET", base + "/file/"}, {"GET", base + "/nothing"}} {
 		code, _, body := p.do(c[0], c[1], "")
-		if u, _ := url.Parse(c[1]); code != 404 || body != fmt.Sprintf("{\"error\":\"not_found\",\"path\":%q}\n", u.Path) {
+		path := filePrefix // never the secret
+		if c[1] == base+"/nothing" {
+			path = "/nothing"
+		}
+		if code != 404 || body != fmt.Sprintf("{\"error\":\"not_found\",\"path\":%q}\n", path) {
 			t.Errorf("%s %s: %d %s", c[0], c[1][len(base):min(len(c[1]), len(base)+7)], code, body)
 		}
 	}
@@ -616,6 +620,46 @@ func TestFileStorageIsPromisedOnce(t *testing.T) {
 	}
 	if out := p.file(map[string]any{"action": "send", "files": []any{fileArg("a", "x")}}); out["error_code"] != "storage_full" {
 		t.Fatalf("beside a file that is being chosen: %v", out)
+	}
+}
+
+// An address ends on the second, not when somebody comes to sweep.
+func TestFileAddressRunsOutOnTime(t *testing.T) {
+	for name, late := range map[string]time.Duration{"to begin": 10*time.Minute + time.Second, "whole": time.Hour + time.Second} {
+		p := newFilePhone(t)
+		id, addr := p.send("a.jpg", "x")
+		f := p.app.files
+		f.mu.Lock()
+		if name == "whole" {
+			f.byID[id].deadline = f.byID[id].deadline.Add(2 * time.Hour)
+		}
+		f.byID[id].deadline, f.byID[id].lifeEnd = f.byID[id].deadline.Add(-late), f.byID[id].lifeEnd.Add(-late)
+		f.mu.Unlock()
+		if code, _, _ := p.do(http.MethodPut, addr, "x"); code != 404 {
+			t.Errorf("%s: %d", name, code)
+		}
+		if st := p.file(map[string]any{"action": "status", "id": id}); st["error_code"] != "transfer_expired" {
+			t.Errorf("%s: %v", name, st)
+		}
+	}
+}
+
+// What is over is remembered for its status, but not without end.
+func TestFinishedFilesAreForgottenWhenThereAreMany(t *testing.T) {
+	p := newFilePhone(t)
+	var last string
+	for range fileMaxKept + 5 {
+		last, _ = p.send("a.jpg", "x")
+		p.file(map[string]any{"action": "cancel", "id": last})
+	}
+	p.app.files.mu.Lock()
+	n := len(p.app.files.byID)
+	p.app.files.mu.Unlock()
+	if n > fileMaxKept+1 {
+		t.Fatalf("%d are kept", n)
+	}
+	if st := p.file(map[string]any{"action": "status", "id": last}); st["state"] != fileCancelled {
+		t.Fatalf("the last one: %v", st)
 	}
 }
 

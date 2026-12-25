@@ -350,7 +350,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusNotFound, map[string]any{"error": "not_found", "path": r.URL.Path})
+	writeNotFound(w, r.URL.Path)
 }
 
 // agentConnAtLaunch: the owner's switch for phone_connections, so it holds from
