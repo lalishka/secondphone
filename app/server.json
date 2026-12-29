@@ -3,7 +3,7 @@
   "name": "io.github.sweetheart-dev/secondphone",
   "title": "SecondPhone",
   "description": "Use an arm64 phone on Android 8.0+ as a remote MCP server. Read screens, tap, type and send files.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "websiteUrl": "https://github.com/sweetheart-dev/secondphone",
   "icons": [
     {

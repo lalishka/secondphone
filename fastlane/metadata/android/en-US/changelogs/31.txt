@@ -1,0 +1,1 @@
+Corrected the accessibility service declaration. Some sensitive elements may be unreadable on Android 14 and later. New installs allow control of SecondPhone itself. Updates preserve your choice. Fixed USB removal on Android 8.
