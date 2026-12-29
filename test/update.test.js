@@ -126,6 +126,15 @@ test('the CLI installs with the app as its own installer of record, so its later
   const seen=[];
   adbInstall({user:'0',adb:a=>{seen.push(a);return 'Success';}},'/x.apk');
   assert.deepEqual(seen,[['install','-r','--user','0','-i','dev.sweetheart.secondphone','--pkg','dev.sweetheart.secondphone','/x.apk']]);
+  for(const sdk of [26,27,28]){
+    const tried=[];
+    adbInstall({user:'0',adb:a=>{tried.push(a);return a.includes('-i')?'INSTALL_FAILED_INVALID_INSTALLER':'Success';}},'/x.apk',sdk);
+    const pkg=sdk>=28?['--pkg','dev.sweetheart.secondphone']:[];
+    assert.deepEqual(tried,[
+      ['install','-r','--user','0','-i','dev.sweetheart.secondphone',...pkg,'/x.apk'],
+      ['install','-r','--user','0',...pkg,'/x.apk']
+    ]);
+  }
   // Through a real adb command, as on a phone: what it prints decides, and none of it is repeated.
   const dir=mkdtempSync(join(tmpdir(),'secondphone-adb-')), log=join(dir,'log'), adb=join(dir,'adb');
   try{

@@ -336,7 +336,7 @@ final class AccessRestore {
         return false;
     }
 
-    /** Force stop, or Stop under Active apps, since the service was last connected. Android 9 and 10 do not tell. */
+    /** Force stop, or Stop under Active apps, since the service was last connected. Android 8 through 10 do not tell. */
     private static boolean stoppedByOwner(Context ctx) {
         if (Build.VERSION.SDK_INT < 30) return false;
         ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);

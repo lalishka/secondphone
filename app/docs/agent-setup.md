@@ -8,7 +8,7 @@ Never ask for the six-digit pairing code, credentials, or a screenshot of the pa
 
 ## Get the phone online
 
-1. On a spare ARM phone (64-bit) running Android 9 or newer, install the app with the setup command: [Install in detail](../../docs/install.md).
+1. On a spare ARM phone (64-bit) running Android 8.0 or newer, install the app with the setup command: [Install in detail](../../docs/install.md).
 2. Follow the in-app checks for notifications, Accessibility, notification access and battery optimization. If Android blocks a permission, see [restricted settings](setup.md#2-allow-restricted-settings-android-13).
 3. The phone connects to the relay by itself; there is no account to sign in to. Wait for **LIVE**. If it does not come, see [If setup stalls](setup.md#if-setup-stalls).
 

@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="App" parent="@style/BaseApp">
+    <!-- Android 8.0 always draws white navigation buttons. -->
+    <style name="App" parent="@style/AppColors">
+        <item name="android:navigationBarColor">@android:color/black</item>
+    </style>
+
+    <style name="AppColors" parent="@style/BaseApp">
         <item name="android:colorControlActivated">@color/accent</item>
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:statusBarColor">@color/ground</item>
         <item name="android:navigationBarColor">@color/ground</item>
         <item name="android:windowLightStatusBar">@bool/light_bars</item>
-        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:alertDialogTheme">@style/Dialog</item>
     </style>
@@ -19,9 +23,10 @@
     </style>
 
     <!-- A dialog on the app's own surface instead of the system's gray one. The colors are the tokens of DESIGN.md. -->
-    <style name="Dialog" parent="@style/BaseDialog">
+    <style name="Dialog" parent="@style/DialogColors" />
+
+    <style name="DialogColors" parent="@style/BaseDialog">
         <item name="android:colorBackgroundFloating">@color/surface</item>
-        <item name="android:dialogCornerRadius">24dp</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorControlActivated">@color/accent</item>
         <item name="android:textColorPrimary">@color/ink</item>

@@ -98,13 +98,13 @@ What it does not stop: with the switch on, an AI that was tricked, for example b
 
 ## AIs on SecondPhone's own screen
 
-SecondPhone's own screen is closed to AIs: they may read its tree, with the secrets left out, but not tap, type, scroll or capture it, nor open the app. Since 0.4.18 the owner can open it with **AIs use SecondPhone's screen** (Home, **Protection & activity**). It is off by default, also after an update, and a refusal names the switch so that the AI can tell its user.
+SecondPhone's own screen is closed to AIs: they may read its tree, with the secrets left out, but not tap, type, scroll or capture it, nor open the app. Since 0.5.0 the owner can open it with **AIs use SecondPhone's screen** (Home, **Protection & activity**). It is off by default, also after an update, and a refusal names the switch so that the AI can tell its user.
 
 **What the owner accepts by turning it on.** An AI with control can then do here what the owner can: approve or revoke a client (also while **AIs connect other AIs** is off), change the protected apps or switch their protection off altogether, move the relay, clear the activity log. An AI that was tricked can do it too, and a client approved on this screen counts as approved by the owner. Recent activity and problem reports can be read as well. It is one switch for the whole screen, because a list of exceptions would be hard to keep right and harder to explain.
 
 | Still closed | How |
 |---|---|
-| The pairing code | Left out of every tree, as before. On the screen it is drawn on a secure surface of its own (`SecretText`), which Android leaves black in every screenshot, recording and recents picture, while the rest of the window is captured. Android 9 and 10 refuse the owner's own screenshot while such a surface is up, so there the code is folded away until someone taps **View**, and an AI that taps it still gets black. An AI's tap on **Copy** is refused, or it could paste the code where no mask is |
+| The pairing code | Left out of every tree, as before. On the screen it is drawn on a secure surface of its own (`SecretText`), which Android leaves black in every screenshot, recording and recents picture, while the rest of the window is captured. Android 8 through 10 refuse the owner's own screenshot while such a surface is up, so there the code is folded away until someone taps **View**, and an AI that taps it still gets black. An AI's tap on **Copy** is refused, or it could paste the code where no mask is |
 | The webhook's address and secret | Left out of every tree. Both fields show dots only, without the last typed letter, to the owner as well, and Android offers no copying from them |
 | Everything while paused | The pause is checked before every input and capture, as anywhere else. A tap from right before the pause does not press **Resume** |
 | Turning on **AIs use SecondPhone's screen** and **Resume by an AI** | Only the owner's hand (`OwnerTap`). A touch or key made while an AI's input ran or within a second after counts as the AI's, however late its click is handled, and so does a click that our own accessibility service marked. Everything else is the owner's, also through another accessibility tool such as TalkBack; right after an AI's input the owner taps once more. No tool turns them on; `phone_settings` only turns them off |
@@ -160,7 +160,7 @@ Where this is wrong:
 
 - Android turning the service off while Settings is open counts as you, and so does a maker's battery manager that force stops the app. The service then stays off until you turn it on.
 - Something that switches it off from outside, such as adb, an app of the maker that is not in front, or a security scan in the background, counts as Android.
-- Android 9 and 10 do not say why an app ended. Once the app has restarted there, "Android" becomes "not known".
+- Android 8 through 10 do not say why an app ended. Once the app has restarted there, "Android" becomes "not known".
 - Android 15 and newer keep some shortcut settings from apps. That is why the system UI in use counts as "not known"; a shortcut on a keyboard key is not noticed.
 - A phone set up without a cable, or updated to 0.4.12 without one since, has no permission. The tool then only says what to tap (`restore_permission_missing`). One `secondphone doctor` over the cable adds it.
 
@@ -170,7 +170,7 @@ Where this is wrong:
 
 ## Files
 
-From 0.4.18 on, with `phone_file` an AI that has control moves files between its computer and the phone. The tool makes an address, `https://<phone>/file/<secret>`, and the AI's computer sends or fetches the file there with `curl`. TLS ends on the phone as for everything else, so the relay sees the size and the time and not the file. Code: `app/tsfunnel/files.go`, `files_tool.go`, `files_answer.go` and the app's `FileTransfer`.
+From 0.5.0 on, with `phone_file` an AI that has control moves files between its computer and the phone. The tool makes an address, `https://<phone>/file/<secret>`, and the AI's computer sends or fetches the file there with `curl`. TLS ends on the phone as for everything else, so the relay sees the size and the time and not the file. Code: `app/tsfunnel/files.go`, `files_tool.go`, `files_answer.go` and the app's `FileTransfer`.
 
 **The address needs no token**, since a command line is no place for the AI's token. It holds instead:
 
@@ -180,9 +180,9 @@ From 0.4.18 on, with `phone_file` an AI that has control moves files between its
 
 If an address leaks before it is used: one to the phone lets nobody put another file there, only get in the way. One from the phone gives that single file to whoever comes first. Neither opens the phone.
 
-**To the phone.** Photos and videos go to `Pictures/SecondPhone` and `Movies/SecondPhone`, everything else to `Download/SecondPhone`. The name is cleaned, and no path in it counts. A file counts as a photo or a video only if its first bytes are of the very format its name says; otherwise it is a plain file in Download. SecondPhone opens and installs nothing: an APK or a web page lies there like any download. On Android 9 the phone's own save window opens instead.
+**To the phone.** Photos and videos go to `Pictures/SecondPhone` and `Movies/SecondPhone`, everything else to `Download/SecondPhone`. The name is cleaned, and no path in it counts. A file counts as a photo or a video only if its first bytes are of the very format its name says; otherwise it is a plain file in Download. SecondPhone opens and installs nothing: an APK or a web page lies there like any download. On Android 8 and 9 the phone's own save window opens instead.
 
-**From the phone.** The AI opens Android's file picker and chooses one file on the screen; it cannot ask for a path or a list. SecondPhone holds no storage permission for this. On a locked phone it opens neither this window nor the save window of Android 9, not even past a lock screen that needs only a swipe (`device_locked`).
+**From the phone.** The AI opens Android's file picker and chooses one file on the screen; it cannot ask for a path or a list. SecondPhone holds no storage permission for this. On a locked phone it opens neither this window nor the save window of Android 8 or 9, not even past a lock screen that needs only a swipe (`device_locked`).
 
 - Before the first byte leaves, the phone shows a notice with the file's name and the AI's; the lock screen shows only the AI's. Recent activity keeps the direction, that a file began to leave, and whether it went through or was stopped with how much had moved; not the name. If SecondPhone cannot show notices, no file leaves (`notice_needed`).
 - **Only a file the asking AI taps itself is sent.** Android does not say who tapped, so two things have to fit: that AI's own `phone_click` was running or ended less than a second ago, and what it pressed, normally the file's row, shows the name of the very file that came out. Anything else, such as your own tap, another input of the AI, or a choice made with a button that does not show that name (the preview in a row is one), leaves the file on the phone (`picked_by_owner`). What is left: you tap a file in the same second as the AI taps one of the same name.

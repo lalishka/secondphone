@@ -27,7 +27,9 @@ It asks which AI should use the phone, then walks you through the rest. Rather d
 
 <img src="docs/images/steps.en.webp" width="100%" alt="Three steps: 1 Plug in, 2 Run, 3 Approve">
 
-You need an Android 9+ phone (arm64), a USB **data** cable, and a Mac or Linux computer with [Node.js](https://nodejs.org) 20+.
+You need an Android 8.0+ phone (arm64), a USB **data** cable, and a Mac or Linux computer with [Node.js](https://nodejs.org) 20+.
+
+Android 8.0 and 8.1 need SecondPhone 0.5.0 or later. On Android 8 through 10, tap **Enable screenshots** on Home after each restart or pause. Remote locking needs Android 9 or later.
 
 ### 1. Plug in
 
@@ -125,7 +127,7 @@ It installs the signed app, turns on its permissions, registers your AI and arms
 
 ## Which phone?
 
-Any arm64 Android 9+ phone you own or may use. **A spare phone is best:** the fewer accounts and the less personal data on it, the less an AI can see or do. Your everyday phone works too; read the next section first.
+Any arm64 Android 8.0+ phone you own or may use. **A spare phone is best:** the fewer accounts and the less personal data on it, the less an AI can see or do. Your everyday phone works too; read the next section first.
 
 ## Know the risks
 

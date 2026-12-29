@@ -15,6 +15,12 @@ test('the pinned certificate is the one the app itself pins for updates', () => 
 
 test('an APK signed by the expected certificate passes, and reports which schemes were checked', () => {
   assert.deepEqual(verifyApkSigner(good,release.sha256),{schemes:['v2','v3'],certificate:release.sha256});
+  const modern=signApk(zip,[{scheme:'v3',signers:[{key:release}]}]);
+  for(const sdk of [26,27]){
+    assert.throws(()=>verifyApkSigner(modern,release.sha256,sdk),/v2/);
+    assert.deepEqual(verifyApkSigner(good,release.sha256,sdk).schemes,['v2','v3']);
+  }
+  assert.deepEqual(verifyApkSigner(modern,release.sha256,28).schemes,['v3']);
   const single=signApk(zip,[{scheme:'v2',signers:[{key:release}]}]);
   assert.deepEqual(verifyApkSigner(single,release.sha256).schemes,['v2']);
 });

@@ -25,7 +25,7 @@ import org.json.JSONObject;
  *   pending                      the request waiting now: ref, client_name,
  *                                bound (parked from that browser)
  *   approve --arg '{"ref":REF}'  approve that request, if it is the bound one
- *                                (one JSON argument: Android 9 and 10 have no
+ *                                (one JSON argument: Android 8 through 10 have no
  *                                --extra for content call; an older CLI's
  *                                client_name is accepted and dropped)
  *   disarm                       end the arm early

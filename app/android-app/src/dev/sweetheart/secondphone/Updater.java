@@ -28,8 +28,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -183,12 +181,12 @@ final class Updater {
     static boolean isDebugSigned(Context ctx) {
         try {
             PackageInfo own = ctx.getPackageManager()
-                    .getPackageInfo(ctx.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
-            Signature[] certs = own.signingInfo == null ? null : own.signingInfo.getApkContentsSigners();
-            if (certs == null || certs.length != 1) return false;
+                    .getPackageInfo(ctx.getPackageName(), signerFlag());
+            Signature certBytes = singleSigner(own);
+            if (certBytes == null) return false;
             java.security.cert.X509Certificate cert = (java.security.cert.X509Certificate)
                     java.security.cert.CertificateFactory.getInstance("X.509")
-                            .generateCertificate(new java.io.ByteArrayInputStream(certs[0].toByteArray()));
+                            .generateCertificate(new java.io.ByteArrayInputStream(certBytes.toByteArray()));
             return UpdateRules.isDebugSubject(cert.getSubjectX500Principal().getName());
         } catch (Exception e) {
             return false;
@@ -199,9 +197,9 @@ final class Updater {
     static String ownCert(Context ctx) {
         try {
             PackageInfo own = ctx.getPackageManager()
-                    .getPackageInfo(ctx.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
-            Set<String> signers = signers(own);
-            return signers.size() == 1 ? signers.iterator().next() : "";
+                    .getPackageInfo(ctx.getPackageName(), signerFlag());
+            Signature signer = singleSigner(own);
+            return signer == null ? "" : hex(MessageDigest.getInstance("SHA-256").digest(signer.toByteArray()));
         } catch (Exception e) {
             return "";
         }
@@ -688,16 +686,16 @@ final class Updater {
     private static void verify(Job j, File apk) throws Exception {
         PackageManager pm = j.ctx.getPackageManager();
         // Android 9 reads the certificates of a file only when the old flag is there too.
-        int flags = PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES;
+        int flags = signerFlag() | PackageManager.GET_SIGNATURES;
         PackageInfo next = pm.getPackageArchiveInfo(apk.getPath(), flags);
-        PackageInfo own = pm.getPackageInfo(j.ctx.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
-        Set<String> ownSigners = signers(own);
+        PackageInfo own = pm.getPackageInfo(j.ctx.getPackageName(), signerFlag());
+        Signature signer = singleSigner(own);
         String problem = next == null ? "unreadable"
                 : !own.packageName.equals(next.packageName) ? "another package"
-                : next.getLongVersionCode() <= own.getLongVersionCode() ? "not a newer version code"
+                : versionCode(next) <= versionCode(own) ? "not a newer version code"
                 : !j.version.equals(next.versionName) ? "not the version of the release"
-                : next.getLongVersionCode() != j.approval.versionCode ? "not the approved version code"
-                : ownSigners.isEmpty() || !ownSigners.equals(signers(next)) ? "another signer"
+                : versionCode(next) != j.approval.versionCode ? "not the approved version code"
+                : signer == null || !signer.equals(singleSigner(next)) ? "another signer"
                 : null;
         if (problem != null) {
             Log.w(TAG, "update refused: " + problem);
@@ -705,14 +703,27 @@ final class Updater {
         }
     }
 
-    /** SHA-256 of each certificate the package is signed with. */
-    private static Set<String> signers(PackageInfo info) throws Exception {
-        Set<String> out = new HashSet<>();
-        if (info.signingInfo == null) return out;
-        Signature[] certs = info.signingInfo.getApkContentsSigners();
-        if (certs == null) return out;
-        for (Signature s : certs) out.add(hex(MessageDigest.getInstance("SHA-256").digest(s.toByteArray())));
-        return out;
+    @SuppressWarnings("deprecation")
+    private static int signerFlag() {
+        return Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+    }
+
+    /** Exactly one current signer. Never use history or fall back to the old field on Android 9+. */
+    @SuppressWarnings("deprecation")
+    private static Signature singleSigner(PackageInfo info) {
+        Signature[] certs;
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (info.signingInfo == null) return null;
+            certs = info.signingInfo.getApkContentsSigners();
+        } else {
+            certs = info.signatures;
+        }
+        return certs != null && certs.length == 1 ? certs[0] : null;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long versionCode(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
     }
 
     /** Whether the one who started it, or the owner by a pause or a switch, has ended it since. */

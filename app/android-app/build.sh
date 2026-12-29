@@ -116,7 +116,7 @@ detect_elf_abi() {
 TSBIN="$ROOT/tsfunnel/libtsfunnel.so"
 [ -f "$TSBIN" ] || die "$TSBIN not found. Build it first:
   arm64-v8a:   (cd tsfunnel && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
-  armeabi-v7a: (cd tsfunnel && CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi28-clang go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
+  armeabi-v7a: (cd tsfunnel && CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi26-clang go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
   then re-run this script with TARGET_ABI=$TARGET_ABI"
 
 TSBIN_ABI="$(detect_elf_abi "$TSBIN")"
@@ -155,7 +155,7 @@ javac -encoding UTF-8 -source 11 -target 11 -Xlint:-options \
 echo "[4/6] d8..."
 find "$BUILD/classes" -name "*.class" > "$BUILD/classes.txt"
 # shellcheck disable=SC2046
-"$BT/d8" --min-api 28 --lib "$ANDROID_JAR" --output "$BUILD/dex" $(cat "$BUILD/classes.txt")
+"$BT/d8" --min-api 26 --lib "$ANDROID_JAR" --output "$BUILD/dex" $(cat "$BUILD/classes.txt")
 
 echo "[5/6] package classes.dex + libtsfunnel.so & zipalign..."
 cp "$BUILD/unaligned.apk" "$BUILD/with-dex.apk"

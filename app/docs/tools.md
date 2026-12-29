@@ -20,7 +20,7 @@ line per node.
 | `phone_drag` | Press, optionally hold (`hold_ms`, default 500 ms for long-press drags; `0` for immediate slider/canvas drags), and drag between nodes, selectors, or screen/[image coordinates](#image-coordinates); `return_screenshot` |
 | `phone_pinch` | Two-finger pinch zoom (`scale > 1` zooms in, `scale < 1` zooms out) centered on `node_id`, `center_x`/`center_y` or usable screen center; `return_screenshot` |
 | `phone_key` | Send a special key (Android 13+): editor keys (`enter`, `backspace`, `delete`, `tab`, `escape`, `move_home`, `move_end`, `page_up`, `page_down`, `select_all`) or D-pad navigation (`dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `dpad_center`); `repeat` |
-| `phone_global_action` | `back`, `home`, `recents`, `notifications`, `quick_settings`, `dismiss_notifications` (Android 12+), `wake`, `lock`. See [the lock screen](#the-lock-screen) |
+| `phone_global_action` | `back`, `home`, `recents`, `notifications`, `quick_settings`, `dismiss_notifications` (Android 12+), `wake`, `lock` (Android 9+). See [the lock screen](#the-lock-screen) |
 | `phone_list_apps` | Installed launchable apps, optionally filtered by `query` |
 | `phone_open_app` | Launch by package or display name and wait for it, up to `timeout_ms` (default 8 s, max 10 s); `launched` reports whether it reached the foreground |
 | `phone_intent` | Start one intent: any action (SEND, VIEW, DIAL, CALL, SET_ALARM, a settings screen…), optional `package`, `type`, `data` and up to 32 `extras`. Only apps on the protected list and `javascript:`/`file:`/`content:`/`intent:`/`data:` links are refused. See [Intents](#intents) |
@@ -409,7 +409,7 @@ owner's face or fingerprint has just unlocked it and the lock screen is still sh
   screen. Other inputs do not: they answer `not_sent` / `device_locked`.
 - `phone_status`, `wake`, `lock` and the `device_locked` error say which case it is. `is_locked` means that a
   lock screen is showing, and `credential_required` that only the user can open it.
-- `phone_global_action` `lock` turns the screen off and locks the phone. It returns `screen_on`, `is_locked`
+- `phone_global_action` `lock` requires Android 9 or newer. On Android 8 it returns `unsupported` without sending an action. On supported phones it turns the screen off and locks the phone. It returns `screen_on`, `is_locked`
   and `credential_required` as they are afterwards. With the screen lock set to None, the screen only turns
   off. An agent cannot undo a lock that needs a credential, so it should lock only on request.
 
@@ -443,7 +443,7 @@ DroidPod then restarts, so the connection drops for about a minute. Read `phone_
 `current` is the new version, or `error_code` says what went wrong.
 
 - **Android 12 and newer** normally install the update without asking.
-- **Android 9 to 11** always ask on the phone's screen first: `state` is `waiting_for_confirmation`. The agent
+- **Android 8 to 11** always ask on the phone's screen first: `state` is `waiting_for_confirmation`. The agent
   can confirm there with `phone_click`, or leave it to the owner. The call that confirms often gets no answer,
   because the app is replaced while it runs: check `phone_status` instead of repeating it. Calling
   `phone_update` again brings the question back if it was left.
@@ -523,7 +523,7 @@ the owner did. An AI that another AI let in only reads the settings (`approved_b
 | `ai_resume` | off | Resume by an AI |
 | `hub_updates` | off | Updates through the hub (the owner turns it on over the cable) |
 | `hub_calls_limited` | on | Hub calls: 1 hour after opening. Through a hub this shuts the caller itself out |
-| `ai_own_screen` | off | AIs use SecondPhone's screen (0.4.18) |
+| `ai_own_screen` | off | AIs use SecondPhone's screen (0.5.0) |
 
 To move to another relay: call `relay_try`; call `get` until `relay.trial.state` is `ready` (certificates can take a few
 minutes); connect to `relay.trial.mcp_url` (a new sign-in) and call `get` there; then call `relay_confirm`, there or at the
@@ -544,14 +544,14 @@ is lost, call it again: the hub looks for the phone at the new address.
 
 ## Files
 
-`phone_file` (0.4.18) needs `phone:control` and a computer where the AI can run `curl`. An AI that cannot run commands cannot send files.
+`phone_file` (0.5.0) needs `phone:control` and a computer where the AI can run `curl`. An AI that cannot run commands cannot send files.
 
 | `action` | Takes | Does |
 | --- | --- | --- |
 | `send` | `files[]`: `name`, `size`, `sha256` (up to 10) | Returns a `command` for each. Run it with your file's path in place of `YOUR_FILE`, inside the single quotes (in sh, bash and zsh a `'` in the path is written `'\''`); its answer says where the file is |
 | `get` | | Opens the phone's file picker, which stays while you use the screen. Tap the row with the file's name with `phone_click` and its `node_id` (rows ignore `x` and `y`; a preview or a button does not count: `picked_by_owner`), then call `status` until it gives a `command` |
 | `status` | `id` | `state`, `received` and, after a cut, the command that goes on from there |
-| `save` | `id` | Android 9 only, when `state` is `arrived`: opens the phone's save window. Tap its Save |
+| `save` | `id` | Android 8 and 9 only, when `state` is `arrived`: opens the phone's save window. Tap its Save |
 | `cancel` | `id` | Ends one |
 
 - On the same Wi-Fi the command tries the phone directly and falls back to the relay with `||`. `commands` holds the two apart for a shell without `||` (Windows PowerShell 5): run the second only if the first fails.

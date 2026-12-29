@@ -447,7 +447,7 @@ public final class AgentOverlay {
         if (Build.VERSION.SDK_INT < 31 || !Api31.onNextFrameShown(window, done)) {
             Runnable handedOver = () -> main.post(() -> afterFrames(LATCH_FRAMES, done));
             if (Build.VERSION.SDK_INT >= 29) Api29.onFrameCommit(window, handedOver);
-            // Android 9 does not report it: give the frame the time to be drawn.
+            // Android 8 and 9 do not report it: give the frame the time to be drawn.
             else afterFrames(LATCH_FRAMES, handedOver);
         }
         window.invalidate();
@@ -664,7 +664,7 @@ public final class AgentOverlay {
                 // coordinates equal screen coordinates.
                 lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
                 Api30.fitNothing(lp);
-            } else {
+            } else if (Build.VERSION.SDK_INT >= 28) {
                 lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             }
             wm.addView(view, lp);
@@ -1291,7 +1291,7 @@ public final class AgentOverlay {
             if (Build.VERSION.SDK_INT >= 30 && insets != null) {
                 top = Math.max(top, Api30.topInset(insets));
             }
-            if (insets != null) {
+            if (Build.VERSION.SDK_INT >= 28 && insets != null) {
                 DisplayCutout cutout = insets.getDisplayCutout();
                 if (cutout != null) top = Math.max(top, cutout.getSafeInsetTop());
             }

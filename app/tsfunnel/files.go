@@ -78,7 +78,7 @@ const (
 	fileMoving      = "moving"      // bytes are on their way
 	fileInterrupted = "interrupted" // goes on where it stopped
 	fileSaving      = "saving"      // in: all of it is here
-	fileArrived     = "arrived"     // in, Android 9: a person or the AI chooses where to save
+	fileArrived     = "arrived"     // in, Android 8 and 9: a person or the AI chooses where to save
 	fileSaved       = "saved"
 	fileTaken       = "taken"
 	fileFailed      = "failed"

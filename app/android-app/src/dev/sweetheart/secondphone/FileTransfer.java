@@ -65,7 +65,7 @@ final class FileTransfer {
     /** A window of the picker, for one file. Only the latest one counts. */
     static final class Window {
         final String id;
-        /** null: choose a file to take. Otherwise the name to save the file under (Android 9). */
+        /** null: choose a file to take. Otherwise the name to save the file under (Android 8 and 9). */
         final String saveAs;
         final String mime;
         final long max;
@@ -347,7 +347,7 @@ final class FileTransfer {
 
     // ---- the picker ----------------------------------------------------------------------
 
-    /** Opens the picker, or on Android 9 the window that asks where to save. */
+    /** Opens the picker, or on Android 8 and 9 the window that asks where to save. */
     static JSONObject openWindow(Context ctx, JSONObject p, boolean save, long until) throws Exception {
         file(ctx, p);
         Window w = new Window(p.getString("file"), save ? p.optString("name", "file") : null,

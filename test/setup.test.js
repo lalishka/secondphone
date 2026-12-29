@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {setup, doctor} from '../lib/device.js';
+import {setup, doctor, phoneRemoval} from '../lib/device.js';
 import {PKG, ACCESS, LISTENER, VERSION, isAccessibilityBound} from '../lib/core.js';
 
 const URL_MCP='https://device.sp.log8.kr/mcp';
@@ -343,6 +343,40 @@ const serviceCheck=async phone=>{
   globalThis.fetch=fakeFetch([]);
   try{const {ok,detail}=(await doctor(phone,{url:URL_MCP})).checks.find(c=>c.name==='Accessibility service');return [ok,detail];}finally{globalThis.fetch=saved;}
 };
+
+test('setup and doctor accept Android 8 on arm64 and leave other notification listeners alone', async () => {
+  for(const [sdk,abi,ok] of [['25','arm64-v8a',false],['26','armeabi-v7a',false],['?','arm64-v8a',false],
+    ['26','arm64-v8a',true],['27','arm64-v8a',true]]){
+    const calls=[], phone=readyPhone(calls), shell=phone.shell;
+    const other='other.pkg/.Listener:another.pkg/.Listener';
+    let listeners=other;
+    phone.shell=args=>{
+      const cmd=args.join(' ');
+      if(cmd==='getprop ro.build.version.sdk')return sdk;
+      if(cmd==='getprop ro.product.cpu.abi')return abi;
+      if(cmd.includes('get secure enabled_notification_listeners'))return listeners;
+      if(cmd.includes('put secure enabled_notification_listeners'))listeners=args.at(-1);
+      if(cmd.startsWith('cmd notification'))throw new Error('No shell command implementation');
+      return shell(args);
+    };
+    const saved=globalThis.fetch;
+    globalThis.fetch=fakeFetch([]);
+    try{
+      const check=(await doctor(phone,{url:URL_MCP})).checks.find(c=>c.name==='Android / ABI');
+      assert.equal(check.ok,ok,sdk+' '+abi);
+    }finally{globalThis.fetch=saved;}
+    if(!ok){
+      await assert.rejects(setupOf(phone,{dryRun:true}),/arm64-v8a/);
+      assert.equal(listeners,other);
+      continue;
+    }
+    await setupOf(phone,{},{waitMs:0});
+    assert.equal(listeners,other+':'+LISTENER);
+    assert.ok(!calls.some(c=>c.includes('RUN_ANY_IN_BACKGROUND')));
+    phoneRemoval(phone).find(s=>s.say.includes('notification access')).run();
+    assert.equal(listeners,other);
+  }
+});
 
 test('setup reads again for an access that shows a moment later, without asking twice', {timeout:20000}, async () => {
   const calls=[], result=await setupOf(slowPhone(calls,{listener:2}));

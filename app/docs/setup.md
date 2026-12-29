@@ -6,7 +6,7 @@
 
 ## Quick start
 
-You need an ARM phone (64-bit `arm64-v8a`) running Android 9 or newer. No account is needed: the phone
+You need an ARM phone (64-bit `arm64-v8a`) running Android 8.0 or newer. No account is needed: the phone
 connects out to the relay by itself. A spare phone is strongly recommended; see [Security and privacy](security.md).
 
 ### 1. Install the app
@@ -143,7 +143,13 @@ ends that consent whenever the app restarts. An agent with control access can in
 
 ## Tested on
 
-These are DroidPod's own reports, from before SecondPhone. They were made over Tailscale, which SecondPhone
+SecondPhone was tested on one Galaxy S7 (SM-G930S, Android 8.0, API 26, arm64) with a debug build
+and a staging certificate. The relay, USB approval, screen reading, taps, long presses, dragging, Korean
+input, screenshots, notification access and Pause worked. After an in-place reinstall, the service
+reconnected and stayed paused. The updater refused the debug signer. Android 8.1 was tested with
+Robolectric only.
+
+The reports below are DroidPod's own reports, from before SecondPhone. They were made over Tailscale, which SecondPhone
 replaced with the relay, so read them for the device and Android version, not for the connection.
 
 DroidPod has run on devices from Samsung, Xiaomi, Motorola and OnePlus, with Android 10, 13, 15, 16 and 17.
@@ -190,10 +196,9 @@ Things to expect elsewhere:
 - **Opening a lock screen that needs no PIN.** MIUI / HyperOS and others can keep apps from showing over the
   lock screen. DroidPod then swipes up instead, unless something covers the lock screen (a call, an alarm)
   or a protected app was in use when the phone locked. If neither works, the tools answer `device_locked`.
-- **CPU architectures.** Releases include both `arm64-v8a` (`droidpod-<version>.apk`) and
-  32-bit ARM `armeabi-v7a` (`droidpod-<version>-armeabi-v7a.apk`) APKs. The build script does not
-  support x86 or x86_64.
-- **Older Android.** The minimum is Android 9. On Android 10 and older, screenshots work only after you tap
+- **CPU architectures.** SecondPhone ships an `arm64-v8a` APK. The build script also accepts a separate
+  32-bit ARM build. It does not support x86 or x86_64.
+- **Older Android.** The minimum is Android 8.0 (API 26). The lock action needs Android 9. On Android 10 and older, screenshots work only after you tap
   **Enable screenshots** in the app. `phone_key` and reading a field's IME action need Android 13.
 
 Reports from other devices, good or bad, are very welcome, above all for Android 9, 11, 12 and 14.

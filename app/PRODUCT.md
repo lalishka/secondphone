@@ -33,7 +33,7 @@ Every moving part lives inside one Android APK (`dev.sweetheart.secondphone`): a
   - `tsfunnel/authorize.go` — browser OAuth consent page where the user enters the 6-digit pairing code to approve an MCP client.
   - GitHub `README.md` branding header/icon and refreshed screenshots (`docs/screenshots/`) for public MIT open-source launch.
 - **Physical scene:** Frequently viewed on a spare Android phone sitting on a desk or charger in daylight or dim rooms, often held with one hand while reading the 6-digit pairing code into a laptop or another phone's browser.
-- **Recovery reality:** Sideloaded APK on Android 9+ (minSdk 28, targetSdk 36; see `docs/setup.md`, "Tested on", for devices). Must guide users cleanly through Android's "Allow restricted settings" hurdle.
+- **Recovery reality:** Sideloaded APK on Android 8.0+ (minSdk 26, targetSdk 36; see `docs/setup.md`, "Tested on", for devices). Must guide users cleanly through Android's "Allow restricted settings" hurdle.
 
 ## Capabilities and Constraints
 

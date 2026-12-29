@@ -61,7 +61,7 @@ back to Homebrew's `openjdk@17` on macOS and the `javac` on your `PATH` elsewher
 ```bash
 cd tsfunnel
 CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 \
-  CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi28-clang \
+  CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi26-clang \
   go build -ldflags="-s -w" -o libtsfunnel.so .
 
 cd ../android-app

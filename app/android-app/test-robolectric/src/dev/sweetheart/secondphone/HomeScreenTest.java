@@ -93,6 +93,21 @@ public class HomeScreenTest {
         }
     }
 
+    @Test
+    @Config(sdk = 26)
+    public void notificationAccessNeedsTheExactServiceEvenBeforeItBinds() {
+        NotificationBridgeService.instance = null;
+        android.content.ContentResolver settings = TestApp.app().getContentResolver();
+        String key = "enabled_notification_listeners";
+        String name = TestApp.app().getPackageName() + "/.NotificationBridgeService";
+        android.provider.Settings.Secure.putString(settings, key, "other/.Service:" + name + "Other");
+        assertFalse(NotificationBridgeService.isGranted(TestApp.app()));
+        android.provider.Settings.Secure.putString(settings, key, "other/.Service:" + name);
+        assertTrue(NotificationBridgeService.isGranted(TestApp.app()));
+        android.provider.Settings.Secure.putString(settings, key, null);
+        assertFalse(NotificationBridgeService.isGranted(TestApp.app()));
+    }
+
     /** Two values, since only one of them stops a phone in use. */
     @Test
     public void statusTellsTheTwoBackgroundLimitsApart() throws Exception {

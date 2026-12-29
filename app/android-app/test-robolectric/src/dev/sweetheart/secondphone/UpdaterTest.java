@@ -15,6 +15,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
+import android.os.Build;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -28,6 +29,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowPackageManager;
 import org.robolectric.shadows.ShadowSigningInfo;
@@ -57,13 +59,13 @@ public class UpdaterTest {
         ReflectionHelpers.setStaticField(Updater.class, "approvalKeys", FakeReleases.KEYS);
         packages = shadowOf(ctx.getPackageManager());
         own = packages.getInternalMutablePackageInfo(ctx.getPackageName());
-        own.signingInfo = signedWith(releaseCert());
+        sign(own, releaseCert());
         // Tests of agent-initiated updates explicitly model owner opt-in.
         Prefs.setAgentUpdates(ctx, true);
         packages.setCanRequestPackageInstalls(true);
         ReflectionHelpers.setStaticField(android.os.Build.class, "SUPPORTED_ABIS", new String[] {"arm64-v8a"});
         downloadedApkIs(candidate());
-        github.versionCode = own.getLongVersionCode() + 1;
+        github.versionCode = own.versionCode + 1;
         // Notify: the mode in which the app tells the owner of a new version.
         Prefs.setUpdateMode(ctx, UpdateRules.MODE_NOTIFY);
         github.publish(NEW, APK);
@@ -113,6 +115,7 @@ public class UpdaterTest {
     // ---- Installing -------------------------------------------------------------
 
     @Test
+    @Config(sdk = {26, 27, 28, 35})
     public void theOwnerInstallsTheNewVersion() throws Exception {
         check();
         Updater.start(ctx);
@@ -129,24 +132,36 @@ public class UpdaterTest {
     }
 
     @Test
+    @Config(sdk = {26, 27, 28, 35})
     public void whatIsNotANewerDroidPodFromTheSameSignerIsRefused() throws Exception {
         PackageInfo p = candidate();
-        p.signingInfo = signedWith(new Signature(new byte[] {1, 2, 3}));
+        sign(p, new Signature(new byte[] {1, 2, 3}));
         refuses("another signer", p);
         p = candidate();
-        p.signingInfo = signedWith(releaseCert(), new Signature(new byte[] {1, 2, 3}));
+        sign(p, releaseCert(), new Signature(new byte[] {1, 2, 3}));
         refuses("one signer more", p);
         p = candidate();
-        p.signingInfo = null;
+        sign(p, releaseCert(), releaseCert());
+        refuses("duplicate signers", p);
+        p = candidate();
+        sign(p);
+        refuses("no certificates", p);
+        p = candidate();
+        if (Build.VERSION.SDK_INT >= 28) {
+            p.signingInfo = null;
+            p.signatures = new Signature[] {releaseCert()}; // never fall back on Android 9+
+        } else {
+            p.signatures = null;
+        }
         refuses("no signer", p);
         p = candidate();
         p.packageName = "com.example.other";
         refuses("another app", p);
         p = candidate();
-        p.setLongVersionCode(own.getLongVersionCode());
+        p.versionCode = own.versionCode;
         refuses("the same version code", p);
         p = candidate();
-        p.setLongVersionCode(own.getLongVersionCode() - 1);
+        p.versionCode = own.versionCode - 1;
         refuses("a lower version code", p);
         p = candidate();
         p.versionName = "98.0.0";
@@ -197,6 +212,7 @@ public class UpdaterTest {
     }
 
     @Test
+    @Config(sdk = {26, 27, 28, 35})
     public void anApprovalForAnotherFileOrVersionCodeIsRefused() throws Exception {
         github.approve(NEW, FakeReleases.sha256(new byte[] {1}), false, 0L);
         assertEquals("the approved checksum is another file's", UpdateRules.VERIFY_FAILED, updateFails());
@@ -380,13 +396,18 @@ public class UpdaterTest {
     }
 
     @Test
+    @Config(sdk = {26, 27, 28, 35})
     public void aCopyWithAnotherSignatureIsNeverUpdated() {
-        own.signingInfo = signedWith(new Signature(new byte[] {1, 2, 3}));
+        sign(own, new Signature(new byte[] {1, 2, 3}));
         check();
         github.asked.clear();
         assertEquals(UpdateRules.NOT_OFFICIAL, refusal());
         assertTrue(github.asked.isEmpty());
         assertNull("agents hear of nothing they cannot do", Updater.noticeJson(ctx));
+        sign(own, releaseCert(), releaseCert());
+        assertFalse(Updater.isOfficial(ctx));
+        sign(own);
+        assertFalse(Updater.isOfficial(ctx));
     }
 
     @Test
@@ -707,14 +728,19 @@ public class UpdaterTest {
         PackageInfo p = new PackageInfo();
         p.packageName = own.packageName;
         p.versionName = NEW;
-        p.setLongVersionCode(own.getLongVersionCode() + 1);
-        p.signingInfo = signedWith(releaseCert());
+        p.versionCode = own.versionCode + 1;
+        sign(p, releaseCert());
         return p;
     }
 
     private void downloadedApkIs(PackageInfo p) {
         packages.setPackageArchiveInfo(
                 new File(new File(ctx.getNoBackupFilesDir(), "update"), "droidpod.apk").getPath(), p);
+    }
+
+    private static void sign(PackageInfo info, Signature... signers) {
+        if (Build.VERSION.SDK_INT >= 28) info.signingInfo = signedWith(signers);
+        else info.signatures = signers;
     }
 
     static SigningInfo signedWith(Signature... signers) {

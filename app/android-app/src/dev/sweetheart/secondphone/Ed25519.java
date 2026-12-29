@@ -7,7 +7,7 @@ import java.security.NoSuchAlgorithmException;
 /**
  * Ed25519 signature verification (RFC 8032, section 5.1.7), for the owner's
  * release approval. Android has no Ed25519 before API 33 and the app runs from
- * API 28, so this is the RFC's reference algorithm on BigInteger: slow (a few
+ * API 26, so this is the RFC's reference algorithm on BigInteger: slow (a few
  * milliseconds) and run once a day. Verification only; nothing secret is held.
  */
 final class Ed25519 {

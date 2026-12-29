@@ -312,7 +312,7 @@ public class ControlIndicatorTest {
         assertTrue(hidden[0].waitedMs >= 0);
     }
 
-    @Test public void onlyTheLabelTakesTouchesAndItUsesTheExistingPausePath() throws Exception {
+    @Test @Config(sdk = {26, 27, 35}) public void onlyTheLabelTakesTouchesAndItUsesTheExistingPausePath() throws Exception {
         Prefs.setShowOverlay(service, true);
         dispatch("get_tree", "owner-id", "Muse", 10000);
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400));

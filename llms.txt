@@ -6,7 +6,7 @@
 
 - What it is: an open-source (MIT) Android app that makes a real phone an MCP server. An approved AI can open apps, read the screen, tap, type, and read and answer notifications.
 - What it is not: an emulator, a cloud phone, or a second phone number.
-- Phone: Android 9 or newer, arm64. No root. A spare phone is best. iPhones are not supported.
+- Phone: Android 8.0 or newer, arm64. No root. A spare phone is best. iPhones are not supported.
 - Setup: a Mac or Linux computer with Node.js 20 or newer and a USB data cable. Afterwards the computer can be off.
 - AIs: Claude Code, Codex, Antigravity CLI (agy), ChatGPT, Meta Muse, Claude Duet, Pickle, and other clients that support remote MCP servers with OAuth. Gemini connects but cannot see screenshots yet.
 - Security: TLS ends on the phone and the relay does not decrypt. Each AI is approved, can be read-only, and can be revoked; blocked apps stay closed to it. An approved AI with control acts as the user in every other app. A relay operator could obtain a certificate for the phone's name; running your own relay avoids trusting one.

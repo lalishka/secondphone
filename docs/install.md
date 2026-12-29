@@ -2,6 +2,10 @@
 
 [SecondPhone](../README.md) · [한국어](install.ko.md)
 
+Use an arm64 phone running Android 8.0 (API 26) or newer. Android 8 requires SecondPhone 0.5.0 or later. Check the phone's clock and internet connection first so it can obtain its HTTPS certificate.
+
+On Android 8 through 10, open Home → **Enable screenshots** and confirm on the phone. Repeat this after pausing or restarting the app. On Android 8, the system cannot lock the screen through accessibility. The `lock` action returns `unsupported`.
+
 ## USB (recommended)
 
 The [Start](../README.md#install-in-3-steps) steps, in detail. With USB debugging on and the phone plugged in:

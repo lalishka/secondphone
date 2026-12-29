@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
     /** The code while AIs may look at this screen. */
     private SecretText codeMasked;
     private TextView viewCodeLink;
-    /** Android 9 and 10: the owner looks at the masked code now. */
+    /** Android 8 through 10: the owner looks at the masked code now. */
     private boolean codeUnfolded;
     /** The question before AIs may use this screen, while it is showing. */
     private AlertDialog ownScreenDialog;
@@ -350,7 +350,7 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Keeps a window out of the recents thumbnail on Android 11 and 12, which
+     * Keeps a window out of the recents thumbnail on Android 8, 11 and 12, which
      * have no setRecentsScreenshotEnabled but do let a remote client take a
      * screenshot. It also stops the owner's own screenshots of it.
      */
@@ -358,7 +358,8 @@ public class MainActivity extends Activity {
         w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
 
-    private static final boolean RECENTS_NEED_SECURE = Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 33;
+    private static final boolean RECENTS_NEED_SECURE = Build.VERSION.SDK_INT < 28
+            || (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 33);
 
     /**
      * Which of this app's windows a picture of the screen may show: all of them while the owner has opened
@@ -367,7 +368,7 @@ public class MainActivity extends Activity {
     private void applyCaptureRules() {
         boolean open = Prefs.ownScreenOpen(this);
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(open);
-        else if (Build.VERSION.SDK_INT < 30) showInRecents(open);
+        else if (Build.VERSION.SDK_INT >= 28 && Build.VERSION.SDK_INT < 30) showInRecents(open);
         if (RECENTS_NEED_SECURE) {
             secureUnlessOpen(getWindow());
             for (AlertDialog d : new AlertDialog[] {activityDialog, reportDialog}) if (d != null) secureUnlessOpen(d.getWindow());
@@ -534,7 +535,7 @@ public class MainActivity extends Activity {
 
     private TextView heading(int label, int size) {
         TextView view = text(getString(label), size, ink, true);
-        view.setAccessibilityHeading(true);
+        if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
         return view;
     }
 
@@ -674,7 +675,7 @@ public class MainActivity extends Activity {
         titleRow.addView(statusSpinner, new LinearLayout.LayoutParams(symbol));
 
         statusTitle = text("", 30, ink, true);
-        statusTitle.setAccessibilityHeading(true);
+        if (Build.VERSION.SDK_INT >= 28) statusTitle.setAccessibilityHeading(true);
         statusTitle.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         titleRow.addView(statusTitle, weighted());
         statusBanner.addView(titleRow);

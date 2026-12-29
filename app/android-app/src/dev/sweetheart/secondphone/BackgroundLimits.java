@@ -13,6 +13,7 @@ final class BackgroundLimits {
 
     /** Settings, Apps, SecondPhone, Battery: Restricted. It stops a phone in use, so Home warns of it. */
     static boolean restricted(Context ctx) {
+        if (Build.VERSION.SDK_INT < 28) return false;
         ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
         return am != null && am.isBackgroundRestricted();
     }

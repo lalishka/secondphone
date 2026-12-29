@@ -337,6 +337,15 @@ public class LockScreenTest {
         assertFalse("the screen is still held on", ShadowPowerManager.getLatestWakeLock().isHeld());
     }
 
+    @Test
+    @Config(sdk = {26, 27}, shadows = RefusingService.class)
+    public void lockIsUnavailableBeforeAndroidNine() throws Exception {
+        JSONObject r = call("global_action", global("lock"));
+        assertEquals(BridgeException.NOT_SENT, r.getString("outcome"));
+        assertEquals("unsupported", r.getString("error_code"));
+        assertEquals(0, locksAsked());
+    }
+
     /** A system that turns global actions down. */
     @Implements(AccessibilityService.class)
     public static class RefusingService extends ShadowAccessibilityService {

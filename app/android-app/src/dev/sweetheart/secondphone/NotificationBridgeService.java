@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import java.nio.charset.StandardCharsets;
@@ -40,10 +41,18 @@ public class NotificationBridgeService extends NotificationListenerService {
      * hiding do not work until Android reconnects it.
      */
     static boolean isGranted(Context ctx) {
+        ComponentName listener = new ComponentName(ctx, NotificationBridgeService.class);
+        if (Build.VERSION.SDK_INT < 27) {
+            String enabled = Settings.Secure.getString(ctx.getContentResolver(), "enabled_notification_listeners");
+            if (enabled == null) return false;
+            for (String entry : enabled.split(":")) {
+                if (listener.equals(ComponentName.unflattenFromString(entry))) return true;
+            }
+            return false;
+        }
         NotificationManager nm =
                 (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        return nm != null && nm.isNotificationListenerAccessGranted(
-                new ComponentName(ctx, NotificationBridgeService.class));
+        return nm != null && nm.isNotificationListenerAccessGranted(listener);
     }
 
     private static final long DUPLICATE_WINDOW_MS = 60_000;

@@ -5653,6 +5653,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * whose screen lock is None only goes dark.
      */
     private JSONObject lockPhone() throws Exception {
+        if (Build.VERSION.SDK_INT < 28) {
+            throw BridgeException.notSent("unsupported", "lock requires Android 9+ (API 28).");
+        }
         // Nothing that keeps or marks the screen for an agent belongs on a locked phone.
         screenHold.cancel();
         PauseGate.check(this);

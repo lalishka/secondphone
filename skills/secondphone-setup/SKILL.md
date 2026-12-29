@@ -9,7 +9,7 @@ SecondPhone turns an Android phone into a remote MCP server. The phone connects 
 
 ## Before you start
 
-- **The phone is the user's choice.** Any arm64 Android 9+ phone they own or are authorized to use. A spare or dedicated phone is the recommendation, not a requirement: say so once, then work with the phone they picked.
+- **The phone is the user's choice.** Any arm64 Android 8.0+ phone they own or are authorized to use. A spare or dedicated phone is the recommendation, not a requirement: say so once, then work with the phone they picked.
 - **Summarize the risks once**, before the first setup or connection, in a few sentences: accessibility and notification access let an approved assistant read the screen and notifications and act in every app that is not protected, including sending messages from the signed-in accounts; some apps' terms restrict automation and that responsibility is the user's; the relay passes traffic on without reading it, but its operator sees IP addresses and timing and could, by getting a new certificate for the phone's name, read and control the connection (`docs/security.md`; the way around it is their own relay, `docs/relay.md`); an AI with control can resume after **Pause** only if they switch on **Resume by an AI** on the phone (off by default). Use **Revoke** in the app to disconnect it completely. The full list is "Know the risks" in the README. When the user then asks you to go ahead, go ahead. Don't repeat the summary or ask again on later requests.
 - **Consent stays with the user and the platform.** Android's permission prompts, the pairing code, the consent page, **Protected apps** and **Pause** are the user's decisions. Never work around them, and never hide what setup or an assistant did.
 
@@ -17,7 +17,7 @@ SecondPhone turns an Android phone into a remote MCP server. The phone connects 
 
 Set the phone up over a USB cable. Every command has `-h`; `secondphone -h` lists them all.
 
-**Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 9+ with USB debugging on. adb is downloaded from Google if missing.
+**Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 8.0+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
 npx -y github:sweetheart-dev/secondphone#v0.4.17 doctor                         # what is missing (grants the accessibility-restore permission if absent)

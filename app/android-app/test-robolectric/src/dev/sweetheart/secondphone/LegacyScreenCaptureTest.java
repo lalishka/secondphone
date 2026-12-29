@@ -136,15 +136,15 @@ public class LegacyScreenCaptureTest {
     }
 
     @Test
-    @Config(sdk = 29)
-    public void mainActivityShowsLegacyScreenshotButtonOnSdk29() {
+    @Config(sdk = {26, 27, 29})
+    public void mainActivityShowsLegacyScreenshotButton() {
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().get();
         assertNotNull(findButton(activity.getWindow().getDecorView(),
                 activity.getString(R.string.legacy_screenshot_enable)));
     }
 
     @Test
-    @Config(sdk = 29)
+    @Config(sdk = {26, 27, 29})
     public void legacyScreenshotSucceedsAndIdsArePerCaller() throws Exception {
         TestApp.reset();
         A11y.reset();
@@ -164,7 +164,7 @@ public class LegacyScreenCaptureTest {
     }
 
     @Test
-    @Config(sdk = 29)
+    @Config(sdk = {26, 27, 29})
     public void legacyScreenshotGuardRefusal() throws Exception {
         TestApp.reset();
         A11y.reset();

@@ -194,26 +194,26 @@ public class OwnScreenTest {
         }
     }
 
-    @Test @Config(sdk = {28, 29, 32, 33}, shadows = HomeScreenTest.RecentsPicture.class)
+    @Test @Config(sdk = {26, 27, 28, 29, 32, 33}, shadows = HomeScreenTest.RecentsPicture.class)
     public void theWindowsCanBeCapturedOnlyWhileItIsOn() {
         int sdk = android.os.Build.VERSION.SDK_INT;
-        boolean secure = sdk >= 30 && sdk < 33;
+        boolean secure = sdk < 28 || (sdk >= 30 && sdk < 33);
         HomeScreenTest.RecentsPicture.off = null;
         BridgeState.update(e -> e.phoneApproval = new BridgeState.PhoneApproval("r1", "Claude", "claude.ai", "phone:read",
                 Arrays.asList("27", "64", "13")));
         Screen s = home();
         assertEquals(secure, secured(s.activity.getWindow()));
-        if (sdk < 30) assertEquals(true, HomeScreenTest.RecentsPicture.off);
+        if (sdk >= 28 && sdk < 30) assertEquals(true, HomeScreenTest.RecentsPicture.off);
         Prefs.setOwnScreenOpen(TestApp.app(), true);
         s.refresh();
-        if (sdk < 30) assertEquals(false, HomeScreenTest.RecentsPicture.off);
+        if (sdk >= 28 && sdk < 30) assertEquals(false, HomeScreenTest.RecentsPicture.off);
         assertFalse(secured(s.activity.getWindow()));
         ReflectionHelpers.callInstanceMethod(s.activity, "showPhoneApproval");
         assertFalse(secured(ShadowAlertDialog.getLatestAlertDialog().getWindow()));
         Prefs.setOwnScreenOpen(TestApp.app(), false);
         s.refresh();
         assertEquals(secure, secured(s.activity.getWindow()));
-        if (sdk < 30) assertEquals(true, HomeScreenTest.RecentsPicture.off);
+        if (sdk >= 28 && sdk < 30) assertEquals(true, HomeScreenTest.RecentsPicture.off);
         assertTrue("one that is up closes with it", secured(ShadowAlertDialog.getLatestAlertDialog().getWindow()));
     }
 
@@ -572,7 +572,7 @@ public class OwnScreenTest {
     }
 
     /** There, one secure surface keeps the owner from every picture of the screen, so it is up only while they look. */
-    @Test @Config(sdk = {28, 29, 30, 33}) public void oldAndroidsShowTheMaskedCodeOnlyWhenAsked() {
+    @Test @Config(sdk = {26, 27, 28, 29, 30, 33}) public void oldAndroidsShowTheMaskedCodeOnlyWhenAsked() {
         boolean folds = android.os.Build.VERSION.SDK_INT < 30;
         TestApp.openPairingFixture();
         BridgeState.update(e -> e.mcpUrl = "https://phone.example/mcp");
