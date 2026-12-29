@@ -7,26 +7,26 @@ How SecondPhone reaches phones, how a release is made, and how anyone can check 
 | Channel | Status |
 |---|---|
 | **[sweetheart-dev.github.io/secondphone/get](https://sweetheart-dev.github.io/secondphone/get/)** | The one address to share. It says to set up over a USB cable (Play Protect blocks a browser install on most phones) and links `releases/latest/download/secondphone.apk` for a phone without Play Protect; it no longer starts the download by itself. The site is [`site/`](../site), built by [`build-site.mjs`](../scripts/build-site.mjs) and published by [`pages.yml`](../.github/workflows/pages.yml): English at `/`, Korean at `/ko/`, and `llms.txt` |
-| **GitHub Releases** | The source of every APK. Each release holds `secondphone-vX.Y.Z.apk` (the name installed apps and `setup` look for), the same file as `secondphone.apk`, and `SHA256SUMS.txt` |
-| **`npx … setup`** | Downloads from GitHub Releases and refuses any APK whose checksum or signer does not match (`lib/apk.js`) |
-| **npm: [`secondphone`](https://www.npmjs.com/package/secondphone)** | The same CLI as `npx github:…`: `npx -y secondphone@X.Y.Z setup`. 0.3.1 was published by hand by the maintainer; later versions are published by [`npm-publish.yml`](../.github/workflows/npm-publish.yml) with provenance after `release.yml` publishes a release. Before it can run, the maintainer adds `sweetheart-dev/secondphone` with `npm-publish.yml` and environment `npm` as a trusted publisher on npmjs.com (package Settings, Trusted Publisher) |
+| **GitHub Releases** | The source of every APK. Each release holds `secondphone-vX.Y.Z.apk` (the name installed apps and `setup` look for), the same file as `secondphone.apk`, and `SHA256SUMS.txt`. The owner adds `secondphone-approval.json` separately |
+| **`npx … setup`** | Downloads from GitHub Releases and refuses any APK without a matching checksum, release signer and valid owner approval (`lib/apk.js`) |
+| **npm: [`secondphone`](https://www.npmjs.com/package/secondphone)** | The same CLI as `npx github:…`: `npx -y secondphone@X.Y.Z setup`. 0.3.1 was published by hand by the maintainer; later versions are published by [`npm-publish.yml`](../.github/workflows/npm-publish.yml) with provenance after the owner signs the approval. Before it can run, the maintainer adds `sweetheart-dev/secondphone` with `npm-publish.yml` and environment `npm` as a trusted publisher on npmjs.com (package Settings, Trusted Publisher) |
 | **Obtainium** | Works today: add `https://github.com/sweetheart-dev/secondphone`. Nothing to submit |
 | **IzzyOnDroid** | Not submitted. See [below](#izzyondroid) |
 | **F-Droid** | Not submitted. See [below](#f-droid) |
 | **Google Play** | Not planned. See [below](#google-play) |
 
-## Installing needs no Developer options
+## Manual installation and USB setup
 
-Every permission the app needs is one the owner can grant in Android settings, and the app's **Finish setup** screen opens each screen: the notification permission (`MainActivity.java`, `requestPermissions` for `POST_NOTIFICATIONS`), the accessibility service (`Settings.ACTION_ACCESSIBILITY_SETTINGS`), notification access (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`), the battery-optimization exemption (`Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) and, on Android 13+, **Allow restricted settings** from App info (`Settings.ACTION_APPLICATION_DETAILS_SETTINGS`). The manifest asks for nothing that only `adb` can grant (no `WRITE_SECURE_SETTINGS`, `DUMP` or `READ_LOGS`).
+Use an arm64 phone running Android 8.0 or newer. The app's **Finish setup** screen links to the Android settings for notifications, accessibility, notification access and battery optimization. On Android 13 or newer a manual install may also need **Allow restricted settings** in App info.
 
-`adb` only does those same taps faster. What needs a computer with `adb`, and so USB or wireless debugging:
+USB setup also grants [`WRITE_SECURE_SETTINGS`](security.md#turning-accessibility-back-on) to restore SecondPhone's accessibility service if Android disables it. Manual setup works without this permission. These actions need a computer with `adb` and USB or wireless debugging.
 
 - `setup` itself (it installs over `adb` and grants the permissions with `pm`, `appops`, `settings` and `cmd`, `lib/device.js`)
 - `setup --fast`, which sets the three animation scales to 0
 - `doctor` and `setup --fix`, which read `dumpsys` to find what keeps the accessibility service from connecting
 - `secondphone resume` (the phone's **Resume** button does the same; `phone_resume` only when the owner switched on **Resume by an AI**)
 
-On Android 10 and older, screenshots use MediaProjection, which the owner enables once in the app; no `adb` is involved.
+On Android 8 through 10, screenshots use MediaProjection. Enable it in the app and repeat after a pause or app restart. Remote locking requires Android 9 or newer.
 
 Three things stand in the way on a phone without a computer. **Google Play Protect blocks the install itself** on most phones with Google Play: an app downloaded from a browser, messaging app or file manager that asks for accessibility or notification access is refused with "App blocked to protect your device" and only OK ([Google's developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance); seen on a Galaxy on 2026-12-21, while the same APK installed over USB). Samsung's **Auto Blocker** blocks installing a file (turn it off for the install). Android 13+ hides accessibility from apps installed from a file until **Allow restricted settings** is chosen. So the recommended install is over USB (`setup --usb`), and the README's no-computer install is marked advanced. Turning off Play Protect's app scanning, and installing through Obtainium, have not been checked on a phone.
 
@@ -34,7 +34,7 @@ Three things stand in the way on a phone without a computer. **Google Play Prote
 
 Releases are made by [`release.yml`](../.github/workflows/release.yml) and nothing else. No APK built on a personal computer is ever published.
 
-1. In one commit on `main`, set the version: `python3 app/scripts/bump-version.py <patch|minor|X.Y.Z>` (Android manifest, `tsfunnel/mcp.go`, `server.json`, the MCP contract), then the root `package.json`, `package-lock.json`, `lib/core.js` and `app/tests/test_branding.py`. Leave the `#vX.Y.Z` in the docs on the release before: a command that names a version without an approval fails for new users. Add `docs/releases/vX.Y.Z.md`; it becomes the release notes. Add a one-line `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for `en-US` and `ko-KR`.
+1. In one commit on `main`, set the version: `python3 app/scripts/bump-version.py <patch|minor|X.Y.Z>` (Android manifest, `tsfunnel/mcp.go`, `server.json`, MCP `serverInfo.version`), then the version in `instructions` in `app/contract/mcp-initialize.json`, the root `package.json`, `package-lock.json`, `lib/core.js` and `app/tests/test_branding.py`. Leave the `#vX.Y.Z` in the docs on the release before: a command that names a version without an approval fails for new users. Add `docs/releases/vX.Y.Z.md`; it becomes the release notes. Add a one-line `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for `en-US` and `ko-KR`.
 2. Wait for CI to pass on that commit.
 3. `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. When the owner approves the release (`release-approve.mjs approve`, [updates.md](updates.md)), it starts `npm-publish.yml` on the tag, which publishes the same version to npm with provenance. The job runs on a `v*` tag, or on `main` once that tag is out (the `npm` environment accepts nothing else). From `main` it publishes only when `bin/`, `lib/`, `recipes/`, `package.json`, `package-lock.json` and `LICENSE` are byte for byte the tag's, so the package carries the install commands that moved to the new version after approval. It checks the approval against the keys the tree pins and that `package.json` matches, and skips a version npm already has.

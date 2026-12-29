@@ -1,0 +1,1 @@
+Use arm64 phones on Android 8.0 and 8.1, transfer files and choose whether an AI may operate SecondPhone itself.

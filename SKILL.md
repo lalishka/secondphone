@@ -5,6 +5,8 @@ description: Use when the user mentions SecondPhone or their second phone and it
 
 # SecondPhone
 
+Use an arm64 phone running Android 8.0 or newer. Android 8 requires SecondPhone 0.5.0 or later. Remote screen locking needs Android 9 or newer. On Android 8 through 10, ask the owner to tap **Enable screenshots** on Home again after a pause or app restart.
+
 Pick the skill for the task and read it. All four live in `skills/` of https://github.com/sweetheart-dev/secondphone.
 
 | Task | Skill |

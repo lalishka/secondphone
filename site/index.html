@@ -142,6 +142,7 @@
 <ul>
 <li><strong>Block list.</strong> The AI cannot open, read, capture or touch a blocked app. The payment, bank and securities apps SecondPhone knows are on the list from the start; check it and add your own.</li>
 <li><strong>Pause and Revoke.</strong> Stop every AI with one tap, or cut one off for good.</li>
+<li><strong>Files and settings.</strong> From 0.5.0, an AI with control can transfer files. Pause cancels transfers. Control of SecondPhone’s own screen is off by default.</li>
 <li><strong>The key stays on the phone.</strong> Traffic is encrypted between the AI and the phone. The relay passes it on without decrypting it.</li>
 <li><strong>Updates need two keys.</strong> The release signature and the maintainer’s separate approval.</li>
 </ul>
@@ -157,6 +158,7 @@
 <div class="wrap"><div class="text">
 <h2>Questions</h2>
 <details open><summary>What is SecondPhone, and what is it not?</summary><p>It is an open-source (MIT) Android app that turns a phone into an MCP server, so an AI assistant can see and use it. It is not an emulator, not a cloud phone, and not a second phone number.</p></details>
+<details><summary>What changes on Android 8?</summary><p>SecondPhone 0.5.0 supports arm64 phones on Android 8.0 and 8.1. Remote screen locking needs Android 9 or newer. On Android 8 through 10, tap Enable screenshots on Home again after pausing or restarting the app. We tested one Galaxy S7 (SM-G930S) on 8.0 and used Robolectric only for 8.1.</p></details>
 <details><summary>Does it work with an iPhone?</summary><p>No. The phone the AI uses must be an arm64 Android phone with Android 8.0 or newer.</p></details>
 <details><summary>Does my computer have to stay on?</summary><p>No. The computer is for setup. After that the phone connects by itself through the relay; keep it charged and online.</p></details>
 <details><summary>What does it cost?</summary><p>The app is free and the public relay is free. Your AI’s own plan is separate.</p></details>

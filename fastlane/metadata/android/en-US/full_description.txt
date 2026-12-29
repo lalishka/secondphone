@@ -1,8 +1,8 @@
-<p>SecondPhone gives an Android phone its own HTTPS address that speaks MCP (Model Context Protocol), so an AI assistant you approve can open apps, read the screen, tap, type and reply to notifications.</p>
+<p>Use SecondPhone on an arm64 phone running Android 8.0 or newer. An AI assistant you approve can open apps, read the screen, tap, type and reply to notifications over MCP (Model Context Protocol).</p>
 <ul>
-<li>No root, no computer left running, no VPN account. The phone dials out to a small relay that only passes encrypted traffic; TLS ends on the phone.</li>
-<li>Every assistant must be approved on the phone, as read-only or with control. Pause, revoke and protected apps stay in the owner's hands.</li>
-<li>Uses the accessibility service to read and operate the screen, and notification access to read and answer notifications. Both are switched on by the owner in Android settings.</li>
-<li>Optional, off by default: checking GitHub Releases for new versions.</li>
+<li>No root, computer left running or VPN account required. The phone connects to a relay. TLS ends on the phone.</li>
+<li>Choose read-only access or control. An AI with control can transfer files. Pause stops transfers. Control of SecondPhone's own screen is off by default.</li>
+<li>Enable accessibility and notification access in Android settings or use USB setup. On Android 8 through 10, enable screenshots on the phone again after pausing or restarting the app. Remote screen locking requires Android 9 or newer.</li>
+<li>USB setup enables automatic updates by default. Updates require both the release signer and a separate owner approval.</li>
 </ul>
 <p>Use a phone you own or are allowed to use. A spare phone is the safest choice.</p>

@@ -100,18 +100,18 @@ Keep that snapshot frozen. Fresh installs must start with an empty list.
 
 ## Versions and releases
 
-DroidPod uses `MAJOR.MINOR.PATCH`. While the major version is 0, the minor number tells people to look before
+SecondPhone uses `MAJOR.MINOR.PATCH`. While the major version is 0, the minor number tells people to look before
 they update, and the patch number tells them they need not.
 
-**Patch or minor.** Whoever opens a pull request that changes the app decides, by ticking a box in its
-description. Ask three questions. One yes makes it minor:
+**Patch or minor.** Whoever opens a pull request that changes the app explains the choice in the
+PR description. Ask three questions. One yes makes it minor:
 
 1. **New?** Can people do something they could not do before: a tool, an option, a setting, a screen, a script
    function?
 2. **Breaking?** Could an agent, a saved script or a webhook receiver that works today stop working: a name or a
    meaning changes, something is removed, something accepted is now refused? This covers tool names and arguments,
    result fields, error codes, the script API, the OAuth endpoints and the webhook payload.
-3. **Different by default?** Does a default, a permission, or what DroidPod protects or allows change?
+3. **Different by default?** Does a default, a permission, or what SecondPhone protects or allows change?
 
 | Change | Choice | Why |
 | --- | --- | --- |
@@ -128,15 +128,14 @@ When a pull request does both, or you are not sure, it is minor: a number that i
 tests and CI alone need no choice. `1.0.0` is never picked automatically. It comes when the names in question 2
 are stable enough to promise, and after testing on more than a few devices.
 
-The `release-choice` check ([`release-choice.yml`](../.github/workflows/release-choice.yml)) fails until one box
-is ticked, and `main` takes no commit without it. It also fails a patch that changes the recorded tools, MCP
-resources or capabilities, Android permissions or SDK levels
-([`scripts/release-bump.py`](../scripts/release-bump.py)). It cannot tell whether the answer is right otherwise,
-so review the choice like the code.
+Review the choice against the diff. Changes to recorded tools, MCP resources or capabilities,
+Android permissions or SDK levels require a minor release.
 
-**Releasing.** Push a `vX.Y.Z` tag on a `main` commit that sets that version everywhere;
-[`release.yml`](../../.github/workflows/release.yml) tests, builds, signs, attests and publishes it. The steps
-and the signing key's custody are in [docs/distribution.md](../../docs/distribution.md#making-a-release).
+**Releasing.** Follow [the release procedure](../../docs/distribution.md#making-a-release).
+Set the version and add release notes in one commit on `main`. After CI passes, push the matching
+`vX.Y.Z` tag. [The release workflow](../../.github/workflows/release.yml) tests, builds, signs,
+attests and publishes the APK. The owner [signs a separate approval](../../docs/updates.md#signing-a-release-maintainer)
+before npm publication and the installation commands move to the new version.
 
 Fixes go into the next release only; older versions get no updates of their own.
 

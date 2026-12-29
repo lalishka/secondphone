@@ -17,7 +17,7 @@ npx -y github:sweetheart-dev/secondphone#v0.4.17 setup --usb --agent claude
 이 명령 하나가 아래를 다 합니다.
 
 - `adb`를 찾고, 컴퓨터에 없으면 내려받습니다([adb에 대해](#adb에-대해) 참고).
-- 자기 버전과 같은 릴리스의 APK를 받아(`#v0.4.10`은 0.4.10을 깝니다. `--latest`는 최신 릴리스) 릴리스의 `SHA256SUMS.txt`와 대조하고, SecondPhone 릴리스 인증서로 서명됐는지 확인한 뒤 설치합니다(폰에 같거나 더 새 버전이 있으면 그대로 둡니다).
+- 자기 버전과 같은 릴리스의 APK를 받아(`--latest`는 최신 릴리스) 릴리스의 `SHA256SUMS.txt` 및 소유자가 서명한 `secondphone-approval.json`과 대조하고, SecondPhone 릴리스 인증서로 서명됐는지 확인한 뒤 설치합니다(폰에 같거나 더 새 버전이 있으면 그대로 둡니다).
 - 권한을 전부 USB로 켭니다. 알림, 제한된 설정, 접근성, 알림 접근, 배터리 예외까지라 폰 설정을 뒤질 일이 없습니다.
 - 접근성이 켜져만 있는 게 아니라 실제로 연결됐는지 검사합니다.
 - 필요하면 앱을 열고, 폰이 중계에 붙을 때까지 기다렸다가 MCP 주소를 알려 줍니다.
@@ -102,9 +102,9 @@ npx -y github:sweetheart-dev/secondphone#v0.4.17 setup --usb --agent claude
 
 | 단계 | 일어나는 일 | 건너뛰기·되돌리기 |
 |---|---|---|
-| `npx github:sweetheart-dev/secondphone#v0.4.17` 실행 | npm이 이 저장소의 `v0.4.14` 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
+| `npx github:sweetheart-dev/secondphone#v0.4.17` 실행 | npm이 이 저장소에서 명령에 적힌 태그와 의존성 하나(`qrcode-terminal`, 정확히 0.12.0)를 캐시에 받아 내 사용자 권한으로 실행합니다. 전역으로 설치되는 것은 없습니다. 태그는 저장소 주인이 옮길 수 있는 이름입니다. 태그 자리에 커밋 해시를 쓰면 코드가 정확히 고정됩니다 | 먼저 `bin/`과 `lib/`를 읽어 보거나 `setup --dry-run`부터 실행하세요 |
 | `adb` | `PATH`에 `adb`가 있으면 그대로 씁니다. 없으면 공식 Android Platform-Tools를 `dl.google.com`에서 받아 크기와 SHA-1을 확인한 뒤 `~/.secondphone/`에 풉니다. [adb에 대해](#adb에-대해) 참고 | `adb`를 직접 설치하세요. `~/.secondphone`을 삭제하면 지워집니다 |
-| 앱 | GitHub에 자기 버전의 릴리스(`--latest`면 최신 릴리스)를 물어 APK와 `SHA256SUMS.txt`를 받고, SHA-256이 맞고 **동시에** SecondPhone 릴리스 인증서(SHA-256 `e87b2d11…2290c923`, 전체 값은 [docs/security.md](security.md))로 서명된 APK만 설치합니다. 같거나 더 새 버전이 깔려 있으면 그대로 둡니다 | 직접 받은 파일은 `--apk 파일`. 앱을 삭제하면 지워집니다 |
+| 앱 | GitHub에 자기 버전의 릴리스(`--latest`면 최신 릴리스)를 물어 APK, `SHA256SUMS.txt`, `secondphone-approval.json`을 받고, 소유자의 승인이 유효하고 SHA-256이 맞고 **동시에** SecondPhone 릴리스 인증서(SHA-256 `e87b2d11…2290c923`, 전체 값은 [docs/security.md](security.md))로 서명된 APK만 설치합니다. 안드로이드 8에서는 APK v2 서명도 검증합니다. 같거나 더 새 버전이 깔려 있으면 그대로 둡니다 | 직접 받은 파일은 `--apk 파일`. 앱을 삭제하면 지워집니다 |
 | 폰 상태 읽기 | 안드로이드 버전, CPU 종류, 앱의 패키지 상태, 접근성·알림 설정, 프로세스 목록, 알림 목록(SecondPhone 자신의 항목만 씁니다), SecondPhone 자신의 로그를 읽습니다. 아래의 MCP 주소 말고는 저장하거나 보내지 않습니다 | — |
 | `adb`로 켜는 권한 | 꺼져 있는 것만 켭니다. 알림 권한과 **제한된 설정 허용**(안드로이드 13 이상), 접근성 서비스에 SecondPhone 추가(이미 켜진 서비스는 그대로 둡니다), 알림 접근, 배터리 최적화 예외입니다. 배터리 설정의 백그라운드 **제한**은 풀고, 안드로이드 12 이상의 **사용하지 않는 앱 활동 일시중지**는 SecondPhone만 끕니다. 켠 뒤 다시 읽어 확인합니다 | 안드로이드 설정에서 끄거나 앱을 삭제하세요 |
 | `adb`로 접근성 되살리기 허용 | setup, `doctor`, `update`가 `pm grant dev.sweetheart.secondphone android.permission.WRITE_SECURE_SETTINGS`를 실행합니다(0.4.12 이상). 이 권한이 있는 앱은 보호된 설정을 바꿀 수 있습니다. 세컨폰은 안드로이드가 끈 자기 접근성 서비스를 다시 켤 때만 쓰고, 직접 끈 것은 켜지 않습니다. [할 수 있는 것과 없는 것](security.md#turning-accessibility-back-on)(영어). 거부하는 폰도 있습니다. 샤오미는 개발자 옵션의 **USB 디버깅(보안 설정)**을 켜야 합니다. 이 권한이 없어도 나머지는 똑같이 됩니다 | `adb shell pm revoke dev.sweetheart.secondphone android.permission.WRITE_SECURE_SETTINGS`. 다음에 케이블로 setup, `doctor`, `update`를 실행하면 다시 줍니다 |

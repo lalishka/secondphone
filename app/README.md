@@ -1,4 +1,4 @@
-> **Upstream reference:** This directory contains the DroidPod source derived from commit `67491aa1870cb50b9162a8364e072033bf85ef3d`. The original documentation below is retained for engineering context. For current SecondPhone instructions see the repository root README and [network map](../docs/network-map.md).
+> **Upstream reference:** This directory contains the DroidPod source derived from commit `67491aa1870cb50b9162a8364e072033bf85ef3d`. The original documentation below is retained for engineering context. For current SecondPhone instructions see the [SecondPhone README](../README.md), [Android 8 test results](docs/setup.md#tested-on) and [network map](../docs/network-map.md).
 
 <p align="center">
   <img src="docs/assets/droidpod-icon.png" width="96" alt="DroidPod app icon">
