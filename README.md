@@ -44,7 +44,7 @@ For [0.5.0](docs/releases/v0.5.0.md) we tested one physical phone, a Galaxy S7 (
 ### 2. Run
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.17 setup --usb --agent claude
+npx -y github:sweetheart-dev/secondphone#v0.5.0 setup --usb --agent claude
 ```
 
 Another AI? Replace `claude` with a name from [the table](#connect-your-ai).
@@ -99,7 +99,7 @@ To stop the AI, tap **Pause** on Home. To cut it off for good, use **Revoke**. A
 This checks everything. The one thing it can change: on a phone set up before 0.4.12, it lets SecondPhone [turn its own accessibility back on](docs/security.md#turning-accessibility-back-on).
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.4.17 doctor
+npx -y github:sweetheart-dev/secondphone#v0.5.0 doctor
 ```
 
 | What you see | Do this |
