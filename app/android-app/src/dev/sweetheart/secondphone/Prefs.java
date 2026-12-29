@@ -300,7 +300,7 @@ final class Prefs {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_REMOTE_RESUME, enabled).apply();
     }
 
-    /** AIs may use SecondPhone's own screen like any other app's. Off by default. */
+    /** AIs may use SecondPhone's own screen like any other app's. Set once on a fresh install only. */
     static final String KEY_OWN_SCREEN = "own_screen_ai";
 
     /**
@@ -313,7 +313,7 @@ final class Prefs {
     }
 
     /**
-     * On only from the app's own screen (MainActivity.askOwnScreen), off also by an AI (AgentSwitches).
+     * After initialization, on only from the app's own screen (MainActivity.askOwnScreen), off also by an AI (AgentSwitches).
      *
      * @return false if it could not be written down; an on is then taken back
      */

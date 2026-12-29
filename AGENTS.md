@@ -28,6 +28,8 @@ Show the picture of the three steps, plug in, run, approve (open it, or give the
 
 Use an arm64 phone running Android 8.0 or newer. Android 8 requires SecondPhone 0.5.0 or later. Remote screen locking needs Android 9 or newer. On Android 8 through 10, ask the owner to tap **Enable screenshots** on Home again after a pause or app restart.
 
+Explain this before connecting an AI. New installs from 0.6.0 let an AI with control operate SecondPhone itself, including removing app protections and approving other AIs. Updates keep the existing setting. Turn off **AIs use SecondPhone's screen** under **Protection & activity** to block this. To prevent an AI from approving another one, turn off **AIs connect other AIs** too.
+
 The phone is set up over a USB cable. Installing the app from the phone's browser instead is blocked on most phones with Google Play: Google Play Protect stops an app that asks for accessibility when it was downloaded in a browser ("App blocked to protect your device", with only OK; seen on a Galaxy on 2026-12-21; [Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)). An install over USB is not blocked.
 
 Walk the user through these, one at a time, and wait for each:

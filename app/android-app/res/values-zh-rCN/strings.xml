@@ -386,6 +386,7 @@
     <string name="hub_window_desc">关闭时：中心随时可调用。开启时：打开 SecondPhone 并点一下屏幕，开始 1 小时</string>
     <string name="remote_resume_title">允许 AI 恢复</string>
     <string name="remote_resume_desc">关闭时：只能在这里或通过 USB 数据线恢复</string>
+    <string name="own_screen_notice">已允许有控制权限的 AI 操作 SecondPhone 界面，它们可以移除应用保护或批准其他 AI。可在“访问与保护”中关闭“允许 AI 操作 SecondPhone 界面”。</string>
     <string name="own_screen_title">允许 AI 操作 SecondPhone 界面</string>
     <string name="own_screen_desc">关闭时：AI 不能点击或截取本应用。开启时：可像其他应用一样使用，但不能开启此开关或“允许 AI 恢复”</string>
     <string name="own_screen_risk">受骗的 AI 可能会批准陌生人的 AI，把应用移出受保护列表，或完全关闭应用保护。</string>

@@ -611,6 +611,29 @@ public class OwnScreenTest {
         assertEquals("folded anew", View.GONE, masked.getVisibility());
     }
 
+    @Test @Config(sdk = {26, 27, 28, 35}) public void freshInstallMasksBeforeShowingTheFirstScreen() {
+        TestApp.prefs().edit().clear().commit();
+        DroidPodApplication.initializeConnections(TestApp.prefs(), true);
+        assertTrue(open());
+        Prefs.saveWebhook(TestApp.app(), "https://hooks.example/T0/abc", "s3cr3t-s3cr3t", "");
+        TestApp.openPairingFixture();
+        BridgeState.update(e -> e.mcpUrl = "https://phone.example/mcp");
+        Screen s = Screen.launch(new Transcript());
+        assertTrue(((Switch) field(s, "ownScreenSwitch")).isChecked());
+        assertEquals("", ((TextView) field(s, "codeText")).getText().toString());
+        for (String input : new String[] {"webhookUrlInput", "webhookSecretInput"}) {
+            EditText v = field(s, input);
+            assertTrue(shown(v).length() > 0);
+            assertEquals("", shown(v).replace("\u2022", ""));
+        }
+        TextView notice = field(s, "ownScreenNotice");
+        assertEquals(View.VISIBLE, notice.getVisibility());
+        assertTrue(notice.getText().toString().contains("Protection & activity"));
+        Prefs.setOwnScreenOpen(TestApp.app(), false);
+        s.refresh();
+        assertEquals(View.GONE, notice.getVisibility());
+    }
+
     /** An app that starts with the switch on never shows the code unmasked, and an update keeps the switch. */
     @Test public void itIsMaskedFromTheFirstFrame() {
         Prefs.setOwnScreenOpen(TestApp.app(), true);

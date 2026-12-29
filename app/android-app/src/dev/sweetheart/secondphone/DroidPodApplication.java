@@ -34,7 +34,7 @@ public final class DroidPodApplication extends Application {
     private boolean neverUpdated() {
         try {
             PackageInfo own = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return own.firstInstallTime == own.lastUpdateTime;
+            return own.firstInstallTime > 0 && own.firstInstallTime == own.lastUpdateTime;
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
@@ -43,16 +43,19 @@ public final class DroidPodApplication extends Application {
     /**
      * AIs connect other AIs (Prefs.KEY_AGENT_CONNECTIONS), decided once: on for a new install, whose first
      * approval and setup say so. A phone that updated from a version without it stays off, and its owner is
-     * asked on Home. New means both: nothing saved yet, and never updated. In doubt it is an update.
+     * asked on Home. Only a fresh install opens our own screen too. Keep this marker from older builds:
+     * updates must preserve even an implicit off. No window exists yet and MainActivity masks before display.
      */
     static void initializeConnections(SharedPreferences prefs, boolean neverUpdated) {
         String marker = "agent_connections_default_v1";
         if (prefs.getBoolean(marker, false)) return;
         SharedPreferences.Editor editor = prefs.edit().putBoolean(marker, true);
         // A value that is there was set by the owner, over the cable or on Home.
-        if (!prefs.contains(Prefs.KEY_AGENT_CONNECTIONS)) {
-            if (neverUpdated && prefs.getAll().isEmpty()) editor.putBoolean(Prefs.KEY_AGENT_CONNECTIONS, true);
-            else editor.putBoolean(Prefs.KEY_CONNECTIONS_OFFER, true);
+        if (neverUpdated && prefs.getAll().isEmpty()) {
+            editor.putBoolean(Prefs.KEY_AGENT_CONNECTIONS, true);
+            editor.putBoolean(Prefs.KEY_OWN_SCREEN, true);
+        } else if (!prefs.contains(Prefs.KEY_AGENT_CONNECTIONS)) {
+            editor.putBoolean(Prefs.KEY_CONNECTIONS_OFFER, true);
         }
         // Not saved: this run goes by what was decided, and the next start decides again.
         if (!editor.commit()) Log.w("SecondPhone", "Could not persist the connections default");

@@ -83,6 +83,40 @@ public class ConnectionsDefaultTest {
         return Prefs.connectionsOffered(TestApp.app());
     }
 
+    @Test public void ownScreenOpensOnFirstInstallBeforeProvidersWriteSettings() {
+        TestApp.prefs().edit().clear().commit();
+        PackageInfo own = shadowOf(TestApp.app().getPackageManager())
+                .getInternalMutablePackageInfo(TestApp.app().getPackageName());
+        own.firstInstallTime = own.lastUpdateTime = 1000;
+        DroidPodApplication process = processOf(TestApp.app());
+        assertTrue(Prefs.ownScreenOpen(TestApp.app()));
+        TestApp.prefs().edit().putBoolean(Prefs.KEY_SETUP_COMPLETED, true).commit();
+        process.onCreate();
+        assertTrue(Prefs.ownScreenOpen(TestApp.app()));
+        assertTrue(Prefs.setOwnScreenOpen(TestApp.app(), false));
+        restart(1000, 1000);
+        assertFalse(Prefs.ownScreenOpen(TestApp.app()));
+        restart(1000, 2000);
+        assertFalse(Prefs.ownScreenOpen(TestApp.app()));
+    }
+
+    @Test public void ownScreenNeverOpensOnUpdateOrWhenInstallHistoryIsMissing() {
+        processStart(true, 1000, 1000);
+        assertFalse(Prefs.ownScreenOpen(TestApp.app()));
+        processStart(false, 1000, 2000);
+        assertFalse(Prefs.ownScreenOpen(TestApp.app()));
+        processStart(false, 0, 0);
+        assertFalse(Prefs.ownScreenOpen(TestApp.app()));
+        for (boolean chosen : new boolean[] {false, true}) {
+            TestApp.prefs().edit().clear().putBoolean(Prefs.KEY_OWN_SCREEN, chosen).commit();
+            restart(1000, 2000);
+            assertEquals(chosen, Prefs.ownScreenOpen(TestApp.app()));
+        }
+        TestApp.prefs().edit().clear().putBoolean("agent_connections_default_v1", true).commit();
+        restart(1000, 2000);
+        assertFalse(Prefs.ownScreenOpen(TestApp.app()));
+    }
+
     @Test public void anUpdatedPhoneKeepsItOffAndIsAsked() {
         processStart(true, 1000, 2000);
         assertFalse(on());

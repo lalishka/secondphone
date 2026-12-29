@@ -9,7 +9,7 @@ Everything here is on the phone, in the SecondPhone app.
 | Pause control and webhooks | Tap **Pause** on Home or in the notification, or press and hold the control indicator at the top of the screen. A single tap on the indicator does nothing |
 | Disconnect one assistant | Home → **Connected clients** → **Revoke** next to it |
 | Let a connected AI approve new AIs and revoke them | Home → **Protection & activity** → **AIs connect other AIs** (on for a new install; off on a phone that updated, until you turn it on), or `secondphone approve --by-ai on\|off` over the cable. The phone shows a notice each time ([details](security.md#approval-by-a-connected-ai)) |
-| Let AIs use the SecondPhone app itself | Home → **Protection & activity** → **AIs use SecondPhone's screen** (from 0.5.0; off by default, [what it means](#ais-on-secondphones-own-screen)) |
+| Let AIs use the SecondPhone app itself | Home → **Protection & activity** → **AIs use SecondPhone's screen** (on for new installs from 0.6.0, unchanged on update, [what it means](#ais-on-secondphones-own-screen)) |
 | Disconnect everything | Home → **Connected clients** → **Revoke All** |
 | Keep the AI out of an app | Home → **Protection & activity** → **Protected apps** → **Change** and pick the apps. **Protect sensitive apps** above it must stay on (it is by default) |
 | See what an assistant did | Home → **Protection & activity** → **Recent activity** → **View** |
@@ -43,7 +43,7 @@ Uninstalling SecondPhone or clearing its data ends all access and starts over. T
 
 ## AIs on SecondPhone's own screen
 
-An AI uses every app you have not protected, except SecondPhone itself. From 0.5.0 on you can let it scroll, tap and type here too: switch on **AIs use SecondPhone's screen**. The phone tells you the risk in one sentence, and your tap on **Turn on** opens it. The setting stays through updates; you or an AI can switch it off at any time. On Android 8 through 10 the pairing code then stays folded until you tap **View**; your own screenshots work again after **Hide**.
+New installs from 0.6.0 let an AI with control operate SecondPhone itself, including removing app protections and approving other AIs. Updates keep the existing setting. Turn off **AIs use SecondPhone's screen** under **Protection & activity** to block this. To prevent an AI from approving another AI, turn off **AIs connect other AIs** as well. An AI can turn screen control off. Only you can turn it back on by tapping **Turn on** on the phone. On Android 8 through 10 the pairing code stays folded while screen control is on until you tap **View**. Tap **Hide** to take screenshots again.
 
 **The risk:** an AI that is tricked, for example by text on a web page, could approve a stranger's AI, take apps off your protected list, switch their protection off altogether or clear Recent activity. Leave it off on a phone where that matters more than the convenience.
 

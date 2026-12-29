@@ -78,8 +78,8 @@ outside your own network: the body is the content of your notifications.
   failed and is shown in the status line. At most 64 deliveries wait in line, and a burst beyond that is
   dropped rather than delayed.
 
-The webhook URL and the signing secret are settings of the phone's owner: a connected MCP client can neither
-read nor change them, since DroidPod's own screen is off limits to remote input and both fields are masked
-in its screen tree. If the owner switches on **AIs use SecondPhone's screen**, an AI can write into the fields, but
-still reads neither: they show dots only. Neither is written to the device log,
+The app masks the webhook URL and signing secret in the screen tree. With **AIs use SecondPhone's screen**
+on (the default on new installs from 0.6.0), an AI with control can replace the values, but it sees
+only dots. Turn the switch off under **Protection & activity** to block edits. Updates preserve the setting.
+Neither is written to the device log,
 and a failed delivery names the kind of failure, not the address.

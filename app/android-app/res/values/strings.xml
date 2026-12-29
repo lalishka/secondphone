@@ -429,6 +429,7 @@
     <string name="hub_window_desc">Off: whenever the hub calls. On: open SecondPhone and tap its screen to start the hour</string>
     <string name="remote_resume_title">Resume by an AI</string>
     <string name="remote_resume_desc">Off: a pause ends only here or over the USB cable</string>
+    <string name="own_screen_notice">This screen is open to connected AIs with control, so they can remove app protections or approve other AIs. Turn off “AIs use SecondPhone\'s screen” under Protection &amp; activity.</string>
     <string name="own_screen_title">AIs use SecondPhone\'s screen</string>
     <string name="own_screen_desc">Off: AIs can\'t tap or capture this app. On: they use it like any other app, except to turn this switch or Resume by an AI on</string>
     <string name="own_screen_risk">An AI that is tricked could approve a stranger\'s AI, take apps off your protected list or switch their protection off altogether.</string>

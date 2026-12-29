@@ -293,7 +293,7 @@ that repeats further down (`OK`, a date, an amount) is kept. A row's `text` is i
   Rows that arrive meanwhile are kept and the list goes on. A list that shows no readable rows after the
   second look stops with `stopped_by: "no_progress"`; neither that nor `budget` sets `reached_end`.
 - Before every scroll it checks again that DroidPod is not paused, the same app is in front, and no
-  protected app or (unless the owner opened it to AIs) DroidPod's own screen is showing; whatever it finds stops the list there.
+  protected app or (unless open to AIs) DroidPod's own screen is showing; whatever it finds stops the list there.
 - Rows matching `group_selector` are section headers such as dates: they are not returned, and the rows
   after one carry its text as `group`. This works with `item_res_id` too: headers between the items are
   collected along with them.
@@ -523,7 +523,7 @@ the owner did. An AI that another AI let in only reads the settings (`approved_b
 | `ai_resume` | off | Resume by an AI |
 | `hub_updates` | off | Updates through the hub (the owner turns it on over the cable) |
 | `hub_calls_limited` | on | Hub calls: 1 hour after opening. Through a hub this shuts the caller itself out |
-| `ai_own_screen` | off | AIs use SecondPhone's screen (0.5.0) |
+| `ai_own_screen` | off | AIs use SecondPhone's screen. On for fresh installs from 0.6.0. Updates preserve the setting. This tool can only turn it off. |
 
 To move to another relay: call `relay_try`; call `get` until `relay.trial.state` is `ready` (certificates can take a few
 minutes); connect to `relay.trial.mcp_url` (a new sign-in) and call `get` there; then call `relay_confirm`, there or at the

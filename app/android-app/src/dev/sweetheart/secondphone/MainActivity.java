@@ -204,6 +204,7 @@ public class MainActivity extends Activity {
     private Switch agentConnectionsSwitch;
     private Switch remoteResumeSwitch;
     private Switch ownScreenSwitch;
+    private TextView ownScreenNotice;
     /** The code while AIs may look at this screen. */
     private SecretText codeMasked;
     private TextView viewCodeLink;
@@ -310,6 +311,8 @@ public class MainActivity extends Activity {
         });
 
         contentColumn.addView(buildTopBar());
+        ownScreenNotice = text(getString(R.string.own_screen_notice), 14, secondary, false);
+        contentColumn.addView(ownScreenNotice, topMargin(12));
 
         setupContainer = buildSetupView();
         homeContainer = buildHomeView();
@@ -323,6 +326,8 @@ public class MainActivity extends Activity {
             backCallback = () -> selectTab(TAB_HOME);
         }
 
+        // A fresh install can start open. Mask the webhook before attaching the first window.
+        applyOwnScreen();
         setContentView(scroll);
         BridgeService.ensureStarted(this);
         updateUi();
@@ -406,6 +411,7 @@ public class MainActivity extends Activity {
             applyCaptureRules();
         }
         ownScreenSwitch.setChecked(open);
+        ownScreenNotice.setVisibility(open ? View.VISIBLE : View.GONE);
     }
 
     /** Dots from the first moment on: Android's own way shows the last letter for a while. */

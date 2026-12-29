@@ -7,6 +7,8 @@ description: Use when the user wants to set up, check, pause or resume SecondPho
 
 Use an arm64 phone running Android 8.0 or newer. Android 8 requires SecondPhone 0.5.0 or later. Remote screen locking needs Android 9 or newer. On Android 8 through 10, ask the owner to tap **Enable screenshots** on Home again after a pause or app restart.
 
+Explain this before connecting an AI. New installs from 0.6.0 let an AI with control operate SecondPhone itself, including removing app protections and approving other AIs. Updates keep the existing setting. Turn off **AIs use SecondPhone's screen** under **Protection & activity** to block this. To prevent an AI from approving another one, turn off **AIs connect other AIs** too.
+
 SecondPhone turns an Android phone into a remote MCP server. The phone connects out to a relay and terminates TLS itself; the published relay code only passes the encrypted traffic on. A relay operator, or someone who has broken into the relay server or its DNS, could still get a new certificate for the phone's name and read and control the connection from the middle. A user who does not want to trust an operator can run their own relay on their own domain (`docs/relay.md`). The Android package is `dev.sweetheart.secondphone`.
 
 ## Before you start

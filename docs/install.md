@@ -6,6 +6,8 @@ Use an arm64 phone running Android 8.0 (API 26) or newer. Android 8 requires Sec
 
 On Android 8 through 10, open Home → **Enable screenshots** and confirm on the phone. Repeat this after pausing or restarting the app. On Android 8, the system cannot lock the screen through accessibility. The `lock` action returns `unsupported`.
 
+New installs from 0.6.0 let an AI with control operate SecondPhone itself, including removing app protections and approving other AIs. Updates keep the existing setting. Turn off **AIs use SecondPhone's screen** under **Protection & activity** to block this.
+
 ## USB (recommended)
 
 The [Start](../README.md#install-in-3-steps) steps, in detail. With USB debugging on and the phone plugged in:
