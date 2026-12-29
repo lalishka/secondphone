@@ -19,6 +19,16 @@ class BrandingTest(unittest.TestCase):
         self.assertEqual(manifest.attrib[NS + "allowBackup"] if NS + "allowBackup" in manifest.attrib else
                          manifest.find("application").attrib[NS + "allowBackup"], "false")
 
+    def test_general_automation_does_not_claim_assistive_status(self) -> None:
+        manifest = ET.parse(ANDROID / "AndroidManifest.xml").getroot()
+        metadata = manifest.find(
+            "application/service/meta-data[@" + NS + "name='android.accessibilityservice']"
+        )
+        self.assertIsNotNone(metadata)
+        resource = metadata.attrib[NS + "resource"].removeprefix("@")
+        config = ET.parse(ANDROID / "res" / (resource + ".xml")).getroot()
+        self.assertEqual(config.get(NS + "isAccessibilityTool", "false"), "false")
+
     def test_app_label_survives_without_resources(self) -> None:
         # Play Protect names an app it has not installed from the manifest alone. A label that is a resource
         # reference cannot be read there, so Android falls back to the application class name
