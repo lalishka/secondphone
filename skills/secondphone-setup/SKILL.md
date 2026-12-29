@@ -24,16 +24,16 @@ Set the phone up over a USB cable. Every command has `-h`; `secondphone -h` list
 **Phone plugged in over USB (the way to install, almost no taps).** Needs Node.js 20+ and an arm64 phone on Android 8.0+ with USB debugging on. adb is downloaded from Google if missing.
 
 ```sh
-npx -y github:sweetheart-dev/secondphone#v0.5.0 doctor                         # what is missing (grants the accessibility-restore permission if absent)
-npx -y github:sweetheart-dev/secondphone#v0.5.0 setup --dry-run                # what setup would do, no changes
-npx -y github:sweetheart-dev/secondphone#v0.5.0 setup --usb --agent claude     # install, permissions, wait until live, register the AI
+npx -y github:sweetheart-dev/secondphone#v0.6.1 doctor                         # what is missing (grants the accessibility-restore permission if absent)
+npx -y github:sweetheart-dev/secondphone#v0.6.1 setup --dry-run                # what setup would do, no changes
+npx -y github:sweetheart-dev/secondphone#v0.6.1 setup --usb --agent claude     # install, permissions, wait until live, register the AI
 ```
 
 - `--agent` takes `claude`, `codex`, `agy` (registered for the user) and `muse`, `pickle`, `chatgpt`, `duet` (setup prints the steps to add a connector). Repeat it or use commas. Without `--agent`, setup registers Claude Code as before.
 - **USB debugging off:** walk the user through it one step at a time. Developer options: Galaxy: Settings → About phone → Software information → tap **Build number** 7 times; Pixel and most others: Settings → About phone → tap **Build number** 7 times. Then USB debugging: Galaxy: Settings → **Developer options** (at the bottom) → **USB debugging**; Pixel: Settings → System → **Developer options** → **USB debugging**. On the phone, in **Allow USB debugging?**, tick **Always allow from this computer** and tap **Allow**. When setup finds no phone it prints the same steps.
 - **The phone charges but is not found and no box appears:** the cable may charge only. Ask for the cable that came with the phone or another data cable, plugged straight into the computer, and **File transfer** in the phone's USB notification.
 - **No cable at all:** `setup --wifi` (Android 11+, same Wi-Fi). Whether Play Protect lets an install over wireless debugging through is not confirmed on a phone yet.
-- **`setup --phone-only` is advanced and not recommended.** It prints a QR code that downloads the APK in the phone's browser, but Google Play Protect blocks that install on most phones with Google Play (Galaxy included): "App blocked to protect your device", with only OK, because the app asks for accessibility ([Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)). An install over USB is not blocked. Offer it only for a phone without Play Protect.
+- **`setup --phone-only` is advanced and not recommended.** It prints a QR code that downloads the APK in the phone's browser, but Google Play Protect blocks that install on most phones with Google Play (Galaxy included): "App blocked to protect your device", with only OK, because the app asks for accessibility ([Google's guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)). Play Protect can also warn about USB installs. Stop if it flags the app as harmful and keep protection enabled. Offer it only for a phone without Play Protect.
 - **Muse, Pickle, ChatGPT, Duet:** install over USB the same way with `--agent <name>`; setup ends with the MCP URL and the connector steps for that app.
 - **Own relay:** `--relay self` adds the step to set Settings → Network → Relay address on the phone. Deploying a relay is skill secondphone-relay.
 - `secondphone status` shows the phone, its address, and which CLI agents are registered, without changing anything.
@@ -68,7 +68,7 @@ The app's Home tab and `setup` show the MCP URL `https://<phone-id>.sp.log8.kr/m
 ## Several phones: the hub
 
 - Every AI connects to one phone, the hub. The hub is an always-on spare phone (`sp1`), never the owner's main phone; a main phone joins behind it as `mp1`.
-- Link a phone: plug in both and run `setup --usb` for the new one; it asks to tie it to the hub (yes by default, `--name sp2`, `--no-hub` keeps it separate). By hand: `npx -y github:sweetheart-dev/secondphone#v0.5.0 hub add --serial <phone> --hub-serial <hub> --name <name>`. Both need 0.3.4+; phones linked with 0.3.4 or 0.3.5 need `hub add` again.
+- Link a phone: plug in both and run `setup --usb` for the new one; it asks to tie it to the hub (yes by default, `--name sp2`, `--no-hub` keeps it separate). By hand: `npx -y github:sweetheart-dev/secondphone#v0.6.1 hub add --serial <phone> --hub-serial <hub> --name <name>`. Both need 0.3.4+; phones linked with 0.3.4 or 0.3.5 need `hub add` again.
 - Reach it with `device: "<name>"`; no `device` = the hub. `phone_list` shows the names. `phone_resume` never goes through the hub.
 - **Hub calls: 1 hour after opening** (Home → Protection & activity, on that phone, off by default) lets the hub reach it only for an hour after its owner taps SecondPhone; otherwise calls fail with `hub_window_closed`. Ask the owner to open the app and tap its screen; do not retry. The switch does nothing on the hub itself.
 - A paused hub refuses calls for the phones behind it too (`server_paused`); `phone_status` still answers with `paused: true`. Resume on the hub itself.
