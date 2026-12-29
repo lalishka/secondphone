@@ -1,0 +1,1 @@
+New installs let an AI with control use SecondPhone itself. Updates keep the existing setting. Fixed USB removal on Android 8.

@@ -1,6 +1,6 @@
 {
   "name": "secondphone",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Connect an AI assistant to an arm64 phone running Android 8.0 or newer over MCP.",
   "type": "module",
   "bin": {
