@@ -344,6 +344,25 @@ const serviceCheck=async phone=>{
   try{const {ok,detail}=(await doctor(phone,{url:URL_MCP})).checks.find(c=>c.name==='Accessibility service');return [ok,detail];}finally{globalThis.fetch=saved;}
 };
 
+test('removing the last accessibility service stays in the selected user on Android 8', () => {
+  const key='enabled_accessibility_services';
+  for(const sdk of [26,27,28])for(const other of ['', 'other.app/.Service']){
+    const writes=[];
+    const phone={user:'10',shell(args){
+      const cmd=args.join(' ');
+      if(cmd==='dumpsys package '+PKG)return 'versionName='+VERSION;
+      if(cmd==='getprop ro.build.version.sdk')return String(sdk);
+      if(cmd==='settings --user 10 get secure '+key)return [ACCESS,other].filter(Boolean).join(':');
+      if(sdk<28&&args.includes('delete'))throw new Error('--user not supported for delete and list.');
+      writes.push(args);
+    }};
+    const steps=phoneRemoval(phone);
+    assert.deepEqual(writes,[]);
+    steps.find(s=>s.say.startsWith('Switch off')).run();
+    assert.deepEqual(writes,[['settings','--user','10',...(other||sdk<28?['put','secure',key,other]:['delete','secure',key])]]);
+  }
+});
+
 test('setup and doctor accept Android 8 on arm64 and leave other notification listeners alone', async () => {
   for(const [sdk,abi,ok] of [['25','arm64-v8a',false],['26','armeabi-v7a',false],['?','arm64-v8a',false],
     ['26','arm64-v8a',true],['27','arm64-v8a',true]]){
